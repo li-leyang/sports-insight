@@ -6,14 +6,23 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
-import type { Game, PlayerDetail, PlayerSummary, Standings, Team, TeamDetail } from "@/lib/nba/types";
-import { mapPlayerDetail, mapRoster, mapSchedule, mapStandings, mapTeamDetail, mapTeams } from "./mappers";
+import type { Game, PlayerDetail, PlayerSummary, SeasonDate, Standings, Team, TeamDetail } from "@/lib/nba/types";
+import {
+  mapPlayerDetail,
+  mapRoster,
+  mapSchedule,
+  mapSeasonDates,
+  mapStandings,
+  mapTeamDetail,
+  mapTeams,
+} from "./mappers";
 import {
   rawAthleteOverview,
   rawAthleteResponse,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
+  rawSeasonResponse,
   rawStandingsResponse,
   rawTeamResponse,
   rawTeamsResponse,
@@ -21,6 +30,7 @@ import {
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
+const SEASONS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons";
 const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
 
 class NotFound extends Error {}
@@ -110,4 +120,12 @@ export async function getAllPlayers(): Promise<PlayerSummary[]> {
   const teams = await getTeams();
   const rosters = await Promise.all(teams.map((t) => getRoster(t.id)));
   return rosters.flat();
+}
+
+/** League milestones (preseason, regular season, play-in, playoffs) for the season ending in `endYear`. */
+export async function getSeasonDates(endYear: number): Promise<SeasonDate[]> {
+  "use cache";
+  cacheLife("days");
+  cacheTag(`espn:season:${endYear}`);
+  return mapSeasonDates(await getJson(`${SEASONS}/${endYear}`, rawSeasonResponse));
 }

@@ -167,3 +167,11 @@ export interface Game {
   venue?: Venue;
   broadcasts: string[];
 }
+
+export type SeasonMilestone = "preseasonStart" | "regularSeasonStart" | "playInStart" | "playoffsStart" | "seasonEnd";
+
+/** A league-wide date such as the start of the playoffs. `day` is `YYYY-MM-DD`. */
+export interface SeasonDate {
+  milestone: SeasonMilestone;
+  day: string;
+}

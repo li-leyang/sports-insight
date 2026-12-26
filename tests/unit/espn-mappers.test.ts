@@ -1,13 +1,22 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mapPlayerDetail, mapRoster, mapSchedule, mapStandings, mapTeamDetail, mapTeams } from "@/lib/espn/mappers";
+import {
+  mapPlayerDetail,
+  mapRoster,
+  mapSchedule,
+  mapSeasonDates,
+  mapStandings,
+  mapTeamDetail,
+  mapTeams,
+} from "@/lib/espn/mappers";
 import {
   rawAthleteOverview,
   rawAthleteResponse,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
+  rawSeasonResponse,
   rawStandingsResponse,
   rawTeamResponse,
   rawTeamsResponse,
@@ -88,5 +97,16 @@ describe("ESPN mappers", () => {
     expect(east).toHaveLength(15);
     expect(east[0].seed).toBe(1);
     expect(east[0].lastTen).toMatch(/^\d+-\d+$/);
+  });
+
+  it("maps season phases to Pacific calendar days", () => {
+    const dates = mapSeasonDates(rawSeasonResponse.parse(fixture("season-2027.json")));
+    expect(dates).toEqual([
+      { milestone: "preseasonStart", day: "2026-09-30" },
+      { milestone: "regularSeasonStart", day: "2026-10-20" },
+      { milestone: "playInStart", day: "2027-04-12" },
+      { milestone: "playoffsStart", day: "2027-04-17" },
+      { milestone: "seasonEnd", day: "2027-06-25" },
+    ]);
   });
 });

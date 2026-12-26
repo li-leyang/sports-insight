@@ -220,3 +220,10 @@ export const rawStandingsResponse = z.object({
     }),
   ),
 });
+
+export const rawSeasonResponse = z.object({
+  year: z.number(),
+  types: z.object({
+    items: z.array(z.object({ slug: z.string(), startDate: z.string(), endDate: z.string() })),
+  }),
+});

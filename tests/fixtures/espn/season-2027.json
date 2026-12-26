@@ -1,0 +1,48 @@
+{
+ "year": 2027,
+ "displayName": "2026-27",
+ "types": {
+  "items": [
+   {
+    "id": "1",
+    "name": "Preseason",
+    "abbreviation": "pre",
+    "startDate": "2026-09-30T07:00Z",
+    "endDate": "2026-10-20T06:59Z",
+    "slug": "preseason"
+   },
+   {
+    "id": "2",
+    "name": "Regular Season",
+    "abbreviation": "reg",
+    "startDate": "2026-10-20T07:00Z",
+    "endDate": "2027-04-12T06:59Z",
+    "slug": "regular-season"
+   },
+   {
+    "id": "3",
+    "name": "Postseason",
+    "abbreviation": "post",
+    "startDate": "2027-04-17T07:00Z",
+    "endDate": "2027-06-26T06:59Z",
+    "slug": "post-season"
+   },
+   {
+    "id": "4",
+    "name": "Off Season",
+    "abbreviation": "off",
+    "startDate": "2027-06-26T07:00Z",
+    "endDate": "2027-09-30T06:59Z",
+    "slug": "off-season"
+   },
+   {
+    "id": "5",
+    "name": "Play-In Season",
+    "abbreviation": "playin",
+    "startDate": "2027-04-12T07:00Z",
+    "endDate": "2027-04-17T06:59Z",
+    "slug": "play-in-season"
+   }
+  ]
+ }
+}

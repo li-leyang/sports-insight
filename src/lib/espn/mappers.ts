@@ -4,6 +4,8 @@
  */
 import type {
   Contract,
+  SeasonDate,
+  SeasonMilestone,
   Game,
   GameSide,
   NewsItem,
@@ -25,6 +27,7 @@ import type {
   rawAthleteResponse,
   rawRosterResponse,
   rawScheduleResponse,
+  rawSeasonResponse,
   rawStandingsResponse,
   rawTeamResponse,
   rawTeamsResponse,
@@ -300,4 +303,30 @@ export function mapStandings(raw: z.infer<typeof rawStandingsResponse>): Standin
         .sort((a, b) => a.seed - b.seed),
     })),
   };
+}
+
+const PHASE_START: Record<string, SeasonMilestone> = {
+  preseason: "preseasonStart",
+  "regular-season": "regularSeasonStart",
+  "play-in-season": "playInStart",
+  "post-season": "playoffsStart",
+};
+
+/** ESPN phase boundaries sit at midnight Pacific; take the Pacific calendar day. */
+function pacificDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(iso));
+}
+
+export function mapSeasonDates(raw: z.infer<typeof rawSeasonResponse>): SeasonDate[] {
+  const dates: SeasonDate[] = raw.types.items.flatMap((item) => {
+    const milestone = PHASE_START[item.slug];
+    return milestone ? [{ milestone, day: pacificDay(item.startDate) }] : [];
+  });
+  const post = raw.types.items.find((i) => i.slug === "post-season");
+  if (post)
+    dates.push({
+      milestone: "seasonEnd",
+      day: pacificDay(new Date(new Date(post.endDate).getTime() - 1).toISOString()),
+    });
+  return dates.sort((a, b) => a.day.localeCompare(b.day));
 }

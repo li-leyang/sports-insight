@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("public NBA pages", () => {
+  test("opens in English by default and remembers 中文", async ({ page, context }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/en$/);
+    await expect(page.getByRole("radio", { name: "EN" })).toHaveAttribute("aria-checked", "true");
+
+    await page.getByRole("radio", { name: "中文" }).click();
+    await expect(page).toHaveURL(/\/zh$/);
+    await expect(page.getByRole("link", { name: "今天" }).filter({ visible: true }).first()).toBeVisible();
+    expect((await context.cookies()).find((c) => c.name === "si-locale")?.value).toBe("zh");
+
+    await page.goto("/explore");
+    await expect(page).toHaveURL(/\/zh\/explore$/);
+  });
+
+  test("finds a player by English and Chinese name and shows the contract", async ({ page }) => {
+    await page.goto("/en/explore");
+    const search = page.getByRole("searchbox");
+    await search.fill("doncic");
+    await page.getByRole("link", { name: /Luka Doncic/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Luka Doncic" })).toBeVisible();
+    await expect(page.getByText("卢卡·东契奇").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Salary this season").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Points", { exact: true }).filter({ visible: true })).toBeVisible();
+
+    await page.goto("/zh/explore");
+    await page.getByRole("searchbox").fill("勇士");
+    await page.getByRole("link", { name: /金州勇士/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "金州勇士" })).toBeVisible();
+    await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
+  });
+
+  test("team page lists schedule, results and roster salaries", async ({ page }) => {
+    await page.goto("/en/teams/13");
+    await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();
+    await expect(page.getByText("Upcoming games").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Recent results").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/Payroll/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
+  });
+
+  test("standings and all 30 teams are on Players & Teams", async ({ page }) => {
+    await page.goto("/en/explore");
+    // Role queries ignore the hidden copies React uses while streaming in content.
+    await expect(page.getByRole("heading", { name: "East", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "West", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "All teams" })).toBeVisible();
+    // 30 teams in the standings plus 30 in the grid.
+    await expect(
+      page
+        .getByRole("link")
+        .filter({ has: page.getByRole("img") })
+        .and(page.locator('[href^="/en/teams/"]')),
+    ).toHaveCount(60);
+  });
+
+  test("unknown pages show a friendly not-found screen", async ({ page }) => {
+    await page.goto("/zh/does-not-exist");
+    await expect(page.getByText("找不到这个页面").filter({ visible: true })).toBeVisible();
+    await page.getByRole("link", { name: "回到今天" }).click();
+    await expect(page).toHaveURL(/\/zh$/);
+  });
+});

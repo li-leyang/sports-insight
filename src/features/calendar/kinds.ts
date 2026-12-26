@@ -1,0 +1,12 @@
+import { CalendarHeart, Flag, Mic, Plane, Trophy, type LucideIcon } from "lucide-react";
+import type { CalendarKind } from "./model";
+
+/** Visual identity of each calendar item type. Colors are Tailwind theme tokens. */
+export const kindStyle: Record<CalendarKind, { icon: LucideIcon; dot: string; chip: string }> = {
+  game: { icon: Trophy, dot: "bg-court-400", chip: "bg-court-400/15 text-court-300" },
+  travel: { icon: Plane, dot: "bg-sky-400", chip: "bg-sky-400/15 text-sky-400" },
+  interview: { icon: Mic, dot: "bg-violet-400", chip: "bg-violet-400/15 text-violet-400" },
+  key: { icon: Flag, dot: "bg-gold-400", chip: "bg-gold-400/15 text-gold-400" },
+  personal: { icon: CalendarHeart, dot: "bg-mint-400", chip: "bg-mint-400/15 text-mint-400" },
+  season: { icon: Flag, dot: "bg-rose-400", chip: "bg-rose-400/15 text-rose-400" },
+};
