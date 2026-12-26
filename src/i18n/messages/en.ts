@@ -5,7 +5,7 @@
  */
 export const en = {
   app: {
-    name: "Sports Insight",
+    name: "NBA Journalist Insight",
     tagline: "Your NBA desk, on the road",
   },
   nav: {
@@ -310,16 +310,29 @@ export const en = {
   },
   auth: {
     title: "Welcome",
+    pitch: "Game prep and life on the road in one place, for the journalist covering the NBA.",
+    featurePrepTitle: "Game prep",
+    featurePrepBody: "Player and team stats, splits, contracts, rankings and playoff history.",
+    featurePlanTitle: "Calendar and trips",
+    featurePlanBody: "Games, interviews and travel days, with flights, hotels and arena weather.",
+    featureSocialTitle: "Social",
+    featureSocialBody: "Rednote, Instagram, Weibo and TikTok, one tap away.",
+    formTitle: "Sign in",
     body: "Enter your email and we'll send you a sign-in link. No password needed.",
+    inviteOnly: "Invite only: just the emails on the list can sign in.",
     email: "Email",
     emailPlaceholder: "you@example.com",
     send: "Send sign-in link",
     sent: "Check your inbox",
-    sentBody: "We sent a link to {email}. Open it on this device to sign in.",
+    sentBody: "We sent a link to {email}. Open it on any device to sign in.",
+    useAnother: "Use a different email",
     error: "Couldn't send the link. Please check the email and try again.",
+    notAllowed: "{email} isn't on the list. Ask the site owner to add it.",
+    removed: "Your email is no longer on the list, so you were signed out.",
+    linkError: "That sign-in link has expired or was already used. Send a new one below.",
     signInToSee: "Sign in to see your calendar, trips and social accounts.",
     signIn: "Sign in",
-    notConfigured: "Personal features aren't connected yet.",
+    notConfigured: "Sign-in isn't connected yet.",
     notConfiguredBody: "Add the Supabase settings from the README to enable sign-in.",
   },
   settings: {

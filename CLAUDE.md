@@ -105,7 +105,7 @@ Franchise history (ESPN only labels playoff rounds from about 2020, so use Wikip
 - Hosting: Vercel Hobby (free), production deploys from `main`, preview deploys per PR.
 - The user does the steps that need their accounts: create the Supabase project, run the two migrations in the SQL Editor, `! npx vercel login`, and tell me the allowed emails.
 - I then: `vercel link` and `vercel deploy`, set env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), set Supabase Site URL and Redirect URLs to the Vercel domain, and verify sign-in on the live URL.
-- CI E2E: signed-in tests need auth, so the workflow starts a local Supabase with `supabase/setup-cli` (Docker on the GitHub runner), applies migrations, allowlists a test email, and signs in through the local Mailpit inbox.
+- CI E2E: signed-in tests need auth, so the workflow starts a local Supabase with `supabase/setup-cli` (Docker on the GitHub runner), applies migrations, allowlists a test email (`supabase/seed.sql`), and signs in with a one-time link minted by the admin API (`tests/e2e/auth.setup.ts`).
   Locally (the Supabase CLI is blocked on this Mac) E2E uses the hosted project with a secret key kept only in `.env.local`.
 
 ### Verification

@@ -3,7 +3,7 @@ import type { Messages } from "./en";
 /** 简体中文. Must contain every key in `en.ts`. */
 export const zh: Messages = {
   app: {
-    name: "Sports Insight",
+    name: "NBA Journalist Insight",
     tagline: "随身的 NBA 工作台",
   },
   nav: {
@@ -300,16 +300,29 @@ export const zh: Messages = {
   },
   auth: {
     title: "欢迎",
+    pitch: "为跑 NBA 的记者准备：赛前功课和出差行程，一处搞定。",
+    featurePrepTitle: "赛前功课",
+    featurePrepBody: "球员和球队数据、分项数据、合同、排名与季后赛历史。",
+    featurePlanTitle: "日程与行程",
+    featurePlanBody: "比赛、采访和出行安排，以及航班、酒店和天气。",
+    featureSocialTitle: "社交账号",
+    featureSocialBody: "一键打开小红书、Instagram、微博和 TikTok。",
+    formTitle: "登录",
     body: "输入邮箱，我们会给你发送登录链接，无需密码。",
+    inviteOnly: "仅限受邀：只有名单内的邮箱可以登录。",
     email: "邮箱",
     emailPlaceholder: "you@example.com",
     send: "发送登录链接",
     sent: "请查收邮件",
-    sentBody: "登录链接已发送至 {email}，请在本设备上打开。",
+    sentBody: "登录链接已发送至 {email}，在任意设备上打开即可登录。",
+    useAnother: "换一个邮箱",
     error: "发送失败，请检查邮箱地址后重试。",
+    notAllowed: "{email} 不在名单内，请联系网站管理员添加。",
+    removed: "你的邮箱已不在名单内，已自动退出登录。",
+    linkError: "登录链接已过期或已被使用，请在下方重新发送。",
     signInToSee: "登录后即可查看你的日程、行程和社交账号。",
     signIn: "登录",
-    notConfigured: "个人功能尚未连接。",
+    notConfigured: "登录功能尚未连接。",
     notConfiguredBody: "按照 README 添加 Supabase 设置后即可登录。",
   },
   settings: {

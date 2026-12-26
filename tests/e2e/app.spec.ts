@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { E2E_EMAIL } from "./auth";
 
-test.describe("public NBA pages", () => {
+test.describe("signed-in app", () => {
   test("opens in English by default and remembers 中文", async ({ page, context }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/en$/);
@@ -90,5 +91,23 @@ test.describe("public NBA pages", () => {
     await expect(page.getByText("找不到这个页面").filter({ visible: true })).toBeVisible();
     await page.getByRole("link", { name: "回到今天" }).click();
     await expect(page).toHaveURL(/\/zh$/);
+  });
+});
+
+test.describe("signed-in account", () => {
+  test("the sign-in page sends you on to where you were going", async ({ page }) => {
+    await page.goto("/en/login?next=%2Fen%2Fcalendar");
+    await expect(page).toHaveURL(/\/en\/calendar$/);
+    await page.goto("/en/login?next=https%3A%2F%2Fexample.com");
+    await expect(page).toHaveURL(/\/en$/);
+  });
+
+  test("signing out returns to the sign-in page", async ({ page }) => {
+    await page.goto("/en");
+    await page.getByLabel(E2E_EMAIL).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/en\/login$/);
+    await page.goto("/en/calendar");
+    await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fcalendar$/);
   });
 });
