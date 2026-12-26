@@ -9,10 +9,15 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
 - **Players & Teams** lets you search any player or team in English or Chinese, for example `Curry` or `勇士`.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
+- **Rankings** ranks all 30 teams on every main stat (points, points allowed, shooting, rebounds, turnovers and more) and lists the league leaders among qualified players.
+  Tap a column to sort the teams.
+- A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
 - **Calendar** shows the games of the teams you cover plus your own plans.
   Tap a day, then **Add** to save an interview, travel day, NBA key day (trade deadline, All-Star and so on) or a personal event.
   Tap **My teams** to choose which teams' games appear.
 - **Trips** keeps each trip's flights (with confirmation code and a flight tracker link) and hotels (with a map link), plus the weather for the trip city.
+- **Profile** (from the account menu) keeps your name, phone, and United MileagePlus and Marriott Bonvoy numbers and status.
+  The numbers then show on United flights and Marriott-brand hotels in Trips, with a copy button.
 - **Social** has one card each for Rednote, Instagram, Weibo and TikTok.
   Tap the pencil to add your handle, profile link and follower count, then **Open** jumps straight to your profile.
 
@@ -57,17 +62,20 @@ TypeScript fails the build if a Chinese string is missing.
 
 ### Data that is refreshed by script
 
-Two data files are generated; don't edit them by hand.
+Three data files are generated; don't edit them by hand.
 
 - `data/players-zh.json`: a Simplified Chinese name for every rostered player.
   Run `npm run sync:names` at the start of a season and after trades or signings.
   Names come from Chinese Wikipedia (as mainland readers see them), then Wikidata's Chinese label, then the AI translations in `data/players-zh-ai.json`.
   The script lists any player still missing; add them to `data/players-zh-ai.json` and run it again.
+- `data/player-honors.json`: every rostered player's NBA honors and their seasons, from the infobox of each player's English Wikipedia article.
+  Run `npm run sync:honors` with `sync:names`, and after the NBA awards in May and June.
+  The app also adds ESPN's live award list, so a brand-new award shows up before the next sync.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.
 
-Both scripts cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
+The scripts share helpers in `scripts/lib/` and cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
 
 ## Setup
 
@@ -82,7 +90,8 @@ npm run dev                  # http://localhost:3000
 Every page needs sign-in, so the app needs a Supabase project (the free tier is enough):
 
 1. Create a project at [supabase.com](https://supabase.com/dashboard).
-2. In **SQL Editor**, run `supabase/migrations/0001_personal_data.sql`, then `supabase/migrations/0002_email_allowlist.sql`.
+2. In **SQL Editor**, run each file in `supabase/migrations/` in order (`0001`, `0002`, `0003`, ...).
+   When a new migration is added later, run just that file.
 3. Invite people by adding their emails to the allowlist, in **SQL Editor** or the **Table Editor** (`allowed_emails`):
    ```sql
    insert into public.allowed_emails (email) values ('name@example.com');

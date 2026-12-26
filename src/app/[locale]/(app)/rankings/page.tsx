@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LeaderBoard } from "@/features/rankings/components/leader-board";
+import { TeamRankingsTable } from "@/features/rankings/components/team-rankings-table";
+import { isTeamMetric, PLAYER_METRICS, rankTeams } from "@/features/rankings/metrics";
+import { playerName } from "@/i18n/player-names";
+import { getLocale, getT } from "@/i18n/server";
+import { cn } from "@/lib/cn";
+import { getLeaders, getTeamStatTable } from "@/lib/espn/client";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("rankings.title") };
+}
+
+type View = "teams" | "players";
+
+export default async function RankingsPage({ searchParams }: PageProps<"/[locale]/rankings">) {
+  const t = await getT();
+  return (
+    <div>
+      <PageHeader title={t("rankings.title")} subtitle={t("rankings.subtitle")} />
+      <Suspense fallback={<Skeleton className="h-[640px] rounded-[var(--radius-card)]" />}>
+        <RankingsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/rankings">, "searchParams">) {
+  const params = await searchParams;
+  const view: View = params.view === "players" ? "players" : "teams";
+  const sort = typeof params.sort === "string" && isTeamMetric(params.sort) ? params.sort : "ppg";
+  const t = await getT();
+  return (
+    <div className="grid gap-5">
+      <nav aria-label={t("rankings.title")} className="flex w-fit gap-1 rounded-full bg-white/[0.06] p-1">
+        {(["teams", "players"] as const).map((v) => (
+          <Link
+            key={v}
+            href={`?view=${v}`}
+            scroll={false}
+            aria-current={v === view ? "page" : undefined}
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-semibold transition",
+              v === view ? "bg-white text-ink-950" : "text-white/65 hover:text-white",
+            )}
+          >
+            {t(`rankings.${v}`)}
+          </Link>
+        ))}
+      </nav>
+      {view === "teams" ? <TeamsView sort={sort} /> : <PlayersView />}
+    </div>
+  );
+}
+
+async function TeamsView({ sort }: { sort: Parameters<typeof rankTeams>[1] }) {
+  const [rows, locale, t] = await Promise.all([getTeamStatTable(), getLocale(), getT()]);
+  return (
+    <Card className="p-4 sm:p-5">
+      <p className="mb-3 text-sm text-white/55">{t("rankings.teamsHint")}</p>
+      <TeamRankingsTable teams={rankTeams(rows, sort)} sortBy={sort} locale={locale} t={t} />
+    </Card>
+  );
+}
+
+async function PlayersView() {
+  const [boards, locale, t] = await Promise.all([
+    Promise.all(PLAYER_METRICS.map(async (m) => ({ key: m.key, leaders: await getLeaders(m.stat) }))),
+    getLocale(),
+    getT(),
+  ]);
+  const names = Object.fromEntries(
+    boards.flatMap((b) => b.leaders).map((row) => [row.player.id, playerName(row.player, locale)]),
+  );
+  return (
+    <>
+      <p className="text-sm text-white/55">{t("rankings.playersHint")}</p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {boards
+          .filter((b) => b.leaders.length > 0)
+          .map((b) => (
+            <LeaderBoard
+              key={b.key}
+              title={t(`rankings.playerMetric.${b.key}`)}
+              leaders={b.leaders}
+              names={names}
+              locale={locale}
+            />
+          ))}
+      </div>
+    </>
+  );
+}

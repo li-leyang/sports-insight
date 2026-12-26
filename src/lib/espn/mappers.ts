@@ -12,6 +12,7 @@ import type {
   PlayerDetail,
   PlayerGame,
   PlayerSummary,
+  LeaderRow,
   SeasonRow,
   SplitRow,
   Standings,
@@ -19,6 +20,7 @@ import type {
   Team,
   TeamDetail,
   TeamRank,
+  TeamStatRow,
   WinLoss,
 } from "@/lib/nba/types";
 import type { z } from "zod";
@@ -36,6 +38,8 @@ import type {
   rawScheduleResponse,
   rawSeasonResponse,
   rawStandingsResponse,
+  rawStatsByAthlete,
+  rawStatsByTeam,
   rawTeamResponse,
   rawTeamsResponse,
 } from "./schemas";
@@ -381,7 +385,13 @@ export function mapPlayerDetail({
     splits: splits ? mapSplits(splits, teams) : [],
     news: mapNews(overview),
     latestNote: overview.rotowire,
-    awards: overview.awards.map((x) => ({ name: x.name, count: x.displayCount ?? "1x" })),
+    awards: overview.awards.map((x) => ({
+      name: x.name,
+      seasons: x.seasons
+        .map(Number)
+        .filter(Number.isInteger)
+        .sort((a, b) => a - b),
+    })),
   };
 }
 
@@ -493,4 +503,55 @@ export function mapSeasonDates(raw: z.infer<typeof rawSeasonResponse>): SeasonDa
       day: pacificDay(new Date(new Date(post.endDate).getTime() - 1).toISOString()),
     });
   return dates.sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** Stat names per category, from the response's top-level list (rows only carry values). */
+function statNames(categories: { name: string; names?: string[] }[]): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  for (const c of categories) if (c.names && !names.has(c.name)) names.set(c.name, c.names);
+  return names;
+}
+
+/**
+ * Every team's season numbers, keyed "category.stat" for its own and "opponent.category.stat" for what
+ * it allows, e.g. "offensive.avgPoints" and "opponent.offensive.avgPoints".
+ */
+export function mapTeamStatTable(raw: z.infer<typeof rawStatsByTeam>): TeamStatRow[] {
+  const names = statNames(raw.categories);
+  return raw.teams.map(({ team, categories }) => {
+    const values: Record<string, number> = {};
+    for (const c of categories) {
+      const prefix = c.splitId === "900" ? "opponent." : "";
+      names.get(c.name)?.forEach((name, i) => {
+        const value = c.values[i];
+        if (value !== undefined && Number.isFinite(value)) values[`${prefix}${c.name}.${name}`] ??= value;
+      });
+    }
+    const t = mapTeam(team);
+    return {
+      team: { id: t.id, abbreviation: t.abbreviation, name: t.name, shortName: t.shortName, logo: t.logo },
+      values,
+    };
+  });
+}
+
+/** A leaderboard already sorted by ESPN on `stat` ("offensive.avgPoints"). Equal values share a rank. */
+export function mapLeaders(raw: z.infer<typeof rawStatsByAthlete>, stat: string): LeaderRow[] {
+  const [category, name] = stat.split(".");
+  const index = statNames(raw.categories).get(category)?.indexOf(name) ?? -1;
+  if (index < 0) return [];
+  const rows = raw.athletes.flatMap(({ athlete, categories }) => {
+    const c = categories.find((x) => x.name === category);
+    const value = c?.values[index];
+    if (!c || value === undefined) return [];
+    return [
+      {
+        player: { id: athlete.id, name: athlete.displayName, headshot: athlete.headshot?.href },
+        team: athlete.teamId ? { id: athlete.teamId, abbreviation: athlete.teamShortName ?? "" } : undefined,
+        value,
+        displayValue: c.totals[index] ?? String(value),
+      },
+    ];
+  });
+  return rows.map((row) => ({ ...row, rank: rows.findIndex((r) => r.displayValue === row.displayValue) + 1 }));
 }

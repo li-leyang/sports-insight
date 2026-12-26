@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, CalendarRange, MapPin, Pencil, Plane, PlaneTakeoff, Plus, Trash2 } from "lucide-react";
+import { BedDouble, CalendarRange, Check, Copy, MapPin, Pencil, Plane, PlaneTakeoff, Plus, Trash2 } from "lucide-react";
 import { useCallback, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useI18n } from "@/i18n/client";
 import { formatDay, formatLocalDateTime } from "@/lib/format";
 import type { DayForecast } from "@/lib/open-meteo/types";
+import { isMarriottHotel, isUnitedFlight } from "@/features/profile/loyalty";
 import { ForecastStrip, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { deleteTripItem } from "../actions";
 import type { Flight, Hotel, Trip } from "../types";
@@ -29,11 +30,14 @@ export function TripsView({
   weather,
   unit,
   today,
+  loyalty = {},
 }: {
   trips: Trip[];
   weather: Record<string, DayForecast[]>;
   unit: TempUnit;
   today: string;
+  /** Member numbers from the profile, shown on matching flights and hotels. */
+  loyalty?: Loyalty;
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState<Editing>(null);
@@ -76,14 +80,21 @@ export function TripsView({
           {upcoming.length > 0 && (
             <Section title={t("trips.upcoming")}>
               {upcoming.map((trip) => (
-                <TripCard key={trip.id} trip={trip} forecast={weather[trip.id]} unit={unit} onEdit={setEditing} />
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  forecast={weather[trip.id]}
+                  unit={unit}
+                  loyalty={loyalty}
+                  onEdit={setEditing}
+                />
               ))}
             </Section>
           )}
           {past.length > 0 && (
             <Section title={t("trips.past")}>
               {past.map((trip) => (
-                <TripCard key={trip.id} trip={trip} unit={unit} onEdit={setEditing} muted />
+                <TripCard key={trip.id} trip={trip} unit={unit} loyalty={loyalty} onEdit={setEditing} muted />
               ))}
             </Section>
           )}
@@ -117,16 +128,46 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+interface Loyalty {
+  united?: string;
+  marriott?: string;
+}
+
+/** A member number with a copy button, for check-in desks and booking sites. */
+function MemberNumber({ program, number }: { program: string; number: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard.writeText(number).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        })
+      }
+      aria-label={`${program} ${number}: ${t("profile.copy")}`}
+      className="flex items-center gap-2 rounded-full bg-white/8 px-3 py-1 transition hover:bg-white/12"
+    >
+      <span className="text-white/60">{program}</span>
+      <span className="font-mono tracking-wider">{number}</span>
+      {copied ? <Check className="size-3.5 text-mint-400" /> : <Copy className="size-3.5 text-white/50" />}
+    </button>
+  );
+}
+
 function TripCard({
   trip,
   forecast,
   unit,
+  loyalty,
   onEdit,
   muted,
 }: {
   trip: Trip;
   forecast?: DayForecast[];
   unit: TempUnit;
+  loyalty: Loyalty;
   onEdit: (e: Editing) => void;
   muted?: boolean;
 }) {
@@ -236,6 +277,7 @@ function TripCard({
                     {t("trips.confirmation")}: {f.confirmation}
                   </span>
                 )}
+                {loyalty.united && isUnitedFlight(f) && <MemberNumber program="MileagePlus" number={loyalty.united} />}
                 {f.flightNumber && (
                   <a
                     href={`https://www.flightaware.com/live/flight/${encodeURIComponent(f.flightNumber)}`}
@@ -287,6 +329,7 @@ function TripCard({
                   {t("trips.confirmation")}: {h.confirmation}
                 </span>
               )}
+              {loyalty.marriott && isMarriottHotel(h) && <MemberNumber program="Bonvoy" number={loyalty.marriott} />}
               {h.address && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address}`)}`}

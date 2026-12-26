@@ -133,7 +133,16 @@ export const rawAthleteOverview = z.object({
     )
     .default([]),
   rotowire: z.object({ headline: z.string(), story: z.string().optional() }).optional(),
-  awards: z.array(z.object({ name: z.string(), displayCount: z.string().optional() })).default([]),
+  awards: z
+    .array(
+      z.object({
+        name: z.string(),
+        displayCount: z.string().optional(),
+        /** Season end years, newest first, e.g. "2013" for 2012-13. */
+        seasons: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
 });
 export type RawAthleteOverview = z.infer<typeof rawAthleteOverview>;
 
@@ -283,4 +292,35 @@ export const rawSeasonResponse = z.object({
   types: z.object({
     items: z.array(z.object({ slug: z.string(), startDate: z.string(), endDate: z.string() })),
   }),
+});
+
+/** `statistics/byteam` and `statistics/byathlete`: parallel `names` (top level) and `totals`/`values` (per row). */
+const rawStatCategoryNames = z.object({ name: z.string(), names: z.array(z.string()).optional() });
+const rawStatValues = z.object({
+  name: z.string(),
+  /** "0" for the team's own numbers, "900" for its opponents'. */
+  splitId: z.string().optional(),
+  totals: z.array(z.string()),
+  values: z.array(z.number()),
+});
+
+export const rawStatsByTeam = z.object({
+  categories: z.array(rawStatCategoryNames),
+  teams: z.array(z.object({ team: rawTeamBase, categories: z.array(rawStatValues) })),
+});
+
+export const rawStatsByAthlete = z.object({
+  categories: z.array(rawStatCategoryNames),
+  athletes: z.array(
+    z.object({
+      athlete: z.object({
+        id: z.string(),
+        displayName: z.string(),
+        headshot: z.object({ href: z.string() }).optional(),
+        teamId: z.string().optional(),
+        teamShortName: z.string().optional(),
+      }),
+      categories: z.array(rawStatValues),
+    }),
+  ),
 });

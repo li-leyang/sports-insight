@@ -7,6 +7,8 @@ type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [
 export type EventType = "travel" | "interview" | "key" | "personal";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
+export type UnitedStatus = "member" | "silver" | "gold" | "platinum" | "1k";
+export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titanium" | "ambassador";
 
 export interface Database {
   public: {
@@ -15,6 +17,12 @@ export interface Database {
         user_id: string;
         my_team_ids: string[];
         temperature_unit: TemperatureUnit;
+        display_name: string | null;
+        phone: string | null;
+        united_number: string | null;
+        united_status: UnitedStatus | null;
+        marriott_number: string | null;
+        marriott_status: MarriottStatus | null;
         updated_at: string;
       }>;
       events: Row<{

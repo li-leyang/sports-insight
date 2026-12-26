@@ -1,4 +1,12 @@
-import { CalendarDays, House, Plane, Search, Sparkles, type LucideIcon } from "lucide-react";
+import {
+  CalendarDays,
+  ChartNoAxesColumnIncreasing,
+  House,
+  Plane,
+  Search,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import type { MessageKey } from "@/i18n/translator";
 
 export interface NavItem {
@@ -13,6 +21,7 @@ export const navItems: NavItem[] = [
   { path: "/", label: "nav.today", icon: House },
   { path: "/calendar", label: "nav.calendar", icon: CalendarDays },
   { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
+  { path: "/rankings", label: "nav.rankings", shortLabel: "nav.rankingsShort", icon: ChartNoAxesColumnIncreasing },
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/social", label: "nav.social", icon: Sparkles },
 ];

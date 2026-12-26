@@ -111,3 +111,53 @@ test.describe("signed-in account", () => {
     await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fcalendar$/);
   });
 });
+
+test.describe("rankings, honors and profile", () => {
+  test("rankings rank every team on every stat and list player leaders", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
+    const rows = page.getByRole("table").getByRole("row");
+    await expect(rows).toHaveCount(31);
+    await page.getByRole("link", { name: "OPP PTS", exact: true }).click();
+    await expect(page).toHaveURL(/sort=oppPpg/);
+    await expect(page.getByRole("link", { name: "OPP PTS", exact: true })).toHaveAttribute("aria-sort", "descending");
+
+    await page.getByRole("link", { name: "Players", exact: true }).click();
+    await expect(page).toHaveURL(/view=players/);
+    await expect(page.getByRole("heading", { name: "Points", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Triple-doubles", exact: true })).toBeVisible();
+  });
+
+  test("player honors are in Chinese, most important first, with years", async ({ page }) => {
+    await page.goto("/zh/players/1966");
+    const honors = page
+      .locator("section, div")
+      .filter({ has: page.getByRole("heading", { name: "荣誉" }) })
+      .last();
+    const items = honors.getByRole("listitem");
+    await expect(items.first()).toContainText("常规赛MVP");
+    await expect(items.first()).toContainText("2009, 2010, 2012, 2013");
+    await expect(honors.getByText("全明星", { exact: true })).toBeVisible();
+    await expect(honors.getByText("NBA 75大球星")).toBeVisible();
+  });
+
+  test("profile saves name, phone and travel memberships", async ({ page }) => {
+    await page.goto("/en/profile");
+    await page.getByLabel("Name", { exact: true }).fill("E2E Tester");
+    await page.getByLabel("Phone", { exact: true }).fill("+1 415 555 0123");
+    await page.getByLabel("Member number").first().fill("ab 123456");
+    await page.getByLabel("Status").first().selectOption("gold");
+    await page.getByLabel("Member number").last().fill("123456789");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Saved");
+
+    await page.reload();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("E2E Tester");
+    await expect(page.getByLabel("Member number").first()).toHaveValue("AB123456");
+    await expect(page.getByLabel("Status").first()).toHaveValue("gold");
+
+    await page.getByLabel("Phone", { exact: true }).fill("not a phone");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("digits");
+  });
+});
