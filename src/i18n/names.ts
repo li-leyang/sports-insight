@@ -71,3 +71,27 @@ export function standingSummary(summary: string, locale: Locale): string {
   const division = m && divisionsZh[m[2]];
   return division ? `${division}赛区第${m[1]}` : summary;
 }
+
+const citiesZh: Record<string, string> = {
+  "Abu Dhabi": "阿布扎比",
+  Berlin: "柏林",
+  London: "伦敦",
+  Manchester: "曼彻斯特",
+  "Mexico City": "墨西哥城",
+  Paris: "巴黎",
+};
+
+const notesZh: Record<string, string> = {
+  "NBA Cup - Group Play": "NBA杯小组赛",
+  "NBA Cup - Quarterfinals": "NBA杯1/4决赛",
+  "NBA Cup - Semifinals": "NBA杯半决赛",
+  "NBA Cup Championship": "NBA杯决赛",
+};
+
+/** ESPN game notes such as "NBA Cup - Group Play" or "NBA Paris Game". Unknown notes stay in English. */
+export function gameNote(note: string, locale: Locale): string {
+  if (locale === "en") return note;
+  if (notesZh[note]) return notesZh[note];
+  const city = /^NBA (.+) Games?$/.exec(note)?.[1];
+  return city && citiesZh[city] ? `NBA${citiesZh[city]}赛` : note;
+}

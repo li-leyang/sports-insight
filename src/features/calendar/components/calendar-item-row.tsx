@@ -6,7 +6,8 @@ import { useI18n } from "@/i18n/client";
 import { teamName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
 import { formatGameTime } from "@/lib/format";
-import { teamExtra } from "@/i18n/names";
+import { gameNote } from "@/i18n/names";
+import { gameTimeZone } from "@/features/games/time";
 import { kindStyle } from "../kinds";
 import type { CalendarItem } from "../model";
 
@@ -31,12 +32,16 @@ export function CalendarItemRow({ item, onEdit }: { item: CalendarItem; onEdit?:
   if (item.game) {
     const g = item.game;
     title = `${teamName(g.away.team, locale, true)} @ ${teamName(g.home.team, locale, true)}`;
-    const tz = teamExtra(g.home.team.id)?.timezone;
-    detail =
+    detail = [
       g.state === "post"
         ? `${t("today.final")} · ${g.away.score}-${g.home.score}`
-        : formatGameTime(g.date, locale, tz).time;
-    if (g.venue) detail += ` · ${g.venue.city}`;
+        : formatGameTime(g.date, locale, gameTimeZone(g)).time,
+      g.neutralSite && t("games.neutral"),
+      g.venue?.city,
+      g.note && gameNote(g.note, locale),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     logos = [g.away.team.logo, g.home.team.logo];
   } else if (item.event) {
     title = item.event.title;

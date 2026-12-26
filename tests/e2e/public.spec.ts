@@ -32,6 +32,19 @@ test.describe("public NBA pages", () => {
     await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
   });
 
+  test("player page has shooting, this season's games, splits and every season", async ({ page }) => {
+    await page.goto("/en/players/1966");
+    await expect(page.getByRole("heading", { level: 1, name: "LeBron James" })).toBeVisible();
+    await expect(page.getByText("3-pointers").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This season's games" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home and road" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Season by season" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeHidden();
+    await page.getByText(/Show all \d+ seasons/).click();
+    await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();

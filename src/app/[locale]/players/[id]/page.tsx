@@ -1,4 +1,15 @@
-import { BarChart3, ExternalLink, History, Lightbulb, Newspaper, Trophy, UserRound, Wallet } from "lucide-react";
+import {
+  BarChart3,
+  CalendarRange,
+  ExternalLink,
+  History,
+  Lightbulb,
+  Newspaper,
+  SplitSquareHorizontal,
+  Trophy,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,10 +20,12 @@ import { ContractDetails } from "@/features/players/components/contract-card";
 import { NewsList } from "@/features/players/components/news-list";
 import { PlayerHero } from "@/features/players/components/player-hero";
 import { RecentGames } from "@/features/players/components/recent-games";
+import { SeasonTable } from "@/features/players/components/season-table";
+import { SplitTables } from "@/features/players/components/split-tables";
 import { StatTiles } from "@/features/players/components/stat-tiles";
 import { playerName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { getPlayer } from "@/lib/espn/client";
+import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/players/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -32,6 +45,13 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
   const { id } = await params;
   const [player, locale, t] = await Promise.all([getPlayer(id), getLocale(), getT()]);
   if (!player) notFound();
+  const [teams, schedule] = await Promise.all([
+    getTeams(),
+    player.teamId ? getTeamSchedule(player.teamId) : Promise.resolve([]),
+  ]);
+  const nextGame = schedule.find((g) => g.state !== "post");
+  const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
+  const opponents = new Map(teams.map((team) => [team.id, team]));
 
   return (
     <div className="grid gap-6">
@@ -49,27 +69,43 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
         <Card>
           <CardHeader title={player.seasonLabel ?? t("player.thisSeason")} icon={<BarChart3 className="size-4" />} />
           <StatTiles season={player.season} career={player.career} t={t} />
         </Card>
-        <Card>
-          <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
-          <BioList player={player} locale={locale} t={t} />
-        </Card>
+        <div className="grid gap-6">
+          <Card>
+            <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
+            <BioList player={player} locale={locale} t={t} />
+          </Card>
+          <Card>
+            <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
+            <ContractDetails contract={player.contract} locale={locale} t={t} />
+          </Card>
+        </div>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      {player.recentGames.length > 0 && (
         <Card>
           <CardHeader title={t("player.recentGames")} icon={<History className="size-4" />} />
           <RecentGames games={player.recentGames} locale={locale} t={t} />
         </Card>
+      )}
+
+      {player.splits.length > 0 && (
         <Card>
-          <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
-          <ContractDetails contract={player.contract} locale={locale} t={t} />
+          <CardHeader title={t("player.splits")} icon={<SplitSquareHorizontal className="size-4" />} />
+          <SplitTables splits={player.splits} nextOpponent={nextOpponent} opponents={opponents} locale={locale} t={t} />
         </Card>
-      </div>
+      )}
+
+      {player.seasons.length > 0 && (
+        <Card>
+          <CardHeader title={t("player.seasonBySeason")} icon={<CalendarRange className="size-4" />} />
+          <SeasonTable seasons={player.seasons} locale={locale} t={t} />
+        </Card>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {player.news.length > 0 && (

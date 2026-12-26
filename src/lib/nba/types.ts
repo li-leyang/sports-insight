@@ -12,6 +12,8 @@ export interface Venue {
   city: string;
   /** State or province code, e.g. "CA" or "ON". */
   region?: string;
+  /** Only resolved for neutral-site games, where the home team's arena doesn't apply. */
+  location?: { lat: number; lon: number; timeZone: string };
 }
 
 export interface Team {
@@ -98,6 +100,7 @@ export interface PlayerSummary {
 /** Statistic labels keyed by a stable name, with display values. */
 export interface StatLine {
   gamesPlayed?: string;
+  gamesStarted?: string;
   minutes?: string;
   points?: string;
   rebounds?: string;
@@ -108,6 +111,39 @@ export interface StatLine {
   fieldGoalPct?: string;
   threePointPct?: string;
   freeThrowPct?: string;
+  /** Made-attempted, e.g. "8.5-16.8" per game or "6-13" in one game. */
+  fieldGoals?: string;
+  threePointers?: string;
+  freeThrows?: string;
+  offensiveRebounds?: string;
+  defensiveRebounds?: string;
+  fouls?: string;
+  doubleDoubles?: string;
+  tripleDoubles?: string;
+  assistTurnoverRatio?: string;
+}
+
+/** One row of a player's season-by-season averages. */
+export interface SeasonRow {
+  /** e.g. "2024-25". */
+  season: string;
+  /** Season end year, e.g. 2025. */
+  seasonYear: number;
+  /** Absent on the combined row of a season split between teams. */
+  team?: { id: TeamId; abbreviation: string };
+  stats: StatLine;
+}
+
+export type SplitGroup = "venue" | "result" | "month" | "opponent";
+
+/** Averages over a subset of this season's games, e.g. home games or games against one team. */
+export interface SplitRow {
+  group: SplitGroup;
+  /** Stable key: "home", "road", "wins", "losses", a month name like "november", "preAllStar"/"postAllStar", or an opponent team id. */
+  key: string;
+  /** ESPN's English label, used when no translation applies. */
+  label: string;
+  stats: StatLine;
 }
 
 export interface PlayerGame {
@@ -140,7 +176,12 @@ export interface PlayerDetail extends PlayerSummary {
   seasonLabel?: string;
   season?: StatLine;
   career?: StatLine;
+  /** This season's games, newest first. */
   recentGames: PlayerGame[];
+  /** Season-by-season averages, oldest first. */
+  seasons: SeasonRow[];
+  /** This season's splits. */
+  splits: SplitRow[];
   news: NewsItem[];
   /** Latest scouting/injury note, useful as an interview hook. */
   latestNote?: { headline: string; story?: string };
@@ -165,6 +206,10 @@ export interface Game {
   home: GameSide;
   away: GameSide;
   venue?: Venue;
+  /** Played away from both teams' arenas, e.g. a game in Paris or the NBA Cup final. */
+  neutralSite: boolean;
+  /** ESPN's game note, e.g. "NBA Cup - Group Play" or "NBA Paris Game". */
+  note?: string;
   broadcasts: string[];
 }
 

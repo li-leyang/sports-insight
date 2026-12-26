@@ -2,12 +2,13 @@ import { MapPin, Tv } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { gameNote, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
+import { SiteBadge } from "@/features/games/components/site-badge";
 import { gameTimeZone } from "@/features/games/time";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
@@ -63,6 +64,12 @@ export function NextGameCard({
         </div>
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
+        {(game.neutralSite || game.note) && (
+          <span className="flex items-center gap-2 rounded-full bg-black/25 py-1.5 pr-3 pl-1.5">
+            {game.neutralSite && <SiteBadge site="neutral" t={t} />}
+            {game.note ? gameNote(game.note, locale) : null}
+          </span>
+        )}
         {game.venue && (
           <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5">
             <MapPin className="size-4 text-white/60" /> {game.venue.name} · {game.venue.city}

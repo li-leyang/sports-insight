@@ -17,7 +17,7 @@ import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { TravelToday } from "@/features/today/components/travel-today";
 import { UpcomingList } from "@/features/today/components/upcoming-list";
 import { getTrips } from "@/features/trips/api";
-import { getArenaForecast } from "@/features/weather/api";
+import { getGameForecast } from "@/features/weather/api";
 import { intlLocale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
 import { getAllPlayers, getScoreboard, getTeamSchedule, getTeams } from "@/lib/espn/client";
@@ -94,7 +94,7 @@ async function MyDay({ userId }: { userId: string }) {
     schedules.flat().sort((a, b) => a.date.localeCompare(b.date)),
     now,
   ).upcoming[0];
-  const forecast = nextGame ? await getArenaForecast(nextGame.home.team.id) : undefined;
+  const forecast = nextGame ? await getGameForecast(nextGame) : undefined;
   const gameDay =
     nextGame && forecast ? forecast.days.find((d) => d.date === dayIn(nextGame.date, forecast.timezone)) : undefined;
 

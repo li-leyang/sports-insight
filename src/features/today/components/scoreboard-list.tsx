@@ -36,7 +36,14 @@ export function ScoreboardList({ games, locale, t }: { games: Game[]; locale: Lo
                 </Link>
               ))}
             </div>
-            <div className="w-20 shrink-0 text-right text-sm text-white/55">{status}</div>
+            <div className="grid w-20 shrink-0 justify-items-end gap-1 text-right text-sm text-white/55">
+              {status}
+              {g.neutralSite && g.venue?.city && (
+                <span className="max-w-full truncate text-xs text-gold-400" title={t("games.neutral")}>
+                  {g.venue.city}
+                </span>
+              )}
+            </div>
           </li>
         );
       })}

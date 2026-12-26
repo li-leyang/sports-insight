@@ -114,38 +114,11 @@ export const rawAthleteResponse = z.object({
   }),
 });
 
-const rawGameLogEvent = z.object({
-  id: z.string(),
-  atVs: z.string(),
-  gameDate: z.string(),
-  score: z.string().optional(),
-  gameResult: z.string().optional(),
-  opponent: z.object({
-    id: z.string(),
-    abbreviation: z.string(),
-    displayName: z.string(),
-    logo: z.string().optional(),
-  }),
-});
-
 export const rawAthleteOverview = z.object({
   statistics: z
     .object({
       names: z.array(z.string()),
       splits: z.array(z.object({ displayName: z.string(), stats: z.array(z.string()) })),
-    })
-    .optional(),
-  gameLog: z
-    .object({
-      statistics: z
-        .array(
-          z.object({
-            names: z.array(z.string()),
-            events: z.array(z.object({ eventId: z.string(), stats: z.array(z.string()) })),
-          }),
-        )
-        .default([]),
-      events: z.record(z.string(), rawGameLogEvent).default({}),
     })
     .optional(),
   news: z
@@ -164,6 +137,77 @@ export const rawAthleteOverview = z.object({
   awards: z.array(z.object({ name: z.string(), displayCount: z.string().optional() })).default([]),
 });
 export type RawAthleteOverview = z.infer<typeof rawAthleteOverview>;
+
+const rawGameLogEvent = z.object({
+  id: z.string(),
+  atVs: z.string(),
+  gameDate: z.string(),
+  score: z.string().optional(),
+  gameResult: z.string().optional(),
+  opponent: z.object({
+    id: z.string(),
+    abbreviation: z.string(),
+    displayName: z.string(),
+    logo: z.string().optional(),
+  }),
+});
+
+/** `athletes/{id}/gamelog`: this season's games with full box score lines, grouped by season type and month. */
+export const rawAthleteGameLog = z.object({
+  names: z.array(z.string()).default([]),
+  events: z.record(z.string(), rawGameLogEvent).default({}),
+  seasonTypes: z
+    .array(
+      z.object({
+        displayName: z.string(),
+        categories: z
+          .array(
+            z.object({ events: z.array(z.object({ eventId: z.string(), stats: z.array(z.string()) })).default([]) }),
+          )
+          .default([]),
+      }),
+    )
+    .default([]),
+});
+export type RawAthleteGameLog = z.infer<typeof rawAthleteGameLog>;
+
+/** `athletes/{id}/stats`: one row per season (and per team when traded), in categories. */
+export const rawAthleteStats = z.object({
+  categories: z
+    .array(
+      z.object({
+        name: z.string(),
+        names: z.array(z.string()),
+        statistics: z
+          .array(
+            z.object({
+              teamId: z.string().optional(),
+              teamSlug: z.string().optional(),
+              season: z.object({ year: z.number(), displayName: z.string() }),
+              stats: z.array(z.string()),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .default([]),
+  teams: z.record(z.string(), z.object({ id: z.string(), abbreviation: z.string() })).default({}),
+});
+export type RawAthleteStats = z.infer<typeof rawAthleteStats>;
+
+/** `athletes/{id}/splits`: this season's averages split by venue, result, month, opponent and more. */
+export const rawAthleteSplits = z.object({
+  names: z.array(z.string()).default([]),
+  splitCategories: z
+    .array(
+      z.object({
+        name: z.string(),
+        splits: z.array(z.object({ displayName: z.string(), stats: z.array(z.string()) })).default([]),
+      }),
+    )
+    .default([]),
+});
+export type RawAthleteSplits = z.infer<typeof rawAthleteSplits>;
 
 const rawCompetitor = z.object({
   homeAway: z.enum(["home", "away"]),
@@ -186,6 +230,8 @@ export const rawEvent = z.object({
     .array(
       z.object({
         venue: rawVenue.optional(),
+        neutralSite: z.boolean().default(false),
+        notes: z.array(z.object({ headline: z.string().optional() })).default([]),
         competitors: z.array(rawCompetitor),
         broadcasts: z.array(rawBroadcast).default([]),
         status: z.object({

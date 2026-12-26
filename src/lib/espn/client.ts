@@ -6,6 +6,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
+import { findPlace } from "@/lib/open-meteo/client";
 import type { Game, PlayerDetail, PlayerSummary, SeasonDate, Standings, Team, TeamDetail } from "@/lib/nba/types";
 import {
   mapPlayerDetail,
@@ -17,8 +18,11 @@ import {
   mapTeams,
 } from "./mappers";
 import {
+  rawAthleteGameLog,
   rawAthleteOverview,
   rawAthleteResponse,
+  rawAthleteSplits,
+  rawAthleteStats,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
@@ -42,6 +46,32 @@ async function getJson<S extends z.ZodType>(url: string, schema: S): Promise<z.i
   const parsed = schema.safeParse(await res.json());
   if (!parsed.success) throw new Error(`ESPN response changed shape: ${url}\n${parsed.error.message}`);
   return parsed.data;
+}
+
+/** For extras the page can live without: a failure is logged and becomes `undefined`. */
+async function optional<T>(promise: Promise<T>): Promise<T | undefined> {
+  try {
+    return await promise;
+  } catch (error) {
+    console.error(error);
+    return undefined;
+  }
+}
+
+/**
+ * Neutral-site games (international games, the NBA Cup final) aren't at the home team's arena,
+ * so look up the venue city to get the right local time and weather.
+ */
+async function locateNeutralVenues(games: Game[]): Promise<Game[]> {
+  return Promise.all(
+    games.map(async (game) => {
+      const venue = game.venue;
+      if (!game.neutralSite || !venue?.city) return game;
+      const place = await optional(findPlace(venue.city));
+      if (!place?.timezone) return game;
+      return { ...game, venue: { ...venue, location: { lat: place.lat, lon: place.lon, timeZone: place.timezone } } };
+    }),
+  );
 }
 
 export async function getTeams(): Promise<Team[]> {
@@ -69,7 +99,8 @@ export async function getTeamSchedule(teamId: string): Promise<Game[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(`espn:schedule:${teamId}`);
-  return mapSchedule(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/schedule`, rawScheduleResponse));
+  const raw = await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/schedule`, rawScheduleResponse);
+  return locateNeutralVenues(mapSchedule(raw));
 }
 
 /** Games on one day. `day` is `YYYYMMDD` in US Eastern time, ESPN's convention. */
@@ -77,7 +108,8 @@ export async function getScoreboard(day: string): Promise<Game[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(`espn:scoreboard:${day}`);
-  return mapSchedule(await getJson(`${SITE}/scoreboard?dates=${encodeURIComponent(day)}`, rawScoreboardResponse));
+  const raw = await getJson(`${SITE}/scoreboard?dates=${encodeURIComponent(day)}`, rawScoreboardResponse);
+  return locateNeutralVenues(mapSchedule(raw));
 }
 
 export async function getStandings(): Promise<Standings> {
@@ -87,19 +119,25 @@ export async function getStandings(): Promise<Standings> {
   return mapStandings(await getJson(STANDINGS, rawStandingsResponse));
 }
 
-/** Player bio, stats, game log, news and contract. Returns null for an unknown id. */
+/** Player bio, stats, splits, game log, news and contract. Returns null for an unknown id. */
 export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(`espn:player:${playerId}`);
   if (!/^\d+$/.test(playerId)) return null;
-  const id = encodeURIComponent(playerId);
+  const url = `${ATHLETES}/${encodeURIComponent(playerId)}`;
+  const extras = Promise.all([
+    optional(getJson(`${url}/gamelog`, rawAthleteGameLog)),
+    optional(getJson(`${url}/stats`, rawAthleteStats)),
+    optional(getJson(`${url}/splits`, rawAthleteSplits)),
+    optional(getTeams()),
+  ]);
   let bio: z.infer<typeof rawAthleteResponse>;
   let overview: z.infer<typeof rawAthleteOverview>;
   try {
     [bio, overview] = await Promise.all([
-      getJson(`${ATHLETES}/${id}`, rawAthleteResponse),
-      getJson(`${ATHLETES}/${id}/overview`, rawAthleteOverview),
+      getJson(url, rawAthleteResponse),
+      getJson(`${url}/overview`, rawAthleteOverview),
     ]);
   } catch (error) {
     // Errors lose their class when cached, so translate "not found" into a value here.
@@ -107,9 +145,12 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
     throw error;
   }
   const teamId = bio.athlete.team?.id;
-  // Contract and bio extras (college, injuries) only appear on the team roster.
-  const rosterEntry = teamId ? (await getRoster(teamId)).find((p) => p.id === playerId) : undefined;
-  return mapPlayerDetail(bio, overview, rosterEntry);
+  const [[gameLog, stats, splits, teams], roster] = await Promise.all([
+    extras,
+    teamId ? optional(getRoster(teamId)) : undefined,
+  ]);
+  const rosterEntry = roster?.find((p) => p.id === playerId);
+  return mapPlayerDetail({ bio, overview, gameLog, stats, splits, teams, rosterEntry });
 }
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */

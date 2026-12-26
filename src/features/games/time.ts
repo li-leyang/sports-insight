@@ -3,7 +3,15 @@ import type { Game } from "@/lib/nba/types";
 
 /** Time zone of the arena hosting the game, used to show local tip-off time. */
 export function gameTimeZone(game: Game): string | undefined {
-  return teamExtra(game.home.team.id)?.timezone;
+  return game.venue?.location?.timeZone ?? teamExtra(game.home.team.id)?.timezone;
+}
+
+export type GameSite = "home" | "away" | "neutral";
+
+/** Where a game is played from the point of view of one team. */
+export function gameSite(game: Game, teamId: string): GameSite {
+  if (game.neutralSite) return "neutral";
+  return game.home.team.id === teamId ? "home" : "away";
 }
 
 export function splitGames(games: Game[], now: Date): { upcoming: Game[]; past: Game[] } {

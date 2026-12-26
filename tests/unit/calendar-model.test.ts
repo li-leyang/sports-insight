@@ -20,6 +20,7 @@ const game = (id: string, date: string): Game => ({
   home: side("13"),
   away: side("9"),
   broadcasts: [],
+  neutralSite: false,
 });
 
 describe("calendar model", () => {

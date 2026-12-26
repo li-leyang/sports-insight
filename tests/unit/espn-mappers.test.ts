@@ -2,17 +2,23 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  mapGameLog,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
   mapSeasonDates,
+  mapSeasons,
+  mapSplits,
   mapStandings,
   mapTeamDetail,
   mapTeams,
 } from "@/lib/espn/mappers";
 import {
+  rawAthleteGameLog,
   rawAthleteOverview,
   rawAthleteResponse,
+  rawAthleteSplits,
+  rawAthleteStats,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
@@ -52,24 +58,78 @@ describe("ESPN mappers", () => {
     expect(noDeal?.college).toBe("Baylor");
   });
 
-  it("maps player bio, season and career stats, game log and news", () => {
+  it("maps player bio, season and career stats and news", () => {
     const roster = mapRoster(rawRosterResponse.parse(fixture("roster-13.json")), "13");
-    const player = mapPlayerDetail(
-      rawAthleteResponse.parse(fixture("athlete-1966.json")),
-      rawAthleteOverview.parse(fixture("athlete-1966-overview.json")),
-      roster[0],
-    );
+    const player = mapPlayerDetail({
+      bio: rawAthleteResponse.parse(fixture("athlete-1966.json")),
+      overview: rawAthleteOverview.parse(fixture("athlete-1966-overview.json")),
+      rosterEntry: roster[0],
+    });
     expect(player.name).toBe("LeBron James");
     expect(player.id).toBe("1966");
     expect(player.draft).toContain("2003");
     expect(player.birthDate).toBe("1984-12-30");
     expect(player.season?.points).toBe("17.8");
     expect(player.career?.gamesPlayed).toBe("1645");
-    expect(player.recentGames.length).toBeGreaterThan(0);
-    expect(player.recentGames[0]).toMatchObject({ atVs: "@", result: "W" });
-    expect(player.recentGames[0].stats.points).toBeDefined();
     expect(player.news[0].headline).toBeTruthy();
     expect(player.awards.find((a) => a.name === "MVP")?.count).toBe("4x");
+    // Without the optional endpoints the page still gets a valid, emptier player.
+    expect(player).toMatchObject({ recentGames: [], seasons: [], splits: [] });
+  });
+
+  it("maps this season's game log newest first with shooting lines, skipping preseason", () => {
+    const games = mapGameLog(rawAthleteGameLog.parse(fixture("athlete-3945274-gamelog.json")));
+    expect(games).toHaveLength(4);
+    expect(games.map((g) => g.date)).toEqual([...games.map((g) => g.date)].sort().reverse());
+    expect(games[0].stats.fieldGoals).toMatch(/^\d+-\d+$/);
+    expect(games[0].stats.threePointers).toMatch(/^\d+-\d+$/);
+    expect(games[0].stats.points).toBeDefined();
+  });
+
+  it("maps season-by-season rows, with each team and a total for a traded season", () => {
+    const seasons = mapSeasons(rawAthleteStats.parse(fixture("athlete-3945274-stats.json")));
+    const traded = seasons.filter((s) => s.season === "2024-25");
+    expect(traded.map((s) => s.team?.abbreviation)).toEqual(["DAL", "LAL", undefined]);
+    expect(traded[2].stats.gamesPlayed).toBe("50");
+    expect(seasons.at(-1)?.stats).toMatchObject({
+      fieldGoals: expect.stringMatching(/-/),
+      threePointPct: expect.any(String),
+    });
+  });
+
+  it("merges season extras into the summary when the seasons match", () => {
+    const player = mapPlayerDetail({
+      bio: rawAthleteResponse.parse(fixture("athlete-1966.json")),
+      overview: rawAthleteOverview.parse(fixture("athlete-1966-overview.json")),
+      stats: rawAthleteStats.parse(fixture("athlete-1966-stats.json")),
+    });
+    expect(player.season).toMatchObject({
+      points: "17.8",
+      gamesStarted: expect.any(String),
+      doubleDoubles: expect.any(String),
+      offensiveRebounds: expect.any(String),
+    });
+  });
+
+  it("maps splits by venue, result, month and opponent", () => {
+    const teams = mapTeams(rawTeamsResponse.parse(fixture("teams.json")));
+    const splits = mapSplits(rawAthleteSplits.parse(fixture("athlete-3945274-splits.json")), teams);
+    expect(splits.filter((s) => s.group === "venue").map((s) => s.key)).toEqual(["home", "road"]);
+    expect(splits.filter((s) => s.group === "result").map((s) => s.key)).toEqual(["wins", "losses"]);
+    expect(splits.some((s) => s.group === "month" && s.key === "november")).toBe(true);
+    const opponents = splits.filter((s) => s.group === "opponent");
+    expect(opponents.length).toBeGreaterThan(3);
+    expect(opponents.every((s) => teams.some((t) => t.id === s.key))).toBe(true);
+    expect(splits.find((s) => s.key === "home")?.stats.freeThrows).toMatch(/-/);
+  });
+
+  it("flags neutral-site games and keeps game notes", () => {
+    const games = mapSchedule(rawScheduleResponse.parse(fixture("schedule-24.json")));
+    const paris = games.find((g) => g.venue?.city === "Paris");
+    expect(paris).toMatchObject({ neutralSite: true, note: "NBA Paris Game" });
+    expect(games.find((g) => g.note === "NBA Cup Championship")?.neutralSite).toBe(true);
+    expect(games.find((g) => g.note === "NBA Cup - Group Play")?.neutralSite).toBe(false);
+    expect(games.filter((g) => !g.neutralSite && !g.note)).toHaveLength(1);
   });
 
   it("maps team schedule games sorted by date with venue and broadcasts", () => {
