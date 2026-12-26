@@ -130,10 +130,7 @@ test.describe("rankings, honors and profile", () => {
 
   test("player honors are in Chinese, most important first, with years", async ({ page }) => {
     await page.goto("/zh/players/1966");
-    const honors = page
-      .locator("section, div")
-      .filter({ has: page.getByRole("heading", { name: "荣誉" }) })
-      .last();
+    const honors = page.getByRole("list", { name: "荣誉" });
     const items = honors.getByRole("listitem");
     await expect(items.first()).toContainText("常规赛MVP");
     await expect(items.first()).toContainText("2009, 2010, 2012, 2013");

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
 
@@ -12,6 +13,9 @@ import { getSupabaseEnv } from "./env";
 export async function createClient() {
   const env = getSupabaseEnv();
   if (!env) return undefined;
+  // Cookies alone still allow Next's runtime prerender, where the clock can't be read; the client
+  // checks session expiry with Date.now(), so mark everything that touches Supabase as request-only.
+  await connection();
   const store = await cookies();
   return createServerClient<Database>(env.url, env.key, {
     cookies: {
