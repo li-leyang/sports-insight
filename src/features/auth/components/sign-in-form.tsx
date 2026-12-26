@@ -35,13 +35,15 @@ export function SignInForm({ next = "", initialError }: { next?: string; initial
   const message =
     current.status === "notAllowed"
       ? t("auth.notAllowed", { email: current.email })
-      : current.status === "error"
-        ? t("auth.error")
-        : current.status === "idle" && initialError === "link"
-          ? t("auth.linkError")
-          : current.status === "idle" && initialError === "notAllowed"
-            ? t("auth.removed")
-            : undefined;
+      : current.status === "rateLimited"
+        ? t("auth.rateLimited")
+        : current.status === "error"
+          ? t("auth.error")
+          : current.status === "idle" && initialError === "link"
+            ? t("auth.linkError")
+            : current.status === "idle" && initialError === "notAllowed"
+              ? t("auth.removed")
+              : undefined;
 
   return (
     <form action={action} className="grid gap-5">

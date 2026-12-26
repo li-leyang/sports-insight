@@ -12,6 +12,7 @@ export type SignInState =
   | { status: "idle" }
   | { status: "sent"; email: string }
   | { status: "notAllowed"; email: string }
+  | { status: "rateLimited" }
   | { status: "error" };
 
 const emailSchema = z.email().max(254);
@@ -34,7 +35,12 @@ export async function sendMagicLink(_prev: SignInState, form: FormData): Promise
     email: address,
     options: { emailRedirectTo: callback.toString() },
   });
-  return error ? { status: "error" } : { status: "sent", email: address };
+  if (!error) return { status: "sent", email: address };
+  console.error("Sign-in link failed:", error.code ?? error.status, error.message);
+  // Too many emails, either for this address or for the project's email sender.
+  return error.status === 429 || error.code === "over_email_send_rate_limit"
+    ? { status: "rateLimited" }
+    : { status: "error" };
 }
 
 export async function signOut(locale: Locale) {
