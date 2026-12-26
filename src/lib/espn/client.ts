@@ -15,7 +15,9 @@ import type {
   Standings,
   Team,
   TeamDetail,
+  LeaderRow,
   TeamRank,
+  TeamStatRow,
 } from "@/lib/nba/types";
 import {
   mapPlayerDetail,
@@ -24,7 +26,9 @@ import {
   mapSeasonDates,
   mapStandings,
   mapTeamDetail,
+  mapLeaders,
   mapTeamRanks,
+  mapTeamStatTable,
   mapTeams,
 } from "./mappers";
 import {
@@ -39,6 +43,8 @@ import {
   rawScoreboardResponse,
   rawSeasonResponse,
   rawStandingsResponse,
+  rawStatsByAthlete,
+  rawStatsByTeam,
   rawTeamResponse,
   rawTeamsResponse,
 } from "./schemas";
@@ -47,6 +53,7 @@ const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
 const SEASONS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons";
 const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
+const STATISTICS = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics";
 
 class NotFound extends Error {}
 
@@ -188,4 +195,33 @@ export async function getSeasonDates(endYear: number): Promise<SeasonDate[]> {
   cacheLife("days");
   cacheTag(`espn:season:${endYear}`);
   return mapSeasonDates(await getJson(`${SEASONS}/${endYear}`, rawSeasonResponse));
+}
+
+/** This regular season's numbers for all 30 teams. */
+export async function getTeamStatTable(): Promise<TeamStatRow[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("nba:team-stats");
+  const params = new URLSearchParams({ region: "us", lang: "en", contentorigin: "espn", limit: "30" });
+  return mapTeamStatTable(await getJson(`${STATISTICS}/byteam?${params}`, rawStatsByTeam));
+}
+
+/**
+ * The top `limit` players on one stat ("offensive.avgPoints"), among players who qualify for it
+ * (ESPN applies the NBA's minimums, e.g. games played or shots made).
+ */
+export async function getLeaders(stat: string, limit = 10): Promise<LeaderRow[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("nba:leaders");
+  const params = new URLSearchParams({
+    region: "us",
+    lang: "en",
+    contentorigin: "espn",
+    isqualified: "true",
+    page: "1",
+    limit: String(limit),
+    sort: `${stat}:desc`,
+  });
+  return mapLeaders(await getJson(`${STATISTICS}/byathlete?${params}`, rawStatsByAthlete), stat);
 }

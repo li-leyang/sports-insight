@@ -17,12 +17,14 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BioList } from "@/features/players/components/bio-list";
 import { ContractDetails } from "@/features/players/components/contract-card";
+import { HonorsList } from "@/features/players/components/honors-list";
 import { NewsList } from "@/features/players/components/news-list";
 import { PlayerHero } from "@/features/players/components/player-hero";
 import { RecentGames } from "@/features/players/components/recent-games";
 import { SeasonTable } from "@/features/players/components/season-table";
 import { SplitTables } from "@/features/players/components/split-tables";
 import { StatTiles } from "@/features/players/components/stat-tiles";
+import { playerHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
@@ -52,6 +54,7 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
   const nextGame = schedule.find((g) => g.state !== "post");
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
   const opponents = new Map(teams.map((team) => [team.id, team]));
+  const honors = playerHonors(player.id, player.awards);
 
   return (
     <div className="grid gap-6">
@@ -108,22 +111,16 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
+        {honors.length > 0 && (
+          <Card>
+            <CardHeader title={t("player.awards")} icon={<Trophy className="size-4" />} />
+            <HonorsList honors={honors} t={t} />
+          </Card>
+        )}
         {player.news.length > 0 && (
           <Card>
             <CardHeader title={t("player.news")} icon={<Newspaper className="size-4" />} />
             <NewsList news={player.news} locale={locale} />
-          </Card>
-        )}
-        {player.awards.length > 0 && (
-          <Card>
-            <CardHeader title={t("player.awards")} icon={<Trophy className="size-4" />} />
-            <ul className="flex flex-wrap gap-2">
-              {player.awards.map((a) => (
-                <li key={a.name} className="rounded-full bg-white/[0.06] px-3 py-1.5 text-sm">
-                  <span className="font-bold text-gold-400">{a.count}</span> {a.name}
-                </li>
-              ))}
-            </ul>
           </Card>
         )}
       </div>

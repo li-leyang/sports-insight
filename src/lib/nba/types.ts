@@ -193,7 +193,8 @@ export interface PlayerDetail extends PlayerSummary {
   news: NewsItem[];
   /** Latest scouting/injury note, useful as an interview hook. */
   latestNote?: { headline: string; story?: string };
-  awards: { name: string; count: string }[];
+  /** ESPN's award list: English name and season end years, oldest first. */
+  awards: { name: string; seasons: number[] }[];
 }
 
 export type GameState = "pre" | "in" | "post";
@@ -227,4 +228,19 @@ export type SeasonMilestone = "preseasonStart" | "regularSeasonStart" | "playInS
 export interface SeasonDate {
   milestone: SeasonMilestone;
   day: string;
+}
+
+/** One team's per-game numbers for this season, keyed like "offensive.avgPoints" (own) or "opponent.offensive.avgPoints". */
+export interface TeamStatRow {
+  team: Pick<Team, "id" | "abbreviation" | "name" | "shortName" | "logo">;
+  values: Record<string, number>;
+}
+
+/** A qualified player's place on one stat leaderboard. */
+export interface LeaderRow {
+  rank: number;
+  player: { id: PlayerId; name: string; headshot?: string };
+  team?: { id: TeamId; abbreviation: string };
+  value: number;
+  displayValue: string;
 }

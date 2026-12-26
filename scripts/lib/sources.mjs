@@ -1,0 +1,91 @@
+/**
+ * Shared helpers for the data sync scripts: polite fetching, cached Wikipedia pages, ESPN rosters,
+ * Wikidata lookups by ESPN id, and writing the generated data files.
+ * User agents name the app only, never a person.
+ */
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
+const SPARQL = "https://query.wikidata.org/sparql";
+const CACHE_ROOT = new URL("../../.cache/", import.meta.url);
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Fetches with backoff on rate limits (honoring Retry-After) and server errors.
+ * Returns undefined for 404, so callers can treat missing pages as empty.
+ */
+export async function get(url, { userAgent, ...init } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, { ...init, headers: { "user-agent": userAgent, ...init.headers } });
+    if (res.ok) return res;
+    if (res.status === 404) return undefined;
+    if (attempt >= 6 || (res.status !== 429 && res.status < 500)) throw new Error(`${res.status} ${url}`);
+    const retryAfter = Number(res.headers.get("retry-after"));
+    await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 5000 * attempt);
+  }
+}
+
+/**
+ * Returns `rawPage(title)`: a page's wikitext via `action=raw` (the lightest, cache-served way to read it;
+ * the API endpoints are heavily rate limited), following one redirect. Pages are cached on disk in
+ * `.cache/<dir>/` for `maxAgeMs`, so reruns are fast and gentle on Wikipedia.
+ */
+export function wikiReader({ lang, dir, maxAgeMs, pauseMs, userAgent }) {
+  const cache = new URL(`${dir}/`, CACHE_ROOT);
+  async function rawPage(title, follow = true) {
+    const file = new URL(`${encodeURIComponent(title.replaceAll("/", "∕"))}.wiki`, cache);
+    let text = await readFile(file, "utf8").catch(() => undefined);
+    const fresh = text !== undefined && Date.now() - (await stat(file)).mtimeMs < maxAgeMs;
+    if (!fresh) {
+      const params = new URLSearchParams({ title, action: "raw" });
+      const res = await get(`https://${lang}.wikipedia.org/w/index.php?${params}`, { userAgent });
+      text = res ? await res.text() : "";
+      await mkdir(cache, { recursive: true });
+      await writeFile(file, text);
+      await sleep(pauseMs);
+    }
+    const redirect = /^#(?:REDIRECT|重定向)\s*\[\[([^\]|#]+)/i.exec(text);
+    return redirect && follow ? rawPage(redirect[1].trim(), false) : text;
+  }
+  return rawPage;
+}
+
+/** ESPN team ids and display names. */
+export async function espnTeams(userAgent) {
+  const res = await get(`${ESPN}/teams`, { userAgent });
+  return (await res.json()).sports[0].leagues[0].teams.map((t) => t.team);
+}
+
+/** Every rostered player: ESPN id to full name. */
+export async function rosterPlayers(userAgent) {
+  const teams = await espnTeams(userAgent);
+  const rosters = await Promise.all(
+    teams.map(async (t) => (await get(`${ESPN}/teams/${t.id}/roster`, { userAgent })).json()),
+  );
+  return new Map(rosters.flatMap((r) => r.athletes.map((a) => [a.id, a.fullName])));
+}
+
+/**
+ * Runs a SPARQL query over players matched by ESPN id (Wikidata property P3685).
+ * `select` and `where` use `?espn` and `?item`; returns the result bindings.
+ */
+export async function wikidataByEspnId(ids, { select, where, userAgent }) {
+  const query = `SELECT ?espn ${select} WHERE {
+    VALUES ?espn { ${ids.map((id) => `"${id}"`).join(" ")} }
+    ?item wdt:P3685 ?espn .
+    ${where}
+  }`;
+  const res = await get(SPARQL, {
+    userAgent,
+    method: "POST",
+    body: new URLSearchParams({ query }),
+    headers: { accept: "application/sparql-results+json", "content-type": "application/x-www-form-urlencoded" },
+  });
+  return (await res.json()).results.bindings;
+}
+
+/** Writes a generated data file with a "do not edit" note. */
+export async function writeData(url, comment, key, value, indent = 2) {
+  await writeFile(url, JSON.stringify({ $comment: comment, [key]: value }, null, indent) + "\n");
+}

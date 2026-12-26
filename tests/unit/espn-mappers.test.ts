@@ -72,7 +72,7 @@ describe("ESPN mappers", () => {
     expect(player.season?.points).toBe("17.8");
     expect(player.career?.gamesPlayed).toBe("1645");
     expect(player.news[0].headline).toBeTruthy();
-    expect(player.awards.find((a) => a.name === "MVP")?.count).toBe("4x");
+    expect(player.awards.find((a) => a.name === "MVP")?.seasons).toEqual([2009, 2010, 2012, 2013]);
     // Without the optional endpoints the page still gets a valid, emptier player.
     expect(player).toMatchObject({ recentGames: [], seasons: [], splits: [] });
   });

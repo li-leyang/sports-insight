@@ -39,5 +39,13 @@ async function TripsContent({ userId }: { userId: string }) {
         weather[trip.id] = daysBetween(await getCityForecast(trip.city!), trip.startsOn, trip.endsOn);
       }),
   );
-  return <TripsView trips={trips} weather={weather} unit={profile.temperatureUnit} today={today} />;
+  return (
+    <TripsView
+      trips={trips}
+      weather={weather}
+      unit={profile.temperatureUnit}
+      today={today}
+      loyalty={{ united: profile.united?.number, marriott: profile.marriott?.number }}
+    />
+  );
 }

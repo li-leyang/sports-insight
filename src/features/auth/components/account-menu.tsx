@@ -1,4 +1,7 @@
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
+import { getProfile } from "@/features/profile/api";
+import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { signOut } from "../actions";
@@ -7,7 +10,8 @@ import { signOut } from "../actions";
 export async function AccountMenu() {
   const [user, t, locale] = await Promise.all([getCurrentUser(), getT(), getLocale()]);
   if (!user) return null;
-  const initial = (user.email ?? "?").charAt(0).toUpperCase();
+  const { displayName } = await getProfile(user.id);
+  const initial = (displayName ?? user.email ?? "?").charAt(0).toUpperCase();
   return (
     <details className="group relative">
       <summary
@@ -17,7 +21,16 @@ export async function AccountMenu() {
         {initial}
       </summary>
       <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-ink-900/95 glass p-2">
-        <p className="truncate px-3 py-2 text-sm text-white/55">{user.email}</p>
+        <div className="px-3 py-2">
+          {displayName && <p className="truncate font-semibold">{displayName}</p>}
+          <p className="truncate text-sm text-white/55">{user.email}</p>
+        </div>
+        <Link
+          href={localePath(locale, "/profile")}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 font-medium hover:bg-white/10"
+        >
+          <UserRound className="size-4" /> {t("profile.menu")}
+        </Link>
         <form action={signOut.bind(null, locale)}>
           <button
             type="submit"
