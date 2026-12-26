@@ -158,3 +158,37 @@ test.describe("rankings, honors and profile", () => {
     await expect(page.getByRole("main").getByRole("alert")).toContainText("digits");
   });
 });
+
+test.describe("layout", () => {
+  test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
+    for (const path of [
+      "/zh",
+      "/zh/calendar",
+      "/zh/explore",
+      "/zh/rankings",
+      "/zh/trips",
+      "/zh/social",
+      "/zh/profile",
+      "/zh/players/1966",
+      "/zh/teams/24",
+    ]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const spill = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+        return [...main.querySelectorAll("*")]
+          .filter((el) => {
+            // Scrolling tables and absolutely positioned decorations (clipped team logos) may extend.
+            if (el.closest(".overflow-x-auto, .overflow-hidden") || getComputedStyle(el).position === "absolute")
+              return false;
+            return el.getBoundingClientRect().right > edge + 1;
+          })
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`)
+          .slice(0, 3);
+      });
+      expect(spill, path).toEqual([]);
+    }
+  });
+});

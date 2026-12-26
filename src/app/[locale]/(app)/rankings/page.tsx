@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LeaderBoard } from "@/features/rankings/components/leader-board";
@@ -61,10 +60,11 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
 async function TeamsView({ sort }: { sort: Parameters<typeof rankTeams>[1] }) {
   const [rows, locale, t] = await Promise.all([getTeamStatTable(), getLocale(), getT()]);
   return (
-    <Card className="p-4 sm:p-5">
+    // Solid background so the sticky team column blends in; min-w-0 keeps the wide table scrolling inside.
+    <div className="min-w-0 rounded-[var(--radius-card)] bg-ink-900 p-4 ring-1 ring-white/[0.06] sm:p-5">
       <p className="mb-3 text-sm text-white/55">{t("rankings.teamsHint")}</p>
       <TeamRankingsTable teams={rankTeams(rows, sort)} sortBy={sort} locale={locale} t={t} />
-    </Card>
+    </div>
   );
 }
 

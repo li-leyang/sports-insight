@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import type { Locale } from "@/i18n/config";
+import { teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import { cn } from "@/lib/cn";
 import type { LeaderRow } from "@/lib/nba/types";
@@ -44,7 +45,15 @@ export function LeaderBoard({
                 <span className={cn("block truncate", i === 0 ? "font-semibold" : "font-medium")}>
                   {names[row.player.id] ?? row.player.name}
                 </span>
-                {row.team && <span className="block text-xs text-white/45">{row.team.abbreviation}</span>}
+                {row.team && (
+                  <span className="block text-xs text-white/45">
+                    {teamName(
+                      { id: row.team.id, name: row.team.abbreviation, shortName: row.team.abbreviation },
+                      locale,
+                      true,
+                    )}
+                  </span>
+                )}
               </span>
               <span className={cn("tabular-nums", i === 0 ? "text-xl font-bold text-gold-400" : "font-semibold")}>
                 {row.displayValue}

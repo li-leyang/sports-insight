@@ -74,7 +74,7 @@ export function TeamRankingsTable({
                   <td
                     key={m.key}
                     className={cn(
-                      "border-t border-white/5 px-3 py-1.5 text-right whitespace-nowrap tabular-nums group-hover:bg-white/[0.03]",
+                      "border-t border-white/5 px-2.5 py-1.5 text-right whitespace-nowrap tabular-nums group-hover:bg-ink-800",
                       m.key === sortBy && "bg-court-500/[0.06]",
                     )}
                   >

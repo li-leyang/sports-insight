@@ -57,7 +57,7 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
   const honors = playerHonors(player.id, player.awards);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PlayerHero player={player} locale={locale} t={t} />
 
       {player.latestNote && (
