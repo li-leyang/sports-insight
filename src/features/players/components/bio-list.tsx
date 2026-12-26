@@ -1,0 +1,38 @@
+import type { Locale } from "@/i18n/config";
+import type { Translate } from "@/i18n/translator";
+import { formatDay } from "@/lib/format";
+import type { PlayerDetail } from "@/lib/nba/types";
+
+export function BioList({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
+  const experience =
+    player.experienceYears === 0
+      ? t("player.rookie")
+      : player.experienceYears
+        ? t("player.seasons", { n: player.experienceYears })
+        : undefined;
+  const rows: [string, string | number | undefined][] = [
+    [t("player.age"), player.age],
+    [
+      t("player.birthDate"),
+      player.birthDate && formatDay(player.birthDate, locale, { weekday: undefined, year: "numeric" }),
+    ],
+    [t("player.height"), player.height],
+    [t("player.weight"), player.weight],
+    [t("player.birthPlace"), player.birthPlace],
+    [t("player.college"), player.college],
+    [t("player.draft"), player.draft],
+    [t("player.experience"), experience],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+      {rows
+        .filter(([, v]) => v !== undefined && v !== "")
+        .map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-white/45">{label}</dt>
+            <dd className="mt-0.5 font-medium">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}

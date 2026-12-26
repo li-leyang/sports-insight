@@ -1,0 +1,242 @@
+{
+  "1": {
+    "abbreviation": "ATL",
+    "zh": "亚特兰大老鹰",
+    "zhShort": "老鹰",
+    "lat": 33.757,
+    "lon": -84.396,
+    "timezone": "America/New_York"
+  },
+  "2": {
+    "abbreviation": "BOS",
+    "zh": "波士顿凯尔特人",
+    "zhShort": "凯尔特人",
+    "lat": 42.366,
+    "lon": -71.062,
+    "timezone": "America/New_York"
+  },
+  "17": {
+    "abbreviation": "BKN",
+    "zh": "布鲁克林篮网",
+    "zhShort": "篮网",
+    "lat": 40.683,
+    "lon": -73.975,
+    "timezone": "America/New_York"
+  },
+  "30": {
+    "abbreviation": "CHA",
+    "zh": "夏洛特黄蜂",
+    "zhShort": "黄蜂",
+    "lat": 35.225,
+    "lon": -80.839,
+    "timezone": "America/New_York"
+  },
+  "4": {
+    "abbreviation": "CHI",
+    "zh": "芝加哥公牛",
+    "zhShort": "公牛",
+    "lat": 41.881,
+    "lon": -87.674,
+    "timezone": "America/Chicago"
+  },
+  "5": {
+    "abbreviation": "CLE",
+    "zh": "克利夫兰骑士",
+    "zhShort": "骑士",
+    "lat": 41.496,
+    "lon": -81.688,
+    "timezone": "America/New_York"
+  },
+  "6": {
+    "abbreviation": "DAL",
+    "zh": "达拉斯独行侠",
+    "zhShort": "独行侠",
+    "lat": 32.79,
+    "lon": -96.81,
+    "timezone": "America/Chicago"
+  },
+  "7": {
+    "abbreviation": "DEN",
+    "zh": "丹佛掘金",
+    "zhShort": "掘金",
+    "lat": 39.749,
+    "lon": -105.008,
+    "timezone": "America/Denver"
+  },
+  "8": {
+    "abbreviation": "DET",
+    "zh": "底特律活塞",
+    "zhShort": "活塞",
+    "lat": 42.341,
+    "lon": -83.055,
+    "timezone": "America/Detroit"
+  },
+  "9": {
+    "abbreviation": "GS",
+    "zh": "金州勇士",
+    "zhShort": "勇士",
+    "lat": 37.768,
+    "lon": -122.388,
+    "timezone": "America/Los_Angeles"
+  },
+  "10": {
+    "abbreviation": "HOU",
+    "zh": "休斯顿火箭",
+    "zhShort": "火箭",
+    "lat": 29.751,
+    "lon": -95.362,
+    "timezone": "America/Chicago"
+  },
+  "11": {
+    "abbreviation": "IND",
+    "zh": "印第安纳步行者",
+    "zhShort": "步行者",
+    "lat": 39.764,
+    "lon": -86.155,
+    "timezone": "America/Indiana/Indianapolis"
+  },
+  "12": {
+    "abbreviation": "LAC",
+    "zh": "洛杉矶快船",
+    "zhShort": "快船",
+    "lat": 33.945,
+    "lon": -118.341,
+    "timezone": "America/Los_Angeles"
+  },
+  "13": {
+    "abbreviation": "LAL",
+    "zh": "洛杉矶湖人",
+    "zhShort": "湖人",
+    "lat": 34.043,
+    "lon": -118.267,
+    "timezone": "America/Los_Angeles"
+  },
+  "29": {
+    "abbreviation": "MEM",
+    "zh": "孟菲斯灰熊",
+    "zhShort": "灰熊",
+    "lat": 35.138,
+    "lon": -90.051,
+    "timezone": "America/Chicago"
+  },
+  "14": {
+    "abbreviation": "MIA",
+    "zh": "迈阿密热火",
+    "zhShort": "热火",
+    "lat": 25.781,
+    "lon": -80.188,
+    "timezone": "America/New_York"
+  },
+  "15": {
+    "abbreviation": "MIL",
+    "zh": "密尔沃基雄鹿",
+    "zhShort": "雄鹿",
+    "lat": 43.045,
+    "lon": -87.917,
+    "timezone": "America/Chicago"
+  },
+  "16": {
+    "abbreviation": "MIN",
+    "zh": "明尼苏达森林狼",
+    "zhShort": "森林狼",
+    "lat": 44.979,
+    "lon": -93.276,
+    "timezone": "America/Chicago"
+  },
+  "3": {
+    "abbreviation": "NO",
+    "zh": "新奥尔良鹈鹕",
+    "zhShort": "鹈鹕",
+    "lat": 29.949,
+    "lon": -90.082,
+    "timezone": "America/Chicago"
+  },
+  "18": {
+    "abbreviation": "NY",
+    "zh": "纽约尼克斯",
+    "zhShort": "尼克斯",
+    "lat": 40.751,
+    "lon": -73.993,
+    "timezone": "America/New_York"
+  },
+  "25": {
+    "abbreviation": "OKC",
+    "zh": "俄克拉荷马城雷霆",
+    "zhShort": "雷霆",
+    "lat": 35.463,
+    "lon": -97.515,
+    "timezone": "America/Chicago"
+  },
+  "19": {
+    "abbreviation": "ORL",
+    "zh": "奥兰多魔术",
+    "zhShort": "魔术",
+    "lat": 28.539,
+    "lon": -81.384,
+    "timezone": "America/New_York"
+  },
+  "20": {
+    "abbreviation": "PHI",
+    "zh": "费城76人",
+    "zhShort": "76人",
+    "lat": 39.901,
+    "lon": -75.172,
+    "timezone": "America/New_York"
+  },
+  "21": {
+    "abbreviation": "PHX",
+    "zh": "菲尼克斯太阳",
+    "zhShort": "太阳",
+    "lat": 33.446,
+    "lon": -112.071,
+    "timezone": "America/Phoenix"
+  },
+  "22": {
+    "abbreviation": "POR",
+    "zh": "波特兰开拓者",
+    "zhShort": "开拓者",
+    "lat": 45.532,
+    "lon": -122.667,
+    "timezone": "America/Los_Angeles"
+  },
+  "23": {
+    "abbreviation": "SAC",
+    "zh": "萨克拉门托国王",
+    "zhShort": "国王",
+    "lat": 38.58,
+    "lon": -121.5,
+    "timezone": "America/Los_Angeles"
+  },
+  "24": {
+    "abbreviation": "SA",
+    "zh": "圣安东尼奥马刺",
+    "zhShort": "马刺",
+    "lat": 29.427,
+    "lon": -98.437,
+    "timezone": "America/Chicago"
+  },
+  "28": {
+    "abbreviation": "TOR",
+    "zh": "多伦多猛龙",
+    "zhShort": "猛龙",
+    "lat": 43.643,
+    "lon": -79.379,
+    "timezone": "America/Toronto"
+  },
+  "26": {
+    "abbreviation": "UTAH",
+    "zh": "犹他爵士",
+    "zhShort": "爵士",
+    "lat": 40.768,
+    "lon": -111.901,
+    "timezone": "America/Denver"
+  },
+  "27": {
+    "abbreviation": "WSH",
+    "zh": "华盛顿奇才",
+    "zhShort": "奇才",
+    "lat": 38.898,
+    "lon": -77.021,
+    "timezone": "America/New_York"
+  }
+}

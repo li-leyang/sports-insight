@@ -1,0 +1,107 @@
+import { CalendarClock, History, Users, Wallet } from "lucide-react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { GameRow } from "@/features/games/components/game-row";
+import { splitGames } from "@/features/games/time";
+import { RosterList } from "@/features/teams/components/roster-list";
+import { TeamHero } from "@/features/teams/components/team-hero";
+import { teamExtra, teamName } from "@/i18n/names";
+import { getLocale, getT } from "@/i18n/server";
+import { getRoster, getTeam, getTeamSchedule } from "@/lib/espn/client";
+import { formatMoney } from "@/lib/format";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (!teamExtra(id)) return {};
+  const [team, locale] = await Promise.all([getTeam(id), getLocale()]);
+  return { title: teamName(team, locale) };
+}
+
+export default function TeamPage({ params }: PageProps<"/[locale]/teams/[id]">) {
+  return (
+    <Suspense fallback={<TeamSkeleton />}>
+      <TeamContent params={params} />
+    </Suspense>
+  );
+}
+
+async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]">["params"] }) {
+  const { id } = await params;
+  if (!teamExtra(id)) notFound();
+  const [team, roster, locale, t] = await Promise.all([getTeam(id), getRoster(id), getLocale(), getT()]);
+  const payroll = roster.reduce((sum, p) => sum + (p.contract?.salary ?? 0), 0);
+  const withSalary = roster.filter((p) => p.contract).length;
+
+  return (
+    <div className="grid gap-6">
+      <TeamHero team={team} locale={locale} t={t} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Suspense
+          fallback={
+            <>
+              <Skeleton className="h-80" />
+              <Skeleton className="h-80" />
+            </>
+          }
+        >
+          <Schedule teamId={id} />
+        </Suspense>
+      </div>
+      <Card>
+        <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
+        <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
+          <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">
+            <Wallet className="size-4" /> {t("team.payroll")}
+          </span>
+          <span className="text-gradient text-2xl font-bold tabular">{formatMoney(payroll, locale)}</span>
+          <span className="text-xs text-white/45">
+            {t("team.payrollBody", { n: withSalary, total: roster.length })}
+          </span>
+        </div>
+        <RosterList players={roster} locale={locale} t={t} />
+      </Card>
+    </div>
+  );
+}
+
+async function Schedule({ teamId }: { teamId: string }) {
+  const [games, locale, t] = await Promise.all([getTeamSchedule(teamId), getLocale(), getT()]);
+  await connection(); // "upcoming" depends on the current time
+  const { upcoming, past } = splitGames(games, new Date());
+  return (
+    <>
+      <Card>
+        <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} />
+        <ul>
+          {upcoming.slice(0, 5).map((g) => (
+            <GameRow key={g.id} game={g} teamId={teamId} locale={locale} t={t} />
+          ))}
+        </ul>
+      </Card>
+      <Card>
+        <CardHeader title={t("team.recentResults")} icon={<History className="size-4" />} />
+        <ul>
+          {past.slice(0, 5).map((g) => (
+            <GameRow key={g.id} game={g} teamId={teamId} locale={locale} t={t} />
+          ))}
+        </ul>
+      </Card>
+    </>
+  );
+}
+
+function TeamSkeleton() {
+  return (
+    <div className="grid gap-6">
+      <Skeleton className="h-72 rounded-[2rem]" />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Skeleton className="h-80" />
+        <Skeleton className="h-80" />
+      </div>
+    </div>
+  );
+}

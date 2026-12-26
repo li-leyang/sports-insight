@@ -1,0 +1,83 @@
+/**
+ * Types for the tables in `supabase/migrations`. Keep in sync with the SQL.
+ * Shape follows `supabase gen types typescript`, so it can be regenerated later.
+ */
+type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
+
+export type EventType = "travel" | "interview" | "key" | "personal";
+export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
+export type TemperatureUnit = "C" | "F";
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: Row<{
+        user_id: string;
+        my_team_ids: string[];
+        temperature_unit: TemperatureUnit;
+        updated_at: string;
+      }>;
+      events: Row<{
+        id: string;
+        user_id: string;
+        title: string;
+        type: EventType;
+        starts_on: string;
+        start_time: string | null;
+        ends_on: string | null;
+        location: string | null;
+        notes: string | null;
+        created_at: string;
+      }>;
+      trips: Row<{
+        id: string;
+        user_id: string;
+        name: string;
+        city: string | null;
+        starts_on: string;
+        ends_on: string;
+        created_at: string;
+      }>;
+      flights: Row<{
+        id: string;
+        user_id: string;
+        trip_id: string;
+        airline: string | null;
+        flight_number: string | null;
+        from_airport: string | null;
+        to_airport: string | null;
+        departs_at: string;
+        arrives_at: string | null;
+        confirmation: string | null;
+        created_at: string;
+      }>;
+      hotels: Row<{
+        id: string;
+        user_id: string;
+        trip_id: string;
+        name: string;
+        address: string | null;
+        check_in: string;
+        check_out: string;
+        confirmation: string | null;
+        created_at: string;
+      }>;
+      social_accounts: Row<{
+        user_id: string;
+        platform: SocialPlatform;
+        handle: string | null;
+        profile_url: string | null;
+        followers: number | null;
+        followers_updated_at: string | null;
+      }>;
+    };
+    Views: Record<never, never>;
+    Functions: Record<never, never>;
+    Enums: {
+      event_type: EventType;
+      social_platform: SocialPlatform;
+      temperature_unit: TemperatureUnit;
+    };
+    CompositeTypes: Record<never, never>;
+  };
+}

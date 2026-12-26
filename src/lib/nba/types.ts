@@ -1,0 +1,169 @@
+/**
+ * NBA domain types shared by every feature.
+ * These never mirror a provider's raw JSON; adapters (see `src/lib/espn`) map into them.
+ */
+
+export type TeamId = string;
+export type PlayerId = string;
+export type GameId = string;
+
+export interface Venue {
+  name: string;
+  city: string;
+  /** State or province code, e.g. "CA" or "ON". */
+  region?: string;
+}
+
+export interface Team {
+  id: TeamId;
+  abbreviation: string;
+  /** Full name, e.g. "Los Angeles Lakers". */
+  name: string;
+  /** Nickname, e.g. "Lakers". */
+  shortName: string;
+  location: string;
+  /** Hex color without "#". */
+  color: string;
+  alternateColor: string;
+  logo: string;
+  logoDark?: string;
+}
+
+export interface WinLoss {
+  wins: number;
+  losses: number;
+  /** Display form, e.g. "23-8". */
+  summary: string;
+}
+
+export interface TeamDetail extends Team {
+  venue?: Venue;
+  record?: { overall: WinLoss; home?: WinLoss; road?: WinLoss };
+  /** e.g. "1st in Pacific Division". */
+  standingSummary?: string;
+}
+
+export interface StandingRow {
+  team: Team;
+  seed: number;
+  wins: number;
+  losses: number;
+  winPercent: string;
+  gamesBehind: string;
+  streak: string;
+  lastTen: string;
+}
+
+export interface Standings {
+  conferences: { name: string; rows: StandingRow[] }[];
+}
+
+export interface SalaryYear {
+  /** Season end year, e.g. 2027 for the 2026-27 season. */
+  seasonYear: number;
+  salary: number;
+}
+
+export interface Contract {
+  /** Current season salary in USD. */
+  salary: number;
+  seasonYear: number;
+  /** Seasons left including the current one. */
+  yearsRemaining: number;
+  /** Salary history, newest first, including the current season. */
+  history: SalaryYear[];
+}
+
+export interface PlayerSummary {
+  id: PlayerId;
+  name: string;
+  firstName: string;
+  lastName: string;
+  jersey?: string;
+  position?: string;
+  headshot?: string;
+  teamId?: TeamId;
+  age?: number;
+  height?: string;
+  weight?: string;
+  birthPlace?: string;
+  college?: string;
+  /** Number of completed NBA seasons. */
+  experienceYears?: number;
+  /** e.g. "Out", "Day-To-Day". Absent when healthy. */
+  injuryStatus?: string;
+  contract?: Contract;
+}
+
+/** Statistic labels keyed by a stable name, with display values. */
+export interface StatLine {
+  gamesPlayed?: string;
+  minutes?: string;
+  points?: string;
+  rebounds?: string;
+  assists?: string;
+  steals?: string;
+  blocks?: string;
+  turnovers?: string;
+  fieldGoalPct?: string;
+  threePointPct?: string;
+  freeThrowPct?: string;
+}
+
+export interface PlayerGame {
+  gameId: GameId;
+  date: string;
+  /** "vs" for home, "@" for away. */
+  atVs: "vs" | "@";
+  opponent: { id: TeamId; abbreviation: string; name: string; logo?: string };
+  result?: "W" | "L";
+  score?: string;
+  stats: StatLine;
+}
+
+export interface NewsItem {
+  id: string;
+  headline: string;
+  description?: string;
+  published: string;
+  url?: string;
+  image?: string;
+}
+
+export interface PlayerDetail extends PlayerSummary {
+  team?: Team;
+  draft?: string;
+  debutYear?: number;
+  experienceLabel?: string;
+  /** ISO date, `YYYY-MM-DD`. */
+  birthDate?: string;
+  seasonLabel?: string;
+  season?: StatLine;
+  career?: StatLine;
+  recentGames: PlayerGame[];
+  news: NewsItem[];
+  /** Latest scouting/injury note, useful as an interview hook. */
+  latestNote?: { headline: string; story?: string };
+  awards: { name: string; count: string }[];
+}
+
+export type GameState = "pre" | "in" | "post";
+
+export interface GameSide {
+  team: Pick<Team, "id" | "abbreviation" | "name" | "shortName" | "logo">;
+  score?: number;
+  winner?: boolean;
+}
+
+export interface Game {
+  id: GameId;
+  /** ISO start time (UTC). */
+  date: string;
+  name: string;
+  state: GameState;
+  statusDetail: string;
+  home: GameSide;
+  away: GameSide;
+  venue?: Venue;
+  broadcasts: string[];
+}
