@@ -432,6 +432,7 @@ export const zh: Messages = {
     sent: "请查收邮件",
     sentBody: "登录链接已发送至 {email}，在任意设备上打开即可登录。",
     useAnother: "换一个邮箱",
+    rateLimited: "刚刚发送的登录邮件太多了，请稍等几分钟再试。",
     error: "发送失败，请检查邮箱地址后重试。",
     notAllowed: "{email} 不在名单内，请联系网站管理员添加。",
     removed: "你的邮箱已不在名单内，已自动退出登录。",

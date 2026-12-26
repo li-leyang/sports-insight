@@ -130,10 +130,7 @@ test.describe("rankings, honors and profile", () => {
 
   test("player honors are in Chinese, most important first, with years", async ({ page }) => {
     await page.goto("/zh/players/1966");
-    const honors = page
-      .locator("section, div")
-      .filter({ has: page.getByRole("heading", { name: "荣誉" }) })
-      .last();
+    const honors = page.getByRole("list", { name: "荣誉" });
     const items = honors.getByRole("listitem");
     await expect(items.first()).toContainText("常规赛MVP");
     await expect(items.first()).toContainText("2009, 2010, 2012, 2013");
@@ -159,5 +156,39 @@ test.describe("rankings, honors and profile", () => {
     await page.getByLabel("Phone", { exact: true }).fill("not a phone");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText("digits");
+  });
+});
+
+test.describe("layout", () => {
+  test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
+    for (const path of [
+      "/zh",
+      "/zh/calendar",
+      "/zh/explore",
+      "/zh/rankings",
+      "/zh/trips",
+      "/zh/social",
+      "/zh/profile",
+      "/zh/players/1966",
+      "/zh/teams/24",
+    ]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const spill = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+        return [...main.querySelectorAll("*")]
+          .filter((el) => {
+            // Scrolling tables and absolutely positioned decorations (clipped team logos) may extend.
+            if (el.closest(".overflow-x-auto, .overflow-hidden") || getComputedStyle(el).position === "absolute")
+              return false;
+            return el.getBoundingClientRect().right > edge + 1;
+          })
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`)
+          .slice(0, 3);
+      });
+      expect(spill, path).toEqual([]);
+    }
   });
 });

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "@/i18n/client";
 import { formatDay, formatLocalDateTime } from "@/lib/format";
 import type { DayForecast } from "@/lib/open-meteo/types";
@@ -55,12 +56,17 @@ export function TripsView({
         : t("trips.hotels");
 
   return (
-    <div className="grid gap-8">
-      <div className="flex justify-end">
-        <Button onClick={() => setEditing({ kind: "trip" })}>
-          <Plus className="size-4" /> {t("trips.addTrip")}
-        </Button>
-      </div>
+    // grid-cols-1 caps the column at the page width, so the scrolling forecast strip cannot widen it.
+    <div className="grid grid-cols-1 gap-8">
+      <PageHeader
+        title={t("trips.title")}
+        className="mb-0"
+        action={
+          <Button onClick={() => setEditing({ kind: "trip" })}>
+            <Plus className="size-4" /> {t("trips.addTrip")}
+          </Button>
+        }
+      />
 
       {trips.length === 0 ? (
         <Card>
@@ -121,9 +127,9 @@ export function TripsView({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-4">
+    <section className="grid grid-cols-1 gap-4">
       <h2 className="text-sm font-semibold tracking-wide text-white/50 uppercase">{title}</h2>
-      <div className="grid gap-5 xl:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">{children}</div>
     </section>
   );
 }

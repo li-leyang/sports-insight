@@ -442,6 +442,7 @@ export const en = {
     sent: "Check your inbox",
     sentBody: "We sent a link to {email}. Open it on any device to sign in.",
     useAnother: "Use a different email",
+    rateLimited: "Too many sign-in emails were sent just now. Please wait a few minutes and try again.",
     error: "Couldn't send the link. Please check the email and try again.",
     notAllowed: "{email} isn't on the list. Ask the site owner to add it.",
     removed: "Your email is no longer on the list, so you were signed out.",

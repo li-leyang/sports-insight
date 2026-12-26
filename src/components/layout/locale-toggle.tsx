@@ -32,7 +32,7 @@ export function LocaleToggle({ className }: { className?: string }) {
       role="radiogroup"
       aria-label={t("nav.language")}
       className={cn(
-        "relative grid grid-cols-2 rounded-full bg-white/8 p-1 text-sm font-semibold",
+        "relative grid shrink-0 grid-cols-2 rounded-full bg-white/8 p-1 text-sm font-semibold whitespace-nowrap",
         pending && "opacity-70",
         className,
       )}

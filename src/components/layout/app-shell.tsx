@@ -13,8 +13,8 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-ink-950/60 px-4 py-3 backdrop-blur-xl lg:hidden">
-          <Brand />
-          <div className="flex items-center gap-2">
+          <Brand compact />
+          <div className="flex shrink-0 items-center gap-2">
             {account}
             <LocaleToggle />
           </div>

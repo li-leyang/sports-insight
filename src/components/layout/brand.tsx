@@ -20,14 +20,15 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-export async function Brand() {
+/** App icon and name. `compact` (the phone header) drops the tagline to leave room for the account and language. */
+export async function Brand({ compact = false }: { compact?: boolean }) {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   return (
-    <Link href={localePath(locale)} className="flex items-center gap-3">
+    <Link href={localePath(locale)} className="flex min-w-0 items-center gap-3">
       <BrandMark />
-      <span className="leading-tight">
+      <span className="min-w-0 leading-tight">
         <span className="block font-bold tracking-tight">{t("app.name")}</span>
-        <span className="block text-xs text-white/50">{t("app.tagline")}</span>
+        {!compact && <span className="block text-xs text-white/50">{t("app.tagline")}</span>}
       </span>
     </Link>
   );

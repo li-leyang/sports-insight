@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const control =
@@ -34,6 +35,15 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return <textarea className={cn(control, "min-h-24 resize-y", className)} {...props} />;
 }
 
+/** A native select with a chevron, so it reads as a dropdown rather than a text box. */
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(control, "h-12 appearance-none", className)} {...props} />;
+  return (
+    <span className="relative block">
+      <select className={cn(control, "h-12 appearance-none pr-11", className)} {...props} />
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-white/50"
+      />
+    </span>
+  );
 }

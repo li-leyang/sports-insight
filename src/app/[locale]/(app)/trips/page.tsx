@@ -19,12 +19,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TripsPage() {
   const t = await getT();
   return (
-    <>
-      <PageHeader title={t("trips.title")} />
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <RequireUser>{(user) => <TripsContent userId={user.id} />}</RequireUser>
-      </Suspense>
-    </>
+    // The header lives in TripsView, so the "New trip" button can sit beside the title.
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title={t("trips.title")} />
+          <Skeleton className="h-96" />
+        </>
+      }
+    >
+      <RequireUser>{(user) => <TripsContent userId={user.id} />}</RequireUser>
+    </Suspense>
   );
 }
 
