@@ -7,7 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 const OTP_TYPES: EmailOtpType[] = ["email", "magiclink", "signup", "invite", "recovery", "email_change"];
 
 /**
- * Landing point of the emailed sign-in link. Supports both link styles:
+ * Landing point of every emailed link: sign-in, account confirmation and password reset.
+ * A password reset link signs the user in and always opens the "set a new password" page.
+ * Supports both link styles:
  * - `token_hash` + `type` (our email template): works even when the link is opened on another device.
  * - `code` (Supabase's default template): must be opened in the browser that asked for the link.
  */
@@ -28,7 +30,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/[locale]/aut
         : code
           ? await supabase.auth.exchangeCodeForSession(code)
           : { error: new Error("No sign-in token") };
-    if (!error) return NextResponse.redirect(new URL(next, request.url));
+    if (!error) {
+      const landing = type === "recovery" ? localePath(lang, "/auth/reset-password") : next;
+      return NextResponse.redirect(new URL(landing, request.url));
+    }
   }
   return NextResponse.redirect(new URL(`${localePath(lang, "/login")}?error=link`, request.url));
 }

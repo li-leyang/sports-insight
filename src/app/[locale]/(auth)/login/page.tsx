@@ -5,7 +5,7 @@ import { BrandMark } from "@/components/layout/brand";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SignInForm } from "@/features/auth/components/sign-in-form";
+import { AuthPanel } from "@/features/auth/components/auth-panel";
 import { getT } from "@/i18n/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -27,12 +27,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
       <Card className="w-full max-w-md justify-self-center lg:row-span-2 lg:self-center lg:justify-self-end">
         {getSupabaseEnv() ? (
           <>
-            <h2 className="text-2xl font-semibold tracking-tight">{t("auth.formTitle")}</h2>
-            <p className="mt-1 mb-6 text-sm text-white/60">{t("auth.body")}</p>
-            <Suspense fallback={<Skeleton className="h-40 rounded-2xl" />}>
+            <Suspense fallback={<Skeleton className="h-[372px] rounded-2xl" />}>
               <SignInFromQuery searchParams={searchParams} />
             </Suspense>
-            <p className="mt-5 text-xs text-white/45">{t("auth.inviteOnly")}</p>
+            <p className="mt-6 text-xs text-white/45">{t("auth.inviteOnly")}</p>
           </>
         ) : (
           <EmptyState icon={<PlugZap />} title={t("auth.notConfigured")} body={t("auth.notConfiguredBody")} />
@@ -52,10 +50,7 @@ async function SignInFromQuery({ searchParams }: Pick<PageProps<"/[locale]/login
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const reason = first(error);
   return (
-    <SignInForm
-      next={first(next) ?? ""}
-      initialError={reason === "link" || reason === "notAllowed" ? reason : undefined}
-    />
+    <AuthPanel next={first(next) ?? ""} notice={reason === "link" || reason === "notAllowed" ? reason : undefined} />
   );
 }
 

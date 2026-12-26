@@ -17,13 +17,23 @@ enabled = false
 
 [auth]
 site_url = "http://localhost:3200"
+# The app asks for the same (see src/features/auth/password.ts).
+minimum_password_length = 8
 additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3200/**"]
 
 [auth.email]
 enable_signup = true
 enable_confirmations = false
 
-# Same template as the hosted project (see README): the link works on any device.
+# Same templates as the hosted project (see README): each link works on any device.
 [auth.email.template.magic_link]
 subject = "Your NBA Journalist Insight sign-in link"
 content_path = "./supabase/templates/magic-link.html"
+
+[auth.email.template.confirmation]
+subject = "Confirm your NBA Journalist Insight account"
+content_path = "./supabase/templates/confirm-signup.html"
+
+[auth.email.template.recovery]
+subject = "Reset your NBA Journalist Insight password"
+content_path = "./supabase/templates/reset-password.html"

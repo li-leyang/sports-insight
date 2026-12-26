@@ -15,7 +15,10 @@ const devicesUnderTest = {
 const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use]) => [
   { name: `${name} signed out`, use, testMatch: /signed-out\.spec\.ts/ },
   ...(canSignIn
-    ? [{ name, use: { ...use, storageState: STORAGE_STATE }, testMatch: /app\.spec\.ts/, dependencies: ["sign in"] }]
+    ? [
+        { name, use: { ...use, storageState: STORAGE_STATE }, testMatch: /app\.spec\.ts/, dependencies: ["sign in"] },
+        { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
+      ]
     : []),
 ]);
 if (canSignIn) projects.unshift({ name: "sign in", testMatch: /auth\.setup\.ts/ });
