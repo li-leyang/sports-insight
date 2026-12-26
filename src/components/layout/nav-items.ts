@@ -1,0 +1,18 @@
+import { CalendarDays, House, Plane, Search, Sparkles, type LucideIcon } from "lucide-react";
+import type { MessageKey } from "@/i18n/translator";
+
+export interface NavItem {
+  path: string;
+  label: MessageKey;
+  /** Shorter label for the phone tab bar. */
+  shortLabel?: MessageKey;
+  icon: LucideIcon;
+}
+
+export const navItems: NavItem[] = [
+  { path: "/", label: "nav.today", icon: House },
+  { path: "/calendar", label: "nav.calendar", icon: CalendarDays },
+  { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
+  { path: "/trips", label: "nav.trips", icon: Plane },
+  { path: "/social", label: "nav.social", icon: Sparkles },
+];

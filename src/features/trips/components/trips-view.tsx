@@ -1,0 +1,315 @@
+"use client";
+
+import { BedDouble, CalendarRange, MapPin, Pencil, Plane, PlaneTakeoff, Plus, Trash2 } from "lucide-react";
+import { useCallback, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useI18n } from "@/i18n/client";
+import { formatDay, formatLocalDateTime } from "@/lib/format";
+import type { DayForecast } from "@/lib/open-meteo/types";
+import { ForecastStrip, type TempUnit } from "@/features/weather/components/forecast-strip";
+import { deleteTripItem } from "../actions";
+import type { Flight, Hotel, Trip } from "../types";
+import { FlightForm, HotelForm, TripForm } from "./trip-forms";
+
+type Editing =
+  | { kind: "trip"; trip?: Trip }
+  | { kind: "flight"; trip: Trip; flight?: Flight }
+  | { kind: "hotel"; trip: Trip; hotel?: Hotel }
+  | null;
+
+function nights(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+export function TripsView({
+  trips,
+  weather,
+  unit,
+  today,
+}: {
+  trips: Trip[];
+  weather: Record<string, DayForecast[]>;
+  unit: TempUnit;
+  today: string;
+}) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState<Editing>(null);
+  const close = useCallback(() => setEditing(null), []);
+  const upcoming = trips.filter((trip) => trip.endsOn >= today);
+  const past = trips.filter((trip) => trip.endsOn < today).reverse();
+
+  const title =
+    editing?.kind === "trip"
+      ? editing.trip
+        ? t("trips.editTrip")
+        : t("trips.addTrip")
+      : editing?.kind === "flight"
+        ? t("trips.flights")
+        : t("trips.hotels");
+
+  return (
+    <div className="grid gap-8">
+      <div className="flex justify-end">
+        <Button onClick={() => setEditing({ kind: "trip" })}>
+          <Plus className="size-4" /> {t("trips.addTrip")}
+        </Button>
+      </div>
+
+      {trips.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Plane />}
+            title={t("trips.noTrips")}
+            body={t("trips.noTripsBody")}
+            action={
+              <Button size="lg" onClick={() => setEditing({ kind: "trip" })}>
+                <Plus className="size-5" /> {t("trips.addTrip")}
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          {upcoming.length > 0 && (
+            <Section title={t("trips.upcoming")}>
+              {upcoming.map((trip) => (
+                <TripCard key={trip.id} trip={trip} forecast={weather[trip.id]} unit={unit} onEdit={setEditing} />
+              ))}
+            </Section>
+          )}
+          {past.length > 0 && (
+            <Section title={t("trips.past")}>
+              {past.map((trip) => (
+                <TripCard key={trip.id} trip={trip} unit={unit} onEdit={setEditing} muted />
+              ))}
+            </Section>
+          )}
+        </>
+      )}
+
+      <Dialog open={editing !== null} onClose={close} title={title}>
+        {editing?.kind === "trip" && <TripForm trip={editing.trip} onDone={close} />}
+        {editing?.kind === "flight" && (
+          <FlightForm
+            tripId={editing.trip.id}
+            flight={editing.flight}
+            defaultDay={editing.trip.startsOn}
+            onDone={close}
+          />
+        )}
+        {editing?.kind === "hotel" && (
+          <HotelForm tripId={editing.trip.id} trip={editing.trip} hotel={editing.hotel} onDone={close} />
+        )}
+      </Dialog>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-4">
+      <h2 className="text-sm font-semibold tracking-wide text-white/50 uppercase">{title}</h2>
+      <div className="grid gap-5 xl:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function TripCard({
+  trip,
+  forecast,
+  unit,
+  onEdit,
+  muted,
+}: {
+  trip: Trip;
+  forecast?: DayForecast[];
+  unit: TempUnit;
+  onEdit: (e: Editing) => void;
+  muted?: boolean;
+}) {
+  const { locale, t } = useI18n();
+  const [pending, start] = useTransition();
+  const remove = (table: "trips" | "flights" | "hotels", id: string, message?: string) => {
+    if (message && !confirm(message)) return;
+    start(() => deleteTripItem(table, id));
+  };
+  const n = nights(trip.startsOn, trip.endsOn);
+
+  return (
+    <Card className={muted ? "opacity-70" : undefined} aria-busy={pending}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-2xl font-bold tracking-tight">{trip.name}</h3>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
+            <span className="flex items-center gap-1.5">
+              <CalendarRange className="size-4" />
+              {formatDay(trip.startsOn, locale)} - {formatDay(trip.endsOn, locale)}
+            </span>
+            {n > 0 && <span>{t("trips.nights", { n })}</span>}
+            {trip.city && (
+              <span className="flex items-center gap-1.5">
+                <MapPin className="size-4" />
+                {trip.city}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("trips.editTrip")}
+            onClick={() => onEdit({ kind: "trip", trip })}
+          >
+            <Pencil className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("common.delete")}
+            onClick={() => remove("trips", trip.id, t("trips.confirmDelete"))}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {forecast && (
+        <div className="mt-5">
+          <ForecastStrip days={forecast} unit={unit} locale={locale} t={t} />
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-3">
+        {trip.flights.map((f) => {
+          const dep = formatLocalDateTime(f.departsAt, locale);
+          const arr = f.arrivesAt ? formatLocalDateTime(f.arrivesAt, locale) : undefined;
+          return (
+            <div key={f.id} className="rounded-3xl bg-sky-400/[0.07] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-semibold text-sky-400">
+                  <PlaneTakeoff className="size-4" />
+                  {[f.airline, f.flightNumber].filter(Boolean).join(" ") || t("trips.flights")}
+                </span>
+                <span className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onEdit({ kind: "flight", trip, flight: f })}
+                    aria-label={t("common.edit")}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => remove("flights", f.id)}
+                    aria-label={t("common.delete")}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <div>
+                  <div className="text-2xl font-bold">{f.fromAirport ?? "-"}</div>
+                  <div className="text-sm text-white/60">
+                    {dep.date} · {dep.time}
+                  </div>
+                </div>
+                <Plane className="size-5 text-white/30" />
+                <div className="text-right">
+                  <div className="text-2xl font-bold">{f.toAirport ?? "-"}</div>
+                  {arr && (
+                    <div className="text-sm text-white/60">
+                      {arr.date} · {arr.time}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                {f.confirmation && (
+                  <span className="rounded-full bg-white/8 px-3 py-1 font-mono tracking-wider">
+                    {t("trips.confirmation")}: {f.confirmation}
+                  </span>
+                )}
+                {f.flightNumber && (
+                  <a
+                    href={`https://www.flightaware.com/live/flight/${encodeURIComponent(f.flightNumber)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-400 hover:underline"
+                  >
+                    {t("trips.trackFlight")}
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {trip.hotels.map((h) => (
+          <div key={h.id} className="rounded-3xl bg-violet-400/[0.07] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-semibold text-violet-400">
+                <BedDouble className="size-4" /> {t("trips.hotels")}
+              </span>
+              <span className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEdit({ kind: "hotel", trip, hotel: h })}
+                  aria-label={t("common.edit")}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => remove("hotels", h.id)}
+                  aria-label={t("common.delete")}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </span>
+            </div>
+            <div className="mt-1 text-lg font-semibold">{h.name}</div>
+            <div className="mt-1 text-sm text-white/60">
+              {t("trips.checkIn")} {formatDay(h.checkIn, locale)} · {t("trips.checkOut")}{" "}
+              {formatDay(h.checkOut, locale)}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              {h.confirmation && (
+                <span className="rounded-full bg-white/8 px-3 py-1 font-mono tracking-wider">
+                  {t("trips.confirmation")}: {h.confirmation}
+                </span>
+              )}
+              {h.address && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 text-violet-400 hover:underline"
+                >
+                  <MapPin className="size-3.5" /> {t("trips.openMap")}
+                </a>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: "flight", trip })}>
+          <Plus className="size-4" /> {t("trips.addFlight")}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => onEdit({ kind: "hotel", trip })}>
+          <Plus className="size-4" /> {t("trips.addHotel")}
+        </Button>
+      </div>
+    </Card>
+  );
+}

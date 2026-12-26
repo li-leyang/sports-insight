@@ -1,0 +1,62 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { Locale } from "@/i18n/config";
+import { playerZhName, teamName } from "@/i18n/names";
+import { localePath } from "@/i18n/paths";
+import type { Translate } from "@/i18n/translator";
+import type { PlayerDetail } from "@/lib/nba/types";
+import { TeamLogo } from "@/features/teams/components/team-logo";
+
+export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
+  const color = player.team?.color ?? "2a3563";
+  const zh = playerZhName(player.name);
+  const primary = locale === "zh" && zh ? zh : player.name;
+  const secondary = locale === "zh" && zh ? player.name : zh;
+  return (
+    <section
+      className="relative overflow-hidden rounded-[2rem]"
+      style={{
+        background: `linear-gradient(135deg, #${color}dd, #${color}40 60%, transparent), rgb(255 255 255 / 0.03)`,
+      }}
+    >
+      <div className="relative flex flex-col sm:flex-row sm:items-end">
+        <div className="relative mx-auto h-64 w-72 shrink-0 sm:mx-0 sm:h-72 sm:w-96">
+          {player.headshot && (
+            <Image
+              src={player.headshot}
+              alt={player.name}
+              fill
+              sizes="384px"
+              preload
+              className="object-contain object-bottom drop-shadow-2xl"
+            />
+          )}
+        </div>
+        <div className="min-w-0 flex-1 p-6 pt-0 sm:p-8 sm:pl-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {player.jersey && <span className="rounded-full bg-black/30 px-3 py-1 font-bold">#{player.jersey}</span>}
+            {player.position && <span className="rounded-full bg-black/30 px-3 py-1">{player.position}</span>}
+            {player.injuryStatus && (
+              <span className="rounded-full bg-rose-400/20 px-3 py-1 font-semibold text-rose-300">
+                {t("player.injury")}: {player.injuryStatus}
+              </span>
+            )}
+          </div>
+          <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{primary}</h1>
+          {secondary && <p className="mt-1 text-lg text-white/65">{secondary}</p>}
+          {player.team && (
+            <Link
+              href={localePath(locale, `/teams/${player.team.id}`)}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-black/25 py-1.5 pr-4 pl-1.5 font-medium hover:bg-black/40"
+            >
+              <span className="grid size-8 place-items-center rounded-full bg-white/90">
+                <TeamLogo src={player.team.logo} name={player.team.name} size={24} />
+              </span>
+              {teamName(player.team, locale)}
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

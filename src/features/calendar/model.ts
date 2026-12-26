@@ -1,0 +1,126 @@
+/**
+ * Calendar model: merges NBA games, league milestones and her own events into days.
+ * Pure functions, unit tested in tests/unit/calendar-model.test.ts.
+ */
+import type { EventType } from "@/lib/supabase/database.types";
+import type { Game, SeasonDate } from "@/lib/nba/types";
+
+export type CalendarKind = "game" | EventType | "season";
+
+export interface UserEvent {
+  id: string;
+  title: string;
+  type: EventType;
+  /** `YYYY-MM-DD`. */
+  startsOn: string;
+  /** `HH:mm`, or undefined for all-day. */
+  startTime?: string;
+  /** Inclusive last day for multi-day events. */
+  endsOn?: string;
+  location?: string;
+  notes?: string;
+}
+
+export interface CalendarItem {
+  key: string;
+  kind: CalendarKind;
+  /** `YYYY-MM-DD` in the local time of where it happens. */
+  day: string;
+  /** Sort key within the day, `HH:mm`; all-day items use "00:00". */
+  time: string;
+  game?: Game;
+  event?: UserEvent;
+  season?: SeasonDate;
+}
+
+/** Calendar day of an instant in a time zone. */
+export function dayIn(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
+}
+
+function timeIn(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    new Date(iso),
+  );
+}
+
+/** Every `YYYY-MM-DD` from start to end inclusive. */
+export function eachDay(start: string, end: string): string[] {
+  const days: string[] = [];
+  const d = new Date(`${start}T00:00:00Z`);
+  const last = new Date(`${end}T00:00:00Z`);
+  while (d <= last && days.length < 400) {
+    days.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return days;
+}
+
+export function buildCalendar(input: {
+  games: Game[];
+  /** Resolves the arena time zone for a game. */
+  gameTimeZone: (game: Game) => string;
+  events: UserEvent[];
+  seasonDates: SeasonDate[];
+}): CalendarItem[] {
+  const items: CalendarItem[] = [];
+  const seen = new Set<string>();
+  for (const game of input.games) {
+    if (seen.has(game.id)) continue; // the same game appears in both teams' schedules
+    seen.add(game.id);
+    const tz = input.gameTimeZone(game);
+    items.push({ key: `game-${game.id}`, kind: "game", day: dayIn(game.date, tz), time: timeIn(game.date, tz), game });
+  }
+  for (const event of input.events) {
+    for (const day of eachDay(event.startsOn, event.endsOn ?? event.startsOn)) {
+      items.push({ key: `event-${event.id}-${day}`, kind: event.type, day, time: event.startTime ?? "00:00", event });
+    }
+  }
+  for (const season of input.seasonDates) {
+    items.push({ key: `season-${season.milestone}`, kind: "season", day: season.day, time: "00:00", season });
+  }
+  return items.sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time));
+}
+
+export function groupByDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
+  const map = new Map<string, CalendarItem[]>();
+  for (const item of items) {
+    const list = map.get(item.day);
+    if (list) list.push(item);
+    else map.set(item.day, [item]);
+  }
+  return map;
+}
+
+/** Weeks (Sunday first) covering a month, as `YYYY-MM-DD` cells; null pads days outside the month. */
+export function monthGrid(month: string): (string | null)[][] {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (string | null)[] = Array.from({ length: first.getUTCDay() }, () => null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(`${month}-${String(d).padStart(2, "0")}`);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/** "2027-01" plus/minus months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/** NBA season end year for a date: October 2026 to September 2027 is the 2027 season. */
+export function seasonEndYear(day: string): number {
+  const [y, m] = day.split("-").map(Number);
+  return m >= 8 ? y + 1 : y;
+}
+
+/** First and last `YYYY-MM-DD` of a month like "2027-02". */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+}
