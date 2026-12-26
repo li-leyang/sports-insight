@@ -15,10 +15,6 @@ sql_paths = ["./seed.sql"]
 [studio]
 enabled = false
 
-[inbucket]
-enabled = true
-port = 54324
-
 [auth]
 site_url = "http://localhost:3200"
 additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3200/**"]

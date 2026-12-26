@@ -30,7 +30,7 @@ test.describe("signed out", () => {
     test.skip(!signInConfigured, "needs a Supabase project");
     await page.goto("/en/auth/callback?token_hash=not-a-real-token&type=email");
     await expect(page).toHaveURL(/\/en\/login\?error=link$/);
-    await expect(page.getByRole("alert")).toContainText("expired or was already used");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("expired or was already used");
   });
 
   test("emails that aren't on the list are refused", async ({ page }) => {
@@ -38,7 +38,7 @@ test.describe("signed out", () => {
     await page.goto("/en/login");
     await page.getByLabel("Email").fill("Someone.Else@Example.test");
     await page.getByRole("button", { name: "Send sign-in link" }).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "someone.else@example.test isn't on the list. Ask the site owner to add it.",
     );
   });
