@@ -41,8 +41,16 @@ export interface WinLoss {
 export interface TeamDetail extends Team {
   venue?: Venue;
   record?: { overall: WinLoss; home?: WinLoss; road?: WinLoss };
-  /** e.g. "1st in Pacific Division". */
-  standingSummary?: string;
+}
+
+/** A team's place in this season's standings. */
+export interface TeamRank {
+  conference: "east" | "west";
+  /** Playoff seed, 1-15. */
+  conferenceRank: number;
+  /** English division name, e.g. "Pacific". */
+  division: string;
+  divisionRank: number;
 }
 
 export interface StandingRow {

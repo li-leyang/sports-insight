@@ -23,14 +23,14 @@ import { RecentGames } from "@/features/players/components/recent-games";
 import { SeasonTable } from "@/features/players/components/season-table";
 import { SplitTables } from "@/features/players/components/split-tables";
 import { StatTiles } from "@/features/players/components/stat-tiles";
-import { playerName } from "@/i18n/names";
+import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/players/[id]">): Promise<Metadata> {
   const { id } = await params;
   const [player, locale] = await Promise.all([getPlayer(id), getLocale()]);
-  return player ? { title: playerName(player.name, locale) } : {};
+  return player ? { title: playerName(player, locale) } : {};
 }
 
 export default function PlayerPage({ params }: PageProps<"/[locale]/players/[id]">) {

@@ -18,6 +18,7 @@ import type {
   StatLine,
   Team,
   TeamDetail,
+  TeamRank,
   WinLoss,
 } from "@/lib/nba/types";
 import type { z } from "zod";
@@ -30,6 +31,7 @@ import type {
   RawRosterAthlete,
   RawTeamBase,
   rawAthleteResponse,
+  rawDivisionStandingsResponse,
   rawRosterResponse,
   rawScheduleResponse,
   rawSeasonResponse,
@@ -87,7 +89,6 @@ export function mapTeamDetail(raw: z.infer<typeof rawTeamResponse>): TeamDetail 
       ? { name: venue.fullName, city: venue.address?.city ?? "", region: venue.address?.state }
       : undefined,
     record: overall ? { overall, home: byType("home"), road: byType("road") } : undefined,
-    standingSummary: t.standingSummary,
   };
 }
 
@@ -443,6 +444,29 @@ export function mapStandings(raw: z.infer<typeof rawStandingsResponse>): Standin
         .sort((a, b) => a.seed - b.seed),
     })),
   };
+}
+
+/**
+ * Conference and division rank for every team. The conference rank is the playoff seed; within a division,
+ * teams are ordered by seed, which already applies the NBA's tiebreakers.
+ */
+export function mapTeamRanks(raw: z.infer<typeof rawDivisionStandingsResponse>): Record<string, TeamRank> {
+  const ranks: Record<string, TeamRank> = {};
+  for (const conf of raw.children) {
+    const conference = conf.abbreviation.toLowerCase().startsWith("w") ? "west" : "east";
+    for (const division of conf.children) {
+      const seeded = division.standings.entries
+        .map((e) => ({
+          id: e.team.id,
+          seed: Number.parseInt(e.stats.find((s) => s.name === "playoffSeed")?.displayValue ?? "", 10) || 99,
+        }))
+        .sort((a, b) => a.seed - b.seed);
+      seeded.forEach((team, i) => {
+        ranks[team.id] = { conference, conferenceRank: team.seed, division: division.name, divisionRank: i + 1 };
+      });
+    }
+  }
+  return ranks;
 }
 
 const PHASE_START: Record<string, SeasonMilestone> = {

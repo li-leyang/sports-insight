@@ -45,6 +45,22 @@ test.describe("public NBA pages", () => {
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
   });
 
+  test("team page shows ranks, playoff history and Chinese names for the whole roster", async ({ page }) => {
+    await page.goto("/en/teams/2");
+    await expect(page.getByText(/in the East$/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/in the Atlantic Division$/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Playoff history" })).toBeVisible();
+    const titles = page.getByText("NBA titles", { exact: true }).filter({ visible: true });
+    await expect(titles.locator("xpath=..")).toContainText("18");
+
+    await page.goto("/zh/teams/2");
+    await expect(page.getByText(/^东部第\d+$/).filter({ visible: true })).toBeVisible();
+    // Every roster link shows a Chinese name, including bench players.
+    const roster = page.locator('a[href^="/zh/players/"]');
+    await expect(roster.first()).toBeVisible();
+    for (const name of await roster.allInnerTexts()) expect(name).toMatch(/[一-鿿]/);
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();

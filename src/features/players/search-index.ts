@@ -1,18 +1,10 @@
-import type { Locale } from "@/i18n/config";
-import { normalizeName, playerZhName, teamExtra } from "@/i18n/names";
-import type { PlayerSummary, Team } from "@/lib/nba/types";
+import "server-only";
 
-export interface SearchEntry {
-  kind: "player" | "team";
-  id: string;
-  /** Name in the current language. */
-  label: string;
-  /** Secondary line, e.g. team and position. */
-  detail: string;
-  image?: string;
-  /** Normalized English and Chinese names joined, used for matching. */
-  keys: string;
-}
+import type { Locale } from "@/i18n/config";
+import { normalizeName, positionName, teamExtra } from "@/i18n/names";
+import { playerZhName } from "@/i18n/player-names";
+import type { PlayerSummary, Team } from "@/lib/nba/types";
+import type { SearchEntry } from "./search";
 
 export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale: Locale): SearchEntry[] {
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -31,7 +23,7 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
     };
   });
   const playerEntries: SearchEntry[] = players.map((p) => {
-    const zh = playerZhName(p.name);
+    const zh = playerZhName(p.id);
     const team = p.teamId ? teamById.get(p.teamId) : undefined;
     const extra = p.teamId ? teamExtra(p.teamId) : undefined;
     const teamLabel = team ? (locale === "zh" && extra ? extra.zhShort : team.shortName) : "";
@@ -39,7 +31,7 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
       kind: "player",
       id: p.id,
       label: locale === "zh" && zh ? zh : p.name,
-      detail: [teamLabel, p.position].filter(Boolean).join(" · "),
+      detail: [teamLabel, p.position && positionName(p.position, locale)].filter(Boolean).join(" · "),
       image: p.headshot,
       keys: [p.name, zh]
         .filter(Boolean)
@@ -48,21 +40,4 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
     };
   });
   return [...teamEntries, ...playerEntries];
-}
-
-/** Ranks entries: whole-word prefix matches first, then substring matches. */
-export function searchEntries(entries: SearchEntry[], query: string, limit = 12): SearchEntry[] {
-  const q = normalizeName(query);
-  if (!q) return [];
-  const scored: { entry: SearchEntry; score: number }[] = [];
-  for (const entry of entries) {
-    const idx = entry.keys.indexOf(q);
-    if (idx === -1) continue;
-    const wordStart = idx === 0 || entry.keys[idx - 1] === " ";
-    scored.push({ entry, score: (wordStart ? 0 : 10) + (entry.kind === "team" ? 0 : 1) + idx / 1000 });
-  }
-  return scored
-    .sort((a, b) => a.score - b.score)
-    .slice(0, limit)
-    .map((s) => s.entry);
 }

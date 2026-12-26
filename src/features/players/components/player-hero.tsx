@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { playerZhName, teamName } from "@/i18n/names";
+import { injuryStatusName, positionName, teamName } from "@/i18n/names";
+import { playerZhName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
@@ -9,7 +10,7 @@ import { TeamLogo } from "@/features/teams/components/team-logo";
 
 export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
   const color = player.team?.color ?? "2a3563";
-  const zh = playerZhName(player.name);
+  const zh = playerZhName(player.id);
   const primary = locale === "zh" && zh ? zh : player.name;
   const secondary = locale === "zh" && zh ? player.name : zh;
   return (
@@ -35,10 +36,12 @@ export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale
         <div className="min-w-0 flex-1 p-6 pt-0 sm:p-8 sm:pl-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {player.jersey && <span className="rounded-full bg-black/30 px-3 py-1 font-bold">#{player.jersey}</span>}
-            {player.position && <span className="rounded-full bg-black/30 px-3 py-1">{player.position}</span>}
+            {player.position && (
+              <span className="rounded-full bg-black/30 px-3 py-1">{positionName(player.position, locale)}</span>
+            )}
             {player.injuryStatus && (
               <span className="rounded-full bg-rose-400/20 px-3 py-1 font-semibold text-rose-300">
-                {t("player.injury")}: {player.injuryStatus}
+                {t("player.injury")}: {injuryStatusName(player.injuryStatus, locale)}
               </span>
             )}
           </div>

@@ -46,7 +46,6 @@ export const rawTeamResponse = z.object({
   team: rawTeamBase.extend({
     franchise: z.object({ venue: rawVenue.optional() }).optional(),
     record: z.object({ items: z.array(rawRecordItem).default([]) }).optional(),
-    standingSummary: z.string().optional(),
   }),
 });
 
@@ -256,13 +255,25 @@ const rawStandingStat = z.object({
   displayValue: z.string().optional(),
 });
 
+const rawStandingEntries = z.object({
+  entries: z.array(z.object({ team: rawTeamBase, stats: z.array(rawStandingStat) })),
+});
+
 export const rawStandingsResponse = z.object({
   children: z.array(
     z.object({
       name: z.string(),
-      standings: z.object({
-        entries: z.array(z.object({ team: rawTeamBase, stats: z.array(rawStandingStat) })),
-      }),
+      standings: rawStandingEntries,
+    }),
+  ),
+});
+
+/** Standings with `level=3`: conferences, each with its three divisions. */
+export const rawDivisionStandingsResponse = z.object({
+  children: z.array(
+    z.object({
+      abbreviation: z.string(),
+      children: z.array(z.object({ name: z.string(), standings: rawStandingEntries })),
     }),
   ),
 });

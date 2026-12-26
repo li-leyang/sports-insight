@@ -7,7 +7,16 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
 import { findPlace } from "@/lib/open-meteo/client";
-import type { Game, PlayerDetail, PlayerSummary, SeasonDate, Standings, Team, TeamDetail } from "@/lib/nba/types";
+import type {
+  Game,
+  PlayerDetail,
+  PlayerSummary,
+  SeasonDate,
+  Standings,
+  Team,
+  TeamDetail,
+  TeamRank,
+} from "@/lib/nba/types";
 import {
   mapPlayerDetail,
   mapRoster,
@@ -15,6 +24,7 @@ import {
   mapSeasonDates,
   mapStandings,
   mapTeamDetail,
+  mapTeamRanks,
   mapTeams,
 } from "./mappers";
 import {
@@ -23,6 +33,7 @@ import {
   rawAthleteResponse,
   rawAthleteSplits,
   rawAthleteStats,
+  rawDivisionStandingsResponse,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
@@ -117,6 +128,14 @@ export async function getStandings(): Promise<Standings> {
   cacheLife("hours");
   cacheTag("espn:standings");
   return mapStandings(await getJson(STANDINGS, rawStandingsResponse));
+}
+
+/** Conference and division rank by team id. */
+export async function getTeamRanks(): Promise<Record<string, TeamRank>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("espn:standings");
+  return mapTeamRanks(await getJson(`${STANDINGS}?level=3`, rawDivisionStandingsResponse));
 }
 
 /** Player bio, stats, splits, game log, news and contract. Returns null for an unknown id. */

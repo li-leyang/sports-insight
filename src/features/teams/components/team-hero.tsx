@@ -1,18 +1,21 @@
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { standingSummary, teamName } from "@/i18n/names";
+import { divisionName, teamName } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
-import type { TeamDetail } from "@/lib/nba/types";
+import { ordinal } from "@/lib/format";
+import type { TeamDetail, TeamRank } from "@/lib/nba/types";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
   team,
+  rank,
   locale,
   t,
   action,
 }: {
   team: TeamDetail;
+  rank?: TeamRank;
   locale: Locale;
   t: Translate;
   action?: ReactNode;
@@ -34,8 +37,21 @@ export function TeamHero({
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{teamName(team, locale)}</h1>
           {locale === "zh" && <p className="text-white/60">{team.name}</p>}
-          {team.standingSummary && (
-            <p className="mt-1 text-white/80">{standingSummary(team.standingSummary, locale)}</p>
+          {rank && (
+            <p className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
+              <span className="rounded-full bg-black/30 px-3 py-1">
+                {t("team.conferenceRank", {
+                  rank: ordinal(rank.conferenceRank, locale),
+                  conference: t(`explore.${rank.conference}`),
+                })}
+              </span>
+              <span className="rounded-full bg-black/30 px-3 py-1">
+                {t("team.divisionRank", {
+                  rank: ordinal(rank.divisionRank, locale),
+                  division: divisionName(rank.division, locale),
+                })}
+              </span>
+            </p>
           )}
           {team.venue && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-white/60">

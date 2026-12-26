@@ -20,7 +20,7 @@ export function SocialView({ accounts }: { accounts: SocialAccount[] }) {
   return (
     <div className="grid gap-6">
       {total > 0 && (
-        <div className="rounded-[var(--radius-card)] p-6 glass">
+        <div className="rounded-[var(--radius-card)] glass p-6">
           <div className="text-sm text-white/55">{t("social.total")}</div>
           <div className="mt-1 text-gradient text-5xl font-bold tabular">{formatCompact(total, locale)}</div>
         </div>

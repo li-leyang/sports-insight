@@ -53,7 +53,20 @@ tests/e2e/             Playwright tests on phone and desktop
 
 To add or change text, edit `src/i18n/messages/en.ts` and `zh.ts`.
 TypeScript fails the build if a Chinese string is missing.
-To add a Chinese player name, add it to `data/players-zh.json`.
+
+### Data that is refreshed by script
+
+Two data files are generated; don't edit them by hand.
+
+- `data/players-zh.json`: a Simplified Chinese name for every rostered player.
+  Run `npm run sync:names` at the start of a season and after trades or signings.
+  Names come from Chinese Wikipedia (as mainland readers see them), then Wikidata's Chinese label, then the AI translations in `data/players-zh-ai.json`.
+  The script lists any player still missing; add them to `data/players-zh-ai.json` and run it again.
+- `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
+  Run `npm run sync:history` once a year, after the NBA Finals.
+  It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.
+
+Both scripts cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
 
 ## Setup
 
