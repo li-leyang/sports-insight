@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { playerName } from "@/i18n/names";
+import { injuryStatusName, positionName } from "@/i18n/names";
+import { playerName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { formatMoney } from "@/lib/format";
@@ -22,15 +23,17 @@ export function RosterList({ players, locale, t }: { players: PlayerSummary[]; l
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">
-                {playerName(p.name, locale)}
+                {playerName(p, locale)}
                 {p.injuryStatus && (
                   <span className="ml-2 rounded-full bg-rose-400/15 px-2 py-0.5 align-middle text-xs font-medium text-rose-400">
-                    {p.injuryStatus}
+                    {injuryStatusName(p.injuryStatus, locale)}
                   </span>
                 )}
               </span>
               <span className="block truncate text-sm text-white/50">
-                {[p.jersey && `#${p.jersey}`, p.position].filter(Boolean).join(" · ")}
+                {[p.jersey && `#${p.jersey}`, p.position && positionName(p.position, locale)]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </span>
             {p.contract && (

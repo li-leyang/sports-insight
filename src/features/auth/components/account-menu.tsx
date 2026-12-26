@@ -16,7 +16,7 @@ export async function AccountMenu() {
       >
         {initial}
       </summary>
-      <div className="absolute right-0 bottom-auto z-50 mt-2 w-64 rounded-2xl bg-ink-900/95 p-2 glass lg:right-auto lg:bottom-full lg:left-0 lg:mb-2">
+      <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-ink-900/95 glass p-2">
         <p className="truncate px-3 py-2 text-sm text-white/55">{user.email}</p>
         <form action={signOut.bind(null, locale)}>
           <button

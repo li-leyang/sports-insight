@@ -2,10 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { locale as rootLocale } from "next/root-params";
-import { Suspense } from "react";
-import { AppShell } from "@/components/layout/app-shell";
 import { TimeZoneSync } from "@/components/layout/time-zone-sync";
-import { AccountMenu } from "@/features/auth/components/account-menu";
 import { hasLocale, locales } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/client";
 import { getMessages } from "@/i18n/messages";
@@ -37,15 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
       <body>
         <I18nProvider locale={value}>
           <TimeZoneSync />
-          <AppShell
-            account={
-              <Suspense>
-                <AccountMenu />
-              </Suspense>
-            }
-          >
-            {children}
-          </AppShell>
+          {children}
         </I18nProvider>
       </body>
     </html>

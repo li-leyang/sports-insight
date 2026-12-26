@@ -1,4 +1,4 @@
-# Sports Insight
+# NBA Journalist Insight
 
 A simple, good-looking NBA desk for an on-camera sports journalist.
 It brings together game prep and life on the road: player and team stats, bios and contracts, a calendar of games, interviews and travel, trips with flights, hotels and weather, and quick links to her social accounts.
@@ -16,7 +16,8 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - **Social** has one card each for Rednote, Instagram, Weibo and TikTok.
   Tap the pencil to add your handle, profile link and follower count, then **Open** jumps straight to your profile.
 
-Sign in once with your email (no password): you get a link, open it on the same device, and you stay signed in.
+The site is private: everything is behind sign-in, and only invited emails can sign in.
+Sign in with your email (no password): you get a link, open it on any device, and you stay signed in there.
 Everything you add syncs between your phone and laptop.
 
 ## How it works
@@ -53,7 +54,20 @@ tests/e2e/             Playwright tests on phone and desktop
 
 To add or change text, edit `src/i18n/messages/en.ts` and `zh.ts`.
 TypeScript fails the build if a Chinese string is missing.
-To add a Chinese player name, add it to `data/players-zh.json`.
+
+### Data that is refreshed by script
+
+Two data files are generated; don't edit them by hand.
+
+- `data/players-zh.json`: a Simplified Chinese name for every rostered player.
+  Run `npm run sync:names` at the start of a season and after trades or signings.
+  Names come from Chinese Wikipedia (as mainland readers see them), then Wikidata's Chinese label, then the AI translations in `data/players-zh-ai.json`.
+  The script lists any player still missing; add them to `data/players-zh-ai.json` and run it again.
+- `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
+  Run `npm run sync:history` once a year, after the NBA Finals.
+  It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.
+
+Both scripts cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
 
 ## Setup
 
@@ -65,14 +79,27 @@ cp .env.example .env.local   # then fill in the Supabase values
 npm run dev                  # http://localhost:3000
 ```
 
-The NBA pages work without Supabase.
-For sign-in, calendar, trips and social:
+Every page needs sign-in, so the app needs a Supabase project (the free tier is enough):
 
-1. Create a free project at [supabase.com](https://supabase.com/dashboard).
-2. In **SQL Editor**, run the contents of `supabase/migrations/0001_personal_data.sql`.
-3. In **Authentication → URL Configuration**, set **Site URL** to your site address.
+1. Create a project at [supabase.com](https://supabase.com/dashboard).
+2. In **SQL Editor**, run `supabase/migrations/0001_personal_data.sql`, then `supabase/migrations/0002_email_allowlist.sql`.
+3. Invite people by adding their emails to the allowlist, in **SQL Editor** or the **Table Editor** (`allowed_emails`):
+   ```sql
+   insert into public.allowed_emails (email) values ('name@example.com');
+   ```
+   Delete a row to remove someone; they lose access right away, even on a device that is still signed in.
+   The database itself refuses accounts for any other email.
+4. In **Authentication → URL Configuration**, set **Site URL** to your site address.
    Add `http://localhost:3000/**` and your deployed address followed by `/**` to **Redirect URLs**.
-4. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
+5. In **Authentication → Emails → Magic Link**, paste `supabase/templates/magic-link.html` as the message body.
+   Its link carries a one-time token, so it works on any device (the default link only works in the browser that asked for it).
+6. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
+
+### Deploying
+
+The site runs on [Vercel](https://vercel.com) Hobby (free).
+Import the GitHub repository in Vercel, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) as environment variables, and deploy.
+Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 
 ## Checks
 
@@ -81,4 +108,6 @@ npm run check      # lint, formatting, typecheck, unit tests
 npm run test:e2e   # builds the app and runs Playwright on phone and desktop
 ```
 
-CI runs both on every pull request.
+End-to-end tests always cover the signed-out pages.
+The signed-in tests also run when `.env.local` has a `SUPABASE_SECRET_KEY` (**Project Settings → API Keys**): they sign in as `e2e@example.test`, which they add to the allowlist.
+CI runs both on every pull request, against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).

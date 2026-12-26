@@ -72,7 +72,9 @@ export interface Database {
       }>;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      is_email_allowed: { Args: { candidate: string }; Returns: boolean };
+    };
     Enums: {
       event_type: EventType;
       social_platform: SocialPlatform;

@@ -1,4 +1,4 @@
-import { CalendarClock, History, Users, Wallet } from "lucide-react";
+import { CalendarClock, History, Trophy, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -8,10 +8,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
 import { splitGames } from "@/features/games/time";
 import { RosterList } from "@/features/teams/components/roster-list";
+import { PlayoffHistoryView } from "@/features/teams/components/playoff-history";
 import { TeamHero } from "@/features/teams/components/team-hero";
+import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { getRoster, getTeam, getTeamSchedule } from "@/lib/espn/client";
+import { getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
 import { formatMoney } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
@@ -32,13 +34,22 @@ export default function TeamPage({ params }: PageProps<"/[locale]/teams/[id]">) 
 async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]">["params"] }) {
   const { id } = await params;
   if (!teamExtra(id)) notFound();
-  const [team, roster, locale, t] = await Promise.all([getTeam(id), getRoster(id), getLocale(), getT()]);
+  const [team, roster, ranks, schedule, locale, t] = await Promise.all([
+    getTeam(id),
+    getRoster(id),
+    getTeamRanks(),
+    getTeamSchedule(id),
+    getLocale(),
+    getT(),
+  ]);
+  // ESPN's franchise venue can be years out of date (e.g. a renamed or replaced arena); its home games are not.
+  const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
   const payroll = roster.reduce((sum, p) => sum + (p.contract?.salary ?? 0), 0);
   const withSalary = roster.filter((p) => p.contract).length;
 
   return (
     <div className="grid gap-6">
-      <TeamHero team={team} locale={locale} t={t} />
+      <TeamHero team={{ ...team, venue: homeVenue ?? team.venue }} rank={ranks[team.id]} locale={locale} t={t} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Suspense
           fallback={
@@ -51,6 +62,10 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
           <Schedule teamId={id} />
         </Suspense>
       </div>
+      <Card>
+        <CardHeader title={t("history.title")} icon={<Trophy className="size-4" />} />
+        <PlayoffHistoryView history={playoffHistory(team.id)} t={t} />
+      </Card>
       <Card>
         <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
         <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">

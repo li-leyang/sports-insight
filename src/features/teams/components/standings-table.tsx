@@ -21,7 +21,7 @@ export function StandingsTable({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {standings.conferences.map((conf) => (
-        <section key={conf.name} className="rounded-[var(--radius-card)] p-4 glass sm:p-5">
+        <section key={conf.name} className="rounded-[var(--radius-card)] glass p-4 sm:p-5">
           <h3 className="mb-3 px-2 text-sm font-semibold tracking-wide text-white/60 uppercase">
             {conf.name.startsWith("East") ? t("explore.east") : t("explore.west")}
           </h3>

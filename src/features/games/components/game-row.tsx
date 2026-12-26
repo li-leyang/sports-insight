@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { gameNote, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
-import { gameTimeZone } from "../time";
+import { gameSite, gameTimeZone } from "../time";
+import { SiteBadge } from "./site-badge";
 
-/** One game from the point of view of `teamId`: opponent, home/away, time or result. */
+/** One game from the point of view of `teamId`: opponent, home/away/neutral site, time or result. */
 export function GameRow({ game, teamId, locale, t }: { game: Game; teamId: string; locale: Locale; t: Translate }) {
   const isHome = game.home.team.id === teamId;
   const us = isHome ? game.home : game.away;
@@ -17,6 +18,11 @@ export function GameRow({ game, teamId, locale, t }: { game: Game; teamId: strin
   const { date, time } = formatGameTime(game.date, locale, gameTimeZone(game));
   const done = game.state === "post";
   const won = done && us.winner;
+  const site = gameSite(game, teamId);
+  // Neutral sites name the city so she knows where to travel; other notes flag NBA Cup games.
+  const where = [site === "neutral" && game.venue?.city, game.note && gameNote(game.note, locale)]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <li className="flex items-center gap-3 border-t border-white/5 py-3 first:border-t-0">
@@ -26,13 +32,19 @@ export function GameRow({ game, teamId, locale, t }: { game: Game; teamId: strin
       </div>
       <Link
         href={localePath(locale, `/teams/${them.team.id}`)}
-        className="flex min-w-0 flex-1 items-center gap-2.5 hover:text-court-300"
+        className="group flex min-w-0 flex-1 items-center gap-2.5"
       >
-        <span className="w-5 shrink-0 text-center text-xs font-semibold text-white/40">
-          {isHome ? t("common.vs") : t("common.at")}
-        </span>
         <TeamLogo src={them.team.logo} name={them.team.name} size={32} className="shrink-0" />
-        <span className="truncate font-medium">{teamName(them.team, locale, true)}</span>
+        <span className="grid min-w-0 gap-1">
+          <span className="truncate font-medium group-hover:text-court-300">
+            <span className="text-white/40">{isHome || site === "neutral" ? t("common.vs") : t("common.at")}</span>{" "}
+            {teamName(them.team, locale, true)}
+          </span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <SiteBadge site={site} t={t} />
+            {where && <span className="truncate text-xs text-white/45">{where}</span>}
+          </span>
+        </span>
       </Link>
       {done ? (
         <span

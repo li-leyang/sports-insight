@@ -78,3 +78,18 @@ export function formatLocalDateTime(value: string, locale: Locale): { date: stri
 export function dayInZone(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
+
+const ordinalSuffix: Record<Intl.LDMLPluralRule, string> = {
+  one: "st",
+  two: "nd",
+  few: "rd",
+  other: "th",
+  zero: "th",
+  many: "th",
+};
+
+/** "1st", "2nd", "3rd", "11th" in English; the plain number otherwise (Chinese uses 第N). */
+export function ordinal(n: number, locale: Locale): string {
+  if (locale !== "en") return String(n);
+  return `${n}${ordinalSuffix[new Intl.PluralRules("en-US", { type: "ordinal" }).select(n)]}`;
+}

@@ -12,19 +12,26 @@ import type {
   PlayerDetail,
   PlayerGame,
   PlayerSummary,
+  SeasonRow,
+  SplitRow,
   Standings,
   StatLine,
   Team,
   TeamDetail,
+  TeamRank,
   WinLoss,
 } from "@/lib/nba/types";
 import type { z } from "zod";
 import type {
+  RawAthleteGameLog,
   RawAthleteOverview,
+  RawAthleteSplits,
+  RawAthleteStats,
   RawEvent,
   RawRosterAthlete,
   RawTeamBase,
   rawAthleteResponse,
+  rawDivisionStandingsResponse,
   rawRosterResponse,
   rawScheduleResponse,
   rawSeasonResponse,
@@ -82,7 +89,6 @@ export function mapTeamDetail(raw: z.infer<typeof rawTeamResponse>): TeamDetail 
       ? { name: venue.fullName, city: venue.address?.city ?? "", region: venue.address?.state }
       : undefined,
     record: overall ? { overall, home: byType("home"), road: byType("road") } : undefined,
-    standingSummary: t.standingSummary,
   };
 }
 
@@ -128,14 +134,18 @@ export function mapRoster(raw: z.infer<typeof rawRosterResponse>, teamId: string
   return raw.athletes.map((a) => mapRosterAthlete(a, teamId));
 }
 
+/** ESPN stat names (they differ between endpoints) to StatLine keys. */
 const STAT_KEYS: Record<string, keyof StatLine> = {
   gamesPlayed: "gamesPlayed",
+  gamesStarted: "gamesStarted",
   avgMinutes: "minutes",
   minutes: "minutes",
   avgPoints: "points",
   points: "points",
   avgRebounds: "rebounds",
   totalRebounds: "rebounds",
+  avgOffensiveRebounds: "offensiveRebounds",
+  avgDefensiveRebounds: "defensiveRebounds",
   avgAssists: "assists",
   assists: "assists",
   avgSteals: "steals",
@@ -144,9 +154,22 @@ const STAT_KEYS: Record<string, keyof StatLine> = {
   blocks: "blocks",
   avgTurnovers: "turnovers",
   turnovers: "turnovers",
+  avgFouls: "fouls",
+  fouls: "fouls",
   fieldGoalPct: "fieldGoalPct",
   threePointPct: "threePointPct",
+  threePointFieldGoalPct: "threePointPct",
   freeThrowPct: "freeThrowPct",
+  "avgFieldGoalsMade-avgFieldGoalsAttempted": "fieldGoals",
+  "fieldGoalsMade-fieldGoalsAttempted": "fieldGoals",
+  "avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted": "threePointers",
+  "threePointFieldGoalsMade-threePointFieldGoalsAttempted": "threePointers",
+  "avgFreeThrowsMade-avgFreeThrowsAttempted": "freeThrows",
+  "freeThrowsMade-freeThrowsAttempted": "freeThrows",
+  "Free Throws Made-Attempted Per Game": "freeThrows",
+  doubleDouble: "doubleDoubles",
+  tripleDouble: "tripleDoubles",
+  assistTurnoverRatio: "assistTurnoverRatio",
 };
 
 /** Zips ESPN's parallel `names` / `stats` arrays into a StatLine. */
@@ -160,31 +183,120 @@ export function toStatLine(names: string[], values: string[]): StatLine {
   return line;
 }
 
-function mapGameLog(overview: RawAthleteOverview): PlayerGame[] {
-  const log = overview.gameLog;
-  const totals = log?.statistics[0];
-  if (!log || !totals) return [];
-  return totals.events.flatMap((row) => {
-    const ev = log.events[row.eventId];
-    if (!ev) return [];
-    const result = ev.gameResult === "W" || ev.gameResult === "L" ? ev.gameResult : undefined;
-    return [
-      {
-        gameId: ev.id,
-        date: ev.gameDate,
-        atVs: ev.atVs === "@" ? "@" : "vs",
-        opponent: {
-          id: ev.opponent.id,
-          abbreviation: ev.opponent.abbreviation,
-          name: ev.opponent.displayName,
-          logo: ev.opponent.logo,
-        },
-        result,
-        score: ev.score,
-        stats: toStatLine(totals.names, row.stats),
-      } satisfies PlayerGame,
-    ];
+/** This season's games, newest first. Regular season or playoffs win over preseason. */
+export function mapGameLog(raw: RawAthleteGameLog): PlayerGame[] {
+  const withGames = raw.seasonTypes.filter((t) => t.categories.some((c) => c.events.length > 0));
+  const seasonType = withGames.find((t) => !/preseason/i.test(t.displayName)) ?? withGames[0];
+  if (!seasonType) return [];
+  return seasonType.categories
+    .flatMap((c) => c.events)
+    .flatMap((row) => {
+      const ev = raw.events[row.eventId];
+      if (!ev) return [];
+      const result = ev.gameResult === "W" || ev.gameResult === "L" ? ev.gameResult : undefined;
+      return [
+        {
+          gameId: ev.id,
+          date: ev.gameDate,
+          atVs: ev.atVs === "@" ? "@" : "vs",
+          opponent: {
+            id: ev.opponent.id,
+            abbreviation: ev.opponent.abbreviation,
+            name: ev.opponent.displayName,
+            logo: ev.opponent.logo,
+          },
+          result,
+          score: ev.score,
+          stats: toStatLine(raw.names, row.stats),
+        } satisfies PlayerGame,
+      ];
+    })
+    .sort((x, y) => y.date.localeCompare(x.date));
+}
+
+type SeasonStatRow = RawAthleteStats["categories"][number]["statistics"][number];
+
+/** The row covering a whole season: the combined row when split between teams, else the only one. */
+function wholeSeason(rows: SeasonStatRow[], year: number): SeasonStatRow | undefined {
+  const inYear = rows.filter((r) => r.season.year === year);
+  return inYear.find((r) => !r.teamId) ?? (inYear.length === 1 ? inYear[0] : undefined);
+}
+
+export function mapSeasons(raw: RawAthleteStats): SeasonRow[] {
+  const averages = raw.categories.find((c) => c.name === "averages");
+  if (!averages) return [];
+  return averages.statistics.map((r) => {
+    const team = r.teamId ? raw.teams[r.teamSlug ?? ""] : undefined;
+    return {
+      season: r.season.displayName,
+      seasonYear: r.season.year,
+      team: r.teamId ? { id: r.teamId, abbreviation: team?.abbreviation ?? "" } : undefined,
+      stats: toStatLine(averages.names, r.stats),
+    };
   });
+}
+
+/** Extra numbers for one season (shooting made-attempted, starts, double-doubles) to merge into the summary. */
+export function seasonExtras(raw: RawAthleteStats, year: number): StatLine {
+  const line: StatLine = {};
+  for (const name of ["averages", "miscellaneous"]) {
+    const category = raw.categories.find((c) => c.name === name);
+    const row = category && wholeSeason(category.statistics, year);
+    if (category && row) Object.assign(line, toStatLine(category.names, row.stats));
+  }
+  return line;
+}
+
+const MONTH_KEYS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+const ALL_STAR_KEYS: Record<string, string> = { "pre all-star": "preAllStar", "post all-star": "postAllStar" };
+
+function splitKey(
+  category: string,
+  label: string,
+  teamIdByName: Map<string, string>,
+): Pick<SplitRow, "group" | "key"> | undefined {
+  const lower = label.toLowerCase();
+  switch (category) {
+    case "split":
+      return lower === "home" || lower === "road" ? { group: "venue", key: lower } : undefined;
+    case "byResult":
+      return lower === "wins" || lower === "losses" ? { group: "result", key: lower } : undefined;
+    case "byMonth": {
+      const key = MONTH_KEYS.includes(lower) ? lower : ALL_STAR_KEYS[lower];
+      return key ? { group: "month", key } : undefined;
+    }
+    case "byOpponent": {
+      const id = teamIdByName.get(label);
+      return id ? { group: "opponent", key: id } : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Home/road, wins/losses, month and opponent splits. `teams` resolves opponent names to ids. */
+export function mapSplits(raw: RawAthleteSplits, teams: Pick<Team, "id" | "name">[]): SplitRow[] {
+  const teamIdByName = new Map(teams.map((t) => [t.name, t.id]));
+  return raw.splitCategories.flatMap((category) =>
+    category.splits.flatMap((split) => {
+      const row = splitKey(category.name, split.displayName, teamIdByName);
+      return row ? [{ ...row, label: split.displayName, stats: toStatLine(raw.names, split.stats) }] : [];
+    }),
+  );
 }
 
 function mapNews(overview: RawAthleteOverview): NewsItem[] {
@@ -204,19 +316,44 @@ export function parseDisplayDob(dob: string | undefined): string | undefined {
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : undefined;
 }
 
-export function mapPlayerDetail(
-  bio: z.infer<typeof rawAthleteResponse>,
-  overview: RawAthleteOverview,
-  rosterEntry?: PlayerSummary,
-): PlayerDetail {
+export interface PlayerSources {
+  bio: z.infer<typeof rawAthleteResponse>;
+  overview: RawAthleteOverview;
+  /** The endpoints below are optional extras: the page still works if one of them fails. */
+  gameLog?: RawAthleteGameLog;
+  stats?: RawAthleteStats;
+  splits?: RawAthleteSplits;
+  teams?: Team[];
+  /** Contract and bio extras (college, injuries) only appear on the team roster. */
+  rosterEntry?: PlayerSummary;
+}
+
+export function mapPlayerDetail({
+  bio,
+  overview,
+  gameLog,
+  stats,
+  splits,
+  teams = [],
+  rosterEntry,
+}: PlayerSources): PlayerDetail {
   const a = bio.athlete;
-  const splits = overview.statistics?.splits ?? [];
+  const summaries = overview.statistics?.splits ?? [];
   const names = overview.statistics?.names ?? [];
   const split = (label: string) => {
-    const s = splits.find((x) => x.displayName === label);
+    const s = summaries.find((x) => x.displayName === label);
     return s ? toStatLine(names, s.stats) : undefined;
   };
   const team = a.team ? mapTeam(a.team) : undefined;
+  const seasons = stats ? mapSeasons(stats) : [];
+  // Only enrich the summary when the stats endpoint's latest season is the one the summary covers.
+  const latest = seasons.at(-1);
+  const seasonLabel = a.statsSummary?.displayName;
+  const summary = split("Regular Season") ?? split("Postseason");
+  const extras =
+    stats && latest && seasonLabel?.startsWith(latest.season) && /regular/i.test(seasonLabel)
+      ? seasonExtras(stats, latest.seasonYear)
+      : {};
   return {
     ...rosterEntry,
     id: a.id,
@@ -236,10 +373,12 @@ export function mapPlayerDetail(
     draft: a.displayDraft,
     debutYear: a.debutYear,
     experienceLabel: a.displayExperience,
-    seasonLabel: a.statsSummary?.displayName,
-    season: split("Regular Season") ?? split("Postseason"),
+    seasonLabel,
+    season: summary && { ...extras, ...summary },
     career: split("Career"),
-    recentGames: mapGameLog(overview),
+    recentGames: gameLog ? mapGameLog(gameLog) : [],
+    seasons,
+    splits: splits ? mapSplits(splits, teams) : [],
     news: mapNews(overview),
     latestNote: overview.rotowire,
     awards: overview.awards.map((x) => ({ name: x.name, count: x.displayCount ?? "1x" })),
@@ -274,6 +413,8 @@ export function mapEvent(raw: RawEvent): Game | undefined {
     venue: c.venue?.fullName
       ? { name: c.venue.fullName, city: c.venue.address?.city ?? "", region: c.venue.address?.state }
       : undefined,
+    neutralSite: c.neutralSite,
+    note: c.notes.find((n) => n.headline)?.headline,
     broadcasts,
   };
 }
@@ -303,6 +444,29 @@ export function mapStandings(raw: z.infer<typeof rawStandingsResponse>): Standin
         .sort((a, b) => a.seed - b.seed),
     })),
   };
+}
+
+/**
+ * Conference and division rank for every team. The conference rank is the playoff seed; within a division,
+ * teams are ordered by seed, which already applies the NBA's tiebreakers.
+ */
+export function mapTeamRanks(raw: z.infer<typeof rawDivisionStandingsResponse>): Record<string, TeamRank> {
+  const ranks: Record<string, TeamRank> = {};
+  for (const conf of raw.children) {
+    const conference = conf.abbreviation.toLowerCase().startsWith("w") ? "west" : "east";
+    for (const division of conf.children) {
+      const seeded = division.standings.entries
+        .map((e) => ({
+          id: e.team.id,
+          seed: Number.parseInt(e.stats.find((s) => s.name === "playoffSeed")?.displayValue ?? "", 10) || 99,
+        }))
+        .sort((a, b) => a.seed - b.seed);
+      seeded.forEach((team, i) => {
+        ranks[team.id] = { conference, conferenceRank: team.seed, division: division.name, divisionRank: i + 1 };
+      });
+    }
+  }
+  return ranks;
 }
 
 const PHASE_START: Record<string, SeasonMilestone> = {

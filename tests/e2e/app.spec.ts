@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { E2E_EMAIL } from "./auth";
 
-test.describe("public NBA pages", () => {
+test.describe("signed-in app", () => {
   test("opens in English by default and remembers 中文", async ({ page, context }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/en$/);
@@ -32,6 +33,35 @@ test.describe("public NBA pages", () => {
     await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
   });
 
+  test("player page has shooting, this season's games, splits and every season", async ({ page }) => {
+    await page.goto("/en/players/1966");
+    await expect(page.getByRole("heading", { level: 1, name: "LeBron James" })).toBeVisible();
+    await expect(page.getByText("3-pointers").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This season's games" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home and road" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Season by season" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeHidden();
+    await page.getByText(/Show all \d+ seasons/).click();
+    await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
+  });
+
+  test("team page shows ranks, playoff history and Chinese names for the whole roster", async ({ page }) => {
+    await page.goto("/en/teams/2");
+    await expect(page.getByText(/in the East$/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/in the Atlantic Division$/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Playoff history" })).toBeVisible();
+    const titles = page.getByText("NBA titles", { exact: true }).filter({ visible: true });
+    await expect(titles.locator("xpath=..")).toContainText("18");
+
+    await page.goto("/zh/teams/2");
+    await expect(page.getByText(/^东部第\d+$/).filter({ visible: true })).toBeVisible();
+    // Every roster link shows a Chinese name, including bench players.
+    const roster = page.locator('a[href^="/zh/players/"]');
+    await expect(roster.first()).toBeVisible();
+    for (const name of await roster.allInnerTexts()) expect(name).toMatch(/[一-鿿]/);
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();
@@ -61,5 +91,23 @@ test.describe("public NBA pages", () => {
     await expect(page.getByText("找不到这个页面").filter({ visible: true })).toBeVisible();
     await page.getByRole("link", { name: "回到今天" }).click();
     await expect(page).toHaveURL(/\/zh$/);
+  });
+});
+
+test.describe("signed-in account", () => {
+  test("the sign-in page sends you on to where you were going", async ({ page }) => {
+    await page.goto("/en/login?next=%2Fen%2Fcalendar");
+    await expect(page).toHaveURL(/\/en\/calendar$/);
+    await page.goto("/en/login?next=https%3A%2F%2Fexample.com");
+    await expect(page).toHaveURL(/\/en$/);
+  });
+
+  test("signing out returns to the sign-in page", async ({ page }) => {
+    await page.goto("/en");
+    await page.getByLabel(E2E_EMAIL).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/en\/login$/);
+    await page.goto("/en/calendar");
+    await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fcalendar$/);
   });
 });

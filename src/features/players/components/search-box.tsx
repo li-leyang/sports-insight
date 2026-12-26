@@ -7,7 +7,7 @@ import { useDeferredValue, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { localePath } from "@/i18n/paths";
 import { cn } from "@/lib/cn";
-import { searchEntries, type SearchEntry } from "../search-index";
+import { searchEntries, type SearchEntry } from "../search";
 
 export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry[]; autoFocus?: boolean }) {
   const { locale, t } = useI18n();
@@ -18,7 +18,7 @@ export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry
 
   return (
     <div className="relative">
-      <div className="flex h-16 items-center gap-3 rounded-full px-5 glass focus-within:ring-2 focus-within:ring-court-400/60">
+      <div className="flex h-16 items-center gap-3 rounded-full glass px-5 focus-within:ring-2 focus-within:ring-court-400/60">
         <Search className="size-6 shrink-0 text-white/50" aria-hidden />
         <input
           type="search"

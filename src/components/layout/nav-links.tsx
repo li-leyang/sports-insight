@@ -23,7 +23,7 @@ function TabBarView({ pathname }: { pathname?: string }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[1.75rem] bg-ink-900/85 glass lg:hidden"
+      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[1.75rem] bg-ink-900 shadow-[var(--shadow-glow)] lg:hidden"
     >
       <ul className="grid grid-cols-5">
         {navItems.map(({ path, label, shortLabel, icon: Icon }) => {
