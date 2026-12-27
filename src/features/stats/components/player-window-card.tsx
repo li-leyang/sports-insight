@@ -39,8 +39,24 @@ export function toStatLine(s: PlayerStats): StatLine {
   };
 }
 
-// AST/TO is already among the box score tiles.
-const ADVANCED = PLAYER_COLUMNS.filter((c) => ("advanced" in c && c.key !== "astTo") || c.key === "plusMinus");
+/** The numbers the box score tiles don't show (they have AST/TO already). */
+const ADVANCED_KEYS = new Set<string>([
+  "plusMinus",
+  "tsPct",
+  "efgPct",
+  "usgPct",
+  "astPct",
+  "rebPct",
+  "orebPct",
+  "drebPct",
+  "stlPct",
+  "blkPct",
+  "tovPct",
+  "gameScore",
+  "threeRate",
+  "ftRate",
+]);
+const ADVANCED = PLAYER_COLUMNS.filter((c) => ADVANCED_KEYS.has(c.key));
 
 /**
  * A player's numbers for the chosen part of the season and window of games, with advanced stats.

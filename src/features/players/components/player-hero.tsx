@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { Locale } from "@/i18n/config";
+import { intlLocale, type Locale } from "@/i18n/config";
 import { franchiseName, injuryStatusName, positionName, teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
+import { countryName, flagEmoji, playerCountry } from "../country";
 
 /** What the hero shows for a former player: their NBA years and the teams they played for. */
 export interface FormerInfo {
@@ -29,6 +30,7 @@ export function PlayerHero({
   const zh = playerZhName(player.id);
   const primary = locale === "zh" && zh ? zh : player.name;
   const secondary = locale === "zh" && zh ? player.name : zh;
+  const country = playerCountry(player.id, player.citizenship);
   return (
     <section
       className="relative overflow-hidden rounded-[2rem]"
@@ -54,6 +56,15 @@ export function PlayerHero({
             {player.jersey && <span className="rounded-full bg-black/30 px-3 py-1 font-bold">#{player.jersey}</span>}
             {player.position && player.position !== "Not Available" && (
               <span className="rounded-full bg-black/30 px-3 py-1">{positionName(player.position, locale)}</span>
+            )}
+            {country && (
+              <span className="rounded-full bg-black/30 px-3 py-1" title={t("player.country")}>
+                <span aria-hidden className="mr-1.5">
+                  {flagEmoji(country)}
+                </span>
+                <span className="sr-only">{t("player.country")}: </span>
+                {countryName(country, intlLocale[locale])}
+              </span>
             )}
             {former && (
               <span className="rounded-full bg-black/30 px-3 py-1">

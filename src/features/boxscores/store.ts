@@ -12,6 +12,13 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 const FILL_NOW = 24;
 const FILL_LATER = 300;
 const CONCURRENCY = 12;
+/** Games per save: a few hundred at once outlast the database's statement timeout. */
+const SAVE_CHUNK = 25;
+/**
+ * The shape of the saved box scores. Bump it when the mapper adds something (2: paint, fast break and
+ * off-turnover points); older rows are still used, and refetched from ESPN in the background.
+ */
+const VERSION = 2;
 
 export interface SeasonBoxScores {
   /** Newest first. */
@@ -28,10 +35,16 @@ function database() {
   return env ? createClient<Database>(env.url, env.key, { auth: { persistSession: false } }) : undefined;
 }
 
-async function stored(season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
+/** A saved box score, and whether it was saved in an older shape. */
+interface Stored {
+  game: BoxScore;
+  stale: boolean;
+}
+
+async function stored(season: number, seasonType: 2 | 3): Promise<Stored[]> {
   const db = database();
   if (!db) return [];
-  const games: BoxScore[] = [];
+  const games: Stored[] = [];
   // Supabase returns at most 1,000 rows per request.
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
@@ -47,11 +60,14 @@ async function stored(season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
     }
     for (const row of data) {
       games.push({
-        gameId: row.game_id,
-        date: row.played_at,
-        season: row.season,
-        seasonType: row.season_type as 2 | 3,
-        teams: row.data.teams,
+        game: {
+          gameId: row.game_id,
+          date: row.played_at,
+          season: row.season,
+          seasonType: row.season_type as 2 | 3,
+          teams: row.data.teams,
+        },
+        stale: (row.data.version ?? 1) < VERSION,
       });
     }
     if (data.length < 1000) return games;
@@ -63,17 +79,19 @@ async function save(games: BoxScore[]): Promise<void> {
   const db = database();
   const token = process.env.BOX_SCORE_TOKEN;
   if (!db || !token || !games.length) return;
-  const { error } = await db.rpc("add_box_scores", {
-    token,
-    games: games.map((g) => ({
-      game_id: g.gameId,
-      played_at: g.date,
-      season: g.season,
-      season_type: g.seasonType,
-      data: { teams: g.teams },
-    })),
-  });
-  if (error) console.error("Saving box scores failed", error);
+  for (let i = 0; i < games.length; i += SAVE_CHUNK) {
+    const { error } = await db.rpc("add_box_scores", {
+      token,
+      games: games.slice(i, i + SAVE_CHUNK).map((g) => ({
+        game_id: g.gameId,
+        played_at: g.date,
+        season: g.season,
+        season_type: g.seasonType,
+        data: { version: VERSION, teams: g.teams },
+      })),
+    });
+    if (error) console.error("Saving box scores failed", error);
+  }
 }
 
 async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -82,7 +100,10 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
   return out;
 }
 
-/** What the database has for a season, and the finished games it doesn't have yet (newest first). */
+/**
+ * What the database has for a season, the finished games it doesn't have yet (newest first), and the
+ * games it has in an older shape.
+ */
 async function storedSeason(season: number, seasonType: 2 | 3, current: boolean) {
   "use cache";
   if (current) cacheLife("minutes");
@@ -91,13 +112,20 @@ async function storedSeason(season: number, seasonType: 2 | 3, current: boolean)
   const teams = await getTeams();
   const schedules = await Promise.all(teams.map((t) => getFinishedGames(t.id, season, seasonType, current)));
   const finished = new Map(schedules.flat().map((g) => [g.id, g.date]));
-  const have = await stored(season, seasonType);
-  const known = new Set(have.map((g) => g.gameId));
+  const saved = await stored(season, seasonType);
+  const known = new Set(saved.map((g) => g.game.gameId));
   const missing = [...finished]
     .filter(([id]) => !known.has(id))
     .sort((a, b) => b[1].localeCompare(a[1]))
     .map(([id]) => id);
-  return { have, missing, finished: finished.size, checkedAt: new Date().toISOString() };
+  const stale = saved.filter((g) => g.stale).map((g) => g.game.gameId);
+  return {
+    have: saved.map((g) => g.game),
+    missing,
+    stale,
+    finished: finished.size,
+    checkedAt: new Date().toISOString(),
+  };
 }
 
 /** Fetches box scores from ESPN (each is cached once finished) and saves them. */
@@ -120,10 +148,14 @@ async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<B
  * the rest after the response is sent, so a page never waits long. Both are saved for next time.
  */
 export async function seasonBoxScores(season: number, seasonType: 2 | 3, current: boolean): Promise<SeasonBoxScores> {
-  const { have, missing, finished, checkedAt } = await storedSeason(season, seasonType, current);
+  const { have, missing, stale, finished, checkedAt } = await storedSeason(season, seasonType, current);
   const now = await fill(missing.slice(0, FILL_NOW), season, seasonType);
-  const later = missing.slice(FILL_NOW, FILL_NOW + FILL_LATER);
+  // Older copies are good enough to show, so refreshing them never holds up a page.
+  const later = [...missing.slice(FILL_NOW), ...stale].slice(0, FILL_LATER);
   if (later.length) after(() => fill(later, season, seasonType));
-  const games = [...have, ...now].sort((a, b) => b.date.localeCompare(a.date));
+  // Fresh box scores replace older copies of the same games.
+  const byId = new Map(have.map((g) => [g.gameId, g]));
+  for (const g of now) byId.set(g.gameId, g);
+  const games = [...byId.values()].sort((a, b) => b.date.localeCompare(a.date));
   return { games, finished, checkedAt };
 }

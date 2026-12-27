@@ -70,12 +70,8 @@ export async function rosterPlayers(userAgent) {
  * Runs a SPARQL query over players matched by ESPN id (Wikidata property P3685).
  * `select` and `where` use `?espn` and `?item`; returns the result bindings.
  */
-export async function wikidataByEspnId(ids, { select, where, userAgent }) {
-  const query = `SELECT ?espn ${select} WHERE {
-    VALUES ?espn { ${ids.map((id) => `"${id}"`).join(" ")} }
-    ?item wdt:P3685 ?espn .
-    ${where}
-  }`;
+/** Runs a Wikidata SPARQL query and returns the result bindings. */
+export async function sparql(query, userAgent) {
   const res = await get(SPARQL, {
     userAgent,
     method: "POST",
@@ -83,6 +79,20 @@ export async function wikidataByEspnId(ids, { select, where, userAgent }) {
     headers: { accept: "application/sparql-results+json", "content-type": "application/x-www-form-urlencoded" },
   });
   return (await res.json()).results.bindings;
+}
+
+/**
+ * Runs a SPARQL query over items matched by ESPN NBA player id (Wikidata P3685): the ids given, or every
+ * player with one when `ids` is undefined. `select` and `where` use `?espn` and `?item`.
+ */
+export async function wikidataByEspnId(ids, { select, where, userAgent, groupBy }) {
+  const values = ids ? `VALUES ?espn { ${ids.map((id) => `"${id}"`).join(" ")} }` : "";
+  const query = `SELECT ?espn ${select} WHERE {
+    ${values}
+    ?item wdt:P3685 ?espn .
+    ${where}
+  }${groupBy ? ` GROUP BY ${groupBy}` : ""}`;
+  return sparql(query, userAgent);
 }
 
 /** Writes a generated data file with a "do not edit" note. */
@@ -101,11 +111,5 @@ export async function wikidataByEnwikiTitle(titles, { select, where, userAgent }
     ?enArticle schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en .
     ${where}
   }`;
-  const res = await get(SPARQL, {
-    userAgent,
-    method: "POST",
-    body: new URLSearchParams({ query }),
-    headers: { accept: "application/sparql-results+json", "content-type": "application/x-www-form-urlencoded" },
-  });
-  return (await res.json()).results.bindings;
+  return sparql(query, userAgent);
 }

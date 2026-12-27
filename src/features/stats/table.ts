@@ -1,15 +1,17 @@
 /**
  * Sorting, filtering and ranking for the stat tables, and their state in the URL:
- * `?sort=pts&dir=asc&teams=13,2&f=pts.gte.20,min.gte.15&cols=advanced`.
+ * `?sort=pts&dir=asc&teams=13,2&f=pts.gte.20,min.gte.15&cols=games,pts,tsPct`.
  * Pure, so the browser can run it on every change; unit tested in tests/unit/stat-table.test.ts.
  */
-import type { ColumnFormat } from "./columns";
+import type { ColumnFormat, ColumnGroup } from "./columns";
 
 export interface TableColumn {
   key: string;
   format: ColumnFormat;
   better: "high" | "low";
-  advanced?: boolean;
+  group: ColumnGroup;
+  /** Shown until the reader picks their own columns. */
+  shown?: boolean;
 }
 
 export interface TableRow {
@@ -33,15 +35,23 @@ export interface Filter {
   value: number;
 }
 
-export type ColumnSet = "basic" | "advanced";
-
 export interface TableState {
   sort: string;
   dir: "asc" | "desc";
   teams: string[];
   filters: Filter[];
-  cols: ColumnSet;
+  /** The columns shown, in table order. */
+  cols: string[];
 }
+
+/** The columns shown until the reader picks their own. */
+export const defaultCols = (columns: TableColumn[]) => columns.filter((c) => c.shown).map((c) => c.key);
+
+/** Keys in table order, dropping unknown ones. */
+const inOrder = (columns: TableColumn[], keys: Iterable<string>) => {
+  const wanted = new Set(keys);
+  return columns.filter((c) => wanted.has(c.key)).map((c) => c.key);
+};
 
 /** Best first: highest for most columns, lowest for turnovers, fouls and points allowed. */
 export function defaultDir(columns: TableColumn[], sort: string): "asc" | "desc" {
@@ -66,7 +76,8 @@ export function readState(
         return keys.has(key) && (op === "gte" || op === "lte") && Number.isFinite(value) ? [{ key, op, value }] : [];
       })
     : defaults.filters;
-  return { sort, dir, teams, filters, cols: params.get("cols") === "advanced" ? "advanced" : "basic" };
+  const picked = inOrder(columns, (params.get("cols") ?? "").split(","));
+  return { sort, dir, teams, filters, cols: picked.length ? picked : defaultCols(columns) };
 }
 
 /** Writes the table state into the URL's query, keeping other parameters (the window, the view). */
@@ -85,7 +96,8 @@ export function writeState(
   const defaultFilters = defaults.filters.map((f) => `${f.key}.${f.op}.${String(f.value).replace(".", "_")}`).join(",");
   if (filters === defaultFilters) next.delete("f");
   else next.set("f", filters);
-  set("cols", state.cols === "advanced" ? "advanced" : undefined);
+  const cols = inOrder(columns, state.cols).join(",");
+  set("cols", cols === defaultCols(columns).join(",") ? undefined : cols);
   return next;
 }
 

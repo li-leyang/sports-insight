@@ -11,9 +11,9 @@ import {
 } from "@/features/stats/table";
 
 const columns: TableColumn[] = [
-  { key: "pts", format: "decimal", better: "high" },
-  { key: "tov", format: "decimal", better: "low" },
-  { key: "tsPct", format: "percent", better: "high", advanced: true },
+  { key: "pts", format: "decimal", better: "high", group: "box", shown: true },
+  { key: "tov", format: "decimal", better: "low", group: "box", shown: true },
+  { key: "tsPct", format: "percent", better: "high", group: "shooting" },
 ];
 const defaults = { sort: "pts", filters: [{ key: "pts", op: "gte" as const, value: 5 }] };
 
@@ -39,14 +39,14 @@ describe("stat table state in the URL", () => {
       dir: "desc",
       teams: [],
       filters: defaults.filters,
-      cols: "basic",
+      cols: ["pts", "tov"],
     });
     expect(readState(new URLSearchParams("sort=tov"), columns, defaults).dir).toBe("asc");
   });
 
   it("reads teams and filters, ignoring what doesn't make sense", () => {
     const state = readState(
-      new URLSearchParams("teams=13,2,x&f=pts.gte.20,tsPct.lte.55_5,nope.gte.1,pts.eq.3&cols=advanced"),
+      new URLSearchParams("teams=13,2,x&f=pts.gte.20,tsPct.lte.55_5,nope.gte.1,pts.eq.3&cols=tsPct,nope,pts"),
       columns,
       defaults,
     );
@@ -55,7 +55,9 @@ describe("stat table state in the URL", () => {
       { key: "pts", op: "gte", value: 20 },
       { key: "tsPct", op: "lte", value: 55.5 },
     ]);
-    expect(state.cols).toBe("advanced");
+    // Picked columns come back in table order, without unknown ones; none known means the defaults.
+    expect(state.cols).toEqual(["pts", "tsPct"]);
+    expect(readState(new URLSearchParams("cols=advanced"), columns, defaults).cols).toEqual(["pts", "tov"]);
     // An empty f means "no filters", not "the defaults".
     expect(readState(new URLSearchParams("f="), columns, defaults).filters).toEqual([]);
   });
@@ -66,16 +68,17 @@ describe("stat table state in the URL", () => {
     expect(writeState(base, state, columns, defaults).toString()).toBe("view=players&last=5");
     const changed = writeState(
       base,
-      { ...state, teams: ["13"], filters: [], sort: "tov", dir: "asc" },
+      { ...state, teams: ["13"], filters: [], sort: "tov", dir: "asc", cols: ["tsPct", "pts"] },
       columns,
       defaults,
     );
-    expect(changed.toString()).toBe("view=players&last=5&sort=tov&teams=13&f=");
+    expect(changed.toString()).toBe("view=players&last=5&sort=tov&teams=13&f=&cols=pts%2CtsPct");
     expect(readState(changed, columns, defaults)).toMatchObject({
       sort: "tov",
       dir: "asc",
       teams: ["13"],
       filters: [],
+      cols: ["pts", "tsPct"],
     });
   });
 });

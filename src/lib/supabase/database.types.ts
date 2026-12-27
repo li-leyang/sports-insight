@@ -20,7 +20,8 @@ export interface Database {
         played_at: string;
         season: number;
         season_type: number;
-        data: { teams: [BoxTeam, BoxTeam] };
+        /** `version` is the box score shape (src/features/boxscores/store.ts); 1 when absent. */
+        data: { version?: number; teams: [BoxTeam, BoxTeam] };
         added_at: string;
       }>;
       my_games: Row<{
@@ -110,7 +111,7 @@ export interface Database {
             played_at: string;
             season: number;
             season_type: number;
-            data: { teams: BoxTeam[] };
+            data: { version: number; teams: BoxTeam[] };
           }[];
         };
         Returns: number;

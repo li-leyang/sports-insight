@@ -426,6 +426,7 @@ export function mapPlayerDetail({
     birthPlace: a.displayBirthPlace ?? rosterEntry?.birthPlace,
     birthDate: parseDisplayDob(a.displayDOB),
     deathDate: parseDisplayDob(a.displayDOD),
+    citizenship: a.citizenship,
     draft: parseDraft(a.displayDraft),
     debutYear: a.debutYear,
     experienceLabel: a.displayExperience,
@@ -567,6 +568,10 @@ const int = (v: string | undefined) => {
   const n = Number.parseInt(v ?? "", 10);
   return Number.isFinite(n) ? n : 0;
 };
+/** A whole number, or undefined when ESPN leaves it out. */
+const optionalInt = (v: string | undefined): number | undefined =>
+  v && /^-?\d+$/.test(v.trim()) ? Number(v) : undefined;
+
 /** "28-83" to [28, 83]. */
 const madeAttempted = (v: string | undefined): [number, number] => {
   const [made, attempted] = (v ?? "").split("-");
@@ -633,9 +638,17 @@ export function mapBoxScore(gameId: string, raw: RawGameSummary): BoxScore | und
       min: players.reduce((sum, p) => sum + p.min, 0),
       players,
       ...boxLine((key) => stats.get(key), int(side.score)),
+      paintPts: optionalInt(stats.get("pointsInPaint")),
+      fastBreakPts: optionalInt(stats.get("fastBreakPoints")),
     };
   });
   const [a, b] = teams;
   if (teams.length !== 2 || !a || !b) return undefined;
+  // ESPN's "turnoverPoints" on a team is what it conceded off its own turnovers: the other side's points.
+  const conceded = raw.boxscore.teams.map((t) =>
+    optionalInt(t.statistics.find((s) => s.name === "turnoverPoints")?.displayValue),
+  );
+  a.ptsOffTov = conceded[1];
+  b.ptsOffTov = conceded[0];
   return { gameId, date: competition.date, season: raw.header.season.year, seasonType: type, teams: [a, b] };
 }

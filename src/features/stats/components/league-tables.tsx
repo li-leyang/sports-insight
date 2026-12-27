@@ -122,7 +122,6 @@ export async function LeagueTable({
             rows={rows}
             teams={teams}
             defaults={kind === "players" ? PLAYER_DEFAULTS : TEAM_DEFAULTS}
-            pinned={kind === "players" ? ["games", "min"] : ["winPct"]}
           />
         ) : (
           <p className="py-6 text-center text-white/50">{t("statsView.noGames")}</p>

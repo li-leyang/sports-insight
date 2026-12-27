@@ -130,3 +130,10 @@
   animation: scroll-fade-x linear both;
   animation-timeline: scroll(self inline);
 }
+
+/* The same, at the end only: for scrollers with a sticky first column, which must not fade. */
+@utility scroll-fade-x-end {
+  mask-image: linear-gradient(to right, black calc(100% - var(--fade-end)), transparent);
+  animation: scroll-fade-x linear both;
+  animation-timeline: scroll(self inline);
+}
