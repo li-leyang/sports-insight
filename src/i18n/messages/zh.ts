@@ -103,6 +103,15 @@ export const zh: Messages = {
     conferenceRank: "{conference}第{rank}",
     divisionRank: "{division}赛区第{rank}",
   },
+  coaches: {
+    title: "教练组",
+    headCoach: "主教练",
+    interim: "临时",
+    assistants: "助理教练",
+    season: "执教 NBA 第 {n} 个赛季",
+    firstSeason: "执教 NBA 首个赛季",
+    role: { associate: "副主教练", lead: "首席助理教练" },
+  },
   history: {
     title: "季后赛历史",
     titles: "总冠军",

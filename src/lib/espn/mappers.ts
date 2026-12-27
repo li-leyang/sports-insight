@@ -8,6 +8,7 @@ import type {
   SeasonMilestone,
   Game,
   GameSide,
+  HeadCoach,
   NewsItem,
   PlayerDetail,
   PlayerGame,
@@ -136,6 +137,11 @@ export function mapRosterAthlete(raw: RawRosterAthlete, teamId: string): PlayerS
 
 export function mapRoster(raw: z.infer<typeof rawRosterResponse>, teamId: string): PlayerSummary[] {
   return raw.athletes.map((a) => mapRosterAthlete(a, teamId));
+}
+
+export function mapHeadCoach(raw: z.infer<typeof rawRosterResponse>): HeadCoach | undefined {
+  const c = raw.coach[0];
+  return c && { id: c.id, name: `${c.firstName} ${c.lastName}`.trim(), experience: c.experience };
 }
 
 /** ESPN stat names (they differ between endpoints) to StatLine keys. */

@@ -85,7 +85,14 @@ export type RawRosterAthlete = z.infer<typeof rawRosterAthlete>;
 
 export const rawRosterResponse = z.object({
   athletes: z.array(rawRosterAthlete),
+  /** The head coach only; ESPN doesn't list assistants. `experience` is completed seasons as an NBA head coach. */
+  coach: z
+    .array(z.object({ id: z.string(), firstName: z.string(), lastName: z.string(), experience: z.number().optional() }))
+    .default([]),
 });
+
+/** A coach's ESPN profile, read for the photo. */
+export const rawCoachProfile = z.object({ headshot: z.object({ href: z.url() }).optional() });
 
 const rawStatSummaryItem = z.object({ name: z.string(), displayValue: z.string() });
 

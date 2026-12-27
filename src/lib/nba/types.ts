@@ -244,3 +244,11 @@ export interface LeaderRow {
   value: number;
   displayValue: string;
 }
+
+export interface HeadCoach {
+  id: string;
+  name: string;
+  /** Completed seasons as an NBA head coach, before this one. ESPN leaves it out for some interim coaches. */
+  experience?: number;
+  headshot?: string;
+}
