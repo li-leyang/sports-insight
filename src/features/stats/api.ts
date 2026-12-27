@@ -1,7 +1,8 @@
 import "server-only";
 
 import { seasonEndYear } from "@/features/calendar/model";
-import { seasonBoxScores } from "@/features/boxscores/store";
+import { cacheLife, cacheTag } from "next/cache";
+import { playerGames, seasonGames, syncSeason } from "@/features/boxscores/store";
 import type { BoxScore } from "@/lib/nba/types";
 import {
   gamesByPlayer,
@@ -29,30 +30,50 @@ export interface StatsSource {
   checkedAt: string;
 }
 
+/** What a part of the season reads: one season, and its regular season, playoffs or both. */
+interface Part {
+  season: number;
+  types: (2 | 3)[];
+  current: boolean;
+  source: StatsSource;
+  /** Changes whenever the box scores behind the part do; part of the cache key of numbers computed from them. */
+  stamp: string;
+}
+
 /**
- * The box scores behind a part of the season: this season's, or for playoffs before they start, last
- * season's playoffs. "all" is this season's regular season and playoffs together. `today` is `YYYY-MM-DD`.
+ * Brings the box scores behind a part of the season up to date, and says which they are: this season's,
+ * or for playoffs before they start, last season's playoffs. "all" is this season's regular season and
+ * playoffs together. `today` is `YYYY-MM-DD`.
  */
-async function source(part: SeasonPart, today: string): Promise<{ games: BoxScore[]; source: StatsSource }> {
+async function syncPart(part: SeasonPart, today: string): Promise<Part> {
   const season = seasonEndYear(today);
-  const load = async (year: number, types: (2 | 3)[]) => {
-    const boxes = await Promise.all(types.map((type) => seasonBoxScores(year, type, year === season)));
-    const games = boxes.flatMap((b) => b.games).sort((a, b) => b.date.localeCompare(a.date));
+  const sync = async (year: number, types: (2 | 3)[]): Promise<Part> => {
+    const current = year === season;
+    const states = await Promise.all(types.map((type) => syncSeason(year, type, current)));
     return {
-      games,
+      season: year,
+      types,
+      current,
       source: {
         season: year,
         part,
-        games: games.length,
-        finished: boxes.reduce((n, b) => n + b.finished, 0),
+        games: states.reduce((n, s) => n + s.saved, 0),
+        finished: states.reduce((n, s) => n + s.finished, 0),
         // The older check, so "updated" never overstates how fresh the numbers are.
-        checkedAt: boxes.map((b) => b.checkedAt).sort()[0],
+        checkedAt: states.map((s) => s.checkedAt).sort()[0],
       },
+      stamp: states.map((s) => s.stamp).join("|"),
     };
   };
-  if (part === "all") return load(season, [2, 3]);
-  const current = await load(season, [part === "regular" ? 2 : 3]);
-  return part === "playoffs" && current.source.finished === 0 ? load(season - 1, [3]) : current;
+  if (part === "all") return sync(season, [2, 3]);
+  const current = await sync(season, [part === "regular" ? 2 : 3]);
+  return part === "playoffs" && current.source.finished === 0 ? sync(season - 1, [3]) : current;
+}
+
+/** A part's box scores, newest first. */
+async function partGames(season: number, types: (2 | 3)[]): Promise<BoxScore[]> {
+  const games = await Promise.all(types.map((type) => seasonGames(season, type)));
+  return games.flat().sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export interface PlayerRow {
@@ -92,12 +113,19 @@ const weekBefore = (day: string) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Every player's and team's numbers in a window, plus the same a week earlier for rank changes. */
-export async function leagueStats(part: SeasonPart, window: StatWindow, today: string) {
-  const { games, source: from } = await source(part, today);
+/**
+ * Every player's and team's numbers in a window, and the same a week earlier for rank changes, kept in
+ * the shared cache: computing them reads a season of box scores, and serverless instances don't share
+ * memory. `stamp` is in the key, so newly saved games show on the next request.
+ */
+async function computeLeague(season: number, types: (2 | 3)[], window: StatWindow, today: string, stamp: string) {
+  "use cache: remote";
+  if (season === seasonEndYear(today)) cacheLife("minutes");
+  else cacheLife("weeks");
+  cacheTag(...types.map((type) => `box-scores:${season}:${type}`), `league:${stamp}`);
+  const games = await partGames(season, types);
   const before = asOf(games, weekBefore(today));
   return {
-    source: from,
     players: playerRows(games, window),
     teams: teamRows(games, window),
     // Only meaningful while the season is on: a week ago there were games to compare with.
@@ -106,9 +134,19 @@ export async function leagueStats(part: SeasonPart, window: StatWindow, today: s
   };
 }
 
+/** Every player's and team's numbers in a window, plus the same a week earlier for rank changes. */
+export async function leagueStats(part: SeasonPart, window: StatWindow, today: string) {
+  const { season, types, source, stamp } = await syncPart(part, today);
+  return { source, ...(await computeLeague(season, types, window, today, stamp)) };
+}
+
 /** One player's numbers in a window and part of the season (no `stats` if they haven't played in it). */
 export async function playerWindowStats(playerId: string, part: SeasonPart, window: StatWindow, today: string) {
-  const { games, source: from } = await source(part, today);
+  const { season, types, source } = await syncPart(part, today);
+  // Only the games they played in, through the box scores' GIN index.
+  const games = (await Promise.all(types.map((type) => playerGames(playerId, season, type))))
+    .flat()
+    .sort((a, b) => b.date.localeCompare(a.date));
   const rows = gamesByPlayer(games).get(playerId) ?? [];
-  return { stats: playerStats(inWindow(rows, window)), source: from };
+  return { stats: playerStats(inWindow(rows, window)), source };
 }

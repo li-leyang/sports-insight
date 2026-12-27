@@ -18,6 +18,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   The table starts with the box score columns; **Columns** adds advanced ones (ratings, pace, TS%, usage and more) section by section, with **Select all**, **Select none** and **Default**.
   Teams also have points in the paint, fast break points and points off turnovers, and the same allowed to opponents.
   Tap a column to sort, pick any teams with **Teams**, and add number filters such as `PTS ≥ 20` with **Add filter**; players start filtered to 15 minutes a game or more.
+  The table shows 20 rows a page; choose 10, 20, 50, 100 or all with **Per page**.
   Each row's ▲ or ▼ is how many places it moved on the sorted column in the last week.
   The filters are in the page address, so a filtered table can be bookmarked or shared.
   Every table says when its numbers were last updated ("Updated 5 minutes ago").
@@ -186,6 +187,8 @@ values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
 To revoke a token, delete its row from `private.box_score_writers`.
 Without a token the app still works; it just fetches box scores from ESPN without saving them.
 The first page load of a season fetches a couple of dozen games right away and the rest in the background, so the numbers fill in within a few minutes.
+The finished tables (every player's and team's numbers for each part of the season and window) are kept in the host's shared cache (`'use cache: remote'`), so serverless instances don't each recompute them; a newly saved game changes the cache key, so it shows on the next visit.
+A player page reads only the games that player played in, through the GIN index on `player_ids` (migration `0010`).
 
 ### Deploying
 
