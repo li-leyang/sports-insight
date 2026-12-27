@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { divisionName, teamName } from "@/i18n/names";
+import { divisionName, teamName, venueLine } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
@@ -55,7 +55,7 @@ export function TeamHero({
           )}
           {team.venue && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-white/60">
-              <MapPin className="size-4" /> {team.venue.name} · {team.venue.city}
+              <MapPin className="size-4" /> {venueLine(team.venue, locale)}
             </p>
           )}
         </div>

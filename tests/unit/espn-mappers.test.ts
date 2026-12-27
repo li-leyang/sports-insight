@@ -67,7 +67,7 @@ describe("ESPN mappers", () => {
     });
     expect(player.name).toBe("LeBron James");
     expect(player.id).toBe("1966");
-    expect(player.draft).toContain("2003");
+    expect(player.draft).toEqual({ kind: "pick", year: 2003, round: 1, pick: 1, team: "CLE" });
     expect(player.birthDate).toBe("1984-12-30");
     expect(player.season?.points).toBe("17.8");
     expect(player.career?.gamesPlayed).toBe("1645");

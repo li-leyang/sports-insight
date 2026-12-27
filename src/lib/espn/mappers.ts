@@ -4,6 +4,7 @@
  */
 import type {
   Contract,
+  DraftInfo,
   SeasonDate,
   SeasonMilestone,
   Game,
@@ -320,6 +321,15 @@ export function parseDisplayDob(dob: string | undefined): string | undefined {
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : undefined;
 }
 
+/** ESPN's "2009: Rd 1, Pk 7 (GS)". ESPN leaves the line out for undrafted players. */
+export function parseDraft(display: string | undefined): DraftInfo {
+  if (!display) return { kind: "undrafted" };
+  const m = /^(\d{4}): Rd (\d+), Pk (\d+) \(([A-Z]+)\)$/.exec(display.trim());
+  return m
+    ? { kind: "pick", year: Number(m[1]), round: Number(m[2]), pick: Number(m[3]), team: m[4] }
+    : { kind: "other", text: display };
+}
+
 export interface PlayerSources {
   bio: z.infer<typeof rawAthleteResponse>;
   overview: RawAthleteOverview;
@@ -374,7 +384,7 @@ export function mapPlayerDetail({
     weight: a.displayWeight ?? rosterEntry?.weight,
     birthPlace: a.displayBirthPlace ?? rosterEntry?.birthPlace,
     birthDate: parseDisplayDob(a.displayDOB),
-    draft: a.displayDraft,
+    draft: parseDraft(a.displayDraft),
     debutYear: a.debutYear,
     experienceLabel: a.displayExperience,
     seasonLabel,

@@ -1,8 +1,12 @@
 import { intlLocale, type Locale } from "@/i18n/config";
 
-/** "$49.5M" in English, "4950万美元" in Chinese. */
+/** "$49.5M" in English; "4950万美元", or "1.78亿美元" from 100 million up, in Chinese. */
 export function formatMoney(usd: number, locale: Locale): string {
   if (locale === "zh") {
+    if (Math.abs(usd) >= 100_000_000) {
+      const yi = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(usd / 100_000_000);
+      return `${yi}亿美元`;
+    }
     const wan = usd / 10_000;
     return `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: wan >= 100 ? 0 : 1 }).format(wan)}万美元`;
   }
@@ -12,6 +16,21 @@ export function formatMoney(usd: number, locale: Locale): string {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(usd);
+}
+
+/** ESPN's height, e.g. "6' 2\"", as is in English and in meters in Chinese ("1.88 m"). */
+export function formatHeight(display: string, locale: Locale): string {
+  const m = /^(\d+)'\s*(\d+)?"?$/.exec(display.trim());
+  if (locale === "en" || !m) return display;
+  const inches = Number(m[1]) * 12 + Number(m[2] ?? 0);
+  return `${(inches * 0.0254).toFixed(2)} m`;
+}
+
+/** ESPN's weight, e.g. "185 lbs", as is in English and in kilograms in Chinese ("84 kg"). */
+export function formatWeight(display: string, locale: Locale): string {
+  const m = /^(\d+(?:\.\d+)?)\s*lbs?$/.exec(display.trim());
+  if (locale === "en" || !m) return display;
+  return `${Math.round(Number(m[1]) * 0.45359237)} kg`;
 }
 
 /** Full amount, e.g. "$49,500,000". */

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { gameNote, teamName } from "@/i18n/names";
+import { cityName, gameNote, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
@@ -20,7 +20,10 @@ export function GameRow({ game, teamId, locale, t }: { game: Game; teamId: strin
   const won = done && us.winner;
   const site = gameSite(game, teamId);
   // Neutral sites name the city so she knows where to travel; other notes flag NBA Cup games.
-  const where = [site === "neutral" && game.venue?.city, game.note && gameNote(game.note, locale)]
+  const where = [
+    site === "neutral" && game.venue?.city && cityName(game.venue.city, locale),
+    game.note && gameNote(game.note, locale),
+  ]
     .filter(Boolean)
     .join(" · ");
 

@@ -3,10 +3,9 @@
 import { MapPin } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
-import { teamName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
 import { formatGameTime } from "@/lib/format";
-import { gameNote } from "@/i18n/names";
+import { cityName, gameNote, teamName } from "@/i18n/names";
 import { gameTimeZone } from "@/features/games/time";
 import { kindStyle } from "../kinds";
 import type { CalendarItem } from "../model";
@@ -37,7 +36,7 @@ export function CalendarItemRow({ item, onEdit }: { item: CalendarItem; onEdit?:
         ? `${t("today.final")} · ${g.away.score}-${g.home.score}`
         : formatGameTime(g.date, locale, gameTimeZone(g)).time,
       g.neutralSite && t("games.neutral"),
-      g.venue?.city,
+      g.venue?.city && cityName(g.venue.city, locale),
       g.note && gameNote(g.note, locale),
     ]
       .filter(Boolean)

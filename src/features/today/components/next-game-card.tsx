@@ -2,7 +2,7 @@ import { MapPin, Tv } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { gameNote, teamName } from "@/i18n/names";
+import { gameNote, teamName, venueLine } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { formatGameTime } from "@/lib/format";
@@ -72,7 +72,7 @@ export function NextGameCard({
         )}
         {game.venue && (
           <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5">
-            <MapPin className="size-4 text-white/60" /> {game.venue.name} · {game.venue.city}
+            <MapPin className="size-4 text-white/60" /> {venueLine(game.venue, locale)}
           </span>
         )}
         {weather && (

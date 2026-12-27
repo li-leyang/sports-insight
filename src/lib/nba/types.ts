@@ -176,7 +176,7 @@ export interface NewsItem {
 
 export interface PlayerDetail extends PlayerSummary {
   team?: Team;
-  draft?: string;
+  draft?: DraftInfo;
   debutYear?: number;
   experienceLabel?: string;
   /** ISO date, `YYYY-MM-DD`. */
@@ -244,3 +244,16 @@ export interface LeaderRow {
   value: number;
   displayValue: string;
 }
+
+/** How a player entered the league, parsed from ESPN's "2009: Rd 1, Pk 7 (GS)". */
+export type DraftInfo =
+  | {
+      kind: "pick";
+      year: number;
+      round: number;
+      pick: number;
+      /** ESPN team code at the time, e.g. "GS". */ team: string;
+    }
+  | { kind: "undrafted" }
+  /** A draft line in a format we don't recognize, shown as ESPN wrote it. */
+  | { kind: "other"; text: string };
