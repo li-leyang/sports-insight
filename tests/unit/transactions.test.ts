@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import allTime from "../../data/players-all-time.json";
-import { kindOf, parseSentence, type Resolvers, sentences, teamsIn } from "@/features/transactions/parse";
-import { type Names, type Piece, renderNote } from "@/features/transactions/render";
+import { kindsOf, parseSentence, type Resolvers, sentences, teamsIn } from "@/features/transactions/parse";
+import { type Names, noteBlocks, type Piece, renderNote } from "@/features/transactions/render";
 import { playerResolver, teamResolver } from "@/features/transactions/resolve";
 import { mapTransactions } from "@/lib/espn/mappers";
 import { rawTransactionsResponse } from "@/lib/espn/schemas";
@@ -189,13 +189,50 @@ describe("transaction notes", () => {
     expect(teamsIn("Waived F Jay Huff.", resolve)).toEqual([]);
   });
 
-  it("are sorted into kinds by their first sentence", () => {
-    expect(kindOf("Signed G A to a 10-day contract. Waived F B.")).toBe("signing");
-    expect(kindOf("Waived F B.")).toBe("release");
-    expect(kindOf("Traded G A to Boston for cash.")).toBe("trade");
-    expect(kindOf("Assigned C A to the G League.")).toBe("gLeague");
-    expect(kindOf("Fired head coach A.")).toBe("staff");
-    expect(kindOf("Guaranteed SG A's full contract salary.")).toBe("other");
+  it("have a kind for every move in them", () => {
+    expect(kindsOf("Signed G A to a 10-day contract. Waived F B.")).toEqual(["signing", "release"]);
+    expect(kindsOf("Waived F B. Waived G C.")).toEqual(["release"]);
+    expect(kindsOf("Traded G A to Boston for cash.")).toEqual(["trade"]);
+    expect(kindsOf("Assigned C A to the G League.")).toEqual(["gLeague"]);
+    expect(kindsOf("Fired head coach A.")).toEqual(["staff"]);
+    expect(kindsOf("Guaranteed SG A's full contract salary.")).toEqual(["other"]);
+    // A three-team trade's follow-up sentence is part of the trade.
+    expect(
+      kindsOf("Acquired G A from Dallas in a three-team trade. Dallas received draft consideration from Atlanta."),
+    ).toEqual(["trade"]);
+  });
+
+  it("lay out two-team trades as what each side gets", () => {
+    const blocks = noteBlocks(
+      "Received G Max Christie, F Anthony Davis and a 2029 first-round draft pick from the Los Angeles Lakers in exchange for Fs Luka Doncic, Maxi Kleber and Markieff Morris. Waived G Kessler Edwards.",
+      "en",
+      resolve,
+      names,
+    );
+    expect(blocks.map((b) => b.kind)).toEqual(["trade", "release"]);
+    const trade = blocks[0].trade!;
+    expect(trade.other).toMatchObject({ id: "13" });
+    expect(trade.ours.map((a) => ("player" in a ? a.player.name : show(a.pieces)))).toEqual([
+      "Max Christie",
+      "Anthony Davis",
+      "2029 first-round pick",
+    ]);
+    expect(trade.theirs.map((a) => ("player" in a ? `${a.player.position} ${a.player.name}` : ""))).toEqual([
+      "F Luka Doncic",
+      "F Maxi Kleber",
+      "F Markieff Morris",
+    ]);
+    expect(blocks[1].trade).toBeUndefined();
+
+    const zhTrade = noteBlocks("Traded G Nique Clifford to Sacramento for a 2030 pick swap.", "zh", resolve, names)[0]
+      .trade!;
+    expect(zhTrade.other).toEqual({ id: "23", name: "T23" });
+    expect(zhTrade.ours.map((a) => ("pieces" in a ? show(a.pieces) : ""))).toEqual(["2030年选秀权互换"]);
+    // Several teams at once has no two sides.
+    expect(
+      noteBlocks("Acquired G A from Dallas and G B from Oklahoma City in a three-team trade.", "en", resolve, names)[0]
+        .trade,
+    ).toBeUndefined();
   });
 
   it("map ESPN's response to days, newest first", () => {

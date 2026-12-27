@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BookOpen,
+  Medal,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   House,
@@ -26,6 +27,7 @@ export const navItems: NavItem[] = [
   { path: "/calendar", label: "nav.calendar", icon: CalendarDays },
   { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
   { path: "/rankings", label: "nav.rankings", shortLabel: "nav.rankingsShort", icon: ChartNoAxesColumnIncreasing },
+  { path: "/records", label: "nav.records", icon: Medal },
   {
     path: "/transactions",
     label: "nav.transactions",

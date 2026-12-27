@@ -160,7 +160,7 @@ export function BoardPicker({ keys, current, t }: { keys: CareerKey[]; current: 
       {keys.map((key) => (
         <Link
           key={key}
-          href={`?view=records&board=${key}`}
+          href={`?view=players&board=${key}`}
           scroll={false}
           aria-current={key === current ? "page" : undefined}
           className={cn(
@@ -190,7 +190,7 @@ export function CareerBoard({ board, who, locale, t }: { board: Board; who: Who;
     <Card className="p-4 sm:p-6">
       <CardHeader title={title} icon={<Trophy className="size-4" />} />
       <div className="group">
-        <ol aria-label={title} className="grid gap-0.5">
+        <ol aria-label={title} className="grid grid-cols-1 gap-0.5">
           {board.leaders.map((l, i) => {
             const p = who(l);
             return (

@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ViewTabs } from "@/components/ui/view-tabs";
+import { dayIn, seasonEndYear } from "@/features/calendar/model";
+import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
+import { CAREER_KEYS, getRecords } from "@/features/records/api";
+import {
+  BoardPicker,
+  CareerBoard,
+  Milestones,
+  SingleGameRecords,
+  type Who,
+} from "@/features/records/components/record-boards";
+import { TeamRecordGroups } from "@/features/records/components/team-record-groups";
+import type { CareerKey } from "@/features/records/model";
+import { teamRecords } from "@/features/records/team-records";
+import { playerName } from "@/i18n/player-names";
+import { getLocale, getT } from "@/i18n/server";
+import { getTimeZone } from "@/lib/time-zone";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("recordsPage.title") };
+}
+
+type View = "players" | "teams";
+const VIEWS: View[] = ["players", "teams"];
+
+export default async function RecordsPage({ searchParams }: PageProps<"/[locale]/records">) {
+  const t = await getT();
+  return (
+    <div>
+      <PageHeader title={t("recordsPage.title")} subtitle={t("recordsPage.subtitle")} />
+      <Suspense fallback={<Skeleton className="h-[640px] rounded-[var(--radius-card)]" />}>
+        <RecordsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function RecordsContent({ searchParams }: Pick<PageProps<"/[locale]/records">, "searchParams">) {
+  const params = await searchParams;
+  const view: View = VIEWS.find((v) => v === params.view) ?? "players";
+  const board = CAREER_KEYS.find((k) => k === params.board) ?? "points";
+  const t = await getT();
+  return (
+    <div className="grid grid-cols-1 gap-5">
+      <ViewTabs
+        label={t("recordsPage.title")}
+        tabs={VIEWS.map((v) => ({ href: `?view=${v}`, label: t(`recordsPage.${v}`), current: v === view }))}
+      />
+      {view === "players" ? <PlayerRecords board={board} /> : <TeamRecords />}
+    </div>
+  );
+}
+
+/** All-time records: this season's milestones, one career board at a time, and single-game records. */
+async function PlayerRecords({ board }: { board: CareerKey }) {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const [records, locale, t] = await Promise.all([
+    getRecords(dayIn(new Date().toISOString(), tz)),
+    getLocale(),
+    getT(),
+  ]);
+  const who: Who = (entry) => {
+    const listed = entry.espnId ? allTimePlayer(entry.espnId) : undefined;
+    return {
+      name: entry.espnId ? playerName({ id: entry.espnId, name: entry.name }, locale) : entry.name,
+      photo: entry.espnId && listed?.photo ? headshotUrl(entry.espnId) : undefined,
+    };
+  };
+  const shown = records.career.find((b) => b.key === board) ?? records.career[0];
+  return (
+    // One explicit column: an implicit one grows to fit its widest content on phones.
+    <div className="grid grid-cols-1 gap-6">
+      <p className="text-sm text-white/55">{t("records.hint")}</p>
+      <Milestones climbs={records.climbs} next={records.next} season={records.season} who={who} locale={locale} t={t} />
+      <section className="grid grid-cols-1 gap-4">
+        <h2 className="text-xl font-bold">{t("records.careerTitle")}</h2>
+        <BoardPicker keys={records.career.map((b) => b.key)} current={shown.key} t={t} />
+        <CareerBoard board={shown} who={who} locale={locale} t={t} />
+      </section>
+      <section className="grid grid-cols-1 gap-4">
+        <h2 className="text-xl font-bold">{t("records.singleGameTitle")}</h2>
+        <SingleGameRecords boards={records.singleGame} who={who} locale={locale} t={t} />
+      </section>
+    </div>
+  );
+}
+
+/** The NBA's team records: seasons, streaks, margins, and the most in a game, half or quarter. */
+async function TeamRecords() {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const { groups, updated } = teamRecords();
+  const season = seasonEndYear(dayIn(new Date().toISOString(), tz));
+  return <TeamRecordGroups groups={groups} season={season} updated={updated} locale={locale} t={t} />;
+}

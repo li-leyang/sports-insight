@@ -6,6 +6,8 @@
 import {
   type Asset,
   type Contract,
+  type Kind,
+  kindOfSentence,
   parseSentence,
   type Person,
   type Resolvers,
@@ -219,4 +221,83 @@ export function renderNote(note: string, locale: "en" | "zh", resolve: Resolvers
     return [...sentenceZh(parsed, resolve, names), text("。")];
   });
   return { pieces, untranslated };
+}
+
+/** A position as the site shows it: "后卫" in Chinese, ESPN's "G" in English. */
+export function positionLabel(position: string, locale: "en" | "zh"): string {
+  return locale === "zh" ? (POSITIONS_ZH[position] ?? position) : position;
+}
+
+/** One thing a team gets in a trade: a player (shown with photo) or a pick, cash and the like. */
+export type AssetView = { player: Person } | { pieces: Piece[] };
+
+/** "2027 first-round pick (via Orlando)", as ESPN would write it. */
+function assetEn(a: Exclude<Asset, { kind: "person" }>): Piece[] {
+  switch (a.kind) {
+    case "rights":
+      return [text("Draft rights to "), { player: a.person }];
+    case "considerations":
+      return [text(a.future ? "Future draft considerations" : "Draft considerations")];
+    case "cash":
+      return [text("Cash")];
+    case "pick": {
+      if (a.number) return [text(`No. ${a.number} pick in the ${a.year} draft`)];
+      const round = a.round === 1 ? "first-round" : a.round === 2 ? "second-round" : "";
+      if (a.count) return [text(`${a.count} ${round} picks`)];
+      const words = [
+        a.year,
+        a.future && "future",
+        a.unprotected && "unprotected",
+        round,
+        a.swap ? "pick swap" : "pick",
+      ];
+      const label = words.filter(Boolean).join(" ");
+      return [text(`${label[0].toUpperCase()}${label.slice(1)}${a.via ? ` (via ${a.via})` : ""}`)];
+    }
+  }
+}
+
+function assetView(a: Asset, locale: "en" | "zh", resolve: Resolvers, names: Names): AssetView {
+  if (a.kind === "person") return { player: a.person };
+  return { pieces: locale === "zh" ? assetZh(a, resolve, names) : assetEn(a) };
+}
+
+/** A two-team trade from the filing team's side: what it gets, and what the other team gets. */
+export interface TradeView {
+  other: { id?: string; name: string };
+  ours: AssetView[];
+  /** Empty when the note doesn't say. */
+  theirs: AssetView[];
+}
+
+/** A sentence of a note, tagged with its kind; two-team trades also come as both sides. */
+export interface Block {
+  kind: Kind;
+  pieces: Piece[];
+  trade?: TradeView;
+}
+
+function tradeView(s: Sentence, locale: "en" | "zh", resolve: Resolvers, names: Names): TradeView | undefined {
+  const views = (list: Asset[] = []) => list.map((a) => assetView(a, locale, resolve, names));
+  const other = (t: { id?: string; name: string }) =>
+    t.id && locale === "zh" ? { id: t.id, name: names.teamZh(t.id) } : t;
+  if (s.verb === "acquired" && s.from && !s.multiTeam)
+    return { other: other(s.from), ours: views(s.get), theirs: views(s.give) };
+  if (s.verb === "traded") return { other: other(s.to), ours: views(s.get), theirs: views(s.give) };
+  return undefined;
+}
+
+/**
+ * A note as blocks, one a sentence: Chinese sentences (or ESPN's English where they don't parse), each with
+ * its kind, and two-team trades with both sides laid out.
+ */
+export function noteBlocks(note: string, locale: "en" | "zh", resolve: Resolvers, names: Names): Block[] {
+  return sentences(note).map((raw) => {
+    const parsed = parseSentence(raw, resolve);
+    const pieces =
+      locale === "en" || !parsed
+        ? linkedEnglish(`${raw}.`, parsed ? peopleIn(parsed) : [])
+        : [...sentenceZh(parsed, resolve, names), text("。")];
+    return { kind: kindOfSentence(raw), pieces, trade: parsed && tradeView(parsed, locale, resolve, names) };
+  });
 }
