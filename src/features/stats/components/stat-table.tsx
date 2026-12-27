@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Columns3, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { formatValue, type PlayerColumnKey, type TeamColumnKey } from "../columns";
+import { COLUMN_GROUPS, formatValue, type PlayerColumnKey, type TeamColumnKey } from "../columns";
 import {
   applyFilters,
+  defaultCols,
   defaultDir,
   type Filter,
   rankChanges,
@@ -44,19 +45,9 @@ function rankTone(rank: number, count: number): string {
   return "text-white/40";
 }
 
-/** Pick teams: search, East or West at once, or one by one. */
-function TeamPicker({
-  teams,
-  chosen,
-  onChange,
-}: {
-  teams: TeamOption[];
-  chosen: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const { t } = useI18n();
+/** A panel that opens from a button and closes on Escape or a tap outside it. */
+function usePopover() {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
@@ -71,6 +62,56 @@ function TeamPicker({
       document.removeEventListener("keydown", close);
     };
   }, [open]);
+  return { open, setOpen, panel, id };
+}
+
+/** A checkbox row in a picker panel. */
+function Choice({
+  on,
+  onToggle,
+  title,
+  children,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      title={title}
+      className={cn(
+        "flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm",
+        on ? "bg-court-400/15 text-white" : "text-white/70 hover:bg-white/[0.05]",
+      )}
+    >
+      <input type="checkbox" checked={on} onChange={onToggle} className="sr-only" />
+      <span
+        className={cn(
+          "grid size-4 shrink-0 place-items-center rounded border",
+          on ? "border-court-400 bg-court-400 text-ink-950" : "border-white/25",
+        )}
+      >
+        {on && <Check className="size-3" strokeWidth={3} />}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+/** Pick teams: search, East or West at once, or one by one. */
+function TeamPicker({
+  teams,
+  chosen,
+  onChange,
+}: {
+  teams: TeamOption[];
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const { open, setOpen, panel, id } = usePopover();
+  const [query, setQuery] = useState("");
   const shown = teams.filter((team) => team.name.toLowerCase().includes(query.trim().toLowerCase()));
   const toggle = (teamId: string) =>
     onChange(chosen.includes(teamId) ? chosen.filter((x) => x !== teamId) : [...chosen, teamId]);
@@ -137,24 +178,10 @@ function TeamPicker({
               const on = chosen.includes(team.id);
               return (
                 <li key={team.id}>
-                  <label
-                    className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm",
-                      on ? "bg-court-400/15 text-white" : "text-white/70 hover:bg-white/[0.05]",
-                    )}
-                  >
-                    <input type="checkbox" checked={on} onChange={() => toggle(team.id)} className="sr-only" />
-                    <span
-                      className={cn(
-                        "grid size-4 shrink-0 place-items-center rounded border",
-                        on ? "border-court-400 bg-court-400 text-ink-950" : "border-white/25",
-                      )}
-                    >
-                      {on && <Check className="size-3" strokeWidth={3} />}
-                    </span>
+                  <Choice on={on} onToggle={() => toggle(team.id)}>
                     {team.logo && <Image src={team.logo} alt="" width={18} height={18} unoptimized />}
                     <span className="truncate">{team.name}</span>
-                  </label>
+                  </Choice>
                 </li>
               );
             })}
@@ -166,6 +193,98 @@ function TeamPicker({
           >
             {t("statsView.done")}
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The name in a column's long label, before its explanation: "True shooting percentage". */
+const longName = (long: string) => long.split(/[:：]/)[0];
+
+/** Choose the table's columns, section by section; "Default" brings back the starting set. */
+function ColumnPicker({
+  columns,
+  chosen,
+  onChange,
+}: {
+  columns: TableColumn[];
+  chosen: string[];
+  onChange: (keys: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const { open, setOpen, panel, id } = usePopover();
+  const toggle = (key: string) => onChange(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]);
+  const groups = COLUMN_GROUPS.map((group) => ({ group, items: columns.filter((c) => c.group === group) })).filter(
+    (g) => g.items.length,
+  );
+  return (
+    <div ref={panel} className="sm:relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 text-sm font-medium text-white/75 hover:text-white"
+      >
+        <Columns3 className="size-4" />
+        {t("statsView.columns", { n: chosen.length })}
+        <ChevronDown className="size-4" />
+      </button>
+      {open && (
+        <div
+          id={id}
+          role="group"
+          aria-label={t("statsView.columnsLabel")}
+          className="fixed inset-x-4 top-20 bottom-28 z-30 flex flex-col rounded-2xl bg-ink-800 p-3 shadow-2xl ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-11 sm:bottom-auto sm:left-0 sm:max-h-[min(34rem,70dvh)] sm:w-[34rem]"
+        >
+          <div className="-mx-1 grid min-h-0 flex-1 gap-3 overflow-y-auto px-1">
+            {groups.map(({ group, items }) => (
+              <section key={group} aria-label={t(`statsView.group.${group}`)}>
+                <h3 className="mb-1 px-2 text-xs font-semibold tracking-wide text-white/45 uppercase">
+                  {t(`statsView.group.${group}`)}
+                </h3>
+                <ul className="grid grid-cols-2 gap-0.5 sm:grid-cols-3">
+                  {items.map((c) => {
+                    const short = t(labelKey(c.key, "short"));
+                    const name = longName(t(labelKey(c.key, "long")));
+                    return (
+                      <li key={c.key}>
+                        <Choice on={chosen.includes(c.key)} onToggle={() => toggle(c.key)} title={name}>
+                          <span className="truncate">
+                            {short}
+                            {/* "TS% True shooting percentage", but not "得分 场均得分". */}
+                            {!name.toLowerCase().includes(short.toLowerCase()) && (
+                              <>
+                                {/* A real space, so it reads "TS% True shooting percentage". */}{" "}
+                                <span className="ml-1 text-xs text-white/40">{name}</span>
+                              </>
+                            )}
+                          </span>
+                        </Choice>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => onChange(defaultCols(columns))}
+              className="h-9 rounded-full bg-white/[0.06] px-4 text-sm font-semibold text-white/75 hover:text-white"
+            >
+              {t("statsView.defaultColumns")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="h-9 flex-1 rounded-full bg-white text-sm font-semibold text-ink-950"
+            >
+              {t("statsView.done")}
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -220,7 +339,7 @@ function AddFilter({
       >
         {columns.map((c) => (
           <option key={c.key} value={c.key}>
-            {t(labelKey(c.key, "short"))} - {t(labelKey(c.key, "long")).split(/[:：]/)[0]}
+            {t(labelKey(c.key, "short"))} - {longName(t(labelKey(c.key, "long")))}
           </option>
         ))}
       </select>
@@ -257,7 +376,7 @@ function AddFilter({
 
 /**
  * A sortable, filterable table of players or teams: filter by team (several at once) and by any number
- * ("points ≥ 20"), switch between box score and advanced columns, and see each value's rank among the
+ * ("points ≥ 20"), choose the columns, and see each value's rank among the
  * rows shown and how the sorted column's rank moved in a week. The state lives in the URL.
  */
 export function StatTable({
@@ -266,15 +385,12 @@ export function StatTable({
   rows,
   teams,
   defaults,
-  pinned = [],
 }: {
   kind: "players" | "teams";
   columns: TableColumn[];
   rows: TableRow[];
   teams: TeamOption[];
   defaults: { sort: string; filters: Filter[] };
-  /** Columns shown in both sets, e.g. games and minutes. */
-  pinned?: string[];
 }) {
   const { t } = useI18n();
   const pathname = usePathname();
@@ -303,7 +419,8 @@ export function StatTable({
     // The URL keeps the view shareable without asking the server for the page again.
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
   };
-  const visible = columns.filter((c) => pinned.includes(c.key) || Boolean(c.advanced) === (state.cols === "advanced"));
+  // The sorted column always shows, even if it isn't among the chosen ones.
+  const visible = columns.filter((c) => state.cols.includes(c.key) || c.key === state.sort);
   const filtered = applyFilters(rows, columns, state);
   const sorted = sortRows(filtered, columns, state.sort, state.dir);
   const sortIndex = columns.findIndex((c) => c.key === state.sort);
@@ -320,22 +437,7 @@ export function StatTable({
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <TeamPicker teams={teams} chosen={state.teams} onChange={(ids) => update({ teams: ids })} />
-        <div className="flex gap-1 rounded-full bg-white/[0.06] p-1">
-          {(["basic", "advanced"] as const).map((set) => (
-            <button
-              key={set}
-              type="button"
-              aria-pressed={state.cols === set}
-              onClick={() => update({ cols: set })}
-              className={cn(
-                "h-7 rounded-full px-3 text-sm font-semibold transition",
-                state.cols === set ? "bg-white text-ink-950" : "text-white/65 hover:text-white",
-              )}
-            >
-              {t(`statsView.${set}`)}
-            </button>
-          ))}
-        </div>
+        <ColumnPicker columns={columns} chosen={state.cols} onChange={(keys) => update({ cols: keys })} />
         {state.filters.map((f, i) => {
           const text = `${label(f.key)} ${t(f.op === "gte" ? "statsView.atLeast" : "statsView.atMost")} ${f.value}`;
           return (
@@ -367,7 +469,7 @@ export function StatTable({
       </div>
 
       {sorted.length ? (
-        <div ref={scroller} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div ref={scroller} className="-mx-4 scroll-fade-x-end overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
             <thead>
               <tr className="text-xs text-white/50">

@@ -110,6 +110,7 @@ export const rawAthleteResponse = z.object({
       .object({ displayName: z.string().optional(), statistics: z.array(rawStatSummaryItem).default([]) })
       .optional(),
     displayBirthPlace: z.string().optional(),
+    citizenship: z.string().optional(),
     displayHeight: z.string().optional(),
     displayWeight: z.string().optional(),
     displayDOB: z.string().optional(),

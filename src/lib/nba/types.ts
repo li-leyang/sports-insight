@@ -186,6 +186,8 @@ export interface PlayerDetail extends PlayerSummary {
   birthDate?: string;
   /** ISO date, `YYYY-MM-DD`, for players who have died. */
   deathDate?: string;
+  /** ESPN's citizenship, in English ("Serbia", "USA"); only some players have it. */
+  citizenship?: string;
   seasonLabel?: string;
   season?: StatLine;
   career?: StatLine;
@@ -300,6 +302,13 @@ export interface BoxTeam extends BoxLine {
   min: number;
   /** Everyone who played. */
   players: BoxPlayer[];
+  /**
+   * Points in the paint, on fast breaks and off the opponent's turnovers. ESPN has them for teams only, and
+   * box scores saved before they were added lack them.
+   */
+  paintPts?: number;
+  fastBreakPts?: number;
+  ptsOffTov?: number;
 }
 
 /** A finished game's box score. `seasonType` is ESPN's: 2 regular season, 3 playoffs. */

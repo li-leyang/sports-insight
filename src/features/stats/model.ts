@@ -6,6 +6,11 @@
  */
 import type { BoxLine, BoxPlayer, BoxScore, BoxTeam } from "@/lib/nba/types";
 
+/** The regular season, the playoffs, or every game of the season (both). */
+export const SEASON_PARTS = ["regular", "playoffs", "all"] as const;
+export type SeasonPart = (typeof SEASON_PARTS)[number];
+export const isSeasonPart = (value: unknown): value is SeasonPart => SEASON_PARTS.some((p) => p === value);
+
 export const WINDOWS = ["season", "3", "5", "7", "10", "20"] as const;
 export type StatWindow = (typeof WINDOWS)[number];
 export const isWindow = (value: unknown): value is StatWindow => WINDOWS.some((w) => w === value);
@@ -91,6 +96,12 @@ export function possessions(t: BoxLine, o: BoxLine): number {
     return a.fga + 0.4 * a.fta - 1.07 * orebShare * (a.fga - a.fgm) + a.tov;
   };
   return 0.5 * (one(t, o) + one(o, t));
+}
+
+/** The average of the values given, skipping missing ones (box scores saved before a stat was added). */
+function average(values: (number | undefined)[]): number | undefined {
+  const known = values.filter((v): v is number => v !== undefined);
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : undefined;
 }
 
 const ratio = (a: number, b: number) => (b > 0 ? a / b : undefined);
@@ -203,6 +214,12 @@ export function teamStats(rows: TeamGame[]) {
     ...shared(tm, games),
     oppPts: op.pts / games,
     diff: (tm.pts - op.pts) / games,
+    paintPts: average(rows.map((r) => r.team.paintPts)),
+    fastBreakPts: average(rows.map((r) => r.team.fastBreakPts)),
+    ptsOffTov: average(rows.map((r) => r.team.ptsOffTov)),
+    oppPaintPts: average(rows.map((r) => r.opp.paintPts)),
+    oppFastBreakPts: average(rows.map((r) => r.opp.fastBreakPts)),
+    oppPtsOffTov: average(rows.map((r) => r.opp.ptsOffTov)),
     ortg,
     drtg,
     netRtg: ortg !== undefined && drtg !== undefined ? ortg - drtg : undefined,

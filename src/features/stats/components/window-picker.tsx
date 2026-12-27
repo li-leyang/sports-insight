@@ -1,21 +1,20 @@
 import Link from "next/link";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import type { SeasonPart } from "../api";
-import { type StatWindow, WINDOWS } from "../model";
+import { SEASON_PARTS, type SeasonPart, type StatWindow, WINDOWS } from "../model";
 
 /** The label of a window: "Season" or "Last 10". */
 export const windowLabel = (window: StatWindow, t: Translate) =>
   window === "season" ? t("statsView.season") : t("statsView.last", { n: window });
 
-/** `?part=playoffs&last=10` with the other query parameters kept; defaults are left out. */
+/** `?part=playoffs&last=10` (or `part=all`) with the other query parameters kept; defaults are left out. */
 export function statsQuery(params: Record<string, string | undefined>, part: SeasonPart, window: StatWindow): string {
   const query = new URLSearchParams(
     Object.entries(params).filter(
       (e): e is [string, string] => e[1] !== undefined && e[0] !== "part" && e[0] !== "last",
     ),
   );
-  if (part === "playoffs") query.set("part", "playoffs");
+  if (part !== "regular") query.set("part", part);
   if (window !== "season") query.set("last", window);
   const text = query.toString();
   return text ? `?${text}` : "?";
@@ -28,7 +27,7 @@ const pill = (on: boolean) =>
   );
 
 /**
- * Regular season or playoffs, and the season or the last 3/5/7/10/20 games, as links that keep the rest
+ * Regular season, playoffs or every game, and the season or the last 3/5/7/10/20 games, as links that keep the rest
  * of the page's query. Works without JavaScript.
  */
 export function WindowPicker({
@@ -48,7 +47,7 @@ export function WindowPicker({
   return (
     <div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
       <nav aria-label={t("statsView.partLabel")} className="flex gap-1 rounded-full bg-white/[0.06] p-1">
-        {(["regular", "playoffs"] as const).map((p) => (
+        {SEASON_PARTS.map((p) => (
           <Link
             key={p}
             href={statsQuery(params, p, window)}

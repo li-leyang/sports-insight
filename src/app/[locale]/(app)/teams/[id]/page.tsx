@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
+import { recentForm } from "@/features/games/form";
 import { splitGames } from "@/features/games/time";
 import { coachingStaff } from "@/features/teams/coaches";
 import { CoachingStaffView } from "@/features/teams/components/coaching-staff";
@@ -16,6 +17,7 @@ import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
 import { getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
+import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
@@ -96,20 +98,45 @@ async function Schedule({ teamId }: { teamId: string }) {
   const [games, locale, t] = await Promise.all([getTeamSchedule(teamId), getLocale(), getT()]);
   await connection(); // "upcoming" depends on the current time
   const { upcoming, past } = splitGames(games, new Date());
+  const form = recentForm(past, teamId);
   return (
     <>
       <Card>
         <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} />
         <ul>
-          {upcoming.slice(0, 5).map((g) => (
+          {/* As many as the results next to it, so the two cards line up. */}
+          {upcoming.slice(0, 10).map((g) => (
             <GameRow key={g.id} game={g} teamId={teamId} locale={locale} t={t} />
           ))}
         </ul>
       </Card>
       <Card>
-        <CardHeader title={t("team.recentResults")} icon={<History className="size-4" />} />
+        <CardHeader
+          title={t("team.recentResults")}
+          icon={<History className="size-4" />}
+          action={
+            form.games.length > 0 && (
+              <span className="flex items-center gap-1.5 text-xs font-semibold">
+                <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-white/75 tabular">
+                  {t("team.lastGames", { n: form.games.length, wins: form.wins, losses: form.losses })}
+                </span>
+                {/* A streak of one isn't a streak. */}
+                {form.streak && form.streak.n > 1 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-1 tabular",
+                      form.streak.won ? "bg-mint-400/15 text-mint-400" : "bg-rose-400/15 text-rose-400",
+                    )}
+                  >
+                    {t(form.streak.won ? "team.winStreak" : "team.lossStreak", { n: form.streak.n })}
+                  </span>
+                )}
+              </span>
+            )
+          }
+        />
         <ul>
-          {past.slice(0, 5).map((g) => (
+          {form.games.map((g) => (
             <GameRow key={g.id} game={g} teamId={teamId} locale={locale} t={t} />
           ))}
         </ul>

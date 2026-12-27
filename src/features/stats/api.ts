@@ -8,14 +8,14 @@ import {
   gamesByTeam,
   inWindow,
   playerStats,
+  type SeasonPart,
   type PlayerStats,
   type StatWindow,
   teamStats,
   type TeamStats,
 } from "./model";
 
-export type SeasonPart = "regular" | "playoffs";
-export const isSeasonPart = (value: unknown): value is SeasonPart => value === "regular" || value === "playoffs";
+export { isSeasonPart, type SeasonPart } from "./model";
 
 /** How the numbers were chosen: which season they come from and how complete the store is. */
 export interface StatsSource {
@@ -31,19 +31,28 @@ export interface StatsSource {
 
 /**
  * The box scores behind a part of the season: this season's, or for playoffs before they start, last
- * season's playoffs. `today` is `YYYY-MM-DD`.
+ * season's playoffs. "all" is this season's regular season and playoffs together. `today` is `YYYY-MM-DD`.
  */
 async function source(part: SeasonPart, today: string): Promise<{ games: BoxScore[]; source: StatsSource }> {
   const season = seasonEndYear(today);
-  const load = async (year: number) => {
-    const box = await seasonBoxScores(year, part === "regular" ? 2 : 3, year === season);
+  const load = async (year: number, types: (2 | 3)[]) => {
+    const boxes = await Promise.all(types.map((type) => seasonBoxScores(year, type, year === season)));
+    const games = boxes.flatMap((b) => b.games).sort((a, b) => b.date.localeCompare(a.date));
     return {
-      games: box.games,
-      source: { season: year, part, games: box.games.length, finished: box.finished, checkedAt: box.checkedAt },
+      games,
+      source: {
+        season: year,
+        part,
+        games: games.length,
+        finished: boxes.reduce((n, b) => n + b.finished, 0),
+        // The older check, so "updated" never overstates how fresh the numbers are.
+        checkedAt: boxes.map((b) => b.checkedAt).sort()[0],
+      },
     };
   };
-  const current = await load(season);
-  return part === "playoffs" && current.source.finished === 0 ? load(season - 1) : current;
+  if (part === "all") return load(season, [2, 3]);
+  const current = await load(season, [part === "regular" ? 2 : 3]);
+  return part === "playoffs" && current.source.finished === 0 ? load(season - 1, [3]) : current;
 }
 
 export interface PlayerRow {

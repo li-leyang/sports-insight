@@ -88,6 +88,8 @@ test.describe("signed-in app", () => {
 
   test("player stats switch between the season, the last few games and the playoffs", async ({ page }) => {
     await page.goto("/en/players/3112335");
+    // The country he plays for, with its flag.
+    await expect(page.getByTitle("Country").filter({ hasText: "Serbia" })).toContainText("🇷🇸");
     const stats = page.getByRole("navigation", { name: "Games" });
     await stats.getByRole("link", { name: "Last 5" }).click();
     await expect(page).toHaveURL(/last=5/);
@@ -158,6 +160,8 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();
     await expect(page.getByText("Upcoming games").filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Recent results").filter({ visible: true })).toBeVisible();
+    // The last 10 games' record, e.g. "Last 10: 7-3".
+    await expect(page.getByText(/^Last 10: \d+-\d+$/)).toBeVisible();
     await expect(page.getByText(/Payroll/).filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
   });
@@ -204,17 +208,31 @@ test.describe("signed-in account", () => {
 });
 
 test.describe("rankings, honors and profile", () => {
-  test("rankings tables filter by teams and numbers, with box score and advanced columns", async ({ page }) => {
+  test("rankings tables filter by teams and numbers, and show the columns you pick", async ({ page }) => {
     await page.goto("/en/rankings");
     await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
     const table = page.getByRole("table");
     // Teams fill in from box scores as games load; every team appears once the store has a few days.
     await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^Updated /)).toBeVisible();
-    await page.getByRole("button", { name: "Advanced", exact: true }).click();
-    await expect(page).toHaveURL(/cols=advanced/);
-    await page.getByRole("columnheader", { name: "ORTG" }).getByRole("button").click();
-    await expect(page.getByRole("columnheader", { name: "ORTG" })).toHaveAttribute("aria-sort", "descending");
+    // Box score and advanced numbers share one table; the default teams' columns include paint points.
+    await expect(page.getByRole("columnheader", { name: "PITP" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "ORTG" })).toBeVisible();
+    await page.getByRole("button", { name: /^Columns \(\d+\)$/ }).click();
+    const picker = page.getByRole("group", { name: "Columns" });
+    // Each row reads "OPP PITP Opponents' points in the paint per game".
+    const choice = (short: string) => picker.locator("label").filter({ hasText: new RegExp(`^${short}\\b`) });
+    await choice("OPP PITP").click();
+    await expect(choice("OPP PITP").getByRole("checkbox")).toBeChecked();
+    await choice("PACE").click();
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(page).toHaveURL(/cols=[^&]*oppPaintPts/);
+    await expect(page.getByRole("columnheader", { name: "PACE" })).toHaveCount(0);
+    await page.getByRole("columnheader", { name: "OPP PITP" }).getByRole("button").click();
+    // Fewest paint points allowed first.
+    await expect(page.getByRole("columnheader", { name: "OPP PITP" })).toHaveAttribute("aria-sort", "ascending");
+    await page.reload();
+    await expect(page.getByRole("columnheader", { name: "OPP PITP" })).toHaveAttribute("aria-sort", "ascending");
 
     await page.getByRole("link", { name: "Players", exact: true }).click();
     await expect(page).toHaveURL(/view=players/);
@@ -248,6 +266,12 @@ test.describe("rankings, honors and profile", () => {
       "page",
     );
     await expect(page.getByRole("link", { name: "近5场" })).toHaveAttribute("aria-current", "page");
+
+    // Every game this season, with Chinese column names.
+    await page.goto("/zh/rankings?view=teams&part=all");
+    await expect(page.getByRole("link", { name: "全部比赛" })).toHaveAttribute("aria-current", "page");
+    for (const name of ["内线得分", "快攻得分", "利用失误得分", "前场篮板", "后场篮板", "进攻效率", "真实命中率"])
+      await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
   });
 
   test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
