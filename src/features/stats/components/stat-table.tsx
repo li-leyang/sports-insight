@@ -282,6 +282,19 @@ export function StatTable({
   // Read from the URL once; afterwards the table owns its state and mirrors it into the URL.
   const [state, setState] = useState(() => readState(new URLSearchParams(params.toString()), columns, defaults));
   const [limit, setLimit] = useState(PAGE);
+  const scroller = useRef<HTMLDivElement>(null);
+  const corner = useRef<HTMLTableCellElement>(null);
+  // Columns scrolled into view (by focus, say) stop just right of the sticky name column, not under it.
+  useEffect(() => {
+    const box = scroller.current;
+    const cell = corner.current;
+    if (!box || !cell) return;
+    const observer = new ResizeObserver(() => {
+      box.style.scrollPaddingLeft = `${cell.getBoundingClientRect().width}px`;
+    });
+    observer.observe(cell);
+    return () => observer.disconnect();
+  }, []);
   const update = (next: Partial<TableState>) => {
     const merged = { ...state, ...next };
     setState(merged);
@@ -354,11 +367,11 @@ export function StatTable({
       </div>
 
       {sorted.length ? (
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div ref={scroller} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
             <thead>
               <tr className="text-xs text-white/50">
-                <th className="sticky left-0 z-10 bg-ink-900 py-2 pr-3 text-left font-medium">
+                <th ref={corner} className="sticky left-0 z-10 bg-ink-900 py-2 pr-3 text-left font-medium">
                   {t(kind === "players" ? "statsView.player" : "statsView.team")}
                 </th>
                 {sortColumn && (
