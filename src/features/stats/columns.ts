@@ -15,7 +15,7 @@ export interface Column<K extends string = string> {
   format: ColumnFormat;
   better: "high" | "low";
   group: ColumnGroup;
-  /** Shown until the reader picks their own columns. */
+  /** Shown until the reader picks their own columns: the box score ones; advanced ones are opt-in. */
   shown?: boolean;
 }
 
@@ -44,11 +44,11 @@ export const PLAYER_COLUMNS = [
   { key: "ftm", format: "decimal", better: "high", group: "shooting" },
   { key: "fta", format: "decimal", better: "high", group: "shooting" },
   { key: "ftPct", format: "percent", better: "high", group: "shooting", shown: true },
-  { key: "efgPct", format: "percent", better: "high", group: "shooting" },
-  { key: "tsPct", format: "percent", better: "high", group: "shooting", shown: true },
-  { key: "threeRate", format: "percent", better: "high", group: "shooting" },
-  { key: "ftRate", format: "percent", better: "high", group: "shooting" },
-  { key: "usgPct", format: "percent", better: "high", group: "advanced", shown: true },
+  { key: "efgPct", format: "percent", better: "high", group: "advanced" },
+  { key: "tsPct", format: "percent", better: "high", group: "advanced" },
+  { key: "threeRate", format: "percent", better: "high", group: "advanced" },
+  { key: "ftRate", format: "percent", better: "high", group: "advanced" },
+  { key: "usgPct", format: "percent", better: "high", group: "advanced" },
   { key: "astPct", format: "percent", better: "high", group: "advanced" },
   { key: "rebPct", format: "percent", better: "high", group: "advanced" },
   { key: "orebPct", format: "percent", better: "high", group: "advanced" },
@@ -57,7 +57,7 @@ export const PLAYER_COLUMNS = [
   { key: "blkPct", format: "percent", better: "high", group: "advanced" },
   { key: "tovPct", format: "percent", better: "low", group: "advanced" },
   { key: "astTo", format: "ratio", better: "high", group: "advanced" },
-  { key: "gameScore", format: "decimal", better: "high", group: "advanced", shown: true },
+  { key: "gameScore", format: "decimal", better: "high", group: "advanced" },
 ] as const satisfies readonly Column<keyof PlayerStats>[];
 export type PlayerColumnKey = (typeof PLAYER_COLUMNS)[number]["key"];
 
@@ -66,11 +66,7 @@ export const TEAM_COLUMNS = [
   { key: "winPct", format: "percent", better: "high", group: "general", shown: true },
   { key: "pts", format: "decimal", better: "high", group: "general", shown: true },
   { key: "oppPts", format: "decimal", better: "low", group: "general", shown: true },
-  { key: "diff", format: "signed", better: "high", group: "general" },
-  { key: "ortg", format: "decimal", better: "high", group: "general", shown: true },
-  { key: "drtg", format: "decimal", better: "low", group: "general", shown: true },
-  { key: "netRtg", format: "signed", better: "high", group: "general", shown: true },
-  { key: "pace", format: "decimal", better: "high", group: "general", shown: true },
+  { key: "diff", format: "signed", better: "high", group: "general", shown: true },
   { key: "paintPts", format: "decimal", better: "high", group: "scoring", shown: true },
   { key: "fastBreakPts", format: "decimal", better: "high", group: "scoring", shown: true },
   { key: "ptsOffTov", format: "decimal", better: "high", group: "scoring", shown: true },
@@ -78,23 +74,27 @@ export const TEAM_COLUMNS = [
   { key: "oreb", format: "decimal", better: "high", group: "box", shown: true },
   { key: "dreb", format: "decimal", better: "high", group: "box", shown: true },
   { key: "ast", format: "decimal", better: "high", group: "box", shown: true },
-  { key: "stl", format: "decimal", better: "high", group: "box" },
-  { key: "blk", format: "decimal", better: "high", group: "box" },
+  { key: "stl", format: "decimal", better: "high", group: "box", shown: true },
+  { key: "blk", format: "decimal", better: "high", group: "box", shown: true },
   { key: "tov", format: "decimal", better: "low", group: "box", shown: true },
   { key: "pf", format: "decimal", better: "low", group: "box" },
   { key: "fgm", format: "decimal", better: "high", group: "shooting" },
   { key: "fga", format: "decimal", better: "high", group: "shooting" },
   { key: "fgPct", format: "percent", better: "high", group: "shooting", shown: true },
-  { key: "tpm", format: "decimal", better: "high", group: "shooting" },
+  { key: "tpm", format: "decimal", better: "high", group: "shooting", shown: true },
   { key: "tpa", format: "decimal", better: "high", group: "shooting" },
   { key: "tpPct", format: "percent", better: "high", group: "shooting", shown: true },
   { key: "ftm", format: "decimal", better: "high", group: "shooting" },
   { key: "fta", format: "decimal", better: "high", group: "shooting" },
-  { key: "ftPct", format: "percent", better: "high", group: "shooting" },
-  { key: "efgPct", format: "percent", better: "high", group: "shooting" },
-  { key: "tsPct", format: "percent", better: "high", group: "shooting", shown: true },
-  { key: "threeRate", format: "percent", better: "high", group: "shooting" },
-  { key: "ftRate", format: "percent", better: "high", group: "shooting" },
+  { key: "ftPct", format: "percent", better: "high", group: "shooting", shown: true },
+  { key: "ortg", format: "decimal", better: "high", group: "advanced" },
+  { key: "drtg", format: "decimal", better: "low", group: "advanced" },
+  { key: "netRtg", format: "signed", better: "high", group: "advanced" },
+  { key: "pace", format: "decimal", better: "high", group: "advanced" },
+  { key: "efgPct", format: "percent", better: "high", group: "advanced" },
+  { key: "tsPct", format: "percent", better: "high", group: "advanced" },
+  { key: "threeRate", format: "percent", better: "high", group: "advanced" },
+  { key: "ftRate", format: "percent", better: "high", group: "advanced" },
   { key: "astPct", format: "percent", better: "high", group: "advanced" },
   { key: "tovPct", format: "percent", better: "low", group: "advanced" },
   { key: "orebPct", format: "percent", better: "high", group: "advanced" },

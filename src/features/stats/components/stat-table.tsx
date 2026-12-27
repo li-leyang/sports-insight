@@ -202,7 +202,10 @@ function TeamPicker({
 /** The name in a column's long label, before its explanation: "True shooting percentage". */
 const longName = (long: string) => long.split(/[:：]/)[0];
 
-/** Choose the table's columns, section by section; "Default" brings back the starting set. */
+/**
+ * Choose the table's columns, section by section, or all or none at once; "Default" brings back the box
+ * score set. With none chosen, the table still shows the column it is sorted by.
+ */
 function ColumnPicker({
   columns,
   chosen,
@@ -212,7 +215,7 @@ function ColumnPicker({
   chosen: string[];
   onChange: (keys: string[]) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { open, setOpen, panel, id } = usePopover();
   const toggle = (key: string) => onChange(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]);
   const groups = COLUMN_GROUPS.map((group) => ({ group, items: columns.filter((c) => c.group === group) })).filter(
@@ -238,6 +241,22 @@ function ColumnPicker({
           aria-label={t("statsView.columnsLabel")}
           className="fixed inset-x-4 top-20 bottom-28 z-30 flex flex-col rounded-2xl bg-ink-800 p-3 shadow-2xl ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-11 sm:bottom-auto sm:left-0 sm:max-h-[min(34rem,70dvh)] sm:w-[34rem]"
         >
+          <div className="mb-2 flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChange(columns.map((c) => c.key))}
+              className="h-8 rounded-full bg-white/[0.06] px-3 text-xs font-semibold text-white/75 hover:text-white"
+            >
+              {t("statsView.selectAll")}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="h-8 rounded-full bg-white/[0.06] px-3 text-xs font-semibold text-white/75 hover:text-white"
+            >
+              {t("statsView.selectNone")}
+            </button>
+          </div>
           <div className="-mx-1 grid min-h-0 flex-1 gap-3 overflow-y-auto px-1">
             {groups.map(({ group, items }) => (
               <section key={group} aria-label={t(`statsView.group.${group}`)}>
@@ -253,8 +272,8 @@ function ColumnPicker({
                         <Choice on={chosen.includes(c.key)} onToggle={() => toggle(c.key)} title={name}>
                           <span className="truncate">
                             {short}
-                            {/* "TS% True shooting percentage", but not "得分 场均得分". */}
-                            {!name.toLowerCase().includes(short.toLowerCase()) && (
+                            {/* "TS% True shooting percentage"; Chinese labels are full names already ("真实命中率"). */}
+                            {locale !== "zh" && !name.toLowerCase().includes(short.toLowerCase()) && (
                               <>
                                 {/* A real space, so it reads "TS% True shooting percentage". */}{" "}
                                 <span className="ml-1 text-xs text-white/40">{name}</span>

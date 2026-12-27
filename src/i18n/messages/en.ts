@@ -566,6 +566,8 @@ export const en = {
     all: "All games",
     columns: "Columns ({n})",
     columnsLabel: "Columns",
+    selectAll: "Select all",
+    selectNone: "Select none",
     defaultColumns: "Default",
     group: {
       general: "Overview",

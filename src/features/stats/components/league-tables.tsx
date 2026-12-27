@@ -30,7 +30,7 @@ const PLAYER_DEFAULTS: { sort: string; filters: Filter[] } = {
   // Rotation players: enough minutes for per-game numbers and rates to mean something.
   filters: [{ key: "min", op: "gte", value: 15 }],
 };
-const TEAM_DEFAULTS: { sort: string; filters: Filter[] } = { sort: "netRtg", filters: [] };
+const TEAM_DEFAULTS: { sort: string; filters: Filter[] } = { sort: "winPct", filters: [] };
 
 /**
  * Rankings' players or teams: the window picker, when the numbers were checked, and the filterable table.
