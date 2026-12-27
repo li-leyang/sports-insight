@@ -16,6 +16,7 @@ import { NextGameCard } from "@/features/today/components/next-game-card";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { TravelToday } from "@/features/today/components/travel-today";
 import { UpcomingList } from "@/features/today/components/upcoming-list";
+import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
 import { intlLocale } from "@/i18n/config";
@@ -37,6 +38,9 @@ export default function TodayPage() {
       </Suspense>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <AroundTheLeague />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <TransactionsCard />
       </Suspense>
     </div>
   );

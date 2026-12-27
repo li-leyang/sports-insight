@@ -25,6 +25,12 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   **Player records** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
   **Team records** has the NBA's team records: best and worst seasons, streaks, the largest margins in a game, half and quarter, and the most points, rebounds, assists, 3-pointers, steals, blocks, turnovers and fouls in a game, half or quarter.
   Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
+- **Transactions** (in the sidebar; on phones, from Today and team pages) is the league's feed of signings, waivers, trades, G League moves and coaching changes, newest first, grouped by day.
+  Pick a year (2001 on), a month and a team; the choice is in the page address, so it can be bookmarked or shared.
+  A team's feed includes trades that ESPN files under the other team, marked with that team's logo.
+  The Chinese site writes the usual moves in Chinese with Chinese player and team names ("与后卫布莱克·韦斯理签下剩余赛季合同。"); unusual ones (three-team trades, front-office hires) stay in ESPN's English, and hovering any note shows ESPN's original.
+  Players and teams in a note link to their pages.
+  Today shows the latest moves around the league, and each team page shows its own.
 - A team page's recent results list the last 10 games with their record ("Last 10: 7-3"), and the current streak when it is two games or more.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.

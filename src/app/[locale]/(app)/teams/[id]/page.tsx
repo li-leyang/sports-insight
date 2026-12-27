@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
+import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
 import { recentForm } from "@/features/games/form";
@@ -69,6 +70,9 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
           <Schedule teamId={id} />
         </Suspense>
       </div>
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <TransactionsCard team={team.id} />
+      </Suspense>
       <Card>
         <CardHeader title={t("history.title")} icon={<Trophy className="size-4" />} />
         <PlayoffHistoryView history={playoffHistory(team.id)} t={t} />
@@ -77,7 +81,7 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <CardHeader title={t("coaches.title")} icon={<ClipboardList className="size-4" />} />
         <CoachingStaffView staff={staff} locale={locale} t={t} />
       </Card>
-      <Card>
+      <Card role="region" aria-label={t("team.roster")}>
         <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
         <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
           <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">

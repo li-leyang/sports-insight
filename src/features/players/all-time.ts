@@ -51,6 +51,11 @@ export function allTimePlayer(id: string): AllTimePlayer | undefined {
   return byId.get(id);
 }
 
+/** Everyone, in no particular order. */
+export function allTimePlayers(): readonly AllTimePlayer[] {
+  return players;
+}
+
 export function formerPlayerWiki(id: string): FormerPlayerWiki | undefined {
   return wiki[id];
 }

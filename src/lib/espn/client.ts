@@ -19,6 +19,7 @@ import type {
   Team,
   TeamDetail,
   TeamRank,
+  Transaction,
 } from "@/lib/nba/types";
 import {
   mapBoxScore,
@@ -33,6 +34,7 @@ import {
   mapTeamDetail,
   mapTeamRanks,
   mapTeams,
+  mapTransactions,
 } from "./mappers";
 import {
   rawAthleteGameLog,
@@ -50,6 +52,7 @@ import {
   rawStandingsResponse,
   rawTeamResponse,
   rawTeamsResponse,
+  rawTransactionsResponse,
 } from "./schemas";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -258,6 +261,19 @@ export async function getAllPlayers(): Promise<PlayerSummary[]> {
   const teams = await getTeams();
   const rosters = await Promise.all(teams.map((t) => getRoster(t.id)));
   return rosters.flat();
+}
+
+/**
+ * A calendar year of league transactions, newest first. The current year is checked every few minutes; past
+ * years don't change. Shared across server instances, since a year is one large request.
+ */
+export async function getTransactions(year: number, current: boolean): Promise<Transaction[]> {
+  "use cache: remote";
+  if (current) cacheLife("minutes");
+  else cacheLife("weeks");
+  cacheTag(`espn:transactions:${year}`);
+  const params = new URLSearchParams({ season: String(year), limit: "1000" });
+  return mapTransactions(await getJson(`${SITE}/transactions?${params}`, rawTransactionsResponse));
 }
 
 /** League milestones (preseason, regular season, play-in, playoffs) for the season ending in `endYear`. */

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BookOpen,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
@@ -16,6 +17,8 @@ export interface NavItem {
   /** Shorter label for the phone tab bar. */
   shortLabel?: MessageKey;
   icon: LucideIcon;
+  /** Sidebar only: the phone tab bar has no room; phones reach it from Today and team pages. */
+  sidebarOnly?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -23,6 +26,12 @@ export const navItems: NavItem[] = [
   { path: "/calendar", label: "nav.calendar", icon: CalendarDays },
   { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
   { path: "/rankings", label: "nav.rankings", shortLabel: "nav.rankingsShort", icon: ChartNoAxesColumnIncreasing },
+  {
+    path: "/transactions",
+    label: "nav.transactions",
+    icon: ArrowLeftRight,
+    sidebarOnly: true,
+  },
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },
