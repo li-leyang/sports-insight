@@ -1,4 +1,5 @@
-import { CalendarHeart, Flag, Mic, Plane, Trophy, type LucideIcon } from "lucide-react";
+import { CalendarHeart, Flag, Mic, PartyPopper, Plane, Trophy, type LucideIcon } from "lucide-react";
+import type { HolidayRegion } from "./holidays";
 import type { CalendarKind } from "./model";
 
 /** Visual identity of each calendar item type. Colors are Tailwind theme tokens. */
@@ -9,4 +10,11 @@ export const kindStyle: Record<CalendarKind, { icon: LucideIcon; dot: string; ch
   key: { icon: Flag, dot: "bg-gold-400", chip: "bg-gold-400/15 text-gold-400" },
   personal: { icon: CalendarHeart, dot: "bg-mint-400", chip: "bg-mint-400/15 text-mint-400" },
   season: { icon: Flag, dot: "bg-gold-400", chip: "bg-gold-400/15 text-gold-400" },
+  holiday: { icon: PartyPopper, dot: "bg-rose-400", chip: "bg-rose-400/15 text-rose-300" },
+};
+
+/** Holidays are colored by country: red for China, blue for the US. */
+export const holidayStyle: Record<HolidayRegion, { dot: string; chip: string }> = {
+  cn: { dot: "bg-rose-400", chip: "bg-rose-400/15 text-rose-300" },
+  us: { dot: "bg-indigo-400", chip: "bg-indigo-400/15 text-indigo-300" },
 };

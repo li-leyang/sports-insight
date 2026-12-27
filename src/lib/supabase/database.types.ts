@@ -22,6 +22,11 @@ export interface Database {
       profiles: Row<{
         user_id: string;
         temperature_unit: TemperatureUnit;
+        home_city: string;
+        home_lat: number;
+        home_lon: number;
+        show_us_holidays: boolean;
+        show_cn_holidays: boolean;
         display_name: string | null;
         phone: string | null;
         united_number: string | null;

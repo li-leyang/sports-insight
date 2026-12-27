@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { formatDay, formatGameTime } from "@/lib/format";
 import { cityName, gameNote, teamName } from "@/i18n/names";
 import { gameTimeZone } from "@/features/games/time";
-import { kindStyle } from "../kinds";
+import { holidayStyle, kindStyle } from "../kinds";
 import type { CalendarItem } from "../model";
 
 function formatClock(hhmm: string, locale: "en" | "zh"): string {
@@ -33,7 +33,7 @@ export function CalendarItemRow({
   onRemove?: (item: CalendarItem) => void;
 }) {
   const { locale, t } = useI18n();
-  const style = kindStyle[item.kind];
+  const style = item.holiday ? { ...kindStyle.holiday, ...holidayStyle[item.holiday.region] } : kindStyle[item.kind];
   const Icon = style.icon;
 
   let title: string;
@@ -84,6 +84,9 @@ export function CalendarItemRow({
                   }),
             ].join(" · ")
           : t("calendar.types.travel");
+  } else if (item.holiday) {
+    title = item.holiday[locale];
+    detail = t(`calendar.holidayRegions.${item.holiday.region}`);
   } else if (item.keyDate) {
     title = item.keyDate[locale];
     detail = t("calendar.types.key");
@@ -115,7 +118,11 @@ export function CalendarItemRow({
         )}
       </span>
       <span className={cn("hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-medium sm:block", style.chip)}>
-        {item.kind === "season" ? t("calendar.types.key") : t(`calendar.types.${item.kind}`)}
+        {item.holiday
+          ? t(`calendar.holidayRegions.${item.holiday.region}`)
+          : item.kind === "season"
+            ? t("calendar.types.key")
+            : t(`calendar.types.${item.kind}`)}
       </span>
     </>
   );

@@ -84,7 +84,10 @@ async function MyDay({ userId }: { userId: string }) {
   const now = new Date();
   const today = dayIn(now.toISOString(), tz);
   const inTwoWeeks = dayIn(new Date(now.getTime() + 14 * 86_400_000).toISOString(), tz);
-  const { items: upcoming, games } = await getCalendar(today, inTwoWeeks);
+  const { items: upcoming, games } = await getCalendar(today, inTwoWeeks, {
+    home: profile.home,
+    holidays: (["us", "cn"] as const).filter((r) => profile.holidays[r]),
+  });
   const picker = <GamePicker teams={teams} myGames={games} />;
   const nextGame = splitGames(games, now).upcoming[0];
   const travelToday = upcoming.filter((i) => i.travel && i.day === today);

@@ -7,7 +7,8 @@ import { PasswordForm } from "@/features/auth/components/password-form";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getProfile } from "@/features/profile/api";
 import { ProfileForm } from "@/features/profile/components/profile-form";
-import { getT } from "@/i18n/server";
+import { cityName } from "@/i18n/names";
+import { getLocale, getT } from "@/i18n/server";
 import type { CurrentUser } from "@/lib/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,12 +28,13 @@ export default async function ProfilePage() {
 }
 
 async function ProfileContent({ user }: { user: CurrentUser }) {
-  const [profile, t] = await Promise.all([getProfile(user.id), getT()]);
+  const [profile, t, locale] = await Promise.all([getProfile(user.id), getT(), getLocale()]);
   return (
     <div className="grid gap-6">
       <ProfileForm
         values={{
           email: user.email,
+          homeCity: cityName(profile.home.name, locale),
           displayName: profile.displayName,
           phone: profile.phone,
           unitedNumber: profile.united?.number,

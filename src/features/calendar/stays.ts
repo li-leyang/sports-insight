@@ -1,7 +1,8 @@
 /**
  * Turns the games she covers into stays: back-to-back games in one city are one stay, with a travel day
  * before it, a travel day after it, and weather from two days before the first game to the day after the
- * last. Pure functions, unit tested in tests/unit/calendar-stays.test.ts.
+ * last. Games in her home city need no travel and only game-day weather.
+ * Pure functions, unit tested in tests/unit/calendar-stays.test.ts.
  */
 import type { Game } from "@/lib/nba/types";
 import { dayIn } from "./model";
@@ -19,12 +20,14 @@ export interface Stay {
   /** The first game's id; stable while that game stays in the stay. */
   id: string;
   place: GamePlace;
+  /** A game in her home city: no travel, weather for game day only. Always a single game. */
+  atHome: boolean;
   games: Game[];
   /** Local `YYYY-MM-DD` game days, in order (one per game). */
   gameDays: string[];
   firstDay: string;
   lastDay: string;
-  /** Weather to show, inclusive: two days before the first game to the day after the last. */
+  /** Weather to show, inclusive: two days before the first game to the day after the last (game day at home). */
   weatherFrom: string;
   weatherTo: string;
 }
@@ -66,16 +69,23 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
 }
 
 /** Groups games into stays, in date order. Games without a known place are skipped. */
-export function buildStays(games: Game[], placeOf: (game: Game) => GamePlace | undefined): Stay[] {
+export function buildStays(
+  games: Game[],
+  placeOf: (game: Game) => GamePlace | undefined,
+  home?: { lat: number; lon: number },
+): Stay[] {
   const stays: Stay[] = [];
   const sorted = [...new Map(games.map((g) => [g.id, g])).values()].sort((a, b) => a.date.localeCompare(b.date));
   for (const game of sorted) {
     const place = placeOf(game);
     if (!place) continue;
     const day = dayIn(game.date, place.timeZone);
+    const atHome = home !== undefined && distanceKm(home, place) < SAME_CITY_KM;
     const last = stays.at(-1);
     if (
+      !atHome &&
       last &&
+      !last.atHome &&
       distanceKm(last.place, place) < SAME_CITY_KM &&
       daysBetween(last.lastDay, day) <= MAX_DAYS_BETWEEN_GAMES
     ) {
@@ -87,12 +97,13 @@ export function buildStays(games: Game[], placeOf: (game: Game) => GamePlace | u
       stays.push({
         id: game.id,
         place,
+        atHome,
         games: [game],
         gameDays: [day],
         firstDay: day,
         lastDay: day,
-        weatherFrom: addDays(day, -2),
-        weatherTo: addDays(day, 1),
+        weatherFrom: atHome ? day : addDays(day, -2),
+        weatherTo: atHome ? day : addDays(day, 1),
       });
     }
   }
@@ -100,23 +111,27 @@ export function buildStays(games: Game[], placeOf: (game: Game) => GamePlace | u
 }
 
 /**
- * Travel days: the day before each stay and the day after it. When one stay ends two days before the next
- * begins, the day between is a single trip from one to the other; when the next game is the very next day,
- * she travels that morning.
+ * Travel days for the stays away from home: the day before each and the day after it. When one stay ends
+ * two days before the next begins, the day between is a single trip from one to the other; when the next
+ * game is the very next day, she travels that morning. Home games need no travel, but she can't leave
+ * before one: with a home game the day before, she flies on game day.
  */
 export function travelDays(stays: Stay[]): TravelDay[] {
   const days: TravelDay[] = [];
+  const joined = (a: Stay | undefined, b: Stay | undefined) =>
+    a && b && !a.atHome && !b.atHome && daysBetween(a.lastDay, b.firstDay) <= 2;
   stays.forEach((stay, i) => {
+    if (stay.atHome) return;
     const prev = stays[i - 1];
-    const gap = prev ? daysBetween(prev.lastDay, stay.firstDay) : Infinity;
-    if (prev && gap <= 2) {
-      days.push({ day: gap === 2 ? addDays(prev.lastDay, 1) : stay.firstDay, from: prev, to: stay });
+    const next = stays[i + 1];
+    if (joined(prev, stay)) {
+      const gap = daysBetween(prev!.lastDay, stay.firstDay);
+      days.push({ day: gap === 2 ? addDays(prev!.lastDay, 1) : stay.firstDay, from: prev, to: stay });
     } else {
-      if (prev) days.push({ day: addDays(prev.lastDay, 1), from: prev });
-      days.push({ day: addDays(stay.firstDay, -1), to: stay });
+      const before = addDays(stay.firstDay, -1);
+      days.push({ day: prev?.atHome && prev.lastDay >= before ? stay.firstDay : before, to: stay });
     }
+    if (!joined(stay, next)) days.push({ day: addDays(stay.lastDay, 1), from: stay });
   });
-  const last = stays.at(-1);
-  if (last) days.push({ day: addDays(last.lastDay, 1), from: last });
   return days;
 }

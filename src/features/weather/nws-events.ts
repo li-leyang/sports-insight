@@ -1,6 +1,16 @@
 /** Chinese names for the NWS alerts that matter on the road. Others show in English, as the NWS issues them. */
 const ZH: Record<string, string> = {
   "Air Quality Alert": "空气质量警报",
+  "Beach Hazards Statement": "海滩危险提示",
+  "Coastal Flood Advisory": "沿海洪水提示",
+  "Coastal Flood Warning": "沿海洪水警告",
+  "Coastal Flood Watch": "沿海洪水监视",
+  "Gale Warning": "大风浪警告",
+  "High Surf Advisory": "大浪提示",
+  "High Surf Warning": "大浪警告",
+  "Rip Current Statement": "离岸流提示",
+  "Small Craft Advisory": "小型船只提示",
+  "Special Weather Statement": "特别天气声明",
   "Blizzard Warning": "暴风雪警告",
   "Cold Weather Advisory": "寒冷天气提示",
   "Dense Fog Advisory": "浓雾提示",

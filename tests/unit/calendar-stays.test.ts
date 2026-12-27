@@ -118,6 +118,36 @@ describe("travel days", () => {
   });
 });
 
+describe("home city", () => {
+  const SF_HOME = { lat: 37.775, lon: -122.419 };
+  const withHome = (games: Game[]) => buildStays(games, placeOf, SF_HOME);
+
+  it("needs no travel for a home game and shows only game-day weather", () => {
+    const [stay] = withHome([game("1", "2027-01-05", "9")]);
+    expect(stay).toMatchObject({ atHome: true, weatherFrom: "2027-01-05", weatherTo: "2027-01-05" });
+    expect(travelDays([stay])).toEqual([]);
+  });
+
+  it("keeps home games apart, even a few days apart", () => {
+    expect(withHome([game("1", "2027-01-05", "9"), game("2", "2027-01-07", "9")])).toHaveLength(2);
+  });
+
+  it("never travels through home: an away trip on each side of a home game stays two trips", () => {
+    const stays = withHome([game("1", "2027-01-05"), game("2", "2027-01-06", "9"), game("3", "2027-01-07", "12")]);
+    expect(travelDays(stays).map((d) => [d.day, d.from?.id, d.to?.id])).toEqual([
+      ["2027-01-04", undefined, "1"],
+      ["2027-01-06", "1", undefined],
+      ["2027-01-07", undefined, "3"],
+      ["2027-01-08", "3", undefined],
+    ]);
+  });
+
+  it("flies on game day when there is a home game the day before", () => {
+    const stays = withHome([game("1", "2027-01-05", "9"), game("2", "2027-01-06")]);
+    expect(travelDays(stays)[0]).toMatchObject({ day: "2027-01-06", to: { id: "2" } });
+  });
+});
+
 describe("game places", () => {
   it("uses the home arena, or the venue for neutral-site games", () => {
     const home = game("1", "2027-01-05", "13");
