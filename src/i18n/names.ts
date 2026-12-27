@@ -3,10 +3,14 @@
  * Player names live in `player-names.ts` (server only, so the large name file stays out of the browser).
  */
 import teamsData from "../../data/teams.json";
+import venuesData from "../../data/venues-zh.json";
+import type { DraftInfo } from "@/lib/nba/types";
 import type { Locale } from "./config";
 
 interface TeamExtra {
   abbreviation: string;
+  /** English nickname, e.g. "Warriors". */
+  enShort: string;
   zh: string;
   zhShort: string;
   lat: number;
@@ -56,14 +60,25 @@ export function divisionName(division: string, locale: Locale): string {
   return locale === "zh" ? (divisionsZh[division] ?? division) : division;
 }
 
-const citiesZh: Record<string, string> = {
-  "Abu Dhabi": "阿布扎比",
-  Berlin: "柏林",
-  London: "伦敦",
-  Manchester: "曼彻斯特",
-  "Mexico City": "墨西哥城",
-  Paris: "巴黎",
-};
+const lowerKeys = (names: Record<string, string>) =>
+  new Map(Object.entries(names).map(([en, zh]) => [en.toLowerCase(), zh]));
+const arenasZh = lowerKeys(venuesData.arenas);
+const citiesZh = lowerKeys(venuesData.cities);
+
+/** Arena name, e.g. "Chase Center" or "大通中心". Unknown arenas stay in English. */
+export function arenaName(arena: string, locale: Locale): string {
+  return locale === "zh" ? (arenasZh.get(arena.toLowerCase()) ?? arena) : arena;
+}
+
+/** City name, e.g. "San Francisco" or "旧金山". Unknown cities stay in English. */
+export function cityName(city: string, locale: Locale): string {
+  return locale === "zh" ? (citiesZh.get(city.toLowerCase()) ?? city) : city;
+}
+
+/** "Chase Center · San Francisco" or "大通中心 · 旧金山". */
+export function venueLine(venue: { name: string; city?: string }, locale: Locale): string {
+  return [arenaName(venue.name, locale), venue.city && cityName(venue.city, locale)].filter(Boolean).join(" · ");
+}
 
 const notesZh: Record<string, string> = {
   "NBA Cup - Group Play": "NBA杯小组赛",
@@ -77,7 +92,8 @@ export function gameNote(note: string, locale: Locale): string {
   if (locale === "en") return note;
   if (notesZh[note]) return notesZh[note];
   const city = /^NBA (.+) Games?$/.exec(note)?.[1];
-  return city && citiesZh[city] ? `NBA${citiesZh[city]}赛` : note;
+  const zh = city && citiesZh.get(city.toLowerCase());
+  return zh ? `NBA${zh}赛` : note;
 }
 
 const positionsZh: Record<string, string> = {
@@ -111,4 +127,28 @@ const injuryStatusZh: Record<string, string> = {
 /** ESPN injury status, e.g. "Out" or "缺阵". Unknown statuses stay in English. */
 export function injuryStatusName(status: string, locale: Locale): string {
   return locale === "zh" ? (injuryStatusZh[status] ?? status) : status;
+}
+
+/**
+ * The drafting team by ESPN code. Franchises that later moved or renamed drafted under their old names:
+ * the Seattle SuperSonics, the New Jersey Nets, the Charlotte Bobcats (through 2013) and the
+ * New Orleans Hornets (through 2012).
+ */
+function draftingTeam(code: string, year: number): { en: string; zh: string } {
+  if (code === "SEA") return { en: "SuperSonics", zh: "超音速" };
+  if (code === "NJ") return { en: "Nets", zh: "篮网" };
+  if (code === "CHA" && year <= 2013) return { en: "Bobcats", zh: "山猫" };
+  if (code === "NO" && year <= 2012) return { en: "Hornets", zh: "黄蜂" };
+  const team = Object.values(teams).find((t) => t.abbreviation === code);
+  return team ? { en: team.enShort, zh: team.zhShort } : { en: code, zh: code };
+}
+
+/** "2009 · Round 1, Pick 7 · Warriors" or "2009年第1轮第7顺位被勇士选中"; "Undrafted" or "落选秀". */
+export function draftText(draft: DraftInfo, locale: Locale): string {
+  if (draft.kind === "undrafted") return locale === "zh" ? "落选秀" : "Undrafted";
+  if (draft.kind === "other") return draft.text;
+  const team = draftingTeam(draft.team, draft.year);
+  return locale === "zh"
+    ? `${draft.year}年第${draft.round}轮第${draft.pick}顺位被${team.zh}选中`
+    : `${draft.year} · Round ${draft.round}, Pick ${draft.pick} · ${team.en}`;
 }

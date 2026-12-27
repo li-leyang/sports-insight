@@ -1,6 +1,7 @@
 {
   "1": {
     "abbreviation": "ATL",
+    "enShort": "Hawks",
     "zh": "亚特兰大老鹰",
     "zhShort": "老鹰",
     "lat": 33.757,
@@ -9,6 +10,7 @@
   },
   "2": {
     "abbreviation": "BOS",
+    "enShort": "Celtics",
     "zh": "波士顿凯尔特人",
     "zhShort": "凯尔特人",
     "lat": 42.366,
@@ -17,6 +19,7 @@
   },
   "17": {
     "abbreviation": "BKN",
+    "enShort": "Nets",
     "zh": "布鲁克林篮网",
     "zhShort": "篮网",
     "lat": 40.683,
@@ -25,6 +28,7 @@
   },
   "30": {
     "abbreviation": "CHA",
+    "enShort": "Hornets",
     "zh": "夏洛特黄蜂",
     "zhShort": "黄蜂",
     "lat": 35.225,
@@ -33,6 +37,7 @@
   },
   "4": {
     "abbreviation": "CHI",
+    "enShort": "Bulls",
     "zh": "芝加哥公牛",
     "zhShort": "公牛",
     "lat": 41.881,
@@ -41,6 +46,7 @@
   },
   "5": {
     "abbreviation": "CLE",
+    "enShort": "Cavaliers",
     "zh": "克利夫兰骑士",
     "zhShort": "骑士",
     "lat": 41.496,
@@ -49,6 +55,7 @@
   },
   "6": {
     "abbreviation": "DAL",
+    "enShort": "Mavericks",
     "zh": "达拉斯独行侠",
     "zhShort": "独行侠",
     "lat": 32.79,
@@ -57,6 +64,7 @@
   },
   "7": {
     "abbreviation": "DEN",
+    "enShort": "Nuggets",
     "zh": "丹佛掘金",
     "zhShort": "掘金",
     "lat": 39.749,
@@ -65,6 +73,7 @@
   },
   "8": {
     "abbreviation": "DET",
+    "enShort": "Pistons",
     "zh": "底特律活塞",
     "zhShort": "活塞",
     "lat": 42.341,
@@ -73,6 +82,7 @@
   },
   "9": {
     "abbreviation": "GS",
+    "enShort": "Warriors",
     "zh": "金州勇士",
     "zhShort": "勇士",
     "lat": 37.768,
@@ -81,6 +91,7 @@
   },
   "10": {
     "abbreviation": "HOU",
+    "enShort": "Rockets",
     "zh": "休斯顿火箭",
     "zhShort": "火箭",
     "lat": 29.751,
@@ -89,6 +100,7 @@
   },
   "11": {
     "abbreviation": "IND",
+    "enShort": "Pacers",
     "zh": "印第安纳步行者",
     "zhShort": "步行者",
     "lat": 39.764,
@@ -97,6 +109,7 @@
   },
   "12": {
     "abbreviation": "LAC",
+    "enShort": "Clippers",
     "zh": "洛杉矶快船",
     "zhShort": "快船",
     "lat": 33.945,
@@ -105,6 +118,7 @@
   },
   "13": {
     "abbreviation": "LAL",
+    "enShort": "Lakers",
     "zh": "洛杉矶湖人",
     "zhShort": "湖人",
     "lat": 34.043,
@@ -113,6 +127,7 @@
   },
   "29": {
     "abbreviation": "MEM",
+    "enShort": "Grizzlies",
     "zh": "孟菲斯灰熊",
     "zhShort": "灰熊",
     "lat": 35.138,
@@ -121,6 +136,7 @@
   },
   "14": {
     "abbreviation": "MIA",
+    "enShort": "Heat",
     "zh": "迈阿密热火",
     "zhShort": "热火",
     "lat": 25.781,
@@ -129,6 +145,7 @@
   },
   "15": {
     "abbreviation": "MIL",
+    "enShort": "Bucks",
     "zh": "密尔沃基雄鹿",
     "zhShort": "雄鹿",
     "lat": 43.045,
@@ -137,6 +154,7 @@
   },
   "16": {
     "abbreviation": "MIN",
+    "enShort": "Timberwolves",
     "zh": "明尼苏达森林狼",
     "zhShort": "森林狼",
     "lat": 44.979,
@@ -145,6 +163,7 @@
   },
   "3": {
     "abbreviation": "NO",
+    "enShort": "Pelicans",
     "zh": "新奥尔良鹈鹕",
     "zhShort": "鹈鹕",
     "lat": 29.949,
@@ -153,6 +172,7 @@
   },
   "18": {
     "abbreviation": "NY",
+    "enShort": "Knicks",
     "zh": "纽约尼克斯",
     "zhShort": "尼克斯",
     "lat": 40.751,
@@ -161,6 +181,7 @@
   },
   "25": {
     "abbreviation": "OKC",
+    "enShort": "Thunder",
     "zh": "俄克拉荷马城雷霆",
     "zhShort": "雷霆",
     "lat": 35.463,
@@ -169,6 +190,7 @@
   },
   "19": {
     "abbreviation": "ORL",
+    "enShort": "Magic",
     "zh": "奥兰多魔术",
     "zhShort": "魔术",
     "lat": 28.539,
@@ -177,6 +199,7 @@
   },
   "20": {
     "abbreviation": "PHI",
+    "enShort": "76ers",
     "zh": "费城76人",
     "zhShort": "76人",
     "lat": 39.901,
@@ -185,6 +208,7 @@
   },
   "21": {
     "abbreviation": "PHX",
+    "enShort": "Suns",
     "zh": "菲尼克斯太阳",
     "zhShort": "太阳",
     "lat": 33.446,
@@ -193,6 +217,7 @@
   },
   "22": {
     "abbreviation": "POR",
+    "enShort": "Trail Blazers",
     "zh": "波特兰开拓者",
     "zhShort": "开拓者",
     "lat": 45.532,
@@ -201,6 +226,7 @@
   },
   "23": {
     "abbreviation": "SAC",
+    "enShort": "Kings",
     "zh": "萨克拉门托国王",
     "zhShort": "国王",
     "lat": 38.58,
@@ -209,6 +235,7 @@
   },
   "24": {
     "abbreviation": "SA",
+    "enShort": "Spurs",
     "zh": "圣安东尼奥马刺",
     "zhShort": "马刺",
     "lat": 29.427,
@@ -217,6 +244,7 @@
   },
   "28": {
     "abbreviation": "TOR",
+    "enShort": "Raptors",
     "zh": "多伦多猛龙",
     "zhShort": "猛龙",
     "lat": 43.643,
@@ -225,6 +253,7 @@
   },
   "26": {
     "abbreviation": "UTAH",
+    "enShort": "Jazz",
     "zh": "犹他爵士",
     "zhShort": "爵士",
     "lat": 40.768,
@@ -233,6 +262,7 @@
   },
   "27": {
     "abbreviation": "WSH",
+    "enShort": "Wizards",
     "zh": "华盛顿奇才",
     "zhShort": "奇才",
     "lat": 38.898,

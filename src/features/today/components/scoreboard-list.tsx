@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { cityName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { formatGameTime } from "@/lib/format";
@@ -40,7 +40,7 @@ export function ScoreboardList({ games, locale, t }: { games: Game[]; locale: Lo
               {status}
               {g.neutralSite && g.venue?.city && (
                 <span className="max-w-full truncate text-xs text-gold-400" title={t("games.neutral")}>
-                  {g.venue.city}
+                  {cityName(g.venue.city, locale)}
                 </span>
               )}
             </div>

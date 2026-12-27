@@ -62,6 +62,22 @@ test.describe("signed-in app", () => {
     for (const name of await roster.allInnerTexts()) expect(name).toMatch(/[一-鿿]/);
   });
 
+  test("Chinese pages use Chinese draft lines, metric units, 亿 and arena names", async ({ page }) => {
+    await page.goto("/zh/players/3975");
+    const bio = page.locator("dl").filter({ hasText: "选秀" }).first();
+    await expect(bio).toContainText("2009年第1轮第7顺位被勇士选中");
+    await expect(bio).toContainText(/1\.\d{2} m/);
+    await expect(bio).toContainText(/\d+ kg/);
+
+    await page.goto("/zh/players/2991230");
+    await expect(page.locator("dl").filter({ hasText: "选秀" }).first()).toContainText("落选秀");
+
+    await page.goto("/zh/teams/9");
+    await expect(page.getByText("大通中心 · 旧金山")).toBeVisible();
+    // A payroll over 100 million dollars reads in 亿, not tens of thousands of 万.
+    await expect(page.getByText(/^\d+(\.\d+)?亿美元$/)).toBeVisible();
+  });
+
   test("team page shows the coaching staff, in Chinese with the English names", async ({ page }) => {
     await page.goto("/zh/teams/9");
     const staff = page

@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
-import { formatDay } from "@/lib/format";
+import { draftText } from "@/i18n/names";
+import { formatDay, formatHeight, formatWeight } from "@/lib/format";
 import type { PlayerDetail } from "@/lib/nba/types";
 
 export function BioList({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
@@ -16,11 +17,11 @@ export function BioList({ player, locale, t }: { player: PlayerDetail; locale: L
       t("player.birthDate"),
       player.birthDate && formatDay(player.birthDate, locale, { weekday: undefined, year: "numeric" }),
     ],
-    [t("player.height"), player.height],
-    [t("player.weight"), player.weight],
+    [t("player.height"), player.height && formatHeight(player.height, locale)],
+    [t("player.weight"), player.weight && formatWeight(player.weight, locale)],
     [t("player.birthPlace"), player.birthPlace],
     [t("player.college"), player.college],
-    [t("player.draft"), player.draft],
+    [t("player.draft"), player.draft && draftText(player.draft, locale)],
     [t("player.experience"), experience],
   ];
   return (
