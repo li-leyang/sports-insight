@@ -11,6 +11,8 @@ import { MARRIOTT_ACCOUNT_URL, MARRIOTT_STATUSES, UNITED_ACCOUNT_URL, UNITED_STA
 
 export interface ProfileFormValues {
   email?: string;
+  /** In the page language, e.g. 旧金山. */
+  homeCity: string;
   displayName?: string;
   phone?: string;
   unitedNumber?: string;
@@ -39,6 +41,23 @@ export function ProfileForm({ values }: { values: ProfileFormValues }) {
           <Field label={t("auth.email")} className="sm:col-span-2">
             <Input value={values.email ?? ""} readOnly disabled className="opacity-70" />
           </Field>
+          <div className="grid gap-2 sm:col-span-2">
+            <Field label={t("profile.homeCity")}>
+              <Input
+                name="homeCity"
+                required
+                maxLength={120}
+                autoComplete="address-level2"
+                defaultValue={values.homeCity}
+                aria-invalid={invalid("homeCity") || undefined}
+                aria-describedby="home-city-hint"
+              />
+            </Field>
+            <p id="home-city-hint" className="text-sm text-white/50">
+              {t("profile.homeCityHint")}
+            </p>
+            {errorText("homeCity")}
+          </div>
           <div className="grid gap-2">
             <Field label={t("profile.name")}>
               <Input

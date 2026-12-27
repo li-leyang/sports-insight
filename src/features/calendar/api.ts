@@ -8,6 +8,7 @@ import { getOfficialAlerts, type OfficialAlert } from "@/lib/nws/client";
 import { getForecast } from "@/lib/open-meteo/client";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { createClient } from "@/lib/supabase/server";
+import { holidaysBetween, type HolidayRegion } from "./holidays";
 import { curatedKeyDates, type KeyDate } from "./key-dates";
 import { buildCalendar, seasonEndYear, type CalendarItem, type UserEvent } from "./model";
 import { getMyGames } from "./my-games";
@@ -60,15 +61,23 @@ export interface Calendar {
   games: Game[];
 }
 
-/** The games she covers, her travel days, her events and league key dates between two days. */
-export async function getCalendar(from: string, to: string): Promise<Calendar> {
+export interface CalendarOptions {
+  /** Her home city; games near it need no travel. */
+  home?: { lat: number; lon: number };
+  /** Which countries' holidays to show. */
+  holidays?: HolidayRegion[];
+}
+
+/** The games she covers, her travel days, her events, league key dates and holidays between two days. */
+export async function getCalendar(from: string, to: string, options: CalendarOptions = {}): Promise<Calendar> {
   const [games, events, league] = await Promise.all([getMyGames(), getEvents(from, to), getLeagueDates(from, to)]);
-  const stays = buildStays(games, gamePlace);
+  const stays = buildStays(games, gamePlace, options.home);
   const items = buildCalendar({
     games: stays.flatMap((s) => s.games),
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
     travel: travelDays(stays),
+    holidays: holidaysBetween(from, to, options.holidays ?? []),
     ...league,
   });
   return {

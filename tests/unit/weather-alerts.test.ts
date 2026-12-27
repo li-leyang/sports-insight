@@ -54,6 +54,7 @@ describe("NWS event names", () => {
   it("translates common alerts and keeps others in English", () => {
     expect(nwsEventName("Winter Storm Warning", "zh")).toBe("冬季风暴警告");
     expect(nwsEventName("Winter Storm Warning", "en")).toBe("Winter Storm Warning");
-    expect(nwsEventName("Beach Hazards Statement", "zh")).toBe("Beach Hazards Statement");
+    expect(nwsEventName("Coastal Flood Watch", "zh")).toBe("沿海洪水监视");
+    expect(nwsEventName("Lakeshore Flood Watch", "zh")).toBe("Lakeshore Flood Watch");
   });
 });

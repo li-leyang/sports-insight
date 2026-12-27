@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { cityFromChinese } from "@/i18n/names";
 import { requireUserClient as requireClient } from "@/lib/auth";
+import { findPlace } from "@/lib/open-meteo/client";
+import { getProfile, type HomeCity } from "./api";
 import { MARRIOTT_STATUSES, UNITED_STATUSES } from "./loyalty";
 
 export async function setTemperatureUnit(unit: "C" | "F"): Promise<void> {
@@ -15,11 +18,22 @@ export async function setTemperatureUnit(unit: "C" | "F"): Promise<void> {
   revalidatePath("/[locale]", "layout");
 }
 
+/**
+ * Pages that show her profile details: home city (Today, calendar), loyalty numbers (Trips) and the form.
+ * The account menu reads the profile on every request, so it needs no refresh. Refreshing only these keeps
+ * the cached ESPN data behind every other page warm.
+ */
+function refreshProfilePages() {
+  for (const page of ["/[locale]", "/[locale]/calendar", "/[locale]/trips", "/[locale]/profile"])
+    revalidatePath(page, "page");
+}
+
 /** Blank fields clear the value. */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), schema.nullable());
 
 const detailsSchema = z.object({
+  homeCity: z.string().trim().min(1).max(120),
   displayName: optional(z.string().trim().max(100)),
   phone: optional(
     z
@@ -58,8 +72,13 @@ export async function saveProfileDetails(_prev: DetailsState, form: FormData): P
   }
   const d = parsed.data;
   const { user, supabase } = await requireClient();
+  const home = await resolveHome(d.homeCity, (await getProfile(user.id)).home);
+  if (!home) return { status: "invalid", fields: ["homeCity"] };
   const { error } = await supabase.from("profiles").upsert({
     user_id: user.id,
+    home_city: home.name,
+    home_lat: home.lat,
+    home_lon: home.lon,
     display_name: d.displayName,
     phone: d.phone,
     united_number: d.unitedNumber,
@@ -73,6 +92,31 @@ export async function saveProfileDetails(_prev: DetailsState, form: FormData): P
     console.error(error);
     return { status: "error" };
   }
-  revalidatePath("/[locale]", "layout");
+  refreshProfilePages();
   return { status: "saved", at: Date.now() };
+}
+
+/**
+ * The city she typed, in English or Chinese, found on the map. Unchanged input keeps the saved place
+ * without a lookup. Undefined when no such city exists.
+ */
+async function resolveHome(input: string, current: HomeCity): Promise<HomeCity | undefined> {
+  const english = cityFromChinese(input) ?? input;
+  if (english.toLowerCase() === current.name.toLowerCase()) return current;
+  const place = await findPlace(english).catch(() => undefined);
+  return place && { name: place.name, lat: place.lat, lon: place.lon };
+}
+
+/** Shows or hides one country's holidays on her calendar. */
+export async function setHolidays(region: "us" | "cn", show: boolean): Promise<void> {
+  const r = z.enum(["us", "cn"]).parse(region);
+  const { user, supabase } = await requireClient();
+  const value = z.boolean().parse(show);
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: user.id,
+    ...(r === "us" ? { show_us_holidays: value } : { show_cn_holidays: value }),
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(`Could not save setting: ${error.message}`);
+  revalidatePath("/[locale]/calendar", "page");
 }

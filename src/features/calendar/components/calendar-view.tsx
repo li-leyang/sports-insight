@@ -1,22 +1,27 @@
 "use client";
 
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, House, MapPin, Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
+import { gameTimeZone } from "@/features/games/time";
+import { setHolidays } from "@/features/profile/actions";
 import type { TempUnit } from "@/features/weather/components/forecast-strip";
 import { useI18n } from "@/i18n/client";
 import { intlLocale, type Locale } from "@/i18n/config";
-import { cityName } from "@/i18n/names";
+import { cityName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatGameTime } from "@/lib/format";
+import type { Game } from "@/lib/nba/types";
 import { removeMyGame } from "../actions";
 import type { StayWeather } from "../api";
-import { kindStyle } from "../kinds";
+import type { HolidayRegion } from "../holidays";
+import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem } from "../model";
 import type { Stay } from "../stays";
 import { CalendarItemRow } from "./calendar-item-row";
@@ -51,10 +56,12 @@ const blockOrder: Record<CalendarItem["kind"], number> = {
   travel: 1,
   season: 2,
   key: 2,
-  interview: 3,
-  personal: 4,
+  holiday: 3,
+  interview: 4,
+  personal: 5,
 };
 
+/** Full-size month calendar with big game cards, and the chosen day's details below it. */
 export function CalendarView({
   items,
   month,
@@ -62,6 +69,7 @@ export function CalendarView({
   stays,
   weather,
   unit,
+  holidays,
 }: {
   items: CalendarItem[];
   month: string;
@@ -69,13 +77,26 @@ export function CalendarView({
   stays: Stay[];
   weather: Record<string, StayWeather>;
   unit: TempUnit;
+  /** Which countries' holidays she shows. Both are always loaded, so toggling is instant. */
+  holidays: Record<HolidayRegion, boolean>;
 }) {
   const { locale, t } = useI18n();
   const [removed, remove] = useOptimistic(new Set<string>(), (current, id: string) => new Set(current).add(id));
+  const [shown, setShown] = useOptimistic(holidays, (current, [region, on]: [HolidayRegion, boolean]) => ({
+    ...current,
+    [region]: on,
+  }));
   const [, startTransition] = useTransition();
-  const visible = useMemo(() => items.filter((i) => !i.game || !removed.has(i.game.id)), [items, removed]);
+  const visible = useMemo(
+    () => items.filter((i) => (!i.game || !removed.has(i.game.id)) && (!i.holiday || shown[i.holiday.region])),
+    [items, removed, shown],
+  );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
+  const homeGames = useMemo(
+    () => new Set(stays.filter((s) => s.atHome).flatMap((s) => s.games.map((g) => g.id))),
+    [stays],
+  );
   const [selected, setSelected] = useState(today.startsWith(month) ? today : `${month}-01`);
   const [editing, setEditing] = useState<CalendarItem | "new" | null>(null);
   const close = useCallback(() => setEditing(null), []);
@@ -103,52 +124,91 @@ export function CalendarView({
       remove(item.game!.id);
       await removeMyGame(item.game!.id);
     });
+  const onToggleHolidays = (region: HolidayRegion) =>
+    startTransition(async () => {
+      const on = !shown[region];
+      setShown([region, on]);
+      await setHolidays(region, on);
+    });
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-      <Card className="p-3 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <Link
-            href={href(shiftMonth(month, -1))}
-            aria-label={t("calendar.prevMonth")}
-            className="grid size-11 place-items-center rounded-full hover:bg-white/10"
-          >
-            <ChevronLeft className="size-5" />
-          </Link>
-          <div className="text-center">
-            <h2 className="text-xl font-bold">{monthLabel}</h2>
+    <div className="grid grid-cols-1 gap-6">
+      <Card className="p-2 sm:p-5 lg:p-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-1 sm:mb-4">
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link
+              href={href(shiftMonth(month, -1))}
+              aria-label={t("calendar.prevMonth")}
+              className="grid size-11 place-items-center rounded-full hover:bg-white/10"
+            >
+              <ChevronLeft className="size-5" />
+            </Link>
+            <h2 className="min-w-[9.5rem] text-center text-xl font-bold sm:text-2xl">{monthLabel}</h2>
+            <Link
+              href={href(shiftMonth(month, 1))}
+              aria-label={t("calendar.nextMonth")}
+              className="grid size-11 place-items-center rounded-full hover:bg-white/10"
+            >
+              <ChevronRight className="size-5" />
+            </Link>
             {!today.startsWith(month) && (
-              <Link href={href(today.slice(0, 7))} className="text-sm text-court-300 hover:underline">
+              <Link
+                href={href(today.slice(0, 7))}
+                className="ml-1 rounded-full bg-white/[0.06] px-3 py-1.5 text-sm font-medium text-court-300 hover:bg-white/10"
+              >
                 {t("calendar.today")}
               </Link>
             )}
           </div>
-          <Link
-            href={href(shiftMonth(month, 1))}
-            aria-label={t("calendar.nextMonth")}
-            className="grid size-11 place-items-center rounded-full hover:bg-white/10"
-          >
-            <ChevronRight className="size-5" />
-          </Link>
+          <fieldset className="flex flex-wrap items-center gap-2">
+            <legend className="sr-only">{t("calendar.holidays")}</legend>
+            {(["cn", "us"] as const).map((region) => (
+              <label
+                key={region}
+                className={cn(
+                  "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium transition select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-court-400",
+                  shown[region] ? holidayStyle[region].chip : "bg-white/[0.05] text-white/55 hover:text-white",
+                )}
+              >
+                {/* The real checkbox is the visible box, so clicks and focus land on it directly. */}
+                <span className="relative grid size-4 shrink-0 place-items-center">
+                  <input
+                    type="checkbox"
+                    className="peer size-4 cursor-pointer appearance-none rounded border border-white/30 outline-none checked:border-current checked:bg-current"
+                    checked={shown[region]}
+                    onChange={() => onToggleHolidays(region)}
+                  />
+                  <Check
+                    aria-hidden
+                    strokeWidth={3}
+                    className="pointer-events-none absolute hidden size-3 text-ink-950 peer-checked:block"
+                  />
+                </span>
+                {t(`calendar.holidayRegions.${region}`)}
+              </label>
+            ))}
+          </fieldset>
         </div>
 
-        <div className="grid grid-cols-7 text-center text-xs font-medium text-white/40">
+        <div className="grid grid-cols-7 text-center text-xs font-medium text-white/40 sm:text-sm">
           {weekdays.map((d, i) => (
             <div key={i} className="truncate py-2">
               {d}
             </div>
           ))}
         </div>
-        <div className="grid gap-1">
+        <div className="grid gap-1 sm:gap-1.5">
           {monthGrid(month).map((week, wi) => (
-            <div key={wi} className="grid grid-cols-7 gap-1">
+            <div key={wi} className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {week.map((day, di) => {
                 if (!day) return <div key={di} />;
                 const list = [...(byDay.get(day) ?? [])].sort((a, b) => blockOrder[a.kind] - blockOrder[b.kind]);
+                const games = list.filter((i) => i.game);
+                const others = list.filter((i) => !i.game);
+                const room = Math.max(0, 3 - games.length);
                 const isSelected = day === selected;
                 const isToday = day === today;
                 const alert = alerts.get(day);
-                const shown = list.slice(0, 3);
                 return (
                   <button
                     key={day}
@@ -157,14 +217,14 @@ export function CalendarView({
                     aria-pressed={isSelected}
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
-                      "relative flex min-h-[4.5rem] min-w-0 flex-col gap-0.5 rounded-xl p-1 text-left transition sm:min-h-[5.75rem] sm:rounded-2xl sm:p-1.5",
-                      isSelected ? "bg-white/12 ring-2 ring-white/80" : "bg-white/[0.025] hover:bg-white/8",
+                      "relative flex min-h-[5.5rem] min-w-0 flex-col gap-1 rounded-xl p-1 text-left align-top transition sm:min-h-[7.5rem] sm:rounded-2xl sm:p-1.5 lg:min-h-[9rem]",
+                      isSelected ? "bg-white/12 ring-2 ring-white/80" : "bg-white/[0.03] hover:bg-white/8",
                     )}
                   >
                     <span className="flex items-center justify-between">
                       <span
                         className={cn(
-                          "grid size-6 place-items-center rounded-full text-xs font-semibold tabular sm:text-sm",
+                          "grid size-6 place-items-center rounded-full text-xs font-semibold tabular sm:size-7 sm:text-sm",
                           isToday && "bg-court-400 text-ink-950",
                         )}
                       >
@@ -173,15 +233,25 @@ export function CalendarView({
                       {alert && (
                         <AlertTriangle
                           aria-hidden
-                          className={cn("size-3.5", alert === "severe" ? "text-rose-400" : "text-gold-400")}
+                          className={cn("size-3.5 sm:size-4", alert === "severe" ? "text-rose-400" : "text-gold-400")}
                         />
                       )}
                     </span>
-                    {shown.map((item) => (
+                    {games.map((item) => (
+                      <GameCard
+                        key={item.key}
+                        game={item.game!}
+                        atHome={homeGames.has(item.game!.id)}
+                        locale={locale}
+                      />
+                    ))}
+                    {others.slice(0, room).map((item) => (
                       <Block key={item.key} item={item} locale={locale} t={t} />
                     ))}
-                    {list.length > shown.length && (
-                      <span className="px-1 text-[10px] leading-none text-white/50">+{list.length - shown.length}</span>
+                    {others.length > room && (
+                      <span className="px-1 text-[10px] leading-none text-white/50 sm:text-xs">
+                        +{others.length - room}
+                      </span>
                     )}
                   </button>
                 );
@@ -190,42 +260,58 @@ export function CalendarView({
           ))}
         </div>
 
-        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/50">
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs text-white/50">
           {(["game", "travel", "key", "interview", "personal"] as const).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
               <span className={cn("size-2 rounded-full", kindStyle[k].dot)} />
               {t(`calendar.types.${k}`)}
             </li>
           ))}
+          {(["cn", "us"] as const).map((r) => (
+            <li key={r} className="flex items-center gap-1.5">
+              <span className={cn("size-2 rounded-full", holidayStyle[r].dot)} />
+              {t(`calendar.holidayRegions.${r}`)}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5">
+            <House className="size-3.5 text-court-300" />
+            {t("calendar.homeGame")}
+          </li>
           <li className="flex items-center gap-1.5">
             <AlertTriangle className="size-3.5 text-rose-400" />
             {t("calendar.alertsLabel")}
           </li>
         </ul>
-        {!hasGames && <p className="mt-3 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
+        {!hasGames && <p className="mt-3 px-1 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
       </Card>
 
-      <Card className="grid grid-cols-1 gap-3 p-4 sm:p-6">
-        <div className="flex items-center justify-between gap-3 px-1">
-          <h2 className="text-lg font-semibold">{formatDay(selected, locale, { weekday: "long" })}</h2>
+      <Card className="p-4 sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-3 px-1">
+          <h2 className="text-lg font-semibold sm:text-xl">{formatDay(selected, locale, { weekday: "long" })}</h2>
           <Button size="sm" variant="secondary" onClick={() => setEditing("new")}>
             <Plus className="size-4" /> {t("common.add")}
           </Button>
         </div>
-        {dayItems.length ? (
-          <ul className="grid grid-cols-1 gap-1">
-            {dayItems.map((item) => (
-              <li key={item.key}>
-                <CalendarItemRow item={item} onEdit={setEditing} onRemove={onRemove} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-1 py-6 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
-        )}
-        {dayStays.map((stay) => (
-          <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={selected} />
-        ))}
+        <div className={cn("grid grid-cols-1 gap-4", dayStays.length > 0 && "lg:grid-cols-2 lg:items-start")}>
+          {dayItems.length ? (
+            <ul className="grid grid-cols-1 gap-1">
+              {dayItems.map((item) => (
+                <li key={item.key}>
+                  <CalendarItemRow item={item} onEdit={setEditing} onRemove={onRemove} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-1 py-6 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
+          )}
+          {dayStays.length > 0 && (
+            <div className="grid grid-cols-1 gap-3">
+              {dayStays.map((stay) => (
+                <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={selected} />
+              ))}
+            </div>
+          )}
+        </div>
       </Card>
 
       <Dialog
@@ -244,47 +330,63 @@ export function CalendarView({
 }
 
 /**
- * One item inside a day cell: who plays for games, where to for travel, the name of key dates. Phone cells
- * are too narrow for words, so phones show the home team for games and only an icon for everything else.
+ * The big card for a game day: both teams' logos, the local tip-off time and the city. Phones only have room
+ * for the two logos; the day's details below the calendar have everything else.
+ */
+function GameCard({ game, atHome, locale }: { game: Game; atHome: boolean; locale: Locale }) {
+  const { away, home } = game;
+  const when = formatGameTime(game.date, locale, gameTimeZone(game));
+  const city = game.venue?.city && cityName(game.venue.city, locale);
+  const PlaceIcon = atHome ? House : MapPin;
+  return (
+    <span
+      aria-hidden
+      className="flex min-w-0 flex-col gap-1 rounded-lg bg-court-400/15 p-1 ring-1 ring-court-400/35 sm:rounded-xl sm:p-1.5 lg:p-2"
+    >
+      <span className="flex items-center justify-center gap-0.5 sm:justify-start sm:gap-1">
+        <Image src={away.team.logo} alt="" width={28} height={28} unoptimized className="size-4 sm:size-6 lg:size-7" />
+        <span className="hidden text-[11px] text-white/50 sm:inline">@</span>
+        <Image src={home.team.logo} alt="" width={28} height={28} unoptimized className="size-4 sm:size-6 lg:size-7" />
+        <span className="ml-0.5 hidden min-w-0 truncate text-xs font-bold lg:inline">
+          {locale === "zh" ? teamName(home.team, locale, true) : home.team.abbreviation}
+        </span>
+      </span>
+      <span className="hidden truncate text-[11px] leading-tight font-semibold text-court-300 sm:block lg:text-xs">
+        {game.state === "post" ? `${away.score}-${home.score}` : when.time}
+      </span>
+      {city && (
+        <span className="hidden min-w-0 items-center gap-0.5 text-[11px] leading-tight text-white/60 sm:flex lg:text-xs">
+          <PlaceIcon className="size-3 shrink-0" />
+          <span className="truncate">{city}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Anything else in a day cell: travel days, key dates, holidays and her events. Phone cells are too narrow for
+ * words, so phones show only an icon.
  */
 function Block({ item, locale, t }: { item: CalendarItem; locale: Locale; t: Translate }) {
-  const style = kindStyle[item.kind];
+  const style = item.holiday ? { ...kindStyle.holiday, ...holidayStyle[item.holiday.region] } : kindStyle[item.kind];
   const Icon = style.icon;
   let label = "";
-  let phoneLabel: string | undefined;
-  if (item.game) {
-    const { away, home } = item.game;
-    label = `${away.team.abbreviation}@${home.team.abbreviation}`;
-    phoneLabel = home.team.abbreviation;
-  } else if (item.travel) {
-    label = cityName((item.travel.to ?? item.travel.from!).place.city, locale);
-  } else if (item.keyDate) {
-    label = item.keyDate[locale === "zh" ? "zhShort" : "enShort"];
-  } else if (item.event) {
-    label = item.event.title;
-  } else if (item.season) {
-    label = t(`calendar.season.${item.season.milestone}`);
-  }
+  if (item.travel) label = cityName((item.travel.to ?? item.travel.from!).place.city, locale);
+  else if (item.keyDate) label = item.keyDate[locale === "zh" ? "zhShort" : "enShort"];
+  else if (item.holiday) label = item.holiday[locale];
+  else if (item.event) label = item.event.title;
+  else if (item.season) label = t(`calendar.season.${item.season.milestone}`);
   return (
     <span
       aria-hidden
       className={cn(
-        "flex h-4 min-w-0 items-center gap-0.5 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-[1.125rem] sm:text-[11px]",
-        phoneLabel === undefined && "justify-center sm:justify-start",
+        "flex h-4 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:text-[11px] lg:text-xs",
         style.chip,
       )}
     >
-      {phoneLabel === undefined ? (
-        <>
-          <Icon className="size-2.5 shrink-0 sm:size-3" />
-          <span className="hidden truncate sm:inline">{label}</span>
-        </>
-      ) : (
-        <>
-          <span className="hidden truncate sm:inline">{label}</span>
-          <span className="truncate sm:hidden">{phoneLabel}</span>
-        </>
-      )}
+      <Icon className="size-2.5 shrink-0 sm:size-3" />
+      <span className="hidden truncate sm:inline">{label}</span>
     </span>
   );
 }
@@ -301,6 +403,7 @@ function dayLabel(
   if (games) parts.push(games === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: games }));
   if (items.some((i) => i.travel)) parts.push(t("calendar.types.travel"));
   if (items.some((i) => i.keyDate || i.season)) parts.push(t("calendar.types.key"));
+  for (const h of items.filter((i) => i.holiday)) parts.push(h.holiday![locale]);
   if (alert) parts.push(t("calendar.alertsLabel"));
   return parts.join(", ");
 }

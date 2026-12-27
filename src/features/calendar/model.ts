@@ -4,10 +4,11 @@
  */
 import type { EventType } from "@/lib/supabase/database.types";
 import type { Game, SeasonDate } from "@/lib/nba/types";
+import type { Holiday } from "./holidays";
 import type { KeyDate } from "./key-dates";
 import type { TravelDay } from "./stays";
 
-export type CalendarKind = "game" | EventType | "season";
+export type CalendarKind = "game" | EventType | "season" | "holiday";
 
 export interface UserEvent {
   id: string;
@@ -38,6 +39,8 @@ export interface CalendarItem {
   keyDate?: KeyDate;
   /** A season phase from ESPN, for seasons without curated key dates. */
   season?: SeasonDate;
+  /** A US or Chinese holiday. */
+  holiday?: Holiday;
 }
 
 /** Calendar day of an instant in a time zone. */
@@ -70,6 +73,7 @@ export function buildCalendar(input: {
   events: UserEvent[];
   travel?: TravelDay[];
   keyDates?: KeyDate[];
+  holidays?: Holiday[];
   seasonDates: SeasonDate[];
 }): CalendarItem[] {
   const items: CalendarItem[] = [];
@@ -98,6 +102,9 @@ export function buildCalendar(input: {
     for (const day of eachDay(keyDate.start, keyDate.end ?? keyDate.start)) {
       items.push({ key: `key-${keyDate.id}-${day}`, kind: "season", day, time: "00:00", keyDate });
     }
+  }
+  for (const holiday of input.holidays ?? []) {
+    items.push({ key: holiday.id, kind: "holiday", day: holiday.day, time: "00:00", holiday });
   }
   for (const season of input.seasonDates) {
     items.push({ key: `season-${season.milestone}`, kind: "season", day: season.day, time: "00:00", season });

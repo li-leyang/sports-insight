@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, MapPin, ShieldAlert } from "lucide-react";
+import { AlertTriangle, House, MapPin, ShieldAlert } from "lucide-react";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { nwsEventName } from "@/features/weather/nws-events";
@@ -36,14 +36,21 @@ export function StayCard({
 
   return (
     <section
-      aria-label={t("calendar.stay", { city })}
+      aria-label={stay.atHome ? t("calendar.homeStay", { city }) : t("calendar.stay", { city })}
       className="grid grid-cols-1 gap-3 rounded-2xl bg-white/[0.04] p-3 sm:p-4"
     >
       <header className="flex items-start gap-2">
-        <MapPin className="mt-0.5 size-4 shrink-0 text-court-300" />
+        {stay.atHome ? (
+          <House className="mt-0.5 size-4 shrink-0 text-court-300" />
+        ) : (
+          <MapPin className="mt-0.5 size-4 shrink-0 text-court-300" />
+        )}
         <div className="min-w-0">
-          <h3 className="font-semibold">{t("calendar.stay", { city })}</h3>
+          <h3 className="font-semibold">
+            {stay.atHome ? t("calendar.homeStay", { city }) : t("calendar.stay", { city })}
+          </h3>
           <p className="text-sm text-white/55">
+            {stay.atHome && <>{t("calendar.noTravel")} · </>}
             {range} ·{" "}
             {stay.games.length === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: stay.games.length })}
           </p>
@@ -56,7 +63,8 @@ export function StayCard({
         <p className="text-sm text-white/45">{t("calendar.weatherPast")}</p>
       ) : weather.status === "tooFar" ? (
         <p className="text-sm text-white/45">
-          {t("calendar.weatherWindow")} · {t("calendar.weatherFrom", { day: formatDay(weather.from, locale) })}
+          {stay.atHome ? t("calendar.weatherGameDay") : t("calendar.weatherWindow")} ·{" "}
+          {t("calendar.weatherFrom", { day: formatDay(weather.from, locale) })}
         </p>
       ) : (
         <>

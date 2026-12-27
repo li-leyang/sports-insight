@@ -221,10 +221,13 @@ test.describe("calendar", () => {
     }
     await gameDay.first().click();
     await expect(page.getByText(/Celtics/).first()).toBeVisible();
-    await expect(page.getByRole("region", { name: / trip$/ })).toBeVisible();
+    // A trip card, or a home game card when the game is in the home city.
+    await expect(page.getByRole("region", { name: / trip$|, at home$/ })).toBeVisible();
 
+    const removed = page.waitForResponse((r) => r.request().method() === "POST");
     await page.getByRole("button", { name: "Remove from my calendar" }).click();
     await expect(page.getByRole("button", { name: "Remove from my calendar" })).toHaveCount(0);
+    await removed;
     await page.reload();
     await expect(page.getByRole("button", { name: /, 1 game/ })).toHaveCount(0);
     await clearMyGames();
@@ -241,6 +244,86 @@ test.describe("calendar", () => {
     await expect(page.getByText("交易截止日")).toBeVisible();
     await page.getByRole("button", { name: "添加比赛" }).click();
     await expect(page.getByRole("dialog").getByRole("button", { name: /凯尔特人/ })).toBeVisible();
+  });
+});
+
+test.describe("home city and holidays", () => {
+  // Both tests change, and reset, the same profile; run them one after the other.
+  test.describe.configure({ mode: "serial" });
+  // Both settings live on the shared test account, so only one project changes them.
+  const oneWriter = (project: string) => test.skip(project !== "desktop", "one writer for the shared test account");
+
+  /** Puts the test account back on the defaults: San Francisco, both holiday sets shown. */
+  async function resetSettings() {
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL);
+    if (!user) return;
+    await admin
+      .from("profiles")
+      .update({
+        home_city: "San Francisco",
+        home_lat: 37.77493,
+        home_lon: -122.41942,
+        show_us_holidays: true,
+        show_cn_holidays: true,
+      })
+      .eq("user_id", user.id);
+  }
+
+  test.afterEach(async ({}, testInfo) => {
+    if (testInfo.project.name === "desktop") await resetSettings();
+  });
+
+  test("the home city takes English or Chinese and refuses places that don't exist", async ({ page }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    const city = page.getByLabel("Home city");
+    const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.goto("/en/profile");
+    await expect(city).toHaveValue("San Francisco");
+    await city.fill("Qqqzzzville");
+    await save();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("couldn't find that city");
+    await page.reload();
+    await city.fill("Los Angeles");
+    await save();
+    await expect(page.getByText("Saved").first()).toBeVisible();
+    await page.reload();
+    await expect(city).toHaveValue("Los Angeles");
+
+    await page.goto("/zh/profile");
+    await page.getByLabel("所在城市").fill("旧金山");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText("已保存").first()).toBeVisible();
+    await page.goto("/en/profile");
+    await expect(city).toHaveValue("San Francisco");
+  });
+
+  test("Chinese and US holidays show by default and each can be hidden", async ({ page }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    await page.goto("/zh/calendar?month=2027-02");
+    const cn = page.getByRole("checkbox", { name: "中国节假日" });
+    // The chosen day's agenda (the grid cells are buttons, the agenda rows list items).
+    const agenda = page.getByRole("main").getByRole("listitem");
+    await expect(cn).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "美国节假日" })).toBeChecked();
+    await page.getByRole("button", { name: /2027年2月6日.*春节/ }).click();
+    await expect(agenda.getByText("春节", { exact: true })).toBeVisible();
+
+    // Hidden at once; the setting saves in the background.
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await cn.uncheck();
+    await expect(agenda.getByText("春节", { exact: true })).toHaveCount(0);
+    await saved;
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "中国节假日" })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: /2027年2月15日.*总统日/ })).toBeVisible();
+
+    await page.getByRole("checkbox", { name: "中国节假日" }).check();
+    await page.getByRole("button", { name: /2027年2月6日/ }).click();
+    await expect(agenda.getByText("春节", { exact: true })).toBeVisible();
   });
 });
 
