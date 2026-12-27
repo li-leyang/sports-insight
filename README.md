@@ -14,6 +14,8 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   ESPN's stats begin around 1980, so earlier careers (Wilt Chamberlain, Bill Russell, Larry Bird) show the career totals from Wikipedia.
 - **Rankings** ranks all 30 teams on every main stat (points, points allowed, shooting, rebounds, turnovers and more) and lists the league leaders among qualified players.
   Tap a column to sort the teams.
+  **All-time** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
+  Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
 - **Calendar** holds the games you cover, picked one at a time: tap **Add games**, choose a team, then tap each game you're covering (tap again to take it off).
@@ -83,7 +85,7 @@ TypeScript fails the build if a Chinese string is missing.
 
 ### Data that is refreshed by script
 
-Six data files are generated; don't edit them by hand.
+Seven data files are generated; don't edit them by hand.
 
 - `data/players-zh.json`: a Simplified Chinese name for every rostered player.
   Run `npm run sync:names` at the start of a season and after trades or signings.
@@ -102,6 +104,9 @@ Six data files are generated; don't edit them by hand.
   Players come from Wikidata (everyone with an ESPN id), ranked by how many Wikipedia languages have an article about them, with Chinese names from Chinese Wikipedia.
   For notable former players it also reads their English Wikipedia infobox: draft, teams and career totals.
   Chinese names of former franchises (Seattle SuperSonics and so on) are in `data/historical-teams-zh.json`, edited by hand.
+- `data/nba-records.json`: all-time career leaders and single-game records, from English Wikipedia's "List of NBA career ___ leaders" and "List of NBA single-game ___ leaders" pages (technical fouls from the "Technical foul" article).
+  Double-doubles and flagrant fouls have no such list, so the script adds them up from ESPN since 2000-01, when ESPN's counts become complete.
+  Run `npm run sync:records` every few weeks in the season (after `sync:all-time`); the app keeps active players' totals live in between.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.

@@ -13,6 +13,7 @@ import type {
   PlayerDetail,
   PlayerSummary,
   SeasonDate,
+  StatLine,
   Standings,
   Team,
   TeamDetail,
@@ -21,7 +22,9 @@ import type {
   TeamStatRow,
 } from "@/lib/nba/types";
 import {
+  mapCareer,
   mapHeadCoach,
+  seasonTotals,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -201,6 +204,22 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
   ]);
   const rosterEntry = roster?.find((p) => p.id === playerId);
   return mapPlayerDetail({ bio, overview, gameLog, stats, splits, teams, rosterEntry });
+}
+
+/**
+ * A player's career regular-season totals from ESPN, and the given season's (by end year), for live record
+ * boards: the difference is where the career stood when the season began.
+ */
+export async function getCareerTotals(
+  playerId: string,
+  seasonYear: number,
+): Promise<{ career?: StatLine; season?: StatLine } | undefined> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return undefined;
+  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
+  return stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) };
 }
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */
