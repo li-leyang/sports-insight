@@ -197,6 +197,64 @@ test.describe("rankings, honors and profile", () => {
     await expect(page.getByRole("heading", { name: "Triple-doubles", exact: true })).toBeVisible();
   });
 
+  test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await page.getByRole("link", { name: "Player records", exact: true }).click();
+    await expect(page).toHaveURL(/view=records/);
+    await expect(page.getByRole("heading", { name: "All-time points leaders" })).toBeVisible();
+    const board = page
+      .getByRole("list", { name: "All-time points leaders" })
+      .getByRole("listitem")
+      .filter({ hasText: "LeBron James" });
+    await expect(board).toContainText("Active");
+    await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
+
+    await page.getByRole("link", { name: "assists", exact: true }).click();
+    await expect(page).toHaveURL(/board=assists/);
+    await expect(page.getByRole("heading", { name: "All-time assists leaders" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "John Stockton" }).first()).toBeVisible();
+
+    // Wilt Chamberlain's 100-point game tops the single-game list.
+    const points = page.getByRole("list", { name: "Most points in a game" });
+    await expect(points.getByRole("listitem").first()).toContainText("100");
+    await expect(points.getByRole("listitem").first()).toContainText("Wilt Chamberlain");
+
+    await page.goto("/zh/rankings?view=records&board=technicalFouls");
+    await expect(page.getByRole("heading", { name: "历史技术犯规榜" })).toBeVisible();
+    await expect(page.getByText("技术犯规含季后赛。", { exact: false })).toBeVisible();
+  });
+
+  test("team records show seasons, streaks and margins in both languages", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await page.getByRole("link", { name: "Team records", exact: true }).click();
+    await expect(page).toHaveURL(/view=teamRecords/);
+    const best = page
+      .getByRole("list", { name: "Season records" })
+      .getByRole("listitem")
+      .filter({ hasText: "Best record, season" })
+      .first();
+    await expect(best).toContainText("73–9");
+    await expect(best).toContainText("Golden State Warriors");
+    await expect(best).toContainText("2015-16 season");
+    const margin = page
+      .getByRole("list", { name: "Margins and comebacks" })
+      .getByRole("listitem")
+      .filter({ hasText: "Largest margin of scoring in a quarter" })
+      .first();
+    await expect(margin).toContainText("Los Angeles Lakers vs Sacramento Kings · 40–4");
+    await expect(margin).toContainText("Q1");
+
+    await page.goto("/zh/rankings?view=teamRecords");
+    const streak = page
+      .getByRole("list", { name: "连胜与连败" })
+      .getByRole("listitem")
+      .filter({ hasText: "最长连胜" })
+      .first();
+    await expect(streak).toContainText("33");
+    await expect(streak).toContainText("洛杉矶湖人");
+    await expect(streak).toContainText("1971年11月5日 至 1972年1月7日");
+  });
+
   test("player honors are in Chinese, most important first, with years", async ({ page }) => {
     await page.goto("/zh/players/1966");
     const honors = page.getByRole("list", { name: "荣誉" });
