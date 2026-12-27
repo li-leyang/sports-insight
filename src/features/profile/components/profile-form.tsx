@@ -57,6 +57,11 @@ export function ProfileForm({ values }: { values: ProfileFormValues }) {
               {t("profile.homeCityHint")}
             </p>
             {errorText("homeCity")}
+            {state.status === "lookupFailed" && (
+              <span role="alert" className="text-sm text-rose-400">
+                {t("profile.cityLookupFailed")}
+              </span>
+            )}
           </div>
           <div className="grid gap-2">
             <Field label={t("profile.name")}>

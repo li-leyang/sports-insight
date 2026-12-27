@@ -494,6 +494,7 @@ export const en = {
     noStatus: "Not set",
     openAccount: "Account",
     saved: "Saved",
+    cityLookupFailed: "We couldn't look up the city just now, so nothing was saved. Please try again.",
     saveError: "Couldn't save. Please try again.",
     copy: "Copy",
     copied: "Copied",
