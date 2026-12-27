@@ -75,7 +75,8 @@ async function optional<T>(promise: Promise<T>): Promise<T | undefined> {
   try {
     return await promise;
   } catch (error) {
-    console.error(error);
+    // Missing data is normal (no stats for players before about 1980); only real failures are worth a log.
+    if (!(error instanceof NotFound)) console.error(error);
     return undefined;
   }
 }

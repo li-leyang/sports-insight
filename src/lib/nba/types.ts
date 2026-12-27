@@ -129,6 +129,9 @@ export interface StatLine {
   doubleDoubles?: string;
   tripleDoubles?: string;
   assistTurnoverRatio?: string;
+  technicalFouls?: string;
+  flagrantFouls?: string;
+  ejections?: string;
 }
 
 /** One row of a player's season-by-season averages. */
@@ -181,9 +184,17 @@ export interface PlayerDetail extends PlayerSummary {
   experienceLabel?: string;
   /** ISO date, `YYYY-MM-DD`. */
   birthDate?: string;
+  /** ISO date, `YYYY-MM-DD`, for players who have died. */
+  deathDate?: string;
   seasonLabel?: string;
   season?: StatLine;
   career?: StatLine;
+  /** On an NBA roster now; former players (retired, or playing elsewhere) are not. */
+  active: boolean;
+  /** Career regular-season averages per game, from ESPN's season-by-season stats (about 1980 on). */
+  careerAverages?: StatLine;
+  /** Career regular-season totals: points, rebounds, double-doubles, technical fouls and so on. */
+  careerTotals?: StatLine;
   /** This season's games, newest first. */
   recentGames: PlayerGame[];
   /** Season-by-season averages, oldest first. */

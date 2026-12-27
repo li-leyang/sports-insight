@@ -45,6 +45,12 @@ describe("draft", () => {
     expect(zh("2012: Rd 1, Pk 1 (NO)")).toBe("2012年第1轮第1顺位被黄蜂选中");
     expect(zh("2019: Rd 1, Pk 1 (NO)")).toBe("2019年第1轮第1顺位被鹈鹕选中");
     expect(draftText(parseDraft("2009: Rd 1, Pk 7 (GS)"), "en")).toBe("2009 · Round 1, Pick 7 · Warriors");
+    // Kobe Bryant went to the first Charlotte Hornets, years before the Bobcats.
+    expect(draftText(parseDraft("1996: Rd 1, Pk 13 (CHA)"), "en")).toBe("1996 · Round 1, Pick 13 · Hornets");
+    // Former players' drafts come from Wikipedia with the team's full name at the time.
+    const bird = { kind: "pick", year: 1978, round: 1, pick: 6, team: "Boston Celtics" } as const;
+    expect(draftText(bird, "zh")).toBe("1978年第1轮第6顺位被波士顿凯尔特人选中");
+    expect(draftText({ ...bird, team: "Seattle SuperSonics" }, "zh")).toBe("1978年第1轮第6顺位被西雅图超音速选中");
     expect(draftText({ kind: "undrafted" }, "zh")).toBe("落选秀");
     expect(draftText({ kind: "undrafted" }, "en")).toBe("Undrafted");
   });

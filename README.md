@@ -9,6 +9,9 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
 - **Players & Teams** lets you search any player or team in English or Chinese, for example `Curry` or `勇士`.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
+  Search also finds former players, about 5,800 of them, from Michael Jordan and Kareem Abdul-Jabbar to players now in other leagues, the most famous first.
+  A former player's page shows their NBA years, teams and draft, career averages and totals, every season and their awards.
+  ESPN's stats begin around 1980, so earlier careers (Wilt Chamberlain, Bill Russell, Larry Bird) show the career totals from Wikipedia.
 - **Rankings** ranks all 30 teams on every main stat (points, points allowed, shooting, rebounds, turnovers and more) and lists the league leaders among qualified players.
   Tap a column to sort the teams.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
@@ -80,7 +83,7 @@ TypeScript fails the build if a Chinese string is missing.
 
 ### Data that is refreshed by script
 
-Four data files are generated; don't edit them by hand.
+Six data files are generated; don't edit them by hand.
 
 - `data/players-zh.json`: a Simplified Chinese name for every rostered player.
   Run `npm run sync:names` at the start of a season and after trades or signings.
@@ -94,6 +97,11 @@ Four data files are generated; don't edit them by hand.
   The app shows ESPN's head coach live, so a new hire appears right away; the script warns when ESPN and Wikipedia disagree.
   Chinese names come from Chinese Wikipedia, then Wikidata, then `data/coaches-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
   The script lists any coach still missing a Chinese name.
+- `data/players-all-time.json` and `data/players-former-wiki.json`: everyone who has played in the NBA, for search and former players' pages.
+  Run `npm run sync:all-time` at the start of a season; the first run takes about an hour, later runs use the cache.
+  Players come from Wikidata (everyone with an ESPN id), ranked by how many Wikipedia languages have an article about them, with Chinese names from Chinese Wikipedia.
+  For notable former players it also reads their English Wikipedia infobox: draft, teams and career totals.
+  Chinese names of former franchises (Seattle SuperSonics and so on) are in `data/historical-teams-zh.json`, edited by hand.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.

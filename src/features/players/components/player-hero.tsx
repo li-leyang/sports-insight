@@ -1,14 +1,30 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { injuryStatusName, positionName, teamName } from "@/i18n/names";
+import { franchiseName, injuryStatusName, positionName, teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 
-export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
+/** What the hero shows for a former player: their NBA years and the teams they played for. */
+export interface FormerInfo {
+  years?: string;
+  teams: string[];
+}
+
+export function PlayerHero({
+  player,
+  former,
+  locale,
+  t,
+}: {
+  player: PlayerDetail;
+  former?: FormerInfo;
+  locale: Locale;
+  t: Translate;
+}) {
   const color = player.team?.color ?? "2a3563";
   const zh = playerZhName(player.id);
   const primary = locale === "zh" && zh ? zh : player.name;
@@ -21,8 +37,8 @@ export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale
       }}
     >
       <div className="relative flex flex-col sm:flex-row sm:items-end">
-        <div className="relative mx-auto h-64 w-72 shrink-0 sm:mx-0 sm:h-72 sm:w-96">
-          {player.headshot && (
+        {player.headshot && (
+          <div className="relative mx-auto h-64 w-72 shrink-0 sm:mx-0 sm:h-72 sm:w-96">
             <Image
               src={player.headshot}
               alt={player.name}
@@ -31,13 +47,18 @@ export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale
               preload
               className="object-contain object-bottom drop-shadow-2xl"
             />
-          )}
-        </div>
-        <div className="min-w-0 flex-1 p-6 pt-0 sm:p-8 sm:pl-2">
+          </div>
+        )}
+        <div className={player.headshot ? "min-w-0 flex-1 p-6 pt-0 sm:p-8 sm:pl-2" : "min-w-0 flex-1 p-6 sm:p-8"}>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {player.jersey && <span className="rounded-full bg-black/30 px-3 py-1 font-bold">#{player.jersey}</span>}
-            {player.position && (
+            {player.position && player.position !== "Not Available" && (
               <span className="rounded-full bg-black/30 px-3 py-1">{positionName(player.position, locale)}</span>
+            )}
+            {former && (
+              <span className="rounded-full bg-black/30 px-3 py-1">
+                {[t("player.formerPlayer"), former.years].filter(Boolean).join(" · ")}
+              </span>
             )}
             {player.injuryStatus && (
               <span className="rounded-full bg-rose-400/20 px-3 py-1 font-semibold text-rose-300">
@@ -57,6 +78,12 @@ export function PlayerHero({ player, locale, t }: { player: PlayerDetail; locale
               </span>
               {teamName(player.team, locale)}
             </Link>
+          )}
+          {former && former.teams.length > 0 && (
+            <p className="mt-4 text-white/70">
+              <span className="sr-only">{t("player.teams")}: </span>
+              {former.teams.map((team) => franchiseName(team, locale)).join(" · ")}
+            </p>
           )}
         </div>
       </div>

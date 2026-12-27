@@ -33,6 +33,46 @@ test.describe("signed-in app", () => {
     await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
   });
 
+  test("finds former players, most famous first, and shows their careers", async ({ page }) => {
+    await page.goto("/en/explore");
+    const search = page.getByRole("searchbox");
+    await search.fill("jordan");
+    // Michael Jordan outranks every current Jordan once the former players arrive from the server.
+    const first = page.locator(`[id="${await search.getAttribute("aria-controls")}"] li`).first();
+    await expect(first).toContainText("Michael Jordan");
+    await expect(first).toContainText("Former player");
+    await first.getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Michael Jordan" })).toBeVisible();
+    await expect(
+      page
+        .getByText(/^Former player · 1984-2003$/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByText("Total 32,292").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Salary this season")).toHaveCount(0);
+    await expect(page.getByText("1992-93").filter({ visible: true }).first()).toBeVisible();
+
+    // Before ESPN's stats begin, the career and draft come from Wikipedia.
+    await page.goto("/zh/explore");
+    await page.getByRole("searchbox").fill("拉里·伯德");
+    await page
+      .getByRole("link", { name: /拉里·伯德/ })
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "拉里·伯德" })).toBeVisible();
+    await expect(page.getByText("合计 21,791").filter({ visible: true }).first()).toBeVisible();
+    await expect(
+      page.getByText("1978年第1轮第6顺位被波士顿凯尔特人选中").filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByText(/生涯数据来自维基百科/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+  });
+
   test("player page has shooting, this season's games, splits and every season", async ({ page }) => {
     await page.goto("/en/players/1966");
     await expect(page.getByRole("heading", { level: 1, name: "LeBron James" })).toBeVisible();

@@ -15,7 +15,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { allTimePlayer, careerYears, formerPlayerWiki } from "@/features/players/all-time";
 import { BioList } from "@/features/players/components/bio-list";
+import { CareerTiles } from "@/features/players/components/career-tiles";
 import { ContractDetails } from "@/features/players/components/contract-card";
 import { HonorsList } from "@/features/players/components/honors-list";
 import { NewsList } from "@/features/players/components/news-list";
@@ -28,6 +30,7 @@ import { playerHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import type { StatLine } from "@/lib/nba/types";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/players/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -55,10 +58,42 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
   const opponents = new Map(teams.map((team) => [team.id, team]));
   const honors = playerHonors(player.id, player.awards);
+  const former = !player.active;
+  const wiki = former ? formerPlayerWiki(player.id) : undefined;
+  const listed = allTimePlayer(player.id);
+  const lastSeason = player.seasons.at(-1)?.seasonYear;
+  const years = former
+    ? careerYears({
+        from: wiki?.from ?? listed?.from ?? player.seasons[0]?.seasonYear,
+        to: wiki?.to ?? listed?.to ?? lastSeason,
+      })
+    : undefined;
+  // ESPN often has no draft for former players; their Wikipedia infobox does.
+  const shown =
+    wiki?.draft?.round && wiki.draft.pick && player.draft?.kind !== "pick"
+      ? {
+          ...player,
+          draft: {
+            kind: "pick" as const,
+            year: wiki.draft.year,
+            round: wiki.draft.round,
+            pick: wiki.draft.pick,
+            team: wiki.draft.team,
+          },
+        }
+      : // ESPN reports "undrafted" when it simply has no draft; don't claim that for a former player.
+        former && player.draft?.kind === "undrafted" && !wiki?.draft
+        ? { ...player, draft: undefined }
+        : player;
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PlayerHero player={player} locale={locale} t={t} />
+      <PlayerHero
+        player={player}
+        former={former ? { years, teams: wiki?.teams ?? [] } : undefined}
+        locale={locale}
+        t={t}
+      />
 
       {player.latestNote && (
         <Card className="border-l-4 border-gold-400/70">
@@ -73,30 +108,45 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <Card>
-          <CardHeader title={player.seasonLabel ?? t("player.thisSeason")} icon={<BarChart3 className="size-4" />} />
-          <StatTiles season={player.season} career={player.career} t={t} />
-        </Card>
+        {former ? (
+          <Card>
+            <CardHeader title={t("player.careerStats")} icon={<BarChart3 className="size-4" />} />
+            <CareerTiles
+              averages={player.careerAverages}
+              totals={player.careerTotals && trustedTotals(player.careerTotals, player.seasons[0]?.seasonYear)}
+              wiki={wiki}
+              locale={locale}
+              t={t}
+            />
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader title={player.seasonLabel ?? t("player.thisSeason")} icon={<BarChart3 className="size-4" />} />
+            <StatTiles season={player.season} career={player.career} t={t} />
+          </Card>
+        )}
         <div className="grid gap-6">
           <Card>
             <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
-            <BioList player={player} locale={locale} t={t} />
+            <BioList player={shown} locale={locale} t={t} />
           </Card>
-          <Card>
-            <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
-            <ContractDetails contract={player.contract} locale={locale} t={t} />
-          </Card>
+          {!former && (
+            <Card>
+              <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
+              <ContractDetails contract={player.contract} locale={locale} t={t} />
+            </Card>
+          )}
         </div>
       </div>
 
-      {player.recentGames.length > 0 && (
+      {!former && player.recentGames.length > 0 && (
         <Card>
           <CardHeader title={t("player.recentGames")} icon={<History className="size-4" />} />
           <RecentGames games={player.recentGames} locale={locale} t={t} />
         </Card>
       )}
 
-      {player.splits.length > 0 && (
+      {!former && player.splits.length > 0 && (
         <Card>
           <CardHeader title={t("player.splits")} icon={<SplitSquareHorizontal className="size-4" />} />
           <SplitTables splits={player.splits} nextOpponent={nextOpponent} opponents={opponents} locale={locale} t={t} />
@@ -135,6 +185,17 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
       </a>
     </div>
   );
+}
+
+/**
+ * ESPN's double-doubles, triple-doubles, technicals, flagrants and ejections are only complete from the
+ * 2000-01 season (Michael Jordan shows 1 triple-double, not 28), so earlier careers leave them out.
+ */
+const MODERN_ONLY = new Set<string>(["doubleDoubles", "tripleDoubles", "technicalFouls", "flagrantFouls", "ejections"]);
+
+function trustedTotals(totals: StatLine, firstSeason?: number): StatLine {
+  if (firstSeason && firstSeason >= 2001) return totals;
+  return Object.fromEntries(Object.entries(totals).filter(([key]) => !MODERN_ONLY.has(key)));
 }
 
 function PlayerSkeleton() {
