@@ -62,6 +62,8 @@ export type DetailsState =
   | { status: "idle" }
   | { status: "saved"; at: number }
   | { status: "invalid"; fields: DetailsField[] }
+  /** The city lookup service couldn't be reached; nothing was saved. */
+  | { status: "lookupFailed" }
   | { status: "error" };
 
 /** Saves name, phone and loyalty memberships from the profile form. */
@@ -73,6 +75,7 @@ export async function saveProfileDetails(_prev: DetailsState, form: FormData): P
   const d = parsed.data;
   const { user, supabase } = await requireClient();
   const home = await resolveHome(d.homeCity, (await getProfile(user.id)).home);
+  if (home === "unavailable") return { status: "lookupFailed" };
   if (!home) return { status: "invalid", fields: ["homeCity"] };
   const { error } = await supabase.from("profiles").upsert({
     user_id: user.id,
@@ -98,13 +101,18 @@ export async function saveProfileDetails(_prev: DetailsState, form: FormData): P
 
 /**
  * The city she typed, in English or Chinese, found on the map. Unchanged input keeps the saved place
- * without a lookup. Undefined when no such city exists.
+ * without a lookup. Undefined when no such city exists, "unavailable" when the lookup service can't be reached.
  */
-async function resolveHome(input: string, current: HomeCity): Promise<HomeCity | undefined> {
+async function resolveHome(input: string, current: HomeCity): Promise<HomeCity | "unavailable" | undefined> {
   const english = cityFromChinese(input) ?? input;
   if (english.toLowerCase() === current.name.toLowerCase()) return current;
-  const place = await findPlace(english).catch(() => undefined);
-  return place && { name: place.name, lat: place.lat, lon: place.lon };
+  try {
+    const place = await findPlace(english);
+    return place && { name: place.name, lat: place.lat, lon: place.lon };
+  } catch (error) {
+    console.error(error);
+    return "unavailable";
+  }
 }
 
 /** Shows or hides one country's holidays on her calendar. */

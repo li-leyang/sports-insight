@@ -400,7 +400,9 @@ test.describe("home city and holidays", () => {
     await expect(city).toHaveValue("San Francisco");
     await city.fill("Qqqzzzville");
     await save();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("couldn't find that city");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("couldn't find that city", {
+      timeout: 15_000, // the lookup may retry once after a 5-second timeout
+    });
     await page.reload();
     await city.fill("Los Angeles");
     await save();

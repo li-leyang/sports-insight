@@ -541,6 +541,7 @@ export const zh: Messages = {
     noStatus: "未设置",
     openAccount: "账户",
     saved: "已保存",
+    cityLookupFailed: "暂时无法查询城市，未保存任何更改。请稍后再试。",
     saveError: "保存失败，请重试。",
     copy: "复制",
     copied: "已复制",

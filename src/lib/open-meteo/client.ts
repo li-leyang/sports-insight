@@ -36,7 +36,22 @@ export async function findPlace(name: string): Promise<Place | undefined> {
   "use cache";
   cacheLife("weeks");
   const params = new URLSearchParams({ name, count: "1", language: "en", format: "json" });
-  const res = await fetch(`${GEOCODE}?${params}`);
+  const res = await patientFetch(`${GEOCODE}?${params}`);
   if (!res.ok) throw new Error(`Place lookup failed (${res.status})`);
   return mapGeocode(rawGeocode.parse(await res.json()));
+}
+
+/**
+ * Fetch that gives up on a slow connection after 5 seconds and tries once more on a timeout, network error
+ * or server error, so a hiccup at Open-Meteo doesn't leave someone waiting or failing.
+ */
+async function patientFetch(url: string, attempts = 2): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (res.status < 500 || attempt >= attempts) return res;
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+    }
+  }
 }
