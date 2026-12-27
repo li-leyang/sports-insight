@@ -4,11 +4,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { dayIn } from "@/features/calendar/model";
-import { getProfile } from "@/features/profile/api";
+import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { getTrips } from "@/features/trips/api";
 import { TripsView } from "@/features/trips/components/trips-view";
 import { daysBetween, getCityForecast } from "@/features/weather/api";
-import { getT } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { getTimeZone } from "@/lib/time-zone";
 
@@ -34,7 +34,7 @@ export default async function TripsPage() {
 }
 
 async function TripsContent({ userId }: { userId: string }) {
-  const [trips, profile, tz] = await Promise.all([getTrips(), getProfile(userId), getTimeZone()]);
+  const [trips, profile, tz, locale] = await Promise.all([getTrips(), getProfile(userId), getTimeZone(), getLocale()]);
   const today = dayIn(new Date().toISOString(), tz);
   const weather: Record<string, DayForecast[]> = {};
   await Promise.all(
@@ -48,7 +48,7 @@ async function TripsContent({ userId }: { userId: string }) {
     <TripsView
       trips={trips}
       weather={weather}
-      unit={profile.temperatureUnit}
+      unit={temperatureUnitFor(profile, locale)}
       today={today}
       loyalty={{ united: profile.united?.number, marriott: profile.marriott?.number }}
     />

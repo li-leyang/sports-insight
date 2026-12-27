@@ -4,7 +4,10 @@ import { MapPin, X } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { formatDay, formatGameTime } from "@/lib/format";
+import { formatBeijingTime, formatDay, formatGameTime } from "@/lib/format";
+import type { DayForecast } from "@/lib/open-meteo/types";
+import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
+import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { cityName, gameNote, teamName } from "@/i18n/names";
 import { gameTimeZone } from "@/features/games/time";
 import { holidayStyle, kindStyle } from "../kinds";
@@ -25,10 +28,15 @@ function formatClock(hhmm: string, locale: "en" | "zh"): string {
  */
 export function CalendarItemRow({
   item,
+  forecast,
+  unit = "F",
   onEdit,
   onRemove,
 }: {
   item: CalendarItem;
+  /** That day's weather where the game is, or where a travel day takes her. */
+  forecast?: DayForecast;
+  unit?: TempUnit;
   onEdit?: (item: CalendarItem) => void;
   onRemove?: (item: CalendarItem) => void;
 }) {
@@ -114,6 +122,23 @@ export function CalendarItemRow({
           <span className="flex items-center gap-1 truncate text-sm text-white/55">
             {item.event?.location && <MapPin className="size-3.5 shrink-0" />}
             {detail}
+          </span>
+        )}
+        {item.game && item.game.state !== "post" && (
+          <span className="block truncate text-sm text-white/55">{formatBeijingTime(item.game.date, locale)}</span>
+        )}
+        {forecast && (
+          <span className="flex flex-wrap items-center gap-x-2 text-sm text-white/70">
+            <WeatherIcon condition={forecast.condition} className="size-4 shrink-0" />
+            <span className="whitespace-nowrap">
+              {t(`weather.${forecast.condition}`)} · {formatTemp(forecast.maxC, unit)} /{" "}
+              {formatTemp(forecast.minC, unit)}
+            </span>
+            {forecast.precipitationChance !== undefined && forecast.precipitationChance >= 30 && (
+              <span className="whitespace-nowrap text-sky-400">
+                {t("weather.rainChance", { n: forecast.precipitationChance })}
+              </span>
+            )}
           </span>
         )}
       </span>

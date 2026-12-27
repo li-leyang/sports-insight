@@ -15,6 +15,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
 - **Calendar** holds the games you cover, picked one at a time: tap **Add games**, choose a team, then tap each game you're covering (tap again to take it off).
   Each game gets a big card on its day with both teams' logos, the local tip-off time and the city, and travel days are added for you: the day before you arrive in a city and the day after you leave.
+  Game days are highlighted as work days, and each game card shows the tip-off in Beijing time and that day's weather; travel days show the weather too.
   Games in your home city (San Francisco unless you change it in **Profile**) need no travel, and show only game-day weather.
   Games in the same city a few days apart are one trip, so the travel days wrap the whole stay; when one city follows another, the day between is a single trip from one to the next.
   Tap a day to see its games and the trip's weather, from two days before the first game to the day after the last.
@@ -27,6 +28,8 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Search in either language (`pick`, `挡拆` or `PnR` all find the pick-and-roll), filter by category, and tap **EN + 中文** to see both explanations.
   The terms live in `src/features/glossary/terms.ts`.
 - **Trips** keeps each trip's flights (with confirmation code and a flight tracker link) and hotels (with a map link), plus the weather for the trip city.
+- Every game also shows its tip-off in Beijing time, for readers in China.
+  The Chinese site always shows temperatures in Celsius; the English site uses Fahrenheit.
 - **Profile** (from the account menu) keeps your home city, name, phone, and United MileagePlus and Marriott Bonvoy numbers and status, and lets you set or change your password.
   The numbers then show on United flights and Marriott-brand hotels in Trips, with a copy button.
 - **Social** has one card each for Rednote, Instagram, Weibo and TikTok.

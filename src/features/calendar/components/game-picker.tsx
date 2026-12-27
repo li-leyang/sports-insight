@@ -11,7 +11,7 @@ import { gameSite, gameTimeZone } from "@/features/games/time";
 import { useI18n } from "@/i18n/client";
 import { cityName, gameNote, teamName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
-import { formatGameTime } from "@/lib/format";
+import { formatBeijingTime, formatGameTime } from "@/lib/format";
 import type { Game, Team } from "@/lib/nba/types";
 import { addMyGame, listUpcomingGames, removeMyGame } from "../actions";
 
@@ -150,6 +150,7 @@ function TeamGames({
             const on = selected.has(game.id);
             const detail = [
               when.time,
+              formatBeijingTime(game.date, locale, true),
               game.venue?.city && cityName(game.venue.city, locale),
               game.note && gameNote(game.note, locale),
             ]

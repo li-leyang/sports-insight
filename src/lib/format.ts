@@ -66,6 +66,38 @@ export function formatGameTime(iso: string, locale: Locale, timeZone?: string): 
   };
 }
 
+/**
+ * Tip-off in Beijing time, for readers in China: "北京时间 12月28日周一 10:30" or "Beijing Mon, Dec 28, 10:30 AM".
+ * `short` is for tight spaces: "北京 12/28 10:30" or "BJ 12/28 10:30 AM".
+ */
+export function formatBeijingTime(iso: string, locale: Locale, short = false): string {
+  const d = new Date(iso);
+  const timeZone = "Asia/Shanghai";
+  if (locale === "zh") {
+    const date = new Intl.DateTimeFormat("zh-CN", {
+      month: short ? "numeric" : "long",
+      day: "numeric",
+      weekday: short ? undefined : "short",
+      timeZone,
+    }).format(d);
+    const time = new Intl.DateTimeFormat("zh-CN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    }).format(d);
+    return `${short ? "北京" : "北京时间"} ${date} ${time}`;
+  }
+  const date = new Intl.DateTimeFormat("en-US", {
+    weekday: short ? undefined : "short",
+    month: short ? "numeric" : "short",
+    day: "numeric",
+    timeZone,
+  }).format(d);
+  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(d);
+  return short ? `BJ ${date} ${time}` : `Beijing ${date}, ${time}`;
+}
+
 /** Formats a `YYYY-MM-DD` calendar date without shifting it across time zones. */
 export function formatDay(day: string, locale: Locale, opts: Intl.DateTimeFormatOptions = {}): string {
   const [y, m, d] = day.split("-").map(Number);

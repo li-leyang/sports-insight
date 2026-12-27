@@ -209,6 +209,8 @@ test.describe("calendar", () => {
     const first = sheet.getByRole("button", { pressed: false }).filter({ hasText: /Add$/ }).first();
     await first.click();
     await expect(sheet.getByRole("button", { pressed: true })).toHaveCount(1);
+    // Every game also shows its tip-off in Beijing time.
+    await expect(first).toContainText(/BJ \d+\/\d+ \d+:\d\d [AP]M/);
     await sheet.getByRole("button", { name: "All teams" }).click();
     await expect(sheet.getByRole("button", { name: /Celtics/ })).toContainText("1");
     await page.keyboard.press("Escape");
@@ -223,6 +225,20 @@ test.describe("calendar", () => {
     await expect(page.getByText(/Celtics/).first()).toBeVisible();
     // A trip card, or a home game card when the game is in the home city.
     await expect(page.getByRole("region", { name: / trip$|, at home$/ })).toBeVisible();
+    await expect(page.getByText(/^Beijing \w{3}, \w{3} \d+, \d+:\d\d [AP]M$/)).toBeVisible();
+
+    // The Chinese calendar gives the same game in Beijing time too.
+    await page.goto(page.url().replace("/en/", "/zh/"));
+    await page
+      .getByRole("button", { name: /1 场比赛/ })
+      .first()
+      .click();
+    await expect(page.getByText(/^北京时间 \d+月\d+日周. \d\d:\d\d$/)).toBeVisible();
+    await page.goto(page.url().replace("/zh/", "/en/"));
+    await page
+      .getByRole("button", { name: /, 1 game/ })
+      .first()
+      .click();
 
     const removed = page.waitForResponse((r) => r.request().method() === "POST");
     await page.getByRole("button", { name: "Remove from my calendar" }).click();
