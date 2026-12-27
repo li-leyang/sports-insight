@@ -131,7 +131,17 @@ const rows = await pool(
     const box = !bio?.active && w.en && w.links >= NOTABLE_SITELINKS ? parseInfobox(await enPage(w.en)) : undefined;
     const from = box?.from ?? bio?.debut ?? (Number.isFinite(w.start) ? w.start : undefined);
     const to = box?.to ?? (Number.isFinite(w.end) ? w.end : undefined);
-    return { id, en, zh: zhName, fame: w.links, from, to, pos: bio?.position, photo: bio?.headshot || undefined, box };
+    return {
+      id,
+      en,
+      zh: zhName,
+      fame: w.links,
+      from,
+      to,
+      pos: bio?.position === "NA" ? undefined : bio?.position,
+      /* "NA": not available */ photo: bio?.headshot || undefined,
+      box,
+    };
   },
 );
 for (const row of rows) {
