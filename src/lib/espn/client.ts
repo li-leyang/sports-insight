@@ -13,6 +13,7 @@ import type {
   PlayerDetail,
   PlayerSummary,
   SeasonDate,
+  StatLine,
   Standings,
   Team,
   TeamDetail,
@@ -21,7 +22,9 @@ import type {
   TeamStatRow,
 } from "@/lib/nba/types";
 import {
+  mapCareer,
   mapHeadCoach,
+  seasonTotals,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -75,7 +78,8 @@ async function optional<T>(promise: Promise<T>): Promise<T | undefined> {
   try {
     return await promise;
   } catch (error) {
-    console.error(error);
+    // Missing data is normal (no stats for players before about 1980); only real failures are worth a log.
+    if (!(error instanceof NotFound)) console.error(error);
     return undefined;
   }
 }
@@ -163,9 +167,11 @@ export async function getTeamRanks(): Promise<Record<string, TeamRank>> {
 /** Player bio, stats, splits, game log, news and contract. Returns null for an unknown id. */
 export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
   "use cache";
-  cacheLife("hours");
   cacheTag(`espn:player:${playerId}`);
-  if (!/^\d+$/.test(playerId)) return null;
+  if (!/^\d+$/.test(playerId)) {
+    cacheLife("max");
+    return null;
+  }
   const url = `${ATHLETES}/${encodeURIComponent(playerId)}`;
   const extras = Promise.all([
     optional(getJson(`${url}/gamelog`, rawAthleteGameLog)),
@@ -182,16 +188,38 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
     ]);
   } catch (error) {
     // Errors lose their class when cached, so translate "not found" into a value here.
-    if (error instanceof NotFound) return null;
+    if (error instanceof NotFound) {
+      cacheLife("hours");
+      return null;
+    }
     throw error;
   }
   const teamId = bio.athlete.team?.id;
+  // A former player's numbers don't change, so keep them for weeks; current players refresh hourly.
+  if (bio.athlete.active === false && !teamId) cacheLife("weeks");
+  else cacheLife("hours");
   const [[gameLog, stats, splits, teams], roster] = await Promise.all([
     extras,
     teamId ? optional(getRoster(teamId)) : undefined,
   ]);
   const rosterEntry = roster?.find((p) => p.id === playerId);
   return mapPlayerDetail({ bio, overview, gameLog, stats, splits, teams, rosterEntry });
+}
+
+/**
+ * A player's career regular-season totals from ESPN, and the given season's (by end year), for live record
+ * boards: the difference is where the career stood when the season began.
+ */
+export async function getCareerTotals(
+  playerId: string,
+  seasonYear: number,
+): Promise<{ career?: StatLine; season?: StatLine } | undefined> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return undefined;
+  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
+  return stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) };
 }
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */

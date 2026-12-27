@@ -3,17 +3,36 @@
 import { Search, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useDeferredValue, useId, useState } from "react";
+import { useDeferredValue, useEffect, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { localePath } from "@/i18n/paths";
 import { cn } from "@/lib/cn";
+import { searchFormer } from "../actions";
 import { searchEntries, type SearchEntry } from "../search";
 
 export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry[]; autoFocus?: boolean }) {
   const { locale, t } = useI18n();
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
-  const results = searchEntries(entries, deferred);
+  // Former players live on the server; their matches join the current ones as they arrive.
+  const [former, setFormer] = useState<{ query: string; entries: SearchEntry[] }>({ query: "", entries: [] });
+  useEffect(() => {
+    const q = deferred.trim();
+    if (q.length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchFormer(q, locale).then(
+        (found) => live && setFormer({ query: q, entries: found }),
+        () => {},
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [deferred, locale]);
+  const formerMatches = former.query && deferred.trim().startsWith(former.query) ? former.entries : [];
+  const results = searchEntries([...entries, ...formerMatches], deferred);
   const listId = useId();
 
   return (

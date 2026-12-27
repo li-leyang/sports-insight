@@ -2,6 +2,7 @@
  * Chinese team names and other league vocabulary, from curated files in `data/`.
  * Player names live in `player-names.ts` (server only, so the large name file stays out of the browser).
  */
+import historicalTeamsData from "../../data/historical-teams-zh.json";
 import teamsData from "../../data/teams.json";
 import venuesData from "../../data/venues-zh.json";
 import type { DraftInfo } from "@/lib/nba/types";
@@ -19,6 +20,17 @@ interface TeamExtra {
 }
 
 const teams = teamsData as Record<string, TeamExtra>;
+const historicalTeams: Record<string, string> = historicalTeamsData.teams;
+
+/**
+ * A franchise by its full English name at the time, e.g. "Seattle SuperSonics" or "Boston Celtics", in the
+ * current language. Former names come from historical-teams-zh.json, current ones match the nickname.
+ */
+export function franchiseName(en: string, locale: Locale): string {
+  if (locale !== "zh") return en;
+  if (historicalTeams[en]) return historicalTeams[en];
+  return Object.values(teams).find((t) => en.endsWith(` ${t.enShort}`))?.zh ?? en;
+}
 
 /** Lowercase, strip accents and punctuation, so "Dončić" matches "Doncic". */
 export function normalizeName(name: string): string {
@@ -138,13 +150,19 @@ export function injuryStatusName(status: string, locale: Locale): string {
 
 /**
  * The drafting team by ESPN code. Franchises that later moved or renamed drafted under their old names:
- * the Seattle SuperSonics, the New Jersey Nets, the Charlotte Bobcats (through 2013) and the
+ * the Seattle SuperSonics, the New Jersey Nets, the first Charlotte Hornets (through 2002), the Charlotte
+ * Bobcats (through 2013), the Vancouver Grizzlies and the
  * New Orleans Hornets (through 2012).
  */
 function draftingTeam(code: string, year: number): { en: string; zh: string } {
+  // Former players' drafts come from Wikipedia with the team's full name at the time.
+  if (code.includes(" ")) return { en: code, zh: franchiseName(code, "zh") };
   if (code === "SEA") return { en: "SuperSonics", zh: "超音速" };
   if (code === "NJ") return { en: "Nets", zh: "篮网" };
+  // Charlotte: the first Hornets (to 2002, e.g. Kobe Bryant's 1996 draft), then the Bobcats (2004-2013).
+  if (code === "CHA" && year <= 2002) return { en: "Hornets", zh: "黄蜂" };
   if (code === "CHA" && year <= 2013) return { en: "Bobcats", zh: "山猫" };
+  if (code === "VAN") return { en: "Grizzlies", zh: "温哥华灰熊" };
   if (code === "NO" && year <= 2012) return { en: "Hornets", zh: "黄蜂" };
   const team = Object.values(teams).find((t) => t.abbreviation === code);
   return team ? { en: team.enShort, zh: team.zhShort } : { en: code, zh: code };

@@ -12,10 +12,15 @@ export function BioList({ player, locale, t }: { player: PlayerDetail; locale: L
         ? t("player.seasons", { n: player.experienceYears })
         : undefined;
   const rows: [string, string | number | undefined][] = [
-    [t("player.age"), player.age],
+    // ESPN's age for a player who has died is their age at death, so show the date instead.
+    [t("player.age"), player.deathDate ? undefined : player.age],
     [
       t("player.birthDate"),
       player.birthDate && formatDay(player.birthDate, locale, { weekday: undefined, year: "numeric" }),
+    ],
+    [
+      t("player.died"),
+      player.deathDate && formatDay(player.deathDate, locale, { weekday: undefined, year: "numeric" }),
     ],
     [t("player.height"), player.height && formatHeight(player.height, locale)],
     [t("player.weight"), player.weight && formatWeight(player.weight, locale)],

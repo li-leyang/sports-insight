@@ -113,18 +113,21 @@ export const rawAthleteResponse = z.object({
     displayHeight: z.string().optional(),
     displayWeight: z.string().optional(),
     displayDOB: z.string().optional(),
+    displayDOD: z.string().optional(),
     age: z.number().optional(),
     displayExperience: z.string().optional(),
     displayDraft: z.string().optional(),
     debutYear: z.number().optional(),
+    active: z.boolean().optional(),
   }),
 });
 
 export const rawAthleteOverview = z.object({
   statistics: z
     .object({
-      names: z.array(z.string()),
-      splits: z.array(z.object({ displayName: z.string(), stats: z.array(z.string()) })),
+      // Empty ({}) for players from before ESPN's stats begin, like Larry Bird.
+      names: z.array(z.string()).default([]),
+      splits: z.array(z.object({ displayName: z.string(), stats: z.array(z.string()) })).default([]),
     })
     .optional(),
   news: z
@@ -139,7 +142,7 @@ export const rawAthleteOverview = z.object({
       }),
     )
     .default([]),
-  rotowire: z.object({ headline: z.string(), story: z.string().optional() }).optional(),
+  rotowire: z.object({ headline: z.string().optional(), story: z.string().optional() }).optional(),
   awards: z
     .array(
       z.object({
@@ -203,6 +206,8 @@ export const rawAthleteStats = z.object({
             }),
           )
           .default([]),
+        /** Career totals or averages, in `names` order. */
+        totals: z.array(z.string()).default([]),
       }),
     )
     .default([]),

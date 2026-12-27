@@ -16,7 +16,10 @@
     "sync:names": "node scripts/sync-player-names.mjs",
     "sync:honors": "node scripts/sync-player-honors.mjs",
     "sync:history": "node scripts/sync-team-history.mjs",
-    "sync:coaches": "node scripts/sync-team-coaches.mjs"
+    "sync:coaches": "node scripts/sync-team-coaches.mjs",
+    "sync:all-time": "node scripts/sync-all-time-players.mjs",
+    "sync:records": "node scripts/sync-records.mjs",
+    "sync:team-records": "node scripts/sync-team-records.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

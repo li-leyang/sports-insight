@@ -33,6 +33,46 @@ test.describe("signed-in app", () => {
     await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
   });
 
+  test("finds former players, most famous first, and shows their careers", async ({ page }) => {
+    await page.goto("/en/explore");
+    const search = page.getByRole("searchbox");
+    await search.fill("jordan");
+    // Michael Jordan outranks every current Jordan once the former players arrive from the server.
+    const first = page.locator(`[id="${await search.getAttribute("aria-controls")}"] li`).first();
+    await expect(first).toContainText("Michael Jordan");
+    await expect(first).toContainText("Former player");
+    await first.getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Michael Jordan" })).toBeVisible();
+    await expect(
+      page
+        .getByText(/^Former player · 1984-2003$/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByText("Total 32,292").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Salary this season")).toHaveCount(0);
+    await expect(page.getByText("1992-93").filter({ visible: true }).first()).toBeVisible();
+
+    // Before ESPN's stats begin, the career and draft come from Wikipedia.
+    await page.goto("/zh/explore");
+    await page.getByRole("searchbox").fill("拉里·伯德");
+    await page
+      .getByRole("link", { name: /拉里·伯德/ })
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "拉里·伯德" })).toBeVisible();
+    await expect(page.getByText("合计 21,791").filter({ visible: true }).first()).toBeVisible();
+    await expect(
+      page.getByText("1978年第1轮第6顺位被波士顿凯尔特人选中").filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByText(/生涯数据来自维基百科/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+  });
+
   test("player page has shooting, this season's games, splits and every season", async ({ page }) => {
     await page.goto("/en/players/1966");
     await expect(page.getByRole("heading", { level: 1, name: "LeBron James" })).toBeVisible();
@@ -155,6 +195,64 @@ test.describe("rankings, honors and profile", () => {
     await expect(page).toHaveURL(/view=players/);
     await expect(page.getByRole("heading", { name: "Points", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Triple-doubles", exact: true })).toBeVisible();
+  });
+
+  test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await page.getByRole("link", { name: "Player records", exact: true }).click();
+    await expect(page).toHaveURL(/view=records/);
+    await expect(page.getByRole("heading", { name: "All-time points leaders" })).toBeVisible();
+    const board = page
+      .getByRole("list", { name: "All-time points leaders" })
+      .getByRole("listitem")
+      .filter({ hasText: "LeBron James" });
+    await expect(board).toContainText("Active");
+    await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
+
+    await page.getByRole("link", { name: "assists", exact: true }).click();
+    await expect(page).toHaveURL(/board=assists/);
+    await expect(page.getByRole("heading", { name: "All-time assists leaders" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "John Stockton" }).first()).toBeVisible();
+
+    // Wilt Chamberlain's 100-point game tops the single-game list.
+    const points = page.getByRole("list", { name: "Most points in a game" });
+    await expect(points.getByRole("listitem").first()).toContainText("100");
+    await expect(points.getByRole("listitem").first()).toContainText("Wilt Chamberlain");
+
+    await page.goto("/zh/rankings?view=records&board=technicalFouls");
+    await expect(page.getByRole("heading", { name: "历史技术犯规榜" })).toBeVisible();
+    await expect(page.getByText("技术犯规含季后赛。", { exact: false })).toBeVisible();
+  });
+
+  test("team records show seasons, streaks and margins in both languages", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await page.getByRole("link", { name: "Team records", exact: true }).click();
+    await expect(page).toHaveURL(/view=teamRecords/);
+    const best = page
+      .getByRole("list", { name: "Season records" })
+      .getByRole("listitem")
+      .filter({ hasText: "Best record, season" })
+      .first();
+    await expect(best).toContainText("73–9");
+    await expect(best).toContainText("Golden State Warriors");
+    await expect(best).toContainText("2015-16 season");
+    const margin = page
+      .getByRole("list", { name: "Margins and comebacks" })
+      .getByRole("listitem")
+      .filter({ hasText: "Largest margin of scoring in a quarter" })
+      .first();
+    await expect(margin).toContainText("Los Angeles Lakers vs Sacramento Kings · 40–4");
+    await expect(margin).toContainText("Q1");
+
+    await page.goto("/zh/rankings?view=teamRecords");
+    const streak = page
+      .getByRole("list", { name: "连胜与连败" })
+      .getByRole("listitem")
+      .filter({ hasText: "最长连胜" })
+      .first();
+    await expect(streak).toContainText("33");
+    await expect(streak).toContainText("洛杉矶湖人");
+    await expect(streak).toContainText("1971年11月5日 至 1972年1月7日");
   });
 
   test("player honors are in Chinese, most important first, with years", async ({ page }) => {

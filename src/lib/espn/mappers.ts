@@ -25,6 +25,7 @@ import type {
   TeamStatRow,
   WinLoss,
 } from "@/lib/nba/types";
+import { seasonLabel } from "@/lib/format";
 import type { z } from "zod";
 import type {
   RawAthleteGameLog,
@@ -156,7 +157,9 @@ const STAT_KEYS: Record<string, keyof StatLine> = {
   avgRebounds: "rebounds",
   totalRebounds: "rebounds",
   avgOffensiveRebounds: "offensiveRebounds",
+  offensiveRebounds: "offensiveRebounds",
   avgDefensiveRebounds: "defensiveRebounds",
+  defensiveRebounds: "defensiveRebounds",
   avgAssists: "assists",
   assists: "assists",
   avgSteals: "steals",
@@ -181,6 +184,9 @@ const STAT_KEYS: Record<string, keyof StatLine> = {
   doubleDouble: "doubleDoubles",
   tripleDouble: "tripleDoubles",
   assistTurnoverRatio: "assistTurnoverRatio",
+  technicalFouls: "technicalFouls",
+  flagrantFouls: "flagrantFouls",
+  ejections: "ejections",
 };
 
 /** Zips ESPN's parallel `names` / `stats` arrays into a StatLine. */
@@ -239,12 +245,39 @@ export function mapSeasons(raw: RawAthleteStats): SeasonRow[] {
   return averages.statistics.map((r) => {
     const team = r.teamId ? raw.teams[r.teamSlug ?? ""] : undefined;
     return {
-      season: r.season.displayName,
+      // ESPN names some old seasons by end year only ("1993"); always say "1992-93".
+      season: seasonLabel(r.season.year),
       seasonYear: r.season.year,
       team: r.teamId ? { id: r.teamId, abbreviation: team?.abbreviation ?? "" } : undefined,
       stats: toStatLine(averages.names, r.stats),
     };
   });
+}
+
+/** One season's regular-season totals (season end year), e.g. to see where a career stood before it. */
+export function seasonTotals(raw: RawAthleteStats, year: number): StatLine | undefined {
+  const line = (name: string) => {
+    const category = raw.categories.find((c) => c.name === name);
+    const row = category && wholeSeason(category.statistics, year);
+    return category && row ? toStatLine(category.names, row.stats) : undefined;
+  };
+  const totals = line("totals");
+  return totals && { ...totals, ...line("miscellaneous") };
+}
+
+/** Career regular-season averages and totals (totals include double-doubles, technicals and the like). */
+export function mapCareer(raw: RawAthleteStats): { averages?: StatLine; totals?: StatLine } {
+  const line = (name: string) => {
+    const category = raw.categories.find((c) => c.name === name);
+    return category?.totals.length ? toStatLine(category.names, category.totals) : undefined;
+  };
+  const averages = line("averages");
+  const totals = line("totals");
+  const misc = line("miscellaneous");
+  return {
+    averages,
+    totals: totals && { gamesPlayed: averages?.gamesPlayed, ...totals, ...misc, assistTurnoverRatio: undefined },
+  };
 }
 
 /** Extra numbers for one season (shooting made-attempted, starts, double-doubles) to merge into the summary. */
@@ -366,6 +399,7 @@ export function mapPlayerDetail({
   };
   const team = a.team ? mapTeam(a.team) : undefined;
   const seasons = stats ? mapSeasons(stats) : [];
+  const career = stats ? mapCareer(stats) : {};
   // Only enrich the summary when the stats endpoint's latest season is the one the summary covers.
   const latest = seasons.at(-1);
   const seasonLabel = a.statsSummary?.displayName;
@@ -390,17 +424,24 @@ export function mapPlayerDetail({
     weight: a.displayWeight ?? rosterEntry?.weight,
     birthPlace: a.displayBirthPlace ?? rosterEntry?.birthPlace,
     birthDate: parseDisplayDob(a.displayDOB),
+    deathDate: parseDisplayDob(a.displayDOD),
     draft: parseDraft(a.displayDraft),
     debutYear: a.debutYear,
     experienceLabel: a.displayExperience,
     seasonLabel,
     season: summary && { ...extras, ...summary },
     career: split("Career"),
+    active: a.active ?? Boolean(team),
+    careerAverages: career.averages,
+    careerTotals: career.totals,
     recentGames: gameLog ? mapGameLog(gameLog) : [],
     seasons,
     splits: splits ? mapSplits(splits, teams) : [],
     news: mapNews(overview),
-    latestNote: overview.rotowire,
+    // Retired players get an empty note.
+    latestNote: overview.rotowire?.headline
+      ? { headline: overview.rotowire.headline, story: overview.rotowire.story }
+      : undefined,
     awards: overview.awards.map((x) => ({
       name: x.name,
       seasons: x.seasons

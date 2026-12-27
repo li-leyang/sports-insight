@@ -5,12 +5,13 @@
 import "server-only";
 
 import namesData from "../../data/players-zh.json";
+import { allTimePlayer } from "@/features/players/all-time";
 import type { Locale } from "./config";
 
 const names: Record<string, { zh: string }> = namesData.players;
 
 export function playerZhName(playerId: string): string | undefined {
-  return names[playerId]?.zh;
+  return names[playerId]?.zh ?? allTimePlayer(playerId)?.zh;
 }
 
 /** The player's name in the current language, falling back to English. */
