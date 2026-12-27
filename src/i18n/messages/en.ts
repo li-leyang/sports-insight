@@ -105,6 +105,15 @@ export const en = {
     conferenceRank: "{rank} in the {conference}",
     divisionRank: "{rank} in the {division} Division",
   },
+  coaches: {
+    title: "Coaching staff",
+    headCoach: "Head coach",
+    interim: "Interim",
+    assistants: "Assistant coaches",
+    season: "Season {n} as an NBA head coach",
+    firstSeason: "First season as an NBA head coach",
+    role: { associate: "Associate head coach", lead: "Lead assistant" },
+  },
   history: {
     title: "Playoff history",
     titles: "NBA titles",

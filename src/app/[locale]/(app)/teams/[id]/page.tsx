@@ -1,4 +1,4 @@
-import { CalendarClock, History, Trophy, Users, Wallet } from "lucide-react";
+import { CalendarClock, ClipboardList, History, Trophy, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -7,13 +7,15 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
 import { splitGames } from "@/features/games/time";
+import { coachingStaff } from "@/features/teams/coaches";
+import { CoachingStaffView } from "@/features/teams/components/coaching-staff";
 import { RosterList } from "@/features/teams/components/roster-list";
 import { PlayoffHistoryView } from "@/features/teams/components/playoff-history";
 import { TeamHero } from "@/features/teams/components/team-hero";
 import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
+import { getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
 import { formatMoney } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
@@ -34,9 +36,10 @@ export default function TeamPage({ params }: PageProps<"/[locale]/teams/[id]">) 
 async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]">["params"] }) {
   const { id } = await params;
   if (!teamExtra(id)) notFound();
-  const [team, roster, ranks, schedule, locale, t] = await Promise.all([
+  const [team, roster, headCoach, ranks, schedule, locale, t] = await Promise.all([
     getTeam(id),
     getRoster(id),
+    getHeadCoach(id),
     getTeamRanks(),
     getTeamSchedule(id),
     getLocale(),
@@ -46,11 +49,13 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
   const payroll = roster.reduce((sum, p) => sum + (p.contract?.salary ?? 0), 0);
   const withSalary = roster.filter((p) => p.contract).length;
+  const staff = coachingStaff(id, headCoach);
 
   return (
-    <div className="grid gap-6">
+    // One explicit column: an implicit one grows to fit long unbroken content (a truncated name) on phones.
+    <div className="grid grid-cols-1 gap-6">
       <TeamHero team={{ ...team, venue: homeVenue ?? team.venue }} rank={ranks[team.id]} locale={locale} t={t} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Suspense
           fallback={
             <>
@@ -65,6 +70,10 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
       <Card>
         <CardHeader title={t("history.title")} icon={<Trophy className="size-4" />} />
         <PlayoffHistoryView history={playoffHistory(team.id)} t={t} />
+      </Card>
+      <Card>
+        <CardHeader title={t("coaches.title")} icon={<ClipboardList className="size-4" />} />
+        <CoachingStaffView staff={staff} locale={locale} t={t} />
       </Card>
       <Card>
         <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />

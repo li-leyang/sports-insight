@@ -11,6 +11,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
 - **Rankings** ranks all 30 teams on every main stat (points, points allowed, shooting, rebounds, turnovers and more) and lists the league leaders among qualified players.
   Tap a column to sort the teams.
+- A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
 - **Calendar** shows the games of the teams you cover plus your own plans.
   Tap a day, then **Add** to save an interview, travel day, NBA key day (trade deadline, All-Star and so on) or a personal event.
@@ -62,7 +63,7 @@ TypeScript fails the build if a Chinese string is missing.
 
 ### Data that is refreshed by script
 
-Three data files are generated; don't edit them by hand.
+Four data files are generated; don't edit them by hand.
 
 - `data/players-zh.json`: a Simplified Chinese name for every rostered player.
   Run `npm run sync:names` at the start of a season and after trades or signings.
@@ -71,6 +72,11 @@ Three data files are generated; don't edit them by hand.
 - `data/player-honors.json`: every rostered player's NBA honors and their seasons, from the infobox of each player's English Wikipedia article.
   Run `npm run sync:honors` with `sync:names`, and after the NBA awards in May and June.
   The app also adds ESPN's live award list, so a brand-new award shows up before the next sync.
+- `data/team-coaches.json`: every team's head coach and assistant coaches with Chinese names, from the footer of each team's roster template on English Wikipedia.
+  Run `npm run sync:coaches` with `sync:names`, and after coaching changes.
+  The app shows ESPN's head coach live, so a new hire appears right away; the script warns when ESPN and Wikipedia disagree.
+  Chinese names come from Chinese Wikipedia, then Wikidata, then `data/coaches-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
+  The script lists any coach still missing a Chinese name.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.

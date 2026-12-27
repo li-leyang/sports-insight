@@ -1,6 +1,6 @@
 /**
  * Shared helpers for the data sync scripts: polite fetching, cached Wikipedia pages, ESPN rosters,
- * Wikidata lookups by ESPN id, and writing the generated data files.
+ * Wikidata lookups by ESPN id or English article title, and writing the generated data files.
  * User agents name the app only, never a person.
  */
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -88,4 +88,24 @@ export async function wikidataByEspnId(ids, { select, where, userAgent }) {
 /** Writes a generated data file with a "do not edit" note. */
 export async function writeData(url, comment, key, value, indent = 2) {
   await writeFile(url, JSON.stringify({ $comment: comment, [key]: value }, null, indent) + "\n");
+}
+
+/**
+ * Runs a SPARQL query over items matched by English Wikipedia article title.
+ * `select` and `where` use `?en` (the title) and `?item`; returns the result bindings.
+ */
+export async function wikidataByEnwikiTitle(titles, { select, where, userAgent }) {
+  const values = titles.map((t) => `${JSON.stringify(t)}@en`).join(" ");
+  const query = `SELECT ?en ${select} WHERE {
+    VALUES ?en { ${values} }
+    ?enArticle schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en .
+    ${where}
+  }`;
+  const res = await get(SPARQL, {
+    userAgent,
+    method: "POST",
+    body: new URLSearchParams({ query }),
+    headers: { accept: "application/sparql-results+json", "content-type": "application/x-www-form-urlencoded" },
+  });
+  return (await res.json()).results.bindings;
 }
