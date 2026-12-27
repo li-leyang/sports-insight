@@ -30,7 +30,13 @@ import { playerHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
-import type { StatLine } from "@/lib/nba/types";
+import type { PlayerDetail, StatLine } from "@/lib/nba/types";
+import type { Translate } from "@/i18n/translator";
+import { dayIn } from "@/features/calendar/model";
+import { isSeasonPart, playerWindowStats, type SeasonPart } from "@/features/stats/api";
+import { PlayerWindowCard } from "@/features/stats/components/player-window-card";
+import { isWindow, type StatWindow } from "@/features/stats/model";
+import { getTimeZone } from "@/lib/time-zone";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/players/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -38,16 +44,24 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/players/
   return player ? { title: playerName(player, locale) } : {};
 }
 
-export default function PlayerPage({ params }: PageProps<"/[locale]/players/[id]">) {
+export default function PlayerPage({ params, searchParams }: PageProps<"/[locale]/players/[id]">) {
   return (
     <Suspense fallback={<PlayerSkeleton />}>
-      <PlayerContent params={params} />
+      <PlayerContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/[id]">["params"] }) {
+async function PlayerContent({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[locale]/players/[id]">, "params" | "searchParams">) {
   const { id } = await params;
+  const query = Object.fromEntries(
+    Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+  );
+  const part = isSeasonPart(query.part) ? query.part : "regular";
+  const window = isWindow(query.last) ? query.last : "season";
   const [player, locale, t] = await Promise.all([getPlayer(id), getLocale(), getT()]);
   if (!player) notFound();
   const [teams, schedule] = await Promise.all([
@@ -107,7 +121,7 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
         </Card>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
         {former ? (
           <Card>
             <CardHeader title={t("player.careerStats")} icon={<BarChart3 className="size-4" />} />
@@ -120,10 +134,19 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
             />
           </Card>
         ) : (
-          <Card>
-            <CardHeader title={player.seasonLabel ?? t("player.thisSeason")} icon={<BarChart3 className="size-4" />} />
-            <StatTiles season={player.season} career={player.career} t={t} />
-          </Card>
+          <Suspense
+            fallback={
+              <Card>
+                <CardHeader
+                  title={player.seasonLabel ?? t("player.thisSeason")}
+                  icon={<BarChart3 className="size-4" />}
+                />
+                <StatTiles season={player.season} career={player.career} t={t} />
+              </Card>
+            }
+          >
+            <PlayerWindow player={player} part={part} window={window} query={query} t={t} />
+          </Suspense>
         )}
         <div className="grid gap-6">
           <Card>
@@ -160,7 +183,7 @@ async function PlayerContent({ params }: { params: PageProps<"/[locale]/players/
         </Card>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {honors.length > 0 && (
           <Card>
             <CardHeader title={t("player.awards")} icon={<Trophy className="size-4" />} />
@@ -207,5 +230,41 @@ function PlayerSkeleton() {
         <Skeleton className="h-72" />
       </div>
     </div>
+  );
+}
+
+/** The stats card for the chosen part of the season and window, from the box scores. */
+async function PlayerWindow({
+  player,
+  part,
+  window,
+  query,
+  t,
+}: {
+  player: PlayerDetail;
+  part: SeasonPart;
+  window: StatWindow;
+  query: Record<string, string | undefined>;
+  t: Translate;
+}) {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const found = await playerWindowStats(player.id, part, window, dayIn(new Date().toISOString(), tz)).catch(
+    (error: unknown) => {
+      console.error(error);
+      return undefined;
+    },
+  );
+  return (
+    <PlayerWindowCard
+      part={part}
+      window={window}
+      params={query}
+      stats={found?.stats}
+      source={found?.source}
+      espnSeason={player.season}
+      espnSeasonLabel={player.seasonLabel}
+      career={player.career}
+      t={t}
+    />
   );
 }

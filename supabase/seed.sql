@@ -1,3 +1,8 @@
 -- Local and CI only (`supabase start`): the email the end-to-end tests sign in with.
 -- .test is a reserved domain, so this address can never receive mail.
 insert into public.allowed_emails (email) values ('e2e@example.test') on conflict do nothing;
+
+-- Local and CI only: the token the app uses to add box scores (BOX_SCORE_TOKEN=local-box-score-token).
+insert into private.box_score_writers (token_sha256, note)
+values (encode(sha256(convert_to('local-box-score-token', 'UTF8')), 'hex'), 'local and CI')
+on conflict do nothing;

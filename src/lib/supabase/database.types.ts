@@ -2,6 +2,8 @@
  * Types for the tables in `supabase/migrations`. Keep in sync with the SQL.
  * Shape follows `supabase gen types typescript`, so it can be regenerated later.
  */
+import type { BoxTeam } from "@/lib/nba/types";
+
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
 
 export type EventType = "travel" | "interview" | "key" | "personal";
@@ -13,6 +15,14 @@ export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titani
 export interface Database {
   public: {
     Tables: {
+      box_scores: Row<{
+        game_id: string;
+        played_at: string;
+        season: number;
+        season_type: number;
+        data: { teams: [BoxTeam, BoxTeam] };
+        added_at: string;
+      }>;
       my_games: Row<{
         user_id: string;
         game_id: string;
@@ -92,6 +102,19 @@ export interface Database {
     Views: Record<never, never>;
     Functions: {
       is_email_allowed: { Args: { candidate: string }; Returns: boolean };
+      add_box_scores: {
+        Args: {
+          token: string;
+          games: {
+            game_id: string;
+            played_at: string;
+            season: number;
+            season_type: number;
+            data: { teams: BoxTeam[] };
+          }[];
+        };
+        Returns: number;
+      };
     };
     Enums: {
       event_type: EventType;

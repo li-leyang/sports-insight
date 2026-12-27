@@ -35,6 +35,7 @@ jobs:
             "NEXT_PUBLIC_SUPABASE_URL=\(.API_URL)",
             "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\(.PUBLISHABLE_KEY // .ANON_KEY)",
             "SUPABASE_SECRET_KEY=\(.SECRET_KEY // .SERVICE_ROLE_KEY)"' >> "$GITHUB_ENV"
+          echo "BOX_SCORE_TOKEN=local-box-score-token" >> "$GITHUB_ENV" # matches supabase/seed.sql
       - name: End-to-end tests (builds and starts the app)
         run: npm run test:e2e
       - uses: actions/upload-artifact@v5

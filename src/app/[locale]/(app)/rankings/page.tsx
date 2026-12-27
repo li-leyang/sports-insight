@@ -4,9 +4,6 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
-import { LeaderBoard } from "@/features/rankings/components/leader-board";
-import { TeamRankingsTable } from "@/features/rankings/components/team-rankings-table";
-import { isTeamMetric, PLAYER_METRICS, rankTeams } from "@/features/rankings/metrics";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { cn } from "@/lib/cn";
@@ -22,8 +19,10 @@ import type { CareerKey } from "@/features/records/model";
 import { dayIn, seasonEndYear } from "@/features/calendar/model";
 import { TeamRecordGroups } from "@/features/records/components/team-record-groups";
 import { teamRecords } from "@/features/records/team-records";
-import { getLeaders, getTeamStatTable } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
+import { isSeasonPart, type SeasonPart } from "@/features/stats/api";
+import { LeagueTable } from "@/features/stats/components/league-tables";
+import { isWindow, type StatWindow } from "@/features/stats/model";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("rankings.title") };
@@ -48,13 +47,14 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
   const params = await searchParams;
   const view: View = VIEWS.find((v) => v === params.view) ?? "teams";
   const board = CAREER_KEYS.find((k) => k === params.board) ?? "points";
-  const sort = typeof params.sort === "string" && isTeamMetric(params.sort) ? params.sort : "ppg";
+  const part = isSeasonPart(params.part) ? params.part : "regular";
+  const window = isWindow(params.last) ? params.last : "season";
   const t = await getT();
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <nav
         aria-label={t("rankings.title")}
-        className="flex w-fit max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-1"
+        className="flex w-fit max-w-full scroll-fade-x [scrollbar-width:none] gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-1"
       >
         {VIEWS.map((v) => (
           <Link
@@ -71,10 +71,8 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
           </Link>
         ))}
       </nav>
-      {view === "teams" ? (
-        <TeamsView sort={sort} />
-      ) : view === "players" ? (
-        <PlayersView />
+      {view === "teams" || view === "players" ? (
+        <LeagueView kind={view} part={part} window={window} />
       ) : view === "records" ? (
         <RecordsView board={board} />
       ) : (
@@ -84,43 +82,19 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
   );
 }
 
-async function TeamsView({ sort }: { sort: Parameters<typeof rankTeams>[1] }) {
-  const [rows, locale, t] = await Promise.all([getTeamStatTable(), getLocale(), getT()]);
+/** This season's teams or players, from the box scores, for the chosen part of the season and window. */
+async function LeagueView({ kind, part, window }: { kind: "players" | "teams"; part: SeasonPart; window: StatWindow }) {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   return (
-    // Solid background so the sticky team column blends in; min-w-0 keeps the wide table scrolling inside.
-    <div className="min-w-0 rounded-[var(--radius-card)] bg-ink-900 p-4 ring-1 ring-white/[0.06] sm:p-5">
-      <p className="mb-3 text-sm text-white/55">{t("rankings.teamsHint")}</p>
-      <TeamRankingsTable teams={rankTeams(rows, sort)} sortBy={sort} locale={locale} t={t} />
-    </div>
-  );
-}
-
-async function PlayersView() {
-  const [boards, locale, t] = await Promise.all([
-    Promise.all(PLAYER_METRICS.map(async (m) => ({ key: m.key, leaders: await getLeaders(m.stat) }))),
-    getLocale(),
-    getT(),
-  ]);
-  const names = Object.fromEntries(
-    boards.flatMap((b) => b.leaders).map((row) => [row.player.id, playerName(row.player, locale)]),
-  );
-  return (
-    <>
-      <p className="text-sm text-white/55">{t("rankings.playersHint")}</p>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {boards
-          .filter((b) => b.leaders.length > 0)
-          .map((b) => (
-            <LeaderBoard
-              key={b.key}
-              title={t(`rankings.playerMetric.${b.key}`)}
-              leaders={b.leaders}
-              names={names}
-              locale={locale}
-            />
-          ))}
-      </div>
-    </>
+    <LeagueTable
+      kind={kind}
+      part={part}
+      window={window}
+      today={dayIn(new Date().toISOString(), tz)}
+      locale={locale}
+      t={t}
+    />
   );
 }
 

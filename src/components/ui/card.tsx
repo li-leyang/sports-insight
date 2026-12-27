@@ -17,8 +17,8 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-4 flex items-center justify-between gap-3", className)}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-white/60 uppercase">
+    <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5", className)}>
+      <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-wide text-white/60 uppercase">
         {icon}
         {title}
       </h2>

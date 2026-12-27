@@ -241,21 +241,6 @@ export interface SeasonDate {
   day: string;
 }
 
-/** One team's per-game numbers for this season, keyed like "offensive.avgPoints" (own) or "opponent.offensive.avgPoints". */
-export interface TeamStatRow {
-  team: Pick<Team, "id" | "abbreviation" | "name" | "shortName" | "logo">;
-  values: Record<string, number>;
-}
-
-/** A qualified player's place on one stat leaderboard. */
-export interface LeaderRow {
-  rank: number;
-  player: { id: PlayerId; name: string; headshot?: string };
-  team?: { id: TeamId; abbreviation: string };
-  value: number;
-  displayValue: string;
-}
-
 /** How a player entered the league, parsed from ESPN's "2009: Rd 1, Pk 7 (GS)". */
 export type DraftInfo =
   | {
@@ -276,4 +261,54 @@ export interface HeadCoach {
   /** Completed seasons as an NBA head coach, before this one. ESPN leaves it out for some interim coaches. */
   experience?: number;
   headshot?: string;
+}
+
+/** Counting stats of one box score line (a player's or a team's game). */
+export interface BoxLine {
+  pts: number;
+  fgm: number;
+  fga: number;
+  tpm: number;
+  tpa: number;
+  ftm: number;
+  fta: number;
+  oreb: number;
+  dreb: number;
+  reb: number;
+  ast: number;
+  stl: number;
+  blk: number;
+  tov: number;
+  pf: number;
+}
+
+export interface BoxPlayer extends BoxLine {
+  id: string;
+  name: string;
+  starter: boolean;
+  /** Minutes played. */
+  min: number;
+  /** Plus-minus. */
+  pm: number;
+}
+
+export interface BoxTeam extends BoxLine {
+  id: string;
+  abbreviation: string;
+  home: boolean;
+  /** Minutes played by the team's players together: 240, plus 25 per overtime. */
+  min: number;
+  /** Everyone who played. */
+  players: BoxPlayer[];
+}
+
+/** A finished game's box score. `seasonType` is ESPN's: 2 regular season, 3 playoffs. */
+export interface BoxScore {
+  gameId: GameId;
+  /** ISO tip-off (UTC). */
+  date: string;
+  /** Season end year (2027 for 2026-27). */
+  season: number;
+  seasonType: 2 | 3;
+  teams: [BoxTeam, BoxTeam];
 }

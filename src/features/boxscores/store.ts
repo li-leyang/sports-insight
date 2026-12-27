@@ -1,0 +1,129 @@
+import "server-only";
+
+import { createClient } from "@supabase/supabase-js";
+import { cacheLife, cacheTag } from "next/cache";
+import { after } from "next/server";
+import { getBoxScore, getFinishedGames, getTeams } from "@/lib/espn/client";
+import type { BoxScore } from "@/lib/nba/types";
+import type { Database } from "@/lib/supabase/database.types";
+import { getSupabaseEnv } from "@/lib/supabase/env";
+
+/** Missing games fetched from ESPN while a page waits, and after it is sent. */
+const FILL_NOW = 24;
+const FILL_LATER = 300;
+const CONCURRENCY = 12;
+
+export interface SeasonBoxScores {
+  /** Newest first. */
+  games: BoxScore[];
+  /** Finished games in the season so far; more than `games.length` while the store is still filling. */
+  finished: number;
+  /** When ESPN was last checked for newly finished games (ISO). */
+  checkedAt: string;
+}
+
+/** Box scores are public NBA data: read with the publishable key, no user session needed. */
+function database() {
+  const env = getSupabaseEnv();
+  return env ? createClient<Database>(env.url, env.key, { auth: { persistSession: false } }) : undefined;
+}
+
+async function stored(season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
+  const db = database();
+  if (!db) return [];
+  const games: BoxScore[] = [];
+  // Supabase returns at most 1,000 rows per request.
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from("box_scores")
+      .select("game_id, played_at, season, season_type, data")
+      .eq("season", season)
+      .eq("season_type", seasonType)
+      .order("played_at", { ascending: false })
+      .range(from, from + 999);
+    if (error) {
+      console.error("Reading box scores failed", error);
+      return games;
+    }
+    for (const row of data) {
+      games.push({
+        gameId: row.game_id,
+        date: row.played_at,
+        season: row.season,
+        seasonType: row.season_type as 2 | 3,
+        teams: row.data.teams,
+      });
+    }
+    if (data.length < 1000) return games;
+  }
+}
+
+/** Saves box scores through add_box_scores, when this server has a box-score token. */
+async function save(games: BoxScore[]): Promise<void> {
+  const db = database();
+  const token = process.env.BOX_SCORE_TOKEN;
+  if (!db || !token || !games.length) return;
+  const { error } = await db.rpc("add_box_scores", {
+    token,
+    games: games.map((g) => ({
+      game_id: g.gameId,
+      played_at: g.date,
+      season: g.season,
+      season_type: g.seasonType,
+      data: { teams: g.teams },
+    })),
+  });
+  if (error) console.error("Saving box scores failed", error);
+}
+
+async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  return out;
+}
+
+/** What the database has for a season, and the finished games it doesn't have yet (newest first). */
+async function storedSeason(season: number, seasonType: 2 | 3, current: boolean) {
+  "use cache";
+  if (current) cacheLife("minutes");
+  else cacheLife("weeks");
+  cacheTag(`box-scores:${season}:${seasonType}`);
+  const teams = await getTeams();
+  const schedules = await Promise.all(teams.map((t) => getFinishedGames(t.id, season, seasonType, current)));
+  const finished = new Map(schedules.flat().map((g) => [g.id, g.date]));
+  const have = await stored(season, seasonType);
+  const known = new Set(have.map((g) => g.gameId));
+  const missing = [...finished]
+    .filter(([id]) => !known.has(id))
+    .sort((a, b) => b[1].localeCompare(a[1]))
+    .map(([id]) => id);
+  return { have, missing, finished: finished.size, checkedAt: new Date().toISOString() };
+}
+
+/** Fetches box scores from ESPN (each is cached once finished) and saves them. */
+async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
+  const fetched = (
+    await inBatches(ids, CONCURRENCY, (id) =>
+      getBoxScore(id).catch((error: unknown) => {
+        console.error(error);
+        return undefined;
+      }),
+    )
+  ).filter((g): g is BoxScore => g !== undefined && g.season === season && g.seasonType === seasonType);
+  await save(fetched);
+  return fetched;
+}
+
+/**
+ * Every finished game's box score in a season (end year) and season type (2 regular season, 3 playoffs),
+ * newest first. Read from the database; the newest missing games are fetched from ESPN right away and
+ * the rest after the response is sent, so a page never waits long. Both are saved for next time.
+ */
+export async function seasonBoxScores(season: number, seasonType: 2 | 3, current: boolean): Promise<SeasonBoxScores> {
+  const { have, missing, finished, checkedAt } = await storedSeason(season, seasonType, current);
+  const now = await fill(missing.slice(0, FILL_NOW), season, seasonType);
+  const later = missing.slice(FILL_NOW, FILL_NOW + FILL_LATER);
+  if (later.length) after(() => fill(later, season, seasonType));
+  const games = [...have, ...now].sort((a, b) => b.date.localeCompare(a.date));
+  return { games, finished, checkedAt };
+}
