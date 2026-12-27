@@ -309,6 +309,7 @@ export const en = {
     holidays: "Holidays",
     holidayRegions: { cn: "Chinese holidays", us: "US holidays" },
     homeGame: "Home city game",
+    workDay: "Work day: games, travel and on the road",
     homeStay: "{city}, at home",
     noTravel: "No travel needed",
     weatherGameDay: "Game-day weather",

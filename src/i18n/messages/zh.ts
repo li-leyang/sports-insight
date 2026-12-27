@@ -299,6 +299,7 @@ export const zh: Messages = {
     holidays: "节假日",
     holidayRegions: { cn: "中国节假日", us: "美国节假日" },
     homeGame: "本地比赛",
+    workDay: "工作日：比赛、出行和出差期间",
     homeStay: "本地比赛 · {city}",
     noTravel: "无需出行",
     weatherGameDay: "比赛日天气",

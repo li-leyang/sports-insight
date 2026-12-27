@@ -221,6 +221,8 @@ test.describe("calendar", () => {
       await page.getByRole("link", { name: "Next month" }).click();
       await page.waitForLoadState("networkidle");
     }
+    // The game day is a highlighted work day, and so is the rest of its trip when it's away from home.
+    await expect(gameDay.first()).toHaveAttribute("data-work-day", "true");
     await gameDay.first().click();
     await expect(page.getByText(/Celtics/).first()).toBeVisible();
     // A trip card, or a home game card when the game is in the home city.

@@ -135,3 +135,20 @@ export function travelDays(stays: Stay[]): TravelDay[] {
   });
   return days;
 }
+
+/**
+ * Days she is working: every game day, every travel day, and every day on the road between leaving for a
+ * trip and getting back (a home game is only its own day).
+ */
+export function workDays(stays: Stay[], travel: TravelDay[]): Set<string> {
+  const days = new Set<string>();
+  for (const t of travel) days.add(t.day);
+  for (const stay of stays) {
+    for (const day of stay.gameDays) days.add(day);
+    if (stay.atHome) continue;
+    const start = travel.find((t) => t.to?.id === stay.id)?.day ?? stay.firstDay;
+    const end = travel.find((t) => t.from?.id === stay.id)?.day ?? stay.lastDay;
+    for (let day = start; day <= end; day = addDays(day, 1)) days.add(day);
+  }
+  return days;
+}
