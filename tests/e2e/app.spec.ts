@@ -197,6 +197,33 @@ test.describe("rankings, honors and profile", () => {
     await expect(page.getByRole("heading", { name: "Triple-doubles", exact: true })).toBeVisible();
   });
 
+  test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
+    await page.goto("/en/rankings");
+    await page.getByRole("link", { name: "All-time", exact: true }).click();
+    await expect(page).toHaveURL(/view=records/);
+    await expect(page.getByRole("heading", { name: "All-time points leaders" })).toBeVisible();
+    const board = page
+      .getByRole("list", { name: "All-time points leaders" })
+      .getByRole("listitem")
+      .filter({ hasText: "LeBron James" });
+    await expect(board).toContainText("Active");
+    await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
+
+    await page.getByRole("link", { name: "assists", exact: true }).click();
+    await expect(page).toHaveURL(/board=assists/);
+    await expect(page.getByRole("heading", { name: "All-time assists leaders" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "John Stockton" }).first()).toBeVisible();
+
+    // Wilt Chamberlain's 100-point game tops the single-game list.
+    const points = page.getByRole("list", { name: "Most points in a game" });
+    await expect(points.getByRole("listitem").first()).toContainText("100");
+    await expect(points.getByRole("listitem").first()).toContainText("Wilt Chamberlain");
+
+    await page.goto("/zh/rankings?view=records&board=technicalFouls");
+    await expect(page.getByRole("heading", { name: "历史技术犯规榜" })).toBeVisible();
+    await expect(page.getByText("技术犯规含季后赛。", { exact: false })).toBeVisible();
+  });
+
   test("player honors are in Chinese, most important first, with years", async ({ page }) => {
     await page.goto("/zh/players/1966");
     const honors = page.getByRole("list", { name: "荣誉" });
