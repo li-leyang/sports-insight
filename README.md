@@ -14,7 +14,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Search also finds former players, about 5,800 of them, from Michael Jordan and Kareem Abdul-Jabbar to players now in other leagues, the most famous first.
   A former player's page shows their NBA years, teams and draft, career averages and totals, every season and their awards.
   ESPN's stats begin around 1980, so earlier careers (Wilt Chamberlain, Bill Russell, Larry Bird) show the career totals from Wikipedia.
-- **Rankings** has a table of every team and every player this season, for the regular season, the playoffs or every game, over the whole season or the last 3, 5, 7, 10 or 20 games.
+- **Rankings** (排行榜) has a table of every team and every player this season, for the regular season, the playoffs or every game, over the whole season or the last 3, 5, 7, 10 or 20 games.
   The table starts with the box score columns; **Columns** adds advanced ones (ratings, pace, TS%, usage and more) section by section, with **Select all**, **Select none** and **Default**.
   Teams also have points in the paint, fast break points and points off turnovers, and the same allowed to opponents.
   Tap a column to sort, pick any teams with **Teams**, and add number filters such as `PTS ≥ 20` with **Add filter**; players start filtered to 15 minutes a game or more.
@@ -22,11 +22,15 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Each row's ▲ or ▼ is how many places it moved on the sorted column in the last week.
   The filters are in the page address, so a filtered table can be bookmarked or shared.
   Every table says when its numbers were last updated ("Updated 5 minutes ago").
+- **Records** (纪录) has the NBA's all-time records, in two views.
   **Player records** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
   **Team records** has the NBA's team records: best and worst seasons, streaks, the largest margins in a game, half and quarter, and the most points, rebounds, assists, 3-pointers, steals, blocks, turnovers and fouls in a game, half or quarter.
   Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
 - **Transactions** (in the sidebar; on phones, from Today and team pages) is the league's feed of signings, waivers, trades, G League moves and coaching changes, newest first, grouped by day.
-  Pick a year (2001 on), a month and a team; the choice is in the page address, so it can be bookmarked or shared.
+  Pick a year (2001 on), a month and a team, and tap tags (Signing, Release, Trade, G League, Staff) to show only those moves; each tag says how many notes it has.
+  The choices are in the page address, so a view can be bookmarked or shared.
+  A note with several moves ("Signed A. Waived B.") has a tag for each.
+  Two-team trades show both sides next to each other (one above the other on phones): what each team gets, players with their photos and positions, and picks, cash and draft considerations.
   A team's feed includes trades that ESPN files under the other team, marked with that team's logo.
   The Chinese site writes the usual moves in Chinese with Chinese player and team names ("与后卫布莱克·韦斯理签下剩余赛季合同。"); unusual ones (three-team trades, front-office hires) stay in ESPN's English, and hovering any note shows ESPN's original.
   Players and teams in a note link to their pages.

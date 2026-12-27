@@ -12,6 +12,8 @@ export interface Person {
   name: string;
   position?: string;
   id?: string;
+  /** Headshot URL, filled in by the app for players ESPN has a photo of. */
+  photo?: string;
 }
 
 /** Something that changes hands: a player, a draft pick, draft considerations, cash or draft rights. */
@@ -330,13 +332,25 @@ export function teamsIn(note: string, resolve: Resolvers): string[] {
   return [...new Set(ids.filter((id): id is string => Boolean(id)))];
 }
 
-/** What kind of move a note is, from its first sentence. */
-export function kindOf(note: string): Kind {
-  const first = sentences(note)[0] ?? "";
-  if (/^(Signed|Re-signed|Converted|Claimed|Agreed)/.test(first)) return "signing";
-  if (/^(Waived|Released|Placed .* on waivers|Ended)/.test(first)) return "release";
-  if (/^(Acquired|Received|Traded|Also acquired)/.test(first)) return "trade";
-  if (/^(Assigned|Recalled)/.test(first)) return "gLeague";
-  if (/^(Hired|Named|Fired|Promoted|Part ways)/.test(first)) return "staff";
+/** What kind of move one sentence of a note is. */
+export function kindOfSentence(sentence: string): Kind {
+  if (/^(Signed|Re-signed|Converted|Claimed|Agreed|Exercised)/.test(sentence)) return "signing";
+  if (/^(Waived|Released|Placed .* on waivers|Ended)/.test(sentence)) return "release";
+  if (/^(Acquired|Received|Traded|Also acquired|Sent)/.test(sentence)) return "trade";
+  if (/^(Assigned|Recalled)/.test(sentence)) return "gLeague";
+  if (/^(Hired|Named|Fired|Promoted|Part ways|Announced)/.test(sentence)) return "staff";
   return "other";
+}
+
+/** Every kind of move in a note, in the order they come ("Signed A. Waived B." is a signing and a release). */
+export function kindsOf(note: string): Kind[] {
+  const kinds = sentences(note).map(kindOfSentence);
+  // A trade's follow-up sentences ("Dallas received ... from Atlanta") are part of the trade.
+  return [...new Set(kinds.includes("trade") ? kinds.filter((k) => k !== "other") : kinds)];
+}
+
+export const KINDS: Kind[] = ["signing", "release", "trade", "gLeague", "staff", "other"];
+
+export function isKind(value: string): value is Kind {
+  return (KINDS as string[]).includes(value);
 }

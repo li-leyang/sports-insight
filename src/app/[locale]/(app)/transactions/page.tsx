@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dayIn } from "@/features/calendar/model";
 import { pageLinks, pageOf } from "@/features/stats/table";
-import { FIRST_YEAR, findTransactions, transactionItems } from "@/features/transactions/api";
+import { FIRST_YEAR, findTransactions, kindCounts, transactionItems } from "@/features/transactions/api";
+import { isKind, kindsOf } from "@/features/transactions/parse";
 import { TransactionFilters, type FilterValues } from "@/features/transactions/components/transaction-filters";
 import { TransactionList } from "@/features/transactions/components/transaction-list";
 import { intlLocale } from "@/i18n/config";
@@ -59,12 +60,17 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
     year: years.includes(year) ? year : thisYear,
     month: Number.isInteger(month) && month >= 1 && month <= 12 ? month : 0,
     team: teams.some((x) => x.id === team) ? team! : "",
+    kinds: [...new Set((one(params.kind) ?? "").split(",").filter(isKind))],
   };
 
-  const found = await findTransactions(
+  // The tags count every note for the year, month and team, so each says how many choosing it would show.
+  const inScope = await findTransactions(
     { year: values.year, month: values.month || undefined, team: values.team || undefined },
     today,
   );
+  const found = values.kinds.length
+    ? inScope.filter((x) => kindsOf(x.note).some((k) => values.kinds.includes(k)))
+    : inScope;
   const shown = pageOf(found, PAGE_SIZE, Number(one(params.page)) || 1);
   const items = await transactionItems(shown.rows, locale);
 
@@ -79,13 +85,20 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
     const q = new URLSearchParams({ year: String(values.year) });
     if (values.month) q.set("month", String(values.month));
     if (values.team) q.set("team", values.team);
+    if (values.kinds.length) q.set("kind", values.kinds.join(","));
     if (page > 1) q.set("page", String(page));
     return `?${q}`;
   };
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <TransactionFilters values={values} years={years} teams={teamOptions} months={monthNames} />
+      <TransactionFilters
+        values={values}
+        years={years}
+        teams={teamOptions}
+        months={monthNames}
+        counts={kindCounts(inScope)}
+      />
       <Card>
         {items.length ? (
           <div className="grid gap-5">

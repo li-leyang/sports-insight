@@ -310,8 +310,12 @@ test.describe("rankings, honors and profile", () => {
 
   test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
     await page.goto("/en/rankings");
-    await page.getByRole("link", { name: "Player records", exact: true }).click();
-    await expect(page).toHaveURL(/view=records/);
+    await page.getByRole("link", { name: "Records" }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/en\/records$/);
+    await expect(page.getByRole("link", { name: "Player records", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await expect(page.getByRole("heading", { name: "All-time points leaders" })).toBeVisible();
     const board = page
       .getByRole("list", { name: "All-time points leaders" })
@@ -330,15 +334,17 @@ test.describe("rankings, honors and profile", () => {
     await expect(points.getByRole("listitem").first()).toContainText("100");
     await expect(points.getByRole("listitem").first()).toContainText("Wilt Chamberlain");
 
+    // Old Rankings links to the records land on the Records page.
     await page.goto("/zh/rankings?view=records&board=technicalFouls");
+    await expect(page).toHaveURL(/\/zh\/records\?view=players&board=technicalFouls$/);
     await expect(page.getByRole("heading", { name: "历史技术犯规榜" })).toBeVisible();
     await expect(page.getByText("技术犯规含季后赛。", { exact: false })).toBeVisible();
   });
 
   test("team records show seasons, streaks and margins in both languages", async ({ page }) => {
-    await page.goto("/en/rankings");
+    await page.goto("/en/records");
     await page.getByRole("link", { name: "Team records", exact: true }).click();
-    await expect(page).toHaveURL(/view=teamRecords/);
+    await expect(page).toHaveURL(/\/en\/records\?view=teams$/);
     const best = page
       .getByRole("list", { name: "Season records" })
       .getByRole("listitem")
@@ -355,7 +361,7 @@ test.describe("rankings, honors and profile", () => {
     await expect(margin).toContainText("Los Angeles Lakers vs Sacramento Kings · 40–4");
     await expect(margin).toContainText("Q1");
 
-    await page.goto("/zh/rankings?view=teamRecords");
+    await page.goto("/zh/records?view=teams");
     const streak = page
       .getByRole("list", { name: "连胜与连败" })
       .getByRole("listitem")
@@ -414,16 +420,35 @@ test.describe("transactions", () => {
 
     await page.getByRole("combobox", { name: "Team" }).selectOption({ label: "Los Angeles Lakers" });
     await expect(page).toHaveURL(/year=2025&month=2&team=13$/);
+    // A note with a signing and a release has both tags.
+    const both = page.getByRole("listitem").filter({ hasText: "John Goodwin" });
+    await expect(both.getByText("Signing", { exact: true })).toBeVisible();
+    await expect(both.getByText("Release", { exact: true })).toBeVisible();
     // February 2025: the Lakers traded for Luka Doncic. ESPN files it under Dallas, which the row shows.
     await expect(page.getByRole("link", { name: "Luka Doncic" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Mavericks" }).first()).toBeVisible();
+    // Both sides of the trade: what the Lakers get, and what Dallas gets.
+    await expect(page.getByText("Lakers get").first()).toBeVisible();
+    await expect(page.getByText("Mavericks get").first()).toBeVisible();
+
+    // Tags filter, and say how many notes each would show.
+    const tags = page.getByRole("group", { name: "Type" });
+    await tags.getByRole("button", { name: /^Trade \d+$/ }).click();
+    await expect(page).toHaveURL(/team=13&kind=trade$/);
+    await expect(tags.getByRole("button", { name: /^Trade/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("listitem").filter({ hasText: "John Goodwin" })).toHaveCount(0);
+    await tags.getByRole("button", { name: "All", exact: true }).click();
+    await expect(page).toHaveURL(/team=13$/);
   });
 
   test("notes are in Chinese with Chinese names, on the feed, Today and team pages", async ({ page }) => {
     await page.goto("/zh/transactions?year=2025&month=2&team=13");
     await expect(page.getByRole("heading", { level: 1, name: "交易动态" })).toBeVisible();
     // Filed under Dallas only, and found from the Lakers' side.
-    await expect(page.getByText(/^从湖人得到.*送出前锋卢卡·东契奇/).first()).toBeVisible();
+    await expect(page.getByText("湖人得到").first()).toBeVisible();
+    await expect(page.getByText("独行侠得到").first()).toBeVisible();
+    // Players with photos show them.
+    await expect(page.locator('img[src*="3945274"]').first()).toBeVisible();
     await expect(page.getByRole("link", { name: "卢卡·东契奇" }).first()).toHaveAttribute(
       "href",
       "/zh/players/3945274",
@@ -637,11 +662,15 @@ test.describe("glossary", () => {
 test.describe("layout", () => {
   test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
+    // A dozen pages, each loaded in full.
+    test.setTimeout(90_000);
     for (const path of [
       "/zh",
       "/zh/calendar",
       "/zh/explore",
       "/zh/rankings",
+      "/zh/records",
+      "/zh/records?view=teams",
       "/zh/transactions",
       "/zh/glossary",
       "/zh/trips",
