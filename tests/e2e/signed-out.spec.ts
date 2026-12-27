@@ -36,7 +36,9 @@ test.describe("signed out", () => {
   test("emails that aren't on the list are refused", async ({ page }) => {
     test.skip(!signInConfigured, "needs a Supabase project");
     await page.goto("/en/login");
-    await page.getByLabel("Email").fill("Someone.Else@Example.test");
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByRole("heading", { name: "Sign in with an email link" })).toBeVisible();
+    await page.getByLabel("Email").filter({ visible: true }).fill("Someone.Else@Example.test");
     await page.getByRole("button", { name: "Send sign-in link" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "someone.else@example.test isn't on the list. Ask the site owner to add it.",

@@ -17,25 +17,28 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Tap a day, then **Add** to save an interview, travel day, NBA key day (trade deadline, All-Star and so on) or a personal event.
   Tap **My teams** to choose which teams' games appear.
 - **Trips** keeps each trip's flights (with confirmation code and a flight tracker link) and hotels (with a map link), plus the weather for the trip city.
-- **Profile** (from the account menu) keeps your name, phone, and United MileagePlus and Marriott Bonvoy numbers and status.
+- **Profile** (from the account menu) keeps your name, phone, and United MileagePlus and Marriott Bonvoy numbers and status, and lets you set or change your password.
   The numbers then show on United flights and Marriott-brand hotels in Trips, with a copy button.
 - **Social** has one card each for Rednote, Instagram, Weibo and TikTok.
   Tap the pencil to add your handle, profile link and follower count, then **Open** jumps straight to your profile.
 
-The site is private: everything is behind sign-in, and only invited emails can sign in.
-Sign in with your email (no password): you get a link, open it on any device, and you stay signed in there.
+The site is private: everything is behind sign-in, and only invited emails can create an account or sign in.
+The first time, tap **Create account** and pick a password; after you confirm your email, sign in with your email and password.
+**Forgot password?** emails you a link to set a new one.
+You can also sign in without a password: **Email me a sign-in link** sends a link that works once, on any device.
+You stay signed in on each device until you sign out.
 Everything you add syncs between your phone and laptop.
 
 ## How it works
 
-| Part                      | Choice                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------ |
-| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                  |
-| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                    |
-| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server     |
-| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                              |
-| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email magic links) |
-| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                        |
+| Part                      | Choice                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                  |
+| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                    |
+| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                     |
+| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                              |
+| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links) |
+| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                                        |
 
 ESPN's endpoints are unofficial.
 All ESPN access lives in `src/lib/espn`, so if they change, only that folder needs updating.
@@ -106,9 +109,19 @@ Every page needs sign-in, so the app needs a Supabase project (the free tier is 
    The database itself refuses accounts for any other email.
 4. In **Authentication → URL Configuration**, set **Site URL** to your site address.
    Add `http://localhost:3000/**` and your deployed address followed by `/**` to **Redirect URLs**.
-5. In **Authentication → Emails → Magic Link**, paste `supabase/templates/magic-link.html` as the message body.
-   Its link carries a one-time token, so it works on any device (the default link only works in the browser that asked for it).
-6. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
+5. In **Authentication → Emails**, paste each template from `supabase/templates/` as the message body, with the subject from `supabase/config.toml`:
+   - **Magic Link**: `magic-link.html`
+   - **Confirm signup**: `confirm-signup.html`
+   - **Reset Password**: `reset-password.html`
+
+   Their links carry a one-time token, so they work on any device (the default links only work in the browser that asked for them).
+
+6. In **Authentication → Emails → SMTP Settings**, turn on custom SMTP.
+   Supabase's built-in sender only delivers to your own team's addresses, about two emails an hour.
+   With Gmail: host `smtp.gmail.com`, port `465`, your Gmail address as the username, and an [app password](https://myaccount.google.com/apppasswords) as the password.
+7. In **Authentication → Sign In / Providers → Email**, keep **Confirm email** on and set the minimum password length to 8.
+   Confirmation proves the person registering owns the invited address.
+8. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
 
 ### Deploying
 
@@ -125,4 +138,5 @@ npm run test:e2e   # builds the app and runs Playwright on phone and desktop
 
 End-to-end tests always cover the signed-out pages.
 The signed-in tests also run when `.env.local` has a `SUPABASE_SECRET_KEY` (**Project Settings → API Keys**): they sign in as `e2e@example.test`, which they add to the allowlist.
+The password tests use their own accounts (`e2e-password-phone@example.test` and `e2e-password-desktop@example.test`), so changing a password never signs out the other tests.
 CI runs both on every pull request, against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).
