@@ -3,6 +3,10 @@
  * Kept free of I/O so they can be unit tested against saved fixtures.
  */
 import type {
+  BoxLine,
+  BoxPlayer,
+  BoxScore,
+  BoxTeam,
   Contract,
   DraftInfo,
   SeasonDate,
@@ -14,7 +18,6 @@ import type {
   PlayerDetail,
   PlayerGame,
   PlayerSummary,
-  LeaderRow,
   SeasonRow,
   SplitRow,
   Standings,
@@ -22,13 +25,13 @@ import type {
   Team,
   TeamDetail,
   TeamRank,
-  TeamStatRow,
   WinLoss,
 } from "@/lib/nba/types";
 import { seasonLabel } from "@/lib/format";
 import type { z } from "zod";
 import type {
   RawAthleteGameLog,
+  RawGameSummary,
   RawAthleteOverview,
   RawAthleteSplits,
   RawAthleteStats,
@@ -41,8 +44,6 @@ import type {
   rawScheduleResponse,
   rawSeasonResponse,
   rawStandingsResponse,
-  rawStatsByAthlete,
-  rawStatsByTeam,
   rawTeamResponse,
   rawTeamsResponse,
 } from "./schemas";
@@ -562,53 +563,79 @@ export function mapSeasonDates(raw: z.infer<typeof rawSeasonResponse>): SeasonDa
   return dates.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/** Stat names per category, from the response's top-level list (rows only carry values). */
-function statNames(categories: { name: string; names?: string[] }[]): Map<string, string[]> {
-  const names = new Map<string, string[]>();
-  for (const c of categories) if (c.names && !names.has(c.name)) names.set(c.name, c.names);
-  return names;
+const int = (v: string | undefined) => {
+  const n = Number.parseInt(v ?? "", 10);
+  return Number.isFinite(n) ? n : 0;
+};
+/** "28-83" to [28, 83]. */
+const madeAttempted = (v: string | undefined): [number, number] => {
+  const [made, attempted] = (v ?? "").split("-");
+  return [int(made), int(attempted)];
+};
+
+function boxLine(read: (key: string) => string | undefined, points: number): BoxLine {
+  const [fgm, fga] = madeAttempted(read("fieldGoalsMade-fieldGoalsAttempted"));
+  const [tpm, tpa] = madeAttempted(read("threePointFieldGoalsMade-threePointFieldGoalsAttempted"));
+  const [ftm, fta] = madeAttempted(read("freeThrowsMade-freeThrowsAttempted"));
+  const oreb = int(read("offensiveRebounds"));
+  const dreb = int(read("defensiveRebounds"));
+  return {
+    pts: points,
+    fgm,
+    fga,
+    tpm,
+    tpa,
+    ftm,
+    fta,
+    oreb,
+    dreb,
+    reb: int(read("totalRebounds") ?? read("rebounds")) || oreb + dreb,
+    ast: int(read("assists")),
+    stl: int(read("steals")),
+    blk: int(read("blocks")),
+    // Team turnovers (shot clock violations and the like) count toward possessions too.
+    tov: int(read("totalTurnovers") ?? read("turnovers")),
+    pf: int(read("fouls")),
+  };
 }
 
 /**
- * Every team's season numbers, keyed "category.stat" for its own and "opponent.category.stat" for what
- * it allows, e.g. "offensive.avgPoints" and "opponent.offensive.avgPoints".
+ * A finished game's box score, or undefined if the game isn't over (or ESPN has no box score for it).
+ * Players who didn't play are left out.
  */
-export function mapTeamStatTable(raw: z.infer<typeof rawStatsByTeam>): TeamStatRow[] {
-  const names = statNames(raw.categories);
-  return raw.teams.map(({ team, categories }) => {
-    const values: Record<string, number> = {};
-    for (const c of categories) {
-      const prefix = c.splitId === "900" ? "opponent." : "";
-      names.get(c.name)?.forEach((name, i) => {
-        const value = c.values[i];
-        if (value !== undefined && Number.isFinite(value)) values[`${prefix}${c.name}.${name}`] ??= value;
-      });
-    }
-    const t = mapTeam(team);
+export function mapBoxScore(gameId: string, raw: RawGameSummary): BoxScore | undefined {
+  const competition = raw.header.competitions[0];
+  const type = raw.header.season.type;
+  if (!competition.status.type.completed || (type !== 2 && type !== 3) || !raw.boxscore) return undefined;
+  const teams = raw.boxscore.teams.map((t): BoxTeam | undefined => {
+    const side = competition.competitors.find((c) => c.id === t.team.id);
+    const group = raw.boxscore?.players.find((p) => p.team.id === t.team.id)?.statistics[0];
+    if (!side || !group) return undefined;
+    const stats = new Map(t.statistics.map((s) => [s.name, s.displayValue]));
+    const players = group.athletes
+      .filter((a) => !a.didNotPlay && a.stats.length === group.keys.length)
+      .map((a): BoxPlayer => {
+        const read = (key: string) => a.stats[group.keys.indexOf(key)];
+        return {
+          id: a.athlete.id,
+          name: a.athlete.displayName,
+          starter: a.starter,
+          min: int(read("minutes")),
+          pm: int(read("plusMinus")),
+          ...boxLine(read, int(read("points"))),
+        };
+      })
+      .filter((p) => p.min > 0 || p.fga > 0 || p.fta > 0 || p.reb > 0);
     return {
-      team: { id: t.id, abbreviation: t.abbreviation, name: t.name, shortName: t.shortName, logo: t.logo },
-      values,
+      id: t.team.id,
+      abbreviation: t.team.abbreviation,
+      home: side.homeAway === "home",
+      min: players.reduce((sum, p) => sum + p.min, 0),
+      players,
+      ...boxLine((key) => stats.get(key), int(side.score)),
     };
   });
-}
-
-/** A leaderboard already sorted by ESPN on `stat` ("offensive.avgPoints"). Equal values share a rank. */
-export function mapLeaders(raw: z.infer<typeof rawStatsByAthlete>, stat: string): LeaderRow[] {
-  const [category, name] = stat.split(".");
-  const index = statNames(raw.categories).get(category)?.indexOf(name) ?? -1;
-  if (index < 0) return [];
-  const rows = raw.athletes.flatMap(({ athlete, categories }) => {
-    const c = categories.find((x) => x.name === category);
-    const value = c?.values[index];
-    if (!c || value === undefined) return [];
-    return [
-      {
-        player: { id: athlete.id, name: athlete.displayName, headshot: athlete.headshot?.href },
-        team: athlete.teamId ? { id: athlete.teamId, abbreviation: athlete.teamShortName ?? "" } : undefined,
-        value,
-        displayValue: c.totals[index] ?? String(value),
-      },
-    ];
-  });
-  return rows.map((row) => ({ ...row, rank: rows.findIndex((r) => r.displayValue === row.displayValue) + 1 }));
+  const [a, b] = teams;
+  if (teams.length !== 2 || !a || !b) return undefined;
+  return { gameId, date: competition.date, season: raw.header.season.year, seasonType: type, teams: [a, b] };
 }

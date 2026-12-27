@@ -85,3 +85,44 @@
     display: none;
   }
 }
+
+/*
+ * A horizontal scroller that fades out at the edges with more to scroll to, and not at all when everything
+ * fits: the fade is driven by the scroll position, and a box that can't scroll has no scroll timeline.
+ */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-fade-x {
+  from {
+    --fade-start: 0px;
+    --fade-end: 2.5rem;
+  }
+  8%,
+  92% {
+    --fade-start: 2.5rem;
+    --fade-end: 2.5rem;
+  }
+  to {
+    --fade-start: 2.5rem;
+    --fade-end: 0px;
+  }
+}
+@utility scroll-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+  animation: scroll-fade-x linear both;
+  animation-timeline: scroll(self inline);
+}

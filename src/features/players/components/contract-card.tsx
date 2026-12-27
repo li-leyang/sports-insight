@@ -12,7 +12,9 @@ export function ContractDetails({ contract, locale, t }: { contract?: Contract; 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-3xl bg-white/[0.05] p-4">
           <div className="text-xs text-white/50">{t("player.salaryThisSeason")}</div>
-          <div className="mt-1 text-gradient text-3xl font-bold tabular">{formatMoney(contract.salary, locale)}</div>
+          <div className="mt-1 text-gradient text-[clamp(1.25rem,2.4vw,1.875rem)] leading-tight font-bold whitespace-nowrap tabular">
+            {formatMoney(contract.salary, locale)}
+          </div>
           <div className="text-xs text-white/40">{seasonLabel(contract.seasonYear)}</div>
         </div>
         <div className="rounded-3xl bg-white/[0.05] p-4">

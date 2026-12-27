@@ -8,6 +8,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
 import { findPlace } from "@/lib/open-meteo/client";
 import type {
+  BoxScore,
   Game,
   HeadCoach,
   PlayerDetail,
@@ -17,11 +18,10 @@ import type {
   Standings,
   Team,
   TeamDetail,
-  LeaderRow,
   TeamRank,
-  TeamStatRow,
 } from "@/lib/nba/types";
 import {
+  mapBoxScore,
   mapCareer,
   mapHeadCoach,
   seasonTotals,
@@ -31,9 +31,7 @@ import {
   mapSeasonDates,
   mapStandings,
   mapTeamDetail,
-  mapLeaders,
   mapTeamRanks,
-  mapTeamStatTable,
   mapTeams,
 } from "./mappers";
 import {
@@ -44,13 +42,12 @@ import {
   rawAthleteStats,
   rawCoachProfile,
   rawDivisionStandingsResponse,
+  rawGameSummary,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
   rawSeasonResponse,
   rawStandingsResponse,
-  rawStatsByAthlete,
-  rawStatsByTeam,
   rawTeamResponse,
   rawTeamsResponse,
 } from "./schemas";
@@ -60,7 +57,6 @@ const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/stand
 const CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba";
 const SEASONS = `${CORE}/seasons`;
 const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
-const STATISTICS = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics";
 
 class NotFound extends Error {}
 
@@ -138,6 +134,38 @@ export async function getTeamSchedule(teamId: string): Promise<Game[]> {
   cacheTag(`espn:schedule:${teamId}`);
   const raw = await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/schedule`, rawScheduleResponse);
   return locateNeutralVenues(mapSchedule(raw));
+}
+
+/**
+ * The ids and tip-offs of a team's finished games in one season (end year) and season type
+ * (2 regular season, 3 playoffs). Past seasons don't change, so they are kept for weeks.
+ */
+export async function getFinishedGames(
+  teamId: string,
+  season: number,
+  seasonType: 2 | 3,
+  current: boolean,
+): Promise<{ id: string; date: string }[]> {
+  "use cache";
+  if (current) cacheLife("minutes");
+  else cacheLife("weeks");
+  cacheTag(`espn:finished:${teamId}:${season}:${seasonType}`);
+  const params = new URLSearchParams({ season: String(season), seasontype: String(seasonType) });
+  const raw = await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/schedule?${params}`, rawScheduleResponse);
+  return mapSchedule(raw)
+    .filter((g) => g.state === "post")
+    .map((g) => ({ id: g.id, date: g.date }));
+}
+
+/** A finished game's box score; undefined while it is still being played. Finished games never change. */
+export async function getBoxScore(gameId: string): Promise<BoxScore | undefined> {
+  "use cache";
+  cacheTag(`espn:box:${gameId}`);
+  const raw = await getJson(`${SITE}/summary?event=${encodeURIComponent(gameId)}`, rawGameSummary);
+  const box = mapBoxScore(gameId, raw);
+  if (box) cacheLife("max");
+  else cacheLife("minutes");
+  return box;
 }
 
 /** Games on one day. `day` is `YYYYMMDD` in US Eastern time, ESPN's convention. */
@@ -238,33 +266,4 @@ export async function getSeasonDates(endYear: number): Promise<SeasonDate[]> {
   cacheLife("days");
   cacheTag(`espn:season:${endYear}`);
   return mapSeasonDates(await getJson(`${SEASONS}/${endYear}`, rawSeasonResponse));
-}
-
-/** This regular season's numbers for all 30 teams. */
-export async function getTeamStatTable(): Promise<TeamStatRow[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("nba:team-stats");
-  const params = new URLSearchParams({ region: "us", lang: "en", contentorigin: "espn", limit: "30" });
-  return mapTeamStatTable(await getJson(`${STATISTICS}/byteam?${params}`, rawStatsByTeam));
-}
-
-/**
- * The top `limit` players on one stat ("offensive.avgPoints"), among players who qualify for it
- * (ESPN applies the NBA's minimums, e.g. games played or shots made).
- */
-export async function getLeaders(stat: string, limit = 10): Promise<LeaderRow[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("nba:leaders");
-  const params = new URLSearchParams({
-    region: "us",
-    lang: "en",
-    contentorigin: "espn",
-    isqualified: "true",
-    page: "1",
-    limit: String(limit),
-    sort: `${stat}:desc`,
-  });
-  return mapLeaders(await getJson(`${STATISTICS}/byathlete?${params}`, rawStatsByAthlete), stat);
 }

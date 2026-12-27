@@ -9,11 +9,16 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
 - **Players & Teams** lets you search any player or team in English or Chinese, for example `Curry` or `勇士`.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
+  The season numbers switch between the regular season and the playoffs, and between the whole season and the last 3, 5, 7, 10 or 20 games, with advanced stats (TS%, eFG%, usage, rebound, assist, steal, block and turnover rates, Game Score).
   Search also finds former players, about 5,800 of them, from Michael Jordan and Kareem Abdul-Jabbar to players now in other leagues, the most famous first.
   A former player's page shows their NBA years, teams and draft, career averages and totals, every season and their awards.
   ESPN's stats begin around 1980, so earlier careers (Wilt Chamberlain, Bill Russell, Larry Bird) show the career totals from Wikipedia.
-- **Rankings** ranks all 30 teams on every main stat (points, points allowed, shooting, rebounds, turnovers and more) and lists the league leaders among qualified players.
-  Tap a column to sort the teams.
+- **Rankings** has a table of every team and every player this season, for the regular season or the playoffs, over the whole season or the last 3, 5, 7, 10 or 20 games.
+  **Box score** shows the usual numbers; **Advanced** shows ratings, pace and rates (offensive, defensive and net rating, TS%, usage and more).
+  Tap a column to sort, pick any teams with **Teams**, and add number filters such as `PTS ≥ 20` with **Add filter**; players start filtered to 15 minutes a game or more.
+  Each row's ▲ or ▼ is how many places it moved on the sorted column in the last week.
+  The filters are in the page address, so a filtered table can be bookmarked or shared.
+  Every table says when its numbers were last updated ("Updated 5 minutes ago").
   **Player records** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
   **Team records** has the NBA's team records: best and worst seasons, streaks, the largest margins in a game, half and quarter, and the most points, rebounds, assists, 3-pointers, steals, blocks, turnovers and fouls in a game, half or quarter.
   Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
@@ -156,11 +161,30 @@ Every page needs sign-in, so the app needs a Supabase project (the free tier is 
 7. In **Authentication → Sign In / Providers → Email**, keep **Confirm email** on and set the minimum password length to 8.
    Confirmation proves the person registering owns the invited address.
 8. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
+9. Give the app a box score write token (see [Box scores](#box-scores)).
+
+### Box scores
+
+The last-few-games, playoff and advanced numbers are computed from every finished game's box score.
+The app fetches each box score from ESPN once and keeps it in the `box_scores` table (migration `0008`), so a page load only fetches the games played since.
+Anyone signed in can read the table, but only the app can add to it: the `add_box_scores` function accepts games only with a write token, and the database keeps just that token's SHA-256 hash.
+A box score is final, so a token can add games but can't change or delete anything else.
+
+To set one up, pick a long random token (for example `openssl rand -hex 32`), put it in `.env.local` and in Vercel as `BOX_SCORE_TOKEN`, and store its hash in **SQL Editor**:
+
+```sql
+insert into private.box_score_writers (token_sha256)
+values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
+```
+
+To revoke a token, delete its row from `private.box_score_writers`.
+Without a token the app still works; it just fetches box scores from ESPN without saving them.
+The first page load of a season fetches a couple of dozen games right away and the rest in the background, so the numbers fill in within a few minutes.
 
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
-Import the GitHub repository in Vercel, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) as environment variables, and deploy.
+Import the GitHub repository in Vercel, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables, and deploy.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 
 ## Checks

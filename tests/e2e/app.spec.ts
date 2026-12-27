@@ -86,6 +86,28 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
   });
 
+  test("player stats switch between the season, the last few games and the playoffs", async ({ page }) => {
+    await page.goto("/en/players/3112335");
+    const stats = page.getByRole("navigation", { name: "Games" });
+    await stats.getByRole("link", { name: "Last 5" }).click();
+    await expect(page).toHaveURL(/last=5/);
+    await expect(page.getByRole("heading", { name: /Regular season · Last 5$/ })).toBeVisible();
+    // The box scores behind advanced stats load in the background on a fresh database; reload until they're in.
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByRole("region", { name: "Advanced" })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 90_000 });
+    await expect(page.getByRole("region", { name: "Advanced" }).getByText("TS%")).toBeVisible();
+    await expect(page.getByText(/^Updated /)).toBeVisible();
+
+    await page
+      .getByRole("navigation", { name: "Part of the season" })
+      .getByRole("link", { name: /playoffs/i })
+      .click();
+    await expect(page).toHaveURL(/part=playoffs/);
+    await expect(page.getByRole("heading", { name: /Playoffs · Last 5$/ })).toBeVisible();
+  });
+
   test("team page shows ranks, playoff history and Chinese names for the whole roster", async ({ page }) => {
     await page.goto("/en/teams/2");
     await expect(page.getByText(/in the East$/).filter({ visible: true })).toBeVisible();
@@ -182,19 +204,50 @@ test.describe("signed-in account", () => {
 });
 
 test.describe("rankings, honors and profile", () => {
-  test("rankings rank every team on every stat and list player leaders", async ({ page }) => {
+  test("rankings tables filter by teams and numbers, with box score and advanced columns", async ({ page }) => {
     await page.goto("/en/rankings");
     await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
-    const rows = page.getByRole("table").getByRole("row");
-    await expect(rows).toHaveCount(31);
-    await page.getByRole("link", { name: "OPP PTS", exact: true }).click();
-    await expect(page).toHaveURL(/sort=oppPpg/);
-    await expect(page.getByRole("link", { name: "OPP PTS", exact: true })).toHaveAttribute("aria-sort", "descending");
+    const table = page.getByRole("table");
+    // Teams fill in from box scores as games load; every team appears once the store has a few days.
+    await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/^Updated /)).toBeVisible();
+    await page.getByRole("button", { name: "Advanced", exact: true }).click();
+    await expect(page).toHaveURL(/cols=advanced/);
+    await page.getByRole("columnheader", { name: "ORTG" }).getByRole("button").click();
+    await expect(page.getByRole("columnheader", { name: "ORTG" })).toHaveAttribute("aria-sort", "descending");
 
     await page.getByRole("link", { name: "Players", exact: true }).click();
     await expect(page).toHaveURL(/view=players/);
-    await expect(page.getByRole("heading", { name: "Points", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Triple-doubles", exact: true })).toBeVisible();
+    await expect(page.getByText("MIN ≥ 15")).toBeVisible();
+    await page.getByRole("button", { name: /^Teams: / }).click();
+    await page.getByRole("group", { name: "Teams" }).getByText("Lakers", { exact: true }).click();
+    await page.getByRole("group", { name: "Teams" }).getByText("Celtics", { exact: true }).click();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "Teams: 2 teams" })).toBeVisible();
+    await page.getByRole("button", { name: "Add filter" }).click();
+    await page.getByLabel("Value").fill("10");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByText("PTS ≥ 10")).toBeVisible();
+    await expect(page).toHaveURL(/teams=(13%2C2|2%2C13)/);
+    await expect(page).toHaveURL(/f=min.gte.15%2Cpts.gte.10/);
+    // Every row left is a Laker or a Celtic, and the view survives a reload.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Teams: 2 teams" })).toBeVisible();
+    const players = page.getByRole("table").getByRole("rowheader");
+    await expect(players.first()).toBeVisible();
+    for (const href of await players
+      .getByRole("link")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href")))) {
+      expect(href).toMatch(/^\/en\/players\/\d+$/);
+    }
+    for (const team of await players.locator("[data-team]").allTextContents()) expect(team).toMatch(/^(LAL|BOS)$/);
+
+    await page.goto("/zh/rankings?view=players&last=5&part=playoffs");
+    await expect(page.getByRole("link", { name: /季后赛$/, exact: false }).first()).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("link", { name: "近5场" })).toHaveAttribute("aria-current", "page");
   });
 
   test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
