@@ -11,7 +11,7 @@ import type { PlayerSummary } from "@/lib/nba/types";
 export function RosterList({ players, locale, t }: { players: PlayerSummary[]; locale: Locale; t: Translate }) {
   const sorted = [...players].sort((a, b) => (b.contract?.salary ?? 0) - (a.contract?.salary ?? 0));
   return (
-    <ul className="grid gap-2 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {sorted.map((p) => (
         <li key={p.id}>
           <Link

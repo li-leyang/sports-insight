@@ -15,7 +15,8 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test",
     "sync:names": "node scripts/sync-player-names.mjs",
     "sync:honors": "node scripts/sync-player-honors.mjs",
-    "sync:history": "node scripts/sync-team-history.mjs"
+    "sync:history": "node scripts/sync-team-history.mjs",
+    "sync:coaches": "node scripts/sync-team-coaches.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

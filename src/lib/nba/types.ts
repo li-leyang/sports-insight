@@ -252,8 +252,17 @@ export type DraftInfo =
       year: number;
       round: number;
       pick: number;
-      /** ESPN team code at the time, e.g. "GS". */ team: string;
+      /** ESPN team code at the time, e.g. "GS". */
+      team: string;
     }
   | { kind: "undrafted" }
   /** A draft line in a format we don't recognize, shown as ESPN wrote it. */
   | { kind: "other"; text: string };
+
+export interface HeadCoach {
+  id: string;
+  name: string;
+  /** Completed seasons as an NBA head coach, before this one. ESPN leaves it out for some interim coaches. */
+  experience?: number;
+  headshot?: string;
+}

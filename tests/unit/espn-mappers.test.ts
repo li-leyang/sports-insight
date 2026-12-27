@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   mapGameLog,
+  mapHeadCoach,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -45,6 +46,15 @@ describe("ESPN mappers", () => {
     expect(team.venue).toMatchObject({ city: "Los Angeles", region: "CA" });
     expect(team.record?.overall.summary).toMatch(/^\d+-\d+$/);
     expect(team.record?.home).toBeDefined();
+  });
+
+  it("maps the head coach from the roster", () => {
+    expect(mapHeadCoach(rawRosterResponse.parse(fixture("roster-13.json")))).toEqual({
+      id: "3024",
+      name: "JJ Redick",
+      experience: 2,
+    });
+    expect(mapHeadCoach(rawRosterResponse.parse({ athletes: [] }))).toBeUndefined();
   });
 
   it("maps roster contracts, keeping only active current deals", () => {

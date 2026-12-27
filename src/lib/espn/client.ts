@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { findPlace } from "@/lib/open-meteo/client";
 import type {
   Game,
+  HeadCoach,
   PlayerDetail,
   PlayerSummary,
   SeasonDate,
@@ -20,6 +21,7 @@ import type {
   TeamStatRow,
 } from "@/lib/nba/types";
 import {
+  mapHeadCoach,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -37,6 +39,7 @@ import {
   rawAthleteResponse,
   rawAthleteSplits,
   rawAthleteStats,
+  rawCoachProfile,
   rawDivisionStandingsResponse,
   rawRosterResponse,
   rawScheduleResponse,
@@ -51,7 +54,8 @@ import {
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
-const SEASONS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons";
+const CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba";
+const SEASONS = `${CORE}/seasons`;
 const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
 const STATISTICS = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics";
 
@@ -111,6 +115,17 @@ export async function getRoster(teamId: string): Promise<PlayerSummary[]> {
   cacheLife("hours");
   cacheTag(`espn:roster:${teamId}`);
   return mapRoster(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/roster`, rawRosterResponse), teamId);
+}
+
+/** The team's head coach, with a photo when ESPN has one (many coaches have none). */
+export async function getHeadCoach(teamId: string): Promise<HeadCoach | undefined> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:roster:${teamId}`);
+  const coach = mapHeadCoach(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/roster`, rawRosterResponse));
+  if (!coach) return undefined;
+  const profile = await optional(getJson(`${CORE}/coaches/${encodeURIComponent(coach.id)}`, rawCoachProfile));
+  return { ...coach, headshot: profile?.headshot?.href };
 }
 
 export async function getTeamSchedule(teamId: string): Promise<Game[]> {

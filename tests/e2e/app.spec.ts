@@ -78,6 +78,19 @@ test.describe("signed-in app", () => {
     await expect(page.getByText(/^\d+(\.\d+)?亿美元$/)).toBeVisible();
   });
 
+  test("team page shows the coaching staff, in Chinese with the English names", async ({ page }) => {
+    await page.goto("/zh/teams/9");
+    const staff = page
+      .getByRole("heading", { name: "教练组" })
+      .locator("xpath=ancestor::div[contains(@class,'glass')][1]");
+    await expect(staff.getByText("主教练", { exact: true })).toBeVisible();
+    await expect(staff.getByText("史蒂夫·科尔")).toBeVisible();
+    await expect(staff.getByText("Steve Kerr")).toBeVisible();
+    await expect(staff.getByText(/执教 NBA 第 \d+ 个赛季/)).toBeVisible();
+    await expect(staff.getByText(/助理教练 · \d+/)).toBeVisible();
+    await expect(staff.getByText("副主教练")).toBeVisible();
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();
