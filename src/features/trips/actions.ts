@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUserClient } from "@/lib/auth";
 
+/** Trips show on the Trips page and on Today (travel today); other pages keep their cached data. */
+function refreshTripPages() {
+  revalidatePath("/[locale]", "page");
+  revalidatePath("/[locale]/trips", "page");
+}
+
 export type FormState = { ok: boolean; error?: boolean };
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -21,7 +27,7 @@ function fields(form: FormData, names: string[]) {
 }
 
 function done(): FormState {
-  revalidatePath("/[locale]", "layout");
+  refreshTripPages();
   return { ok: true };
 }
 
@@ -112,5 +118,5 @@ export async function deleteTripItem(table: "trips" | "flights" | "hotels", item
   const { supabase } = await requireUserClient();
   const { error } = await supabase.from(target).delete().eq("id", id.parse(itemId));
   if (error) throw new Error(`Could not delete: ${error.message}`);
-  revalidatePath("/[locale]", "layout");
+  refreshTripPages();
 }

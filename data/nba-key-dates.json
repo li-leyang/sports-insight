@@ -1,0 +1,129 @@
+{
+  "$comment": "League key dates by season (keyed by the year the season ends), from https://www.nba.com/news/key-dates. Update each summer when the NBA publishes the next season's dates. `end` is inclusive. `enShort` and `zhShort` label the day in the month grid. Seasons missing here fall back to ESPN's season phases.",
+  "2027": [
+    {
+      "id": "regular-season-start",
+      "start": "2026-10-20",
+      "en": "Regular season begins",
+      "zh": "常规赛开打",
+      "enShort": "Opening night",
+      "zhShort": "揭幕战"
+    },
+    {
+      "id": "cup-group-start",
+      "start": "2026-10-30",
+      "en": "NBA Cup group play begins",
+      "zh": "NBA 杯小组赛开打",
+      "enShort": "Cup begins",
+      "zhShort": "NBA杯开打"
+    },
+    {
+      "id": "cup-group-end",
+      "start": "2026-11-27",
+      "en": "NBA Cup group play ends",
+      "zh": "NBA 杯小组赛结束",
+      "enShort": "Cup groups end",
+      "zhShort": "小组赛结束"
+    },
+    {
+      "id": "cup-quarterfinals",
+      "start": "2026-12-04",
+      "end": "2026-12-05",
+      "en": "NBA Cup quarterfinals",
+      "zh": "NBA 杯四分之一决赛",
+      "enShort": "Cup QF",
+      "zhShort": "杯赛八强"
+    },
+    {
+      "id": "cup-semifinals",
+      "start": "2026-12-08",
+      "en": "NBA Cup semifinals",
+      "zh": "NBA 杯半决赛",
+      "enShort": "Cup SF",
+      "zhShort": "杯赛半决赛"
+    },
+    {
+      "id": "cup-final",
+      "start": "2026-12-11",
+      "en": "NBA Cup final, Indianapolis",
+      "zh": "NBA 杯决赛（印第安纳波利斯）",
+      "enShort": "Cup Final",
+      "zhShort": "杯赛决赛"
+    },
+    {
+      "id": "christmas",
+      "start": "2026-12-25",
+      "en": "Christmas Day games",
+      "zh": "圣诞大战",
+      "enShort": "Christmas",
+      "zhShort": "圣诞大战"
+    },
+    {
+      "id": "contracts-guaranteed",
+      "start": "2027-01-10",
+      "en": "All contracts become guaranteed",
+      "zh": "合同全额保障日",
+      "enShort": "Guarantees",
+      "zhShort": "合同保障日"
+    },
+    {
+      "id": "rivals-week",
+      "start": "2027-01-26",
+      "end": "2027-01-30",
+      "en": "Rivals Week",
+      "zh": "宿敌周",
+      "enShort": "Rivals Week",
+      "zhShort": "宿敌周"
+    },
+    {
+      "id": "trade-deadline",
+      "start": "2027-02-11",
+      "en": "Trade deadline",
+      "zh": "交易截止日",
+      "enShort": "Deadline",
+      "zhShort": "交易截止"
+    },
+    {
+      "id": "all-star",
+      "start": "2027-02-19",
+      "end": "2027-02-21",
+      "en": "All-Star Weekend, Phoenix",
+      "zh": "全明星周末（菲尼克斯）",
+      "enShort": "All-Star",
+      "zhShort": "全明星"
+    },
+    {
+      "id": "waiver-deadline",
+      "start": "2027-03-01",
+      "en": "Playoff eligibility waiver deadline",
+      "zh": "季后赛资格裁员截止日",
+      "enShort": "Waivers",
+      "zhShort": "裁员截止"
+    },
+    {
+      "id": "regular-season-end",
+      "start": "2027-04-11",
+      "en": "Regular season ends",
+      "zh": "常规赛收官",
+      "enShort": "Season ends",
+      "zhShort": "常规赛收官"
+    },
+    {
+      "id": "play-in",
+      "start": "2027-04-13",
+      "end": "2027-04-16",
+      "en": "Play-In Tournament",
+      "zh": "附加赛",
+      "enShort": "Play-In",
+      "zhShort": "附加赛"
+    },
+    {
+      "id": "playoffs-start",
+      "start": "2027-04-17",
+      "en": "Playoffs begin",
+      "zh": "季后赛开打",
+      "enShort": "Playoffs",
+      "zhShort": "季后赛"
+    }
+  ]
+}

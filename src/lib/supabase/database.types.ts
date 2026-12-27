@@ -13,9 +13,14 @@ export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titani
 export interface Database {
   public: {
     Tables: {
+      my_games: Row<{
+        user_id: string;
+        game_id: string;
+        team_id: string;
+        added_at: string;
+      }>;
       profiles: Row<{
         user_id: string;
-        my_team_ids: string[];
         temperature_unit: TemperatureUnit;
         display_name: string | null;
         phone: string | null;

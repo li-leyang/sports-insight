@@ -1,0 +1,42 @@
+/** Chinese names for the NWS alerts that matter on the road. Others show in English, as the NWS issues them. */
+const ZH: Record<string, string> = {
+  "Air Quality Alert": "空气质量警报",
+  "Blizzard Warning": "暴风雪警告",
+  "Cold Weather Advisory": "寒冷天气提示",
+  "Dense Fog Advisory": "浓雾提示",
+  "Excessive Heat Warning": "酷热警告",
+  "Extreme Cold Warning": "极寒警告",
+  "Extreme Cold Watch": "极寒监视",
+  "Extreme Heat Warning": "极端高温警告",
+  "Extreme Heat Watch": "极端高温监视",
+  "Flash Flood Warning": "山洪警告",
+  "Flash Flood Watch": "山洪监视",
+  "Flood Advisory": "洪水提示",
+  "Flood Warning": "洪水警告",
+  "Flood Watch": "洪水监视",
+  "Freeze Warning": "冰冻警告",
+  "Heat Advisory": "高温提示",
+  "High Wind Warning": "大风警告",
+  "High Wind Watch": "大风监视",
+  "Hurricane Warning": "飓风警告",
+  "Hurricane Watch": "飓风监视",
+  "Ice Storm Warning": "冰暴警告",
+  "Lake Effect Snow Warning": "湖泊效应降雪警告",
+  "Red Flag Warning": "红旗火险警告",
+  "Severe Thunderstorm Warning": "强雷暴警告",
+  "Severe Thunderstorm Watch": "强雷暴监视",
+  "Tornado Warning": "龙卷风警告",
+  "Tornado Watch": "龙卷风监视",
+  "Tropical Storm Warning": "热带风暴警告",
+  "Tropical Storm Watch": "热带风暴监视",
+  "Wind Advisory": "大风提示",
+  "Wind Chill Advisory": "风寒提示",
+  "Wind Chill Warning": "风寒警告",
+  "Winter Storm Warning": "冬季风暴警告",
+  "Winter Storm Watch": "冬季风暴监视",
+  "Winter Weather Advisory": "冬季天气提示",
+};
+
+export function nwsEventName(event: string, locale: "en" | "zh"): string {
+  return locale === "zh" ? (ZH[event] ?? event) : event;
+}

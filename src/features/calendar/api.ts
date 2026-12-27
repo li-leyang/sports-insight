@@ -1,9 +1,18 @@
 import "server-only";
 
 import { gameTimeZone } from "@/features/games/time";
-import { getSeasonDates, getTeamSchedule } from "@/lib/espn/client";
+import { forecastAlerts, type ForecastAlert } from "@/features/weather/alerts";
+import { getSeasonDates } from "@/lib/espn/client";
+import type { Game, SeasonDate } from "@/lib/nba/types";
+import { getOfficialAlerts, type OfficialAlert } from "@/lib/nws/client";
+import { getForecast } from "@/lib/open-meteo/client";
+import type { DayForecast } from "@/lib/open-meteo/types";
 import { createClient } from "@/lib/supabase/server";
+import { curatedKeyDates, type KeyDate } from "./key-dates";
 import { buildCalendar, seasonEndYear, type CalendarItem, type UserEvent } from "./model";
+import { getMyGames } from "./my-games";
+import { gamePlace } from "./places";
+import { addDays, buildStays, travelDays, type Stay } from "./stays";
 
 /** Her events overlapping [from, to] (inclusive `YYYY-MM-DD`). */
 export async function getEvents(from: string, to: string): Promise<UserEvent[]> {
@@ -28,19 +37,93 @@ export async function getEvents(from: string, to: string): Promise<UserEvent[]> 
   }));
 }
 
-/** Games of her teams, her events and league milestones between two days. */
-export async function getCalendar(teamIds: string[], from: string, to: string): Promise<CalendarItem[]> {
+/** League dates for the seasons touching [from, to]: curated key dates, else ESPN's season phases. */
+async function getLeagueDates(from: string, to: string): Promise<{ keyDates: KeyDate[]; seasonDates: SeasonDate[] }> {
   const years = [...new Set([seasonEndYear(from), seasonEndYear(to)])];
-  const [schedules, events, seasons] = await Promise.all([
-    Promise.all(teamIds.map((id) => getTeamSchedule(id))),
-    getEvents(from, to),
-    Promise.all(years.map((y) => getSeasonDates(y).catch(() => []))),
-  ]);
+  const keyDates: KeyDate[] = [];
+  const seasonDates: SeasonDate[] = [];
+  await Promise.all(
+    years.map(async (y) => {
+      const curated = curatedKeyDates(y);
+      if (curated) keyDates.push(...curated);
+      else seasonDates.push(...(await getSeasonDates(y).catch(() => [])));
+    }),
+  );
+  return { keyDates, seasonDates };
+}
+
+export interface Calendar {
+  items: CalendarItem[];
+  /** Stays whose weather window overlaps the range. */
+  stays: Stay[];
+  /** All the games she covers, so the picker can show what's already added. */
+  games: Game[];
+}
+
+/** The games she covers, her travel days, her events and league key dates between two days. */
+export async function getCalendar(from: string, to: string): Promise<Calendar> {
+  const [games, events, league] = await Promise.all([getMyGames(), getEvents(from, to), getLeagueDates(from, to)]);
+  const stays = buildStays(games, gamePlace);
   const items = buildCalendar({
-    games: schedules.flat(),
+    games: stays.flatMap((s) => s.games),
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
-    seasonDates: seasons.flat(),
+    travel: travelDays(stays),
+    ...league,
   });
-  return items.filter((i) => i.day >= from && i.day <= to);
+  return {
+    items: items.filter((i) => i.day >= from && i.day <= to),
+    stays: stays.filter((s) => s.weatherFrom <= to && s.weatherTo >= from),
+    games,
+  };
+}
+
+export type StayWeather =
+  | { status: "past" }
+  | { status: "unavailable" }
+  | { status: "tooFar"; from: string }
+  | { status: "ok"; days: DayForecast[]; alerts: ForecastAlert[]; official: OfficialAlert[] };
+
+/** The forecast reaches about 16 days out; beyond that there is nothing to show yet. */
+const FORECAST_DAYS = 15;
+
+/** Weather for a stay's window (two days before the first game to the day after the last), with alerts. */
+export async function getStayWeather(stay: Stay, today: string): Promise<StayWeather> {
+  if (stay.weatherTo < today) return { status: "past" };
+  if (stay.weatherFrom > addDays(today, FORECAST_DAYS)) {
+    return { status: "tooFar", from: addDays(stay.weatherFrom, -FORECAST_DAYS) };
+  }
+  const { lat, lon } = stay.place;
+  const [forecast, official] = await Promise.all([
+    getForecast(lat, lon).catch(() => undefined),
+    getOfficialAlerts(lat, lon),
+  ]);
+  if (!forecast) return { status: "unavailable" };
+  const days = forecast.days.filter((d) => d.date >= stay.weatherFrom && d.date <= stay.weatherTo);
+  // Official alerts in effect at some point during the window, in the arena's time zone.
+  const windowStart = zonedMidnight(stay.weatherFrom, stay.place.timeZone);
+  const windowEnd = zonedMidnight(addDays(stay.weatherTo, 1), stay.place.timeZone);
+  return {
+    status: "ok",
+    days,
+    alerts: forecastAlerts(days),
+    official: official.filter((a) => Date.parse(a.starts) < windowEnd && (!a.ends || Date.parse(a.ends) > windowStart)),
+  };
+}
+
+/** Epoch ms of the midnight that starts `day` in a time zone. */
+export function zonedMidnight(day: string, timeZone: string): number {
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(utc));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return utc - (local - utc);
 }
