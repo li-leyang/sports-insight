@@ -19,7 +19,9 @@ import {
   type Who,
 } from "@/features/records/components/record-boards";
 import type { CareerKey } from "@/features/records/model";
-import { dayIn } from "@/features/calendar/model";
+import { dayIn, seasonEndYear } from "@/features/calendar/model";
+import { TeamRecordGroups } from "@/features/records/components/team-record-groups";
+import { teamRecords } from "@/features/records/team-records";
 import { getLeaders, getTeamStatTable } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
@@ -27,8 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("rankings.title") };
 }
 
-type View = "teams" | "players" | "records";
-const VIEWS: View[] = ["teams", "players", "records"];
+type View = "teams" | "players" | "records" | "teamRecords";
+const VIEWS: View[] = ["teams", "players", "records", "teamRecords"];
 
 export default async function RankingsPage({ searchParams }: PageProps<"/[locale]/rankings">) {
   const t = await getT();
@@ -50,7 +52,10 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
   const t = await getT();
   return (
     <div className="grid gap-5">
-      <nav aria-label={t("rankings.title")} className="flex w-fit gap-1 rounded-full bg-white/[0.06] p-1">
+      <nav
+        aria-label={t("rankings.title")}
+        className="flex w-fit max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-1"
+      >
         {VIEWS.map((v) => (
           <Link
             key={v}
@@ -58,7 +63,7 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
             scroll={false}
             aria-current={v === view ? "page" : undefined}
             className={cn(
-              "rounded-full px-5 py-2 text-sm font-semibold transition",
+              "shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition sm:px-5",
               v === view ? "bg-white text-ink-950" : "text-white/65 hover:text-white",
             )}
           >
@@ -70,8 +75,10 @@ async function RankingsContent({ searchParams }: Pick<PageProps<"/[locale]/ranki
         <TeamsView sort={sort} />
       ) : view === "players" ? (
         <PlayersView />
-      ) : (
+      ) : view === "records" ? (
         <RecordsView board={board} />
+      ) : (
+        <TeamRecordsView />
       )}
     </div>
   );
@@ -148,4 +155,13 @@ async function RecordsView({ board }: { board: CareerKey }) {
       </section>
     </div>
   );
+}
+
+/** The NBA's team records: seasons, streaks, margins, and the most in a game, half or quarter. */
+async function TeamRecordsView() {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const { groups, updated } = teamRecords();
+  const season = seasonEndYear(dayIn(new Date().toISOString(), tz));
+  return <TeamRecordGroups groups={groups} season={season} updated={updated} locale={locale} t={t} />;
 }

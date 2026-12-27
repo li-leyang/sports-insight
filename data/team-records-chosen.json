@@ -1,0 +1,256 @@
+{
+  "$comment": "The team records the app shows, by group, with Chinese titles. Edited by hand: `en` must be the record's title on English Wikipedia's \"List of NBA regular season team records\" (npm run sync:team-records stops if one is missing), and `aliases` name the teams a record's text calls by city only.",
+  "groups": {
+    "season": [
+      {
+        "en": "Best record, season",
+        "zh": "单赛季最佳战绩"
+      },
+      {
+        "en": "Worst record, season",
+        "zh": "单赛季最差战绩"
+      },
+      {
+        "en": "Most losses, season",
+        "zh": "单赛季最多负场"
+      },
+      {
+        "en": "Fewest wins, season",
+        "zh": "单赛季最少胜场"
+      },
+      {
+        "en": "Worst start to a season (first 41 games)",
+        "zh": "最差赛季开局（前41场）"
+      },
+      {
+        "en": "Best home record, season",
+        "zh": "单赛季最佳主场战绩"
+      },
+      {
+        "en": "Best road record, season",
+        "zh": "单赛季最佳客场战绩"
+      },
+      {
+        "en": "Best record to not qualify for playoffs",
+        "zh": "未进季后赛的最佳战绩"
+      },
+      {
+        "en": "Worst record of any playoff qualifier",
+        "zh": "进入季后赛的最差战绩"
+      }
+    ],
+    "streaks": [
+      {
+        "en": "Longest winning streak",
+        "zh": "最长连胜"
+      },
+      {
+        "en": "Longest losing streak, season",
+        "zh": "单赛季最长连败"
+      },
+      {
+        "en": "Longest winning streak to start out the season",
+        "zh": "赛季开局最长连胜"
+      },
+      {
+        "en": "Longest winning streak on the road",
+        "zh": "客场最长连胜"
+      },
+      {
+        "en": "Longest winning streak at home",
+        "zh": "主场最长连胜"
+      }
+    ],
+    "margins": [
+      {
+        "en": "Largest margin of victory",
+        "zh": "单场最大分差"
+      },
+      {
+        "en": "Largest margin of scoring in a half",
+        "zh": "半场最大分差"
+      },
+      {
+        "en": "Largest margin of scoring in a quarter",
+        "zh": "单节最大分差"
+      },
+      {
+        "en": "Largest margin of victory in a road win",
+        "zh": "客场取胜最大分差"
+      },
+      {
+        "en": "Largest comeback",
+        "zh": "最大逆转"
+      },
+      {
+        "en": "Largest 4th quarter comeback",
+        "zh": "第四节最大逆转"
+      }
+    ],
+    "points": [
+      {
+        "en": "Most points by a team in a game – regulation",
+        "zh": "常规时间单场最高得分"
+      },
+      {
+        "en": "Most points in a game – overtime",
+        "zh": "含加时单场最高得分"
+      },
+      {
+        "en": "Most combined points in a game",
+        "zh": "两队单场最高总分"
+      },
+      {
+        "en": "Fewest points by a team in a game (post-shot clock)",
+        "zh": "单场最低得分（进攻时限时代）"
+      },
+      {
+        "en": "Most points by a team in 1st half",
+        "zh": "上半场最高得分"
+      },
+      {
+        "en": "Most points by a team in 2nd half",
+        "zh": "下半场最高得分"
+      },
+      {
+        "en": "Most points by a team in one quarter",
+        "zh": "单节最高得分"
+      },
+      {
+        "en": "Fewest points by a team in one quarter",
+        "zh": "单节最低得分"
+      },
+      {
+        "en": "Most points by a team in an overtime period",
+        "zh": "单个加时最高得分"
+      },
+      {
+        "en": "Most consecutive unanswered points in a game",
+        "zh": "单场最长连续得分"
+      },
+      {
+        "en": "Highest average points per game, season",
+        "zh": "单赛季最高场均得分"
+      },
+      {
+        "en": "Highest average point differential, season",
+        "zh": "单赛季最高场均净胜分"
+      }
+    ],
+    "shooting": [
+      {
+        "en": "Most 3-point field goals made by a team in a game",
+        "zh": "单场最多三分命中"
+      },
+      {
+        "en": "Most 3-point field goals made by a team in a half",
+        "zh": "半场最多三分命中"
+      },
+      {
+        "en": "Most combined 3-point field goals made in a game",
+        "zh": "两队单场最多三分命中"
+      },
+      {
+        "en": "Highest field goal percentage in a game",
+        "zh": "单场最高投篮命中率"
+      },
+      {
+        "en": "Most 3-point field goals made per game, season",
+        "zh": "单赛季场均最多三分命中"
+      },
+      {
+        "en": "Highest 3-point field goal percentage, season",
+        "zh": "单赛季最高三分命中率"
+      }
+    ],
+    "boards": [
+      {
+        "en": "Most combined rebounds in a game",
+        "zh": "两队单场最多篮板",
+        "aliases": {
+          "Philadelphia": "Philadelphia Warriors",
+          "Los Angeles": "Los Angeles Lakers"
+        }
+      },
+      {
+        "en": "Most combined rebounds in one half",
+        "zh": "两队半场最多篮板",
+        "aliases": {
+          "Cincinnati": "Cincinnati Royals"
+        }
+      },
+      {
+        "en": "Most combined rebounds in one quarter",
+        "zh": "两队单节最多篮板",
+        "aliases": {
+          "Philadelphia": "Philadelphia Warriors",
+          "Syracuse": "Syracuse Nationals"
+        }
+      },
+      {
+        "en": "Most offensive rebounds by a team in a game",
+        "zh": "单场最多前场篮板"
+      },
+      {
+        "en": "Most assists by a team in a game",
+        "zh": "单场最多助攻"
+      },
+      {
+        "en": "Most assists by a team in a half",
+        "zh": "半场最多助攻"
+      },
+      {
+        "en": "Most assists by a team in a quarter",
+        "zh": "单节最多助攻"
+      },
+      {
+        "en": "Highest average total rebounds per game, season",
+        "zh": "单赛季场均最多篮板"
+      },
+      {
+        "en": "Highest average assists per game, season",
+        "zh": "单赛季场均最多助攻"
+      }
+    ],
+    "defense": [
+      {
+        "en": "Most steals by a team in a game",
+        "zh": "单场最多抢断"
+      },
+      {
+        "en": "Most blocks by a team in a game",
+        "zh": "单场最多盖帽"
+      },
+      {
+        "en": "Most turnovers by a team in a game",
+        "zh": "单场最多失误"
+      },
+      {
+        "en": "Fewest turnovers by a team in a game",
+        "zh": "单场最少失误"
+      },
+      {
+        "en": "Most turnovers by a team in a quarter (since tracking began 2016–17)",
+        "zh": "单节最多失误（2016-17赛季起）"
+      },
+      {
+        "en": "Most fouls by a team in a game",
+        "zh": "单场最多犯规"
+      },
+      {
+        "en": "Most combined technical fouls in a quarter",
+        "zh": "两队单节最多技术犯规"
+      }
+    ],
+    "franchise": [
+      {
+        "en": "Highest winning percentage, all-time",
+        "zh": "历史最高胜率"
+      },
+      {
+        "en": "Most games won, all-time",
+        "zh": "历史最多胜场"
+      }
+    ]
+  }
+}
