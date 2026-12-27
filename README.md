@@ -16,6 +16,9 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 - **Calendar** shows the games of the teams you cover plus your own plans.
   Tap a day, then **Add** to save an interview, travel day, NBA key day (trade deadline, All-Star and so on) or a personal event.
   Tap **My teams** to choose which teams' games appear.
+- **Glossary** explains about 170 basketball terms and common tactics, from pick-and-roll and drop coverage to TS% and the second apron, in English and Chinese.
+  Search in either language (`pick`, `挡拆` or `PnR` all find the pick-and-roll), filter by category, and tap **EN + 中文** to see both explanations.
+  The terms live in `src/features/glossary/terms.ts`.
 - **Trips** keeps each trip's flights (with confirmation code and a flight tracker link) and hotels (with a map link), plus the weather for the trip city.
 - **Profile** (from the account menu) keeps your name, phone, and United MileagePlus and Marriott Bonvoy numbers and status, and lets you set or change your password.
   The numbers then show on United flights and Marriott-brand hotels in Trips, with a copy button.

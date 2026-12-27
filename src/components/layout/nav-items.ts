@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   House,
@@ -23,5 +24,6 @@ export const navItems: NavItem[] = [
   { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
   { path: "/rankings", label: "nav.rankings", shortLabel: "nav.rankingsShort", icon: ChartNoAxesColumnIncreasing },
   { path: "/trips", label: "nav.trips", icon: Plane },
+  { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },
 ];

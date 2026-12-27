@@ -25,7 +25,7 @@ function TabBarView({ pathname }: { pathname?: string }) {
       aria-label="Main"
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[1.75rem] bg-ink-900 shadow-[var(--shadow-glow)] lg:hidden"
     >
-      <ul className="grid grid-cols-6">
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
         {navItems.map(({ path, label, shortLabel, icon: Icon }) => {
           const active = isActive(pathname, locale, path);
           return (
@@ -40,7 +40,7 @@ function TabBarView({ pathname }: { pathname?: string }) {
                 )}
               >
                 <Icon className={cn("size-6 transition", active && "scale-110")} strokeWidth={active ? 2.4 : 1.8} />
-                <span className="max-w-full truncate px-1">{t(shortLabel ?? label)}</span>
+                <span className="max-w-full truncate tracking-tight">{t(shortLabel ?? label)}</span>
               </Link>
             </li>
           );

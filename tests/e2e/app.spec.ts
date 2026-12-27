@@ -188,6 +188,36 @@ test.describe("rankings, honors and profile", () => {
   });
 });
 
+test.describe("glossary", () => {
+  test("searches terms in both languages, filters by category and shows both explanations", async ({ page }) => {
+    await page.goto("/zh/glossary");
+    const search = page.getByRole("searchbox", { name: "搜索术语" });
+    await search.fill("pick and roll");
+    await expect(page.getByRole("heading", { name: "挡拆", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/q=pick/);
+
+    await page.goto("/en/glossary");
+    await page.getByRole("searchbox", { name: "Search the glossary" }).fill("挡拆");
+    await expect(page.getByRole("heading", { name: "Pick-and-roll", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Clear search" }).click();
+
+    await page.getByRole("button", { name: /^Defense/ }).click();
+    await expect(page.getByRole("heading", { name: "Zone defense", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pick-and-roll", exact: true })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "EN + 中文" }).click();
+    await expect(page.getByText("区域联防").first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "EN + 中文" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Defense/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("shows a friendly message when nothing matches", async ({ page }) => {
+    await page.goto("/en/glossary?q=qqqzzz");
+    await expect(page.getByText("Nothing for “qqqzzz”")).toBeVisible();
+  });
+});
+
 test.describe("layout", () => {
   test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
@@ -196,6 +226,7 @@ test.describe("layout", () => {
       "/zh/calendar",
       "/zh/explore",
       "/zh/rankings",
+      "/zh/glossary",
       "/zh/trips",
       "/zh/social",
       "/zh/profile",
