@@ -66,8 +66,8 @@ export function readState(
 ): TableState {
   const keys = new Set(columns.map((c) => c.key));
   const sort = keys.has(params.get("sort") ?? "") ? (params.get("sort") as string) : defaults.sort;
-  const asked = params.get("dir");
-  const dir = asked === "asc" || asked === "desc" ? asked : defaultDir(columns, sort);
+  const askedDir = params.get("dir");
+  const dir = askedDir === "asc" || askedDir === "desc" ? askedDir : defaultDir(columns, sort);
   const teams = (params.get("teams") ?? "").split(",").filter((t) => /^\d{1,4}$/.test(t));
   const filters = params.has("f")
     ? (params.get("f") ?? "").split(",").flatMap((part): Filter[] => {
@@ -76,8 +76,11 @@ export function readState(
         return keys.has(key) && (op === "gte" || op === "lte") && Number.isFinite(value) ? [{ key, op, value }] : [];
       })
     : defaults.filters;
-  const picked = inOrder(columns, (params.get("cols") ?? "").split(","));
-  return { sort, dir, teams, filters, cols: picked.length ? picked : defaultCols(columns) };
+  // An empty `cols` means none (only the sorted column shows); unknown keys alone fall back to the defaults.
+  const asked = params.get("cols");
+  const picked = inOrder(columns, (asked ?? "").split(","));
+  const cols = asked === "" ? [] : picked.length ? picked : defaultCols(columns);
+  return { sort, dir, teams, filters, cols };
 }
 
 /** Writes the table state into the URL's query, keeping other parameters (the window, the view). */
@@ -97,7 +100,8 @@ export function writeState(
   if (filters === defaultFilters) next.delete("f");
   else next.set("f", filters);
   const cols = inOrder(columns, state.cols).join(",");
-  set("cols", cols === defaultCols(columns).join(",") ? undefined : cols);
+  if (cols === defaultCols(columns).join(",")) next.delete("cols");
+  else next.set("cols", cols);
   return next;
 }
 

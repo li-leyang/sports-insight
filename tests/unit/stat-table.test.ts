@@ -58,6 +58,16 @@ describe("stat table state in the URL", () => {
     // Picked columns come back in table order, without unknown ones; none known means the defaults.
     expect(state.cols).toEqual(["pts", "tsPct"]);
     expect(readState(new URLSearchParams("cols=advanced"), columns, defaults).cols).toEqual(["pts", "tov"]);
+    // An empty list is "none", and survives a round trip through the URL.
+    expect(readState(new URLSearchParams("cols="), columns, defaults).cols).toEqual([]);
+    const none = writeState(
+      new URLSearchParams(""),
+      { ...readState(new URLSearchParams(""), columns, defaults), cols: [] },
+      columns,
+      defaults,
+    );
+    expect(none.toString()).toBe("cols=");
+    expect(readState(none, columns, defaults).cols).toEqual([]);
     // An empty f means "no filters", not "the defaults".
     expect(readState(new URLSearchParams("f="), columns, defaults).filters).toEqual([]);
   });

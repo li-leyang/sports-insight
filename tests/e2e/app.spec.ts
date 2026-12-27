@@ -215,24 +215,41 @@ test.describe("rankings, honors and profile", () => {
     // Teams fill in from box scores as games load; every team appears once the store has a few days.
     await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^Updated /)).toBeVisible();
-    // Box score and advanced numbers share one table; the default teams' columns include paint points.
+    // The box score columns show at first, paint points included; advanced ones are opt-in.
     await expect(page.getByRole("columnheader", { name: "PITP" })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "ORTG" })).toBeVisible();
-    await page.getByRole("button", { name: /^Columns \(\d+\)$/ }).click();
+    await expect(page.getByRole("columnheader", { name: "ORTG" })).toHaveCount(0);
+    const columnsButton = page.getByRole("button", { name: /^Columns \(\d+\)$/ });
     const picker = page.getByRole("group", { name: "Columns" });
     // Each row reads "OPP PITP Opponents' points in the paint per game".
     const choice = (short: string) => picker.locator("label").filter({ hasText: new RegExp(`^${short}\\b`) });
+    await columnsButton.click();
+    await choice("ORTG").click();
     await choice("OPP PITP").click();
     await expect(choice("OPP PITP").getByRole("checkbox")).toBeChecked();
-    await choice("PACE").click();
     await picker.getByRole("button", { name: "Done" }).click();
-    await expect(page).toHaveURL(/cols=[^&]*oppPaintPts/);
-    await expect(page.getByRole("columnheader", { name: "PACE" })).toHaveCount(0);
+    await expect(page).toHaveURL(/cols=[^&]*ortg[^&]*oppPaintPts/);
+    await expect(page.getByRole("columnheader", { name: "ORTG" })).toBeVisible();
     await page.getByRole("columnheader", { name: "OPP PITP" }).getByRole("button").click();
     // Fewest paint points allowed first.
     await expect(page.getByRole("columnheader", { name: "OPP PITP" })).toHaveAttribute("aria-sort", "ascending");
     await page.reload();
     await expect(page.getByRole("columnheader", { name: "OPP PITP" })).toHaveAttribute("aria-sort", "ascending");
+
+    // None leaves just the sorted column; all shows every one, opponents' included.
+    const headers = page.getByRole("table").getByRole("columnheader");
+    await columnsButton.click();
+    await picker.getByRole("button", { name: "Select none" }).click();
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "Columns (0)" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "OPP PITP" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "PITP", exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Columns (0)" })).toBeVisible();
+    await columnsButton.click();
+    await picker.getByRole("button", { name: "Select all" }).click();
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("columnheader", { name: "OPP FTr" })).toBeVisible();
+    expect(await headers.count()).toBeGreaterThan(40);
 
     await page.getByRole("link", { name: "Players", exact: true }).click();
     await expect(page).toHaveURL(/view=players/);
@@ -270,7 +287,10 @@ test.describe("rankings, honors and profile", () => {
     // Every game this season, with Chinese column names.
     await page.goto("/zh/rankings?view=teams&part=all");
     await expect(page.getByRole("link", { name: "全部比赛" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["内线得分", "快攻得分", "利用失误得分", "前场篮板", "后场篮板", "进攻效率", "真实命中率"])
+    for (const name of ["内线得分", "快攻得分", "利用失误得分", "前场篮板", "后场篮板", "胜率"])
+      await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
+    await page.goto("/zh/rankings?view=teams&cols=ortg,tsPct");
+    for (const name of ["进攻效率", "真实命中率"])
       await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
   });
 

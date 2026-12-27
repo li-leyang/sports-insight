@@ -15,7 +15,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   A former player's page shows their NBA years, teams and draft, career averages and totals, every season and their awards.
   ESPN's stats begin around 1980, so earlier careers (Wilt Chamberlain, Bill Russell, Larry Bird) show the career totals from Wikipedia.
 - **Rankings** has a table of every team and every player this season, for the regular season, the playoffs or every game, over the whole season or the last 3, 5, 7, 10 or 20 games.
-  Box score and advanced numbers are in one table; **Columns** picks which ones show, section by section, and **Default** brings back the starting set.
+  The table starts with the box score columns; **Columns** adds advanced ones (ratings, pace, TS%, usage and more) section by section, with **Select all**, **Select none** and **Default**.
   Teams also have points in the paint, fast break points and points off turnovers, and the same allowed to opponents.
   Tap a column to sort, pick any teams with **Teams**, and add number filters such as `PTS ≥ 20` with **Add filter**; players start filtered to 15 minutes a game or more.
   Each row's ▲ or ▼ is how many places it moved on the sorted column in the last week.

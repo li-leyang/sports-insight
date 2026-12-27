@@ -553,6 +553,8 @@ export const zh: Messages = {
     all: "全部比赛",
     columns: "列（{n}）",
     columnsLabel: "显示的列",
+    selectAll: "全选",
+    selectNone: "全不选",
     defaultColumns: "恢复默认",
     group: {
       general: "概览",
