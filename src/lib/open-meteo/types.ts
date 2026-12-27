@@ -9,6 +9,14 @@ export interface DayForecast {
   minC: number;
   /** Chance of precipitation, 0-100. */
   precipitationChance?: number;
+  /** WMO weather code, for severe weather (thunderstorms with hail, freezing rain). */
+  code?: number;
+  /** Strongest wind gust, km/h. */
+  gustKmh?: number;
+  /** Rain and showers, mm. */
+  rainMm?: number;
+  /** Snowfall, cm. */
+  snowCm?: number;
 }
 
 export interface Forecast {

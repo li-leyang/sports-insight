@@ -10,6 +10,10 @@ export const rawForecast = z.object({
     temperature_2m_max: z.array(z.number().nullable()),
     temperature_2m_min: z.array(z.number().nullable()),
     precipitation_probability_max: z.array(z.number().nullable()).optional(),
+    wind_gusts_10m_max: z.array(z.number().nullable()).optional(),
+    rain_sum: z.array(z.number().nullable()).optional(),
+    showers_sum: z.array(z.number().nullable()).optional(),
+    snowfall_sum: z.array(z.number().nullable()).optional(),
   }),
 });
 
@@ -56,6 +60,13 @@ export function mapForecast(raw: z.infer<typeof rawForecast>): Forecast {
         maxC: Math.round(maxC),
         minC: Math.round(minC),
         precipitationChance: d.precipitation_probability_max?.[i] ?? undefined,
+        code,
+        gustKmh: d.wind_gusts_10m_max?.[i] ?? undefined,
+        rainMm:
+          d.rain_sum?.[i] == null && d.showers_sum?.[i] == null
+            ? undefined
+            : (d.rain_sum?.[i] ?? 0) + (d.showers_sum?.[i] ?? 0),
+        snowCm: d.snowfall_sum?.[i] ?? undefined,
       },
     ];
   });

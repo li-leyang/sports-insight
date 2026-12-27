@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
-import { getCalendar } from "@/features/calendar/api";
+import { getCalendar, getStayWeather, type StayWeather } from "@/features/calendar/api";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
+import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
+import { getMyGames } from "@/features/calendar/my-games";
 import { getProfile } from "@/features/profile/api";
-import { MyTeamsPicker } from "@/features/profile/components/my-teams-picker";
 import { getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
@@ -20,12 +21,24 @@ export default async function CalendarPage({ searchParams }: PageProps<"/[locale
   const t = await getT();
   return (
     <>
-      <PageHeader title={t("calendar.title")} />
+      <PageHeader
+        title={t("calendar.title")}
+        action={
+          <Suspense fallback={<Skeleton className="h-11 w-36 rounded-full" />}>
+            <RequireUser>{() => <Picker />}</RequireUser>
+          </Suspense>
+        }
+      />
       <Suspense fallback={<Skeleton className="h-[560px]" />}>
         <RequireUser>{(user) => <CalendarContent userId={user.id} searchParams={searchParams} />}</RequireUser>
       </Suspense>
     </>
   );
+}
+
+async function Picker() {
+  const [teams, games] = await Promise.all([getTeams(), getMyGames()]);
+  return <GamePicker teams={teams} myGames={games} />;
 }
 
 async function CalendarContent({
@@ -35,22 +48,23 @@ async function CalendarContent({
   userId: string;
   searchParams: PageProps<"/[locale]/calendar">["searchParams"];
 }) {
-  const [{ month: monthParam }, profile, teams, tz] = await Promise.all([
-    searchParams,
-    getProfile(userId),
-    getTeams(),
-    getTimeZone(),
-  ]);
+  const [{ month: monthParam }, profile, tz] = await Promise.all([searchParams, getProfile(userId), getTimeZone()]);
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const items = await getCalendar(profile.myTeamIds, from, to);
+  const { items, stays } = await getCalendar(from, to);
+  const weather: Record<string, StayWeather> = Object.fromEntries(
+    await Promise.all(stays.map(async (s) => [s.id, await getStayWeather(s, today)] as const)),
+  );
   return (
-    <div className="grid gap-4">
-      <div className="flex justify-end">
-        <MyTeamsPicker teams={teams} selected={profile.myTeamIds} />
-      </div>
-      <CalendarView key={month} items={items} month={month} today={today} />
-    </div>
+    <CalendarView
+      key={month}
+      items={items}
+      month={month}
+      today={today}
+      stays={stays}
+      weather={weather}
+      unit={profile.temperatureUnit}
+    />
   );
 }

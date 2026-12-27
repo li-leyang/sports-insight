@@ -1,10 +1,10 @@
 "use client";
 
-import { MapPin } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { formatGameTime } from "@/lib/format";
+import { formatDay, formatGameTime } from "@/lib/format";
 import { cityName, gameNote, teamName } from "@/i18n/names";
 import { gameTimeZone } from "@/features/games/time";
 import { kindStyle } from "../kinds";
@@ -19,8 +19,19 @@ function formatClock(hhmm: string, locale: "en" | "zh"): string {
   }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
 }
 
-/** One line in a day's agenda. Tapping an editable event calls `onEdit`. */
-export function CalendarItemRow({ item, onEdit }: { item: CalendarItem; onEdit?: (item: CalendarItem) => void }) {
+/**
+ * One line in a day's agenda. Tapping an editable event calls `onEdit`; games she covers get a remove
+ * button when `onRemove` is given.
+ */
+export function CalendarItemRow({
+  item,
+  onEdit,
+  onRemove,
+}: {
+  item: CalendarItem;
+  onEdit?: (item: CalendarItem) => void;
+  onRemove?: (item: CalendarItem) => void;
+}) {
   const { locale, t } = useI18n();
   const style = kindStyle[item.kind];
   const Icon = style.icon;
@@ -50,6 +61,32 @@ export function CalendarItemRow({ item, onEdit }: { item: CalendarItem; onEdit?:
     ]
       .filter(Boolean)
       .join(" · ");
+  } else if (item.travel) {
+    const { from, to } = item.travel;
+    const city = (stay: NonNullable<typeof from>) => cityName(stay.place.city, locale);
+    title =
+      from && to
+        ? t("calendar.travelBetween", { from: city(from), to: city(to) })
+        : to
+          ? t("calendar.travelTo", { city: city(to) })
+          : t("calendar.travelFrom", { city: city(from!) });
+    detail =
+      to && to.firstDay === item.day
+        ? t("calendar.travelSameDay")
+        : to
+          ? [
+              to.games.length === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: to.games.length }),
+              to.firstDay === to.lastDay
+                ? formatDay(to.firstDay, locale)
+                : t("calendar.stayDays", {
+                    from: formatDay(to.firstDay, locale, { weekday: undefined }),
+                    to: formatDay(to.lastDay, locale, { weekday: undefined }),
+                  }),
+            ].join(" · ")
+          : t("calendar.types.travel");
+  } else if (item.keyDate) {
+    title = item.keyDate[locale];
+    detail = t("calendar.types.key");
   } else {
     title = item.season ? t(`calendar.season.${item.season.milestone}`) : "";
     detail = t("calendar.types.key");
@@ -84,6 +121,22 @@ export function CalendarItemRow({ item, onEdit }: { item: CalendarItem; onEdit?:
   );
 
   const className = "flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition";
+  if (item.game && onRemove) {
+    return (
+      <div className="flex items-center gap-1">
+        <div className={cn(className, "min-w-0 flex-1")}>{content}</div>
+        <button
+          type="button"
+          onClick={() => onRemove(item)}
+          aria-label={t("calendar.removeGame")}
+          title={t("calendar.removeGame")}
+          className="grid size-10 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"
+        >
+          <X className="size-[18px]" />
+        </button>
+      </div>
+    );
+  }
   return item.event && onEdit ? (
     <button type="button" onClick={() => onEdit(item)} className={cn(className, "hover:bg-white/6")}>
       {content}

@@ -3,14 +3,19 @@ import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
 import { formatLocalDateTime } from "@/lib/format";
 import type { Trip } from "@/features/trips/types";
+import { CalendarItemRow } from "@/features/calendar/components/calendar-item-row";
+import type { CalendarItem } from "@/features/calendar/model";
 
-/** Flights leaving today and the hotel she sleeps in tonight. */
+/** Today's travel day from her games, flights leaving today and the hotel she sleeps in tonight. */
 export function TravelToday({
+  travel = [],
   trips,
   today,
   locale,
   t,
 }: {
+  /** Travel days worked out from the games she covers, for today. */
+  travel?: CalendarItem[];
   trips: Trip[];
   today: string;
   locale: Locale;
@@ -18,10 +23,15 @@ export function TravelToday({
 }) {
   const flights = trips.flatMap((trip) => trip.flights.filter((f) => f.departsAt.startsWith(today)));
   const hotels = trips.flatMap((trip) => trip.hotels.filter((h) => h.checkIn <= today && today < h.checkOut));
-  if (!flights.length && !hotels.length)
+  if (!travel.length && !flights.length && !hotels.length)
     return <p className="py-6 text-center text-white/45">{t("today.nothingToday")}</p>;
   return (
-    <ul className="grid gap-3">
+    <ul className="grid grid-cols-1 gap-3">
+      {travel.map((item) => (
+        <li key={item.key} className="rounded-2xl bg-sky-400/[0.08] px-0.5">
+          <CalendarItemRow item={item} />
+        </li>
+      ))}
       {flights.map((f) => (
         <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-sky-400/[0.08] p-3">
           <span className="grid size-11 place-items-center rounded-2xl bg-sky-400/15 text-sky-400">

@@ -37,6 +37,6 @@ export async function saveSocialAccount(_prev: SocialFormState, form: FormData):
     followers_updated_at: parsed.data.followers === null ? null : new Date().toISOString(),
   });
   if (error) return { ok: false, error: true };
-  revalidatePath("/[locale]", "layout");
+  revalidatePath("/[locale]/social", "page");
   return { ok: true };
 }

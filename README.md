@@ -13,9 +13,14 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Tap a column to sort the teams.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
-- **Calendar** shows the games of the teams you cover plus your own plans.
-  Tap a day, then **Add** to save an interview, travel day, NBA key day (trade deadline, All-Star and so on) or a personal event.
-  Tap **My teams** to choose which teams' games appear.
+- **Calendar** holds the games you cover, picked one at a time: tap **Add games**, choose a team, then tap each game you're covering (tap again to take it off).
+  Each game shows as a block on its day, and travel days are added for you: the day before you arrive in a city and the day after you leave.
+  Games in the same city a few days apart are one trip, so the travel days wrap the whole stay; when one city follows another, the day between is a single trip from one to the next.
+  Tap a day to see its games and the trip's weather, from two days before the first game to the day after the last.
+  Severe weather is flagged on the day (thunderstorms, freezing rain, heavy snow or rain, extreme heat or cold, high wind), and in the US the National Weather Service's own warnings appear too.
+  Forecasts reach about two weeks ahead, so later trips say when theirs will appear.
+  NBA key dates (trade deadline, All-Star, NBA Cup rounds, play-in, playoffs) are on the calendar already.
+  Tap a day, then **Add** to save an interview or a personal event.
 - **Glossary** explains about 170 basketball terms and common tactics, from pick-and-roll and drop coverage to TS% and the second apron, in English and Chinese.
   Search in either language (`pick`, `挡拆` or `PnR` all find the pick-and-roll), filter by category, and tap **EN + 中文** to see both explanations.
   The terms live in `src/features/glossary/terms.ts`.
@@ -86,6 +91,9 @@ Four data files are generated; don't edit them by hand.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.
+
+`data/nba-key-dates.json` is edited by hand: each summer, copy the next season's dates from the NBA's [key dates page](https://www.nba.com/news/key-dates).
+Until a season is added there, the calendar shows only ESPN's season phases (regular season, play-in, playoffs).
 
 The scripts share helpers in `scripts/lib/` and cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
 

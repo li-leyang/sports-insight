@@ -8,5 +8,5 @@ export const kindStyle: Record<CalendarKind, { icon: LucideIcon; dot: string; ch
   interview: { icon: Mic, dot: "bg-violet-400", chip: "bg-violet-400/15 text-violet-400" },
   key: { icon: Flag, dot: "bg-gold-400", chip: "bg-gold-400/15 text-gold-400" },
   personal: { icon: CalendarHeart, dot: "bg-mint-400", chip: "bg-mint-400/15 text-mint-400" },
-  season: { icon: Flag, dot: "bg-rose-400", chip: "bg-rose-400/15 text-rose-400" },
+  season: { icon: Flag, dot: "bg-gold-400", chip: "bg-gold-400/15 text-gold-400" },
 };

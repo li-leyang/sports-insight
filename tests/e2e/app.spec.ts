@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { E2E_EMAIL } from "./auth";
+import { adminClient, E2E_EMAIL } from "./auth";
 
 test.describe("signed-in app", () => {
   test("opens in English by default and remembers 中文", async ({ page, context }) => {
@@ -185,6 +185,62 @@ test.describe("rankings, honors and profile", () => {
     await page.getByLabel("Phone", { exact: true }).fill("not a phone");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText("digits");
+  });
+});
+
+test.describe("calendar", () => {
+  /** The test account's saved games, cleared so each run starts empty. Only this account's rows. */
+  async function clearMyGames() {
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL);
+    if (user) await admin.from("my_games").delete().eq("user_id", user.id);
+  }
+
+  test("picks a game team first, shows it with its trip and weather, and removes it", async ({ page }, testInfo) => {
+    // Phone and desktop share the test account; writing from one project keeps them from racing.
+    test.skip(testInfo.project.name !== "desktop", "one writer for the shared test account");
+    await clearMyGames();
+    await page.goto("/en/calendar");
+    await page.getByRole("button", { name: "Add games" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: /Celtics/ }).click();
+    await expect(sheet.getByRole("heading", { name: "Celtics games" })).toBeVisible();
+    const first = sheet.getByRole("button", { pressed: false }).filter({ hasText: /Add$/ }).first();
+    await first.click();
+    await expect(sheet.getByRole("button", { pressed: true })).toHaveCount(1);
+    await sheet.getByRole("button", { name: "All teams" }).click();
+    await expect(sheet.getByRole("button", { name: /Celtics/ })).toContainText("1");
+    await page.keyboard.press("Escape");
+
+    // The game lands on its day, this month or a later one.
+    const gameDay = page.getByRole("button", { name: /, 1 game/ });
+    for (let i = 0; i < 3 && !(await gameDay.count()); i++) {
+      await page.getByRole("link", { name: "Next month" }).click();
+      await page.waitForLoadState("networkidle");
+    }
+    await gameDay.first().click();
+    await expect(page.getByText(/Celtics/).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: / trip$/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Remove from my calendar" }).click();
+    await expect(page.getByRole("button", { name: "Remove from my calendar" })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: /, 1 game/ })).toHaveCount(0);
+    await clearMyGames();
+  });
+
+  test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }) => {
+    await page.goto("/en/calendar?month=2027-02");
+    await page.getByRole("button", { name: /Feb 11, 2027/ }).click();
+    await expect(page.getByText("Trade deadline")).toBeVisible();
+    await page.getByRole("button", { name: /Feb 20, 2027/ }).click();
+    await expect(page.getByText("All-Star Weekend, Phoenix")).toBeVisible();
+    await page.goto("/zh/calendar?month=2027-02");
+    await page.getByRole("button", { name: /2027年2月11日/ }).click();
+    await expect(page.getByText("交易截止日")).toBeVisible();
+    await page.getByRole("button", { name: "添加比赛" }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: /凯尔特人/ })).toBeVisible();
   });
 });
 

@@ -6,12 +6,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar } from "@/features/calendar/api";
+import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
 import { buildSearchIndex } from "@/features/players/search-index";
 import { getProfile } from "@/features/profile/api";
-import { MyTeamsPicker } from "@/features/profile/components/my-teams-picker";
 import { NextGameCard } from "@/features/today/components/next-game-card";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { TravelToday } from "@/features/today/components/travel-today";
@@ -20,7 +20,7 @@ import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
 import { intlLocale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
-import { getAllPlayers, getScoreboard, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import { getAllPlayers, getScoreboard, getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
 export default function TodayPage() {
@@ -84,16 +84,10 @@ async function MyDay({ userId }: { userId: string }) {
   const now = new Date();
   const today = dayIn(now.toISOString(), tz);
   const inTwoWeeks = dayIn(new Date(now.getTime() + 14 * 86_400_000).toISOString(), tz);
-  const picker = <MyTeamsPicker teams={teams} selected={profile.myTeamIds} />;
-
-  const [schedules, upcoming] = await Promise.all([
-    Promise.all(profile.myTeamIds.map((id) => getTeamSchedule(id))),
-    getCalendar(profile.myTeamIds, today, inTwoWeeks),
-  ]);
-  const nextGame = splitGames(
-    schedules.flat().sort((a, b) => a.date.localeCompare(b.date)),
-    now,
-  ).upcoming[0];
+  const { items: upcoming, games } = await getCalendar(today, inTwoWeeks);
+  const picker = <GamePicker teams={teams} myGames={games} />;
+  const nextGame = splitGames(games, now).upcoming[0];
+  const travelToday = upcoming.filter((i) => i.travel && i.day === today);
   const forecast = nextGame ? await getGameForecast(nextGame) : undefined;
   const gameDay =
     nextGame && forecast ? forecast.days.find((d) => d.date === dayIn(nextGame.date, forecast.timezone)) : undefined;
@@ -122,11 +116,13 @@ async function MyDay({ userId }: { userId: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title={t("today.travelToday")} icon={<Luggage className="size-4" />} />
-          <TravelToday trips={trips} today={today} locale={locale} t={t} />
+          <TravelToday travel={travelToday} trips={trips} today={today} locale={locale} t={t} />
         </Card>
         <Card>
           <CardHeader title={t("today.upcoming")} icon={<CalendarClock className="size-4" />} />
-          <UpcomingList items={upcoming.filter((i) => i.key !== `game-${nextGame?.id}`).slice(0, 6)} />
+          <UpcomingList
+            items={upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 6)}
+          />
         </Card>
       </div>
     </div>

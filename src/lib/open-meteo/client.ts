@@ -21,7 +21,8 @@ export async function getForecast(lat: number, lon: number): Promise<Forecast> {
     latitude: la,
     longitude: lo,
     current: "temperature_2m,weather_code",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    daily:
+      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max,rain_sum,showers_sum,snowfall_sum",
     timezone: "auto",
     forecast_days: "16",
   });

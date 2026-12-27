@@ -1,9 +1,11 @@
 /**
- * Calendar model: merges NBA games, league milestones and her own events into days.
+ * Calendar model: merges the games she covers, her travel days, league key dates and her own events into days.
  * Pure functions, unit tested in tests/unit/calendar-model.test.ts.
  */
 import type { EventType } from "@/lib/supabase/database.types";
 import type { Game, SeasonDate } from "@/lib/nba/types";
+import type { KeyDate } from "./key-dates";
+import type { TravelDay } from "./stays";
 
 export type CalendarKind = "game" | EventType | "season";
 
@@ -30,6 +32,11 @@ export interface CalendarItem {
   time: string;
   game?: Game;
   event?: UserEvent;
+  /** A travel day worked out from her games (not one she typed). */
+  travel?: TravelDay;
+  /** A curated league key date. */
+  keyDate?: KeyDate;
+  /** A season phase from ESPN, for seasons without curated key dates. */
   season?: SeasonDate;
 }
 
@@ -61,6 +68,8 @@ export function buildCalendar(input: {
   /** Resolves the arena time zone for a game. */
   gameTimeZone: (game: Game) => string;
   events: UserEvent[];
+  travel?: TravelDay[];
+  keyDates?: KeyDate[];
   seasonDates: SeasonDate[];
 }): CalendarItem[] {
   const items: CalendarItem[] = [];
@@ -74,6 +83,20 @@ export function buildCalendar(input: {
   for (const event of input.events) {
     for (const day of eachDay(event.startsOn, event.endsOn ?? event.startsOn)) {
       items.push({ key: `event-${event.id}-${day}`, kind: event.type, day, time: event.startTime ?? "00:00", event });
+    }
+  }
+  for (const travel of input.travel ?? []) {
+    items.push({
+      key: `travel-${travel.day}-${travel.from?.id ?? ""}-${travel.to?.id ?? ""}`,
+      kind: "travel",
+      day: travel.day,
+      time: "00:00",
+      travel,
+    });
+  }
+  for (const keyDate of input.keyDates ?? []) {
+    for (const day of eachDay(keyDate.start, keyDate.end ?? keyDate.start)) {
+      items.push({ key: `key-${keyDate.id}-${day}`, kind: "season", day, time: "00:00", keyDate });
     }
   }
   for (const season of input.seasonDates) {
