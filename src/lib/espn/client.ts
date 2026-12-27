@@ -164,9 +164,11 @@ export async function getTeamRanks(): Promise<Record<string, TeamRank>> {
 /** Player bio, stats, splits, game log, news and contract. Returns null for an unknown id. */
 export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
   "use cache";
-  cacheLife("hours");
   cacheTag(`espn:player:${playerId}`);
-  if (!/^\d+$/.test(playerId)) return null;
+  if (!/^\d+$/.test(playerId)) {
+    cacheLife("max");
+    return null;
+  }
   const url = `${ATHLETES}/${encodeURIComponent(playerId)}`;
   const extras = Promise.all([
     optional(getJson(`${url}/gamelog`, rawAthleteGameLog)),
@@ -183,10 +185,16 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
     ]);
   } catch (error) {
     // Errors lose their class when cached, so translate "not found" into a value here.
-    if (error instanceof NotFound) return null;
+    if (error instanceof NotFound) {
+      cacheLife("hours");
+      return null;
+    }
     throw error;
   }
   const teamId = bio.athlete.team?.id;
+  // A former player's numbers don't change, so keep them for weeks; current players refresh hourly.
+  if (bio.athlete.active === false && !teamId) cacheLife("weeks");
+  else cacheLife("hours");
   const [[gameLog, stats, splits, teams], roster] = await Promise.all([
     extras,
     teamId ? optional(getRoster(teamId)) : undefined,
