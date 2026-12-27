@@ -1,6 +1,6 @@
 /**
  * Sorting, filtering and ranking for the stat tables, and their state in the URL:
- * `?sort=pts&dir=asc&teams=13,2&f=pts.gte.20,min.gte.15&cols=games,pts,tsPct`.
+ * `?sort=pts&dir=asc&teams=13,2&f=pts.gte.20,min.gte.15&cols=games,pts,tsPct&size=50&page=2`.
  * Pure, so the browser can run it on every change; unit tested in tests/unit/stat-table.test.ts.
  */
 import type { ColumnFormat, ColumnGroup } from "./columns";
@@ -42,6 +42,36 @@ export interface TableState {
   filters: Filter[];
   /** The columns shown, in table order. */
   cols: string[];
+  /** Rows per page (0 for all of them), and the page shown, from 1. */
+  size: number;
+  page: number;
+}
+
+/** Rows per page to choose from; 0 is all of them. */
+export const PAGE_SIZES = [10, 20, 50, 100, 0] as const;
+export const DEFAULT_PAGE_SIZE = 20;
+
+/** The rows of one page, and how many pages there are (at least 1); `page` is clamped to them. */
+export function pageOf<T>(
+  rows: T[],
+  size: number,
+  page: number,
+): { rows: T[]; page: number; pages: number; start: number } {
+  if (!size) return { rows, page: 1, pages: 1, start: 0 };
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const shown = Math.min(Math.max(1, page), pages);
+  const start = (shown - 1) * size;
+  return { rows: rows.slice(start, start + size), page: shown, pages, start };
+}
+
+/** Page numbers to offer, with gaps: 1 … 4 5 6 … 26. */
+export function pageLinks(page: number, pages: number): (number | "gap")[] {
+  const wanted = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  // Show a lone hidden page instead of a gap standing for it: 1 2 3, not 1 … 3.
+  if (wanted.has(3)) wanted.add(2);
+  if (wanted.has(pages - 2)) wanted.add(pages - 1);
+  const sorted = [...wanted].sort((a, b) => a - b);
+  return sorted.flatMap((n, i) => (i > 0 && n - sorted[i - 1] > 1 ? ["gap" as const, n] : [n]));
 }
 
 /** The columns shown until the reader picks their own. */
@@ -80,7 +110,17 @@ export function readState(
   const asked = params.get("cols");
   const picked = inOrder(columns, (asked ?? "").split(","));
   const cols = asked === "" ? [] : picked.length ? picked : defaultCols(columns);
-  return { sort, dir, teams, filters, cols };
+  const size = Number(params.get("size") ?? DEFAULT_PAGE_SIZE);
+  const page = Number(params.get("page") ?? 1);
+  return {
+    sort,
+    dir,
+    teams,
+    filters,
+    cols,
+    size: PAGE_SIZES.some((n) => n === size) ? size : DEFAULT_PAGE_SIZE,
+    page: Number.isInteger(page) && page >= 1 ? page : 1,
+  };
 }
 
 /** Writes the table state into the URL's query, keeping other parameters (the window, the view). */
@@ -102,6 +142,8 @@ export function writeState(
   const cols = inOrder(columns, state.cols).join(",");
   if (cols === defaultCols(columns).join(",")) next.delete("cols");
   else next.set("cols", cols);
+  set("size", state.size === DEFAULT_PAGE_SIZE ? undefined : String(state.size));
+  set("page", state.page === 1 ? undefined : String(state.page));
   return next;
 }
 

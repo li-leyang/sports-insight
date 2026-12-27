@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   applyFilters,
+  pageLinks,
+  pageOf,
   rankChanges,
   ranks,
   readState,
@@ -40,6 +42,8 @@ describe("stat table state in the URL", () => {
       teams: [],
       filters: defaults.filters,
       cols: ["pts", "tov"],
+      size: 20,
+      page: 1,
     });
     expect(readState(new URLSearchParams("sort=tov"), columns, defaults).dir).toBe("asc");
   });
@@ -120,5 +124,37 @@ describe("stat table rows", () => {
       ["a", 1],
       ["b", -1],
     ]);
+  });
+});
+
+describe("stat table pages", () => {
+  const items = Array.from({ length: 45 }, (_, i) => i + 1);
+
+  it("slices a page and clamps the page number", () => {
+    expect(pageOf(items, 20, 2)).toMatchObject({ page: 2, pages: 3, start: 20 });
+    expect(pageOf(items, 20, 2).rows).toEqual(items.slice(20, 40));
+    expect(pageOf(items, 20, 9)).toMatchObject({ page: 3, start: 40 });
+    expect(pageOf(items, 20, 3).rows).toHaveLength(5);
+    expect(pageOf(items, 0, 4)).toMatchObject({ page: 1, pages: 1, start: 0, rows: items });
+    expect(pageOf([], 20, 1)).toMatchObject({ page: 1, pages: 1, rows: [] });
+  });
+
+  it("offers the ends and the neighbours, with gaps for the rest", () => {
+    expect(pageLinks(1, 1)).toEqual([1]);
+    expect(pageLinks(1, 5)).toEqual([1, 2, "gap", 5]);
+    expect(pageLinks(5, 26)).toEqual([1, "gap", 4, 5, 6, "gap", 26]);
+    // A single hidden page shows as itself, not as a gap.
+    expect(pageLinks(4, 26)).toEqual([1, 2, 3, 4, 5, "gap", 26]);
+    expect(pageLinks(26, 26)).toEqual([1, "gap", 25, 26]);
+  });
+
+  it("keeps the page and size in the URL, leaving out the defaults", () => {
+    const columns = [{ key: "pts", format: "decimal" as const, better: "high" as const, group: "box" as const }];
+    const defaults = { sort: "pts", filters: [] };
+    const state = readState(new URLSearchParams("size=50&page=3"), columns, defaults);
+    expect([state.size, state.page]).toEqual([50, 3]);
+    expect(readState(new URLSearchParams("size=7&page=-1"), columns, defaults)).toMatchObject({ size: 20, page: 1 });
+    expect(readState(new URLSearchParams("size=0"), columns, defaults).size).toBe(0);
+    expect(writeState(new URLSearchParams(""), { ...state, size: 20, page: 1 }, columns, defaults).toString()).toBe("");
   });
 });

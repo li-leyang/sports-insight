@@ -254,6 +254,20 @@ test.describe("rankings, honors and profile", () => {
     await page.getByRole("link", { name: "Players", exact: true }).click();
     await expect(page).toHaveURL(/view=players/);
     await expect(page.getByText("MIN ≥ 15")).toBeVisible();
+    // 20 rows a page; page 2 starts at rank 21, and a new page size starts again from page 1.
+    const rows = page.getByRole("table").getByRole("rowheader");
+    await expect(page.getByText(/^1-20 of \d+$/)).toBeVisible();
+    await expect(rows).toHaveCount(20);
+    await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Page 2" }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(rows.first()).toContainText(/^21/);
+    await page.getByLabel("Per page").selectOption("50");
+    await expect(page).toHaveURL(/size=50/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(rows).toHaveCount(50);
+    await page.reload();
+    await expect(rows).toHaveCount(50);
+    await page.getByLabel("Per page").selectOption("20");
     await page.getByRole("button", { name: /^Teams: / }).click();
     await page.getByRole("group", { name: "Teams" }).getByText("Lakers", { exact: true }).click();
     await page.getByRole("group", { name: "Teams" }).getByText("Celtics", { exact: true }).click();

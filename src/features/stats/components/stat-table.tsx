@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronDown, Columns3, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -13,6 +13,9 @@ import {
   defaultCols,
   defaultDir,
   type Filter,
+  PAGE_SIZES,
+  pageLinks,
+  pageOf,
   rankChanges,
   ranks,
   readState,
@@ -30,7 +33,6 @@ export interface TeamOption {
   conference?: "east" | "west";
 }
 
-const PAGE = 50;
 /** Counts that rank nothing interesting on their own. */
 const unranked = new Set(["games", "min"]);
 
@@ -393,6 +395,97 @@ function AddFilter({
   );
 }
 
+/** "21-40 of 311", page links with gaps, and rows per page. */
+function Pager({
+  page,
+  pages,
+  size,
+  first,
+  last,
+  total,
+  onPage,
+  onSize,
+}: {
+  page: number;
+  pages: number;
+  size: number;
+  first: number;
+  last: number;
+  total: number;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
+}) {
+  const { t } = useI18n();
+  const button = (on: boolean) =>
+    cn(
+      "grid h-8 min-w-8 place-items-center rounded-full px-2 text-sm font-medium tabular-nums transition",
+      on ? "bg-white text-ink-950" : "text-white/65 hover:bg-white/10 hover:text-white disabled:opacity-30",
+    );
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+      <span className="text-xs text-white/45 tabular-nums">{t("statsView.pageRange", { first, last, total })}</span>
+      {pages > 1 && (
+        <nav
+          aria-label={t("statsView.pages")}
+          // Phones: its own centered row under the range and the page size.
+          className="order-last flex w-full items-center justify-center gap-0.5 sm:order-none sm:w-auto"
+        >
+          <button
+            type="button"
+            className={button(false)}
+            disabled={page === 1}
+            onClick={() => onPage(page - 1)}
+            aria-label={t("statsView.previousPage")}
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          {pageLinks(page, pages).map((n, i) =>
+            n === "gap" ? (
+              <span key={`gap-${i}`} aria-hidden className="w-6 text-center text-white/35">
+                …
+              </span>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                className={button(n === page)}
+                aria-current={n === page ? "page" : undefined}
+                aria-label={t("statsView.pageN", { n })}
+                onClick={() => onPage(n)}
+              >
+                {n}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            className={button(false)}
+            disabled={page === pages}
+            onClick={() => onPage(page + 1)}
+            aria-label={t("statsView.nextPage")}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </nav>
+      )}
+      <label className="flex items-center gap-2 text-xs text-white/45">
+        {t("statsView.perPage")}
+        <select
+          value={size}
+          onChange={(e) => onSize(Number(e.target.value))}
+          className="h-8 rounded-full bg-white/[0.06] px-2.5 text-sm text-white/80 outline-none focus:ring-2 focus:ring-court-400/50"
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n ? n : t("statsView.allRows")}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 /**
  * A sortable, filterable table of players or teams: filter by team (several at once) and by any number
  * ("points ≥ 20"), choose the columns, and see each value's rank among the
@@ -416,7 +509,6 @@ export function StatTable({
   const params = useSearchParams();
   // Read from the URL once; afterwards the table owns its state and mirrors it into the URL.
   const [state, setState] = useState(() => readState(new URLSearchParams(params.toString()), columns, defaults));
-  const [limit, setLimit] = useState(PAGE);
   const scroller = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLTableCellElement>(null);
   // Columns scrolled into view (by focus, say) stop just right of the sticky name column, not under it.
@@ -431,9 +523,9 @@ export function StatTable({
     return () => observer.disconnect();
   }, []);
   const update = (next: Partial<TableState>) => {
-    const merged = { ...state, ...next };
+    // Any change but turning the page starts again from the first one.
+    const merged = { ...state, page: 1, ...next };
     setState(merged);
-    setLimit(PAGE);
     const query = writeState(new URLSearchParams(window.location.search), merged, columns, defaults).toString();
     // The URL keeps the view shareable without asking the server for the page again.
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
@@ -442,6 +534,7 @@ export function StatTable({
   const visible = columns.filter((c) => state.cols.includes(c.key) || c.key === state.sort);
   const filtered = applyFilters(rows, columns, state);
   const sorted = sortRows(filtered, columns, state.sort, state.dir);
+  const shown = pageOf(sorted, state.size, state.page);
   const sortIndex = columns.findIndex((c) => c.key === state.sort);
   const sortColumn = columns[sortIndex];
   const rankMaps = new Map(visible.map((c) => [c.key, ranks(filtered, c, columns.indexOf(c))]));
@@ -528,7 +621,7 @@ export function StatTable({
               </tr>
             </thead>
             <tbody>
-              {sorted.slice(0, limit).map((row, i) => {
+              {shown.rows.map((row, i) => {
                 const move = moves.get(row.id);
                 return (
                   <tr key={row.id} className="group">
@@ -537,7 +630,7 @@ export function StatTable({
                       className="sticky left-0 z-10 border-t border-white/5 bg-ink-900 py-1.5 pr-3 text-left font-medium group-hover:bg-ink-800"
                     >
                       <span className="flex items-center gap-2">
-                        <span className="w-6 text-right text-xs text-white/40 tabular-nums">{i + 1}</span>
+                        <span className="w-6 text-right text-xs text-white/40 tabular-nums">{shown.start + i + 1}</span>
                         <span
                           className={cn(
                             "w-7 text-[11px] font-semibold tabular-nums",
@@ -625,14 +718,21 @@ export function StatTable({
       ) : (
         <p className="py-6 text-center text-white/50">{t("statsView.noRows")}</p>
       )}
-      {sorted.length > limit && (
-        <button
-          type="button"
-          onClick={() => setLimit(limit + PAGE)}
-          className="h-10 rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 hover:bg-white/10 hover:text-white"
-        >
-          {t("statsView.showMore", { n: Math.min(PAGE, sorted.length - limit) })}
-        </button>
+      {sorted.length > 0 && (
+        <Pager
+          page={shown.page}
+          pages={shown.pages}
+          size={state.size}
+          first={shown.start + 1}
+          last={shown.start + shown.rows.length}
+          total={sorted.length}
+          onPage={(page) => {
+            update({ page });
+            // Back to the top of the table, so the new page reads from its first row.
+            scroller.current?.scrollIntoView({ block: "nearest" });
+          }}
+          onSize={(size) => update({ size })}
+        />
       )}
     </div>
   );
