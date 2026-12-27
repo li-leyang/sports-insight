@@ -26,6 +26,7 @@ import type {
   TeamDetail,
   TeamRank,
   WinLoss,
+  Transaction,
 } from "@/lib/nba/types";
 import { seasonLabel } from "@/lib/format";
 import type { z } from "zod";
@@ -46,6 +47,7 @@ import type {
   rawStandingsResponse,
   rawTeamResponse,
   rawTeamsResponse,
+  rawTransactionsResponse,
 } from "./schemas";
 
 function pickLogo(raw: RawTeamBase, dark = false): string | undefined {
@@ -651,4 +653,12 @@ export function mapBoxScore(gameId: string, raw: RawGameSummary): BoxScore | und
   a.ptsOffTov = conceded[1];
   b.ptsOffTov = conceded[0];
   return { gameId, date: competition.date, season: raw.header.season.year, seasonType: type, teams: [a, b] };
+}
+
+/** Transactions newest first, dated by the day (ESPN stamps them at midnight Pacific, in UTC). */
+export function mapTransactions(raw: z.infer<typeof rawTransactionsResponse>): Transaction[] {
+  return raw.transactions
+    .map((t) => ({ date: t.date.slice(0, 10), teamId: t.team?.id, note: t.description.trim() }))
+    .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.note)
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -359,3 +359,17 @@ export const rawGameSummary = z.object({
     .optional(),
 });
 export type RawGameSummary = z.infer<typeof rawGameSummary>;
+
+/** `/transactions`: ESPN's one-line notes on signings, waivers and trades. */
+export const rawTransactionsResponse = z.object({
+  transactions: z
+    .array(
+      z.object({
+        date: z.string(),
+        description: z.string(),
+        /** Missing when the request already names one team. */
+        team: z.object({ id: z.string() }).optional(),
+      }),
+    )
+    .default([]),
+});

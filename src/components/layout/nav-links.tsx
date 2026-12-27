@@ -18,6 +18,8 @@ function isActive(pathname: string | undefined, locale: Locale, path: string): b
   return pathname === full || pathname.startsWith(`${full}/`);
 }
 
+const tabs = navItems.filter((item) => !item.sidebarOnly);
+
 function TabBarView({ pathname }: { pathname?: string }) {
   const { locale, t } = useI18n();
   return (
@@ -25,8 +27,8 @@ function TabBarView({ pathname }: { pathname?: string }) {
       aria-label="Main"
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[1.75rem] bg-ink-900 shadow-[var(--shadow-glow)] lg:hidden"
     >
-      <ul className="grid" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
-        {navItems.map(({ path, label, shortLabel, icon: Icon }) => {
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {tabs.map(({ path, label, shortLabel, icon: Icon }) => {
           const active = isActive(pathname, locale, path);
           return (
             <li key={path}>

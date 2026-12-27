@@ -121,7 +121,7 @@ test.describe("signed-in app", () => {
     await page.goto("/zh/teams/2");
     await expect(page.getByText(/^东部第\d+$/).filter({ visible: true })).toBeVisible();
     // Every roster link shows a Chinese name, including bench players.
-    const roster = page.locator('a[href^="/zh/players/"]');
+    const roster = page.getByRole("region", { name: "阵容" }).locator('a[href^="/zh/players/"]');
     await expect(roster.first()).toBeVisible();
     for (const name of await roster.allInnerTexts()) expect(name).toMatch(/[一-鿿]/);
   });
@@ -397,6 +397,49 @@ test.describe("rankings, honors and profile", () => {
   });
 });
 
+test.describe("transactions", () => {
+  test("the feed filters by year, month and team, and pages through", async ({ page }) => {
+    await page.goto("/en/transactions?year=2025");
+    await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+    await expect(page.getByText(/^1-25 of \d+$/)).toBeVisible();
+    // A whole year is many pages; the next one follows the filters.
+    await page.getByRole("link", { name: "Page 2", exact: true }).click();
+    await expect(page).toHaveURL(/year=2025&page=2/);
+    await expect(page.getByText(/^26-50 of \d+$/)).toBeVisible();
+
+    await page.getByRole("combobox", { name: "Month" }).selectOption("2");
+    await expect(page).toHaveURL(/year=2025&month=2$/);
+    await expect(page.getByText(/^Feb \d+$|, Feb \d+$/).first()).toBeVisible();
+    await expect(page.locator("time").filter({ hasNotText: "Feb" })).toHaveCount(0);
+
+    await page.getByRole("combobox", { name: "Team" }).selectOption({ label: "Los Angeles Lakers" });
+    await expect(page).toHaveURL(/year=2025&month=2&team=13$/);
+    // February 2025: the Lakers traded for Luka Doncic. ESPN files it under Dallas, which the row shows.
+    await expect(page.getByRole("link", { name: "Luka Doncic" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mavericks" }).first()).toBeVisible();
+  });
+
+  test("notes are in Chinese with Chinese names, on the feed, Today and team pages", async ({ page }) => {
+    await page.goto("/zh/transactions?year=2025&month=2&team=13");
+    await expect(page.getByRole("heading", { level: 1, name: "交易动态" })).toBeVisible();
+    // Filed under Dallas only, and found from the Lakers' side.
+    await expect(page.getByText(/^从湖人得到.*送出前锋卢卡·东契奇/).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "卢卡·东契奇" }).first()).toHaveAttribute(
+      "href",
+      "/zh/players/3945274",
+    );
+
+    await page.goto("/zh");
+    const latest = page.getByRole("region", { name: "最新交易动态" });
+    await expect(latest.getByRole("listitem").first()).toBeVisible();
+
+    await page.goto("/zh/teams/13");
+    await page.getByRole("link", { name: "全部动态" }).click();
+    await expect(page).toHaveURL(/\/zh\/transactions\?year=\d{4}&team=13$/);
+    await expect(page.getByRole("combobox", { name: "球队" })).toHaveValue("13");
+  });
+});
+
 test.describe("calendar", () => {
   /** The test account's saved games, cleared so each run starts empty. Only this account's rows. */
   async function clearMyGames() {
@@ -599,6 +642,7 @@ test.describe("layout", () => {
       "/zh/calendar",
       "/zh/explore",
       "/zh/rankings",
+      "/zh/transactions",
       "/zh/glossary",
       "/zh/trips",
       "/zh/social",

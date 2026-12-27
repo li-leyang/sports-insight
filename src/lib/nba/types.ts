@@ -321,3 +321,11 @@ export interface BoxScore {
   seasonType: 2 | 3;
   teams: [BoxTeam, BoxTeam];
 }
+
+/** A league transaction as ESPN notes it, e.g. "Signed G Blake Wesley to a 10-day contract." */
+export interface Transaction {
+  /** `YYYY-MM-DD`, the day it was announced. */
+  date: string;
+  teamId?: TeamId;
+  note: string;
+}
