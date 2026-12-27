@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PasswordForm } from "@/features/auth/components/password-form";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getProfile } from "@/features/profile/api";
 import { ProfileForm } from "@/features/profile/components/profile-form";
@@ -17,7 +19,7 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader title={t("profile.title")} subtitle={t("profile.subtitle")} />
-      <Suspense fallback={<Skeleton className="h-[560px] rounded-[var(--radius-card)]" />}>
+      <Suspense fallback={<Skeleton className="h-[860px] rounded-[var(--radius-card)]" />}>
         <RequireUser>{(user) => <ProfileContent user={user} />}</RequireUser>
       </Suspense>
     </div>
@@ -25,18 +27,26 @@ export default async function ProfilePage() {
 }
 
 async function ProfileContent({ user }: { user: CurrentUser }) {
-  const profile = await getProfile(user.id);
+  const [profile, t] = await Promise.all([getProfile(user.id), getT()]);
   return (
-    <ProfileForm
-      values={{
-        email: user.email,
-        displayName: profile.displayName,
-        phone: profile.phone,
-        unitedNumber: profile.united?.number,
-        unitedStatus: profile.united?.status,
-        marriottNumber: profile.marriott?.number,
-        marriottStatus: profile.marriott?.status,
-      }}
-    />
+    <div className="grid gap-6">
+      <ProfileForm
+        values={{
+          email: user.email,
+          displayName: profile.displayName,
+          phone: profile.phone,
+          unitedNumber: profile.united?.number,
+          unitedStatus: profile.united?.status,
+          marriottNumber: profile.marriott?.number,
+          marriottStatus: profile.marriott?.status,
+        }}
+      />
+      {/* Its own form: a browser can't nest it inside the details form. */}
+      <Card>
+        <CardHeader title={t("auth.changePassword")} />
+        <p className="-mt-2 mb-5 text-sm text-white/55">{t("auth.changePasswordHint")}</p>
+        <PasswordForm then="stay" />
+      </Card>
+    </div>
   );
 }
