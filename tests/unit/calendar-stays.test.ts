@@ -3,7 +3,15 @@ import keyDatesFile from "../../data/nba-key-dates.json";
 import { curatedKeyDates } from "@/features/calendar/key-dates";
 import { buildCalendar } from "@/features/calendar/model";
 import { gamePlace } from "@/features/calendar/places";
-import { addDays, buildStays, daysBetween, distanceKm, travelDays, type GamePlace } from "@/features/calendar/stays";
+import {
+  addDays,
+  buildStays,
+  daysBetween,
+  distanceKm,
+  travelDays,
+  workDays,
+  type GamePlace,
+} from "@/features/calendar/stays";
 import type { Game } from "@/lib/nba/types";
 
 const side = (id: string, name = id, shortName = id) => ({
@@ -145,6 +153,40 @@ describe("home city", () => {
   it("flies on game day when there is a home game the day before", () => {
     const stays = withHome([game("1", "2027-01-05", "9"), game("2", "2027-01-06")]);
     expect(travelDays(stays)[0]).toMatchObject({ day: "2027-01-06", to: { id: "2" } });
+  });
+});
+
+describe("work days", () => {
+  const SF_HOME = { lat: 37.775, lon: -122.419 };
+  const work = (games: Game[]) => {
+    const stays = buildStays(games, placeOf, SF_HOME);
+    return [...workDays(stays, travelDays(stays))].sort();
+  };
+
+  it("covers the whole trip, from the day she leaves to the day she is back", () => {
+    expect(work([game("1", "2027-01-05"), game("2", "2027-01-08")])).toEqual([
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08",
+      "2027-01-09",
+    ]);
+  });
+
+  it("runs straight through a trip from one city to the next", () => {
+    const stays = buildStays([game("1", "2027-01-05"), game("2", "2027-01-07", "9")], placeOf);
+    expect([...workDays(stays, travelDays(stays))].sort()).toEqual([
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08",
+    ]);
+  });
+
+  it("is only game day for a home game", () => {
+    expect(work([game("1", "2027-01-05", "9"), game("2", "2027-01-08", "9")])).toEqual(["2027-01-05", "2027-01-08"]);
   });
 });
 

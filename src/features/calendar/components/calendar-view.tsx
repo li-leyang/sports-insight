@@ -25,7 +25,7 @@ import type { StayWeather } from "../api";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem } from "../model";
-import type { Stay } from "../stays";
+import { workDays, type Stay } from "../stays";
 import { CalendarItemRow } from "./calendar-item-row";
 import { EventForm } from "./event-form";
 import { StayCard } from "./stay-card";
@@ -95,6 +95,14 @@ export function CalendarView({
   );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
+  const working = useMemo(
+    () =>
+      workDays(
+        stays,
+        visible.flatMap((i) => (i.travel ? [i.travel] : [])),
+      ),
+    [stays, visible],
+  );
   const homeGames = useMemo(
     () => new Set(stays.filter((s) => s.atHome).flatMap((s) => s.games.map((g) => g.id))),
     [stays],
@@ -228,6 +236,7 @@ export function CalendarView({
                 const room = Math.max(0, 3 - games.length);
                 const isSelected = day === selected;
                 const isToday = day === today;
+                const isWorkDay = games.length > 0 || working.has(day);
                 const alert = alerts.get(day);
                 return (
                   <button
@@ -235,14 +244,16 @@ export function CalendarView({
                     type="button"
                     onClick={() => setSelected(day)}
                     aria-pressed={isSelected}
+                    data-work-day={isWorkDay || undefined}
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
                       "relative flex min-h-[5.5rem] min-w-0 flex-col gap-1 rounded-xl p-1 text-left align-top transition sm:min-h-[7.5rem] sm:rounded-2xl sm:p-1.5 lg:min-h-[9rem]",
                       isSelected
                         ? "bg-white/12 ring-2 ring-white/80"
-                        : games.length
-                          ? // A game day is a work day: the whole day is highlighted.
-                            "bg-court-400/[0.1] ring-1 ring-court-400/35 ring-inset hover:bg-court-400/[0.16]"
+                        : isWorkDay
+                          ? // Game days, travel days and days on the road are work days. The color is cool so
+                            // the orange game cards stand out from it.
+                            "bg-ink-600/75 ring-1 ring-white/15 ring-inset hover:bg-ink-600"
                           : "bg-white/[0.03] hover:bg-white/8",
                     )}
                   >
@@ -307,6 +318,10 @@ export function CalendarView({
               {t(`calendar.holidayRegions.${r}`)}
             </li>
           ))}
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-[4px] bg-ink-600 ring-1 ring-white/25" />
+            {t("calendar.workDay")}
+          </li>
           <li className="flex items-center gap-1.5">
             <House className="size-3.5 text-court-300" />
             {t("calendar.homeGame")}
@@ -394,7 +409,7 @@ function GameCard({
   return (
     <span
       aria-hidden
-      className="flex min-w-0 flex-col gap-1 rounded-lg bg-court-400/15 p-1 ring-1 ring-court-400/35 sm:rounded-xl sm:p-1.5 lg:p-2"
+      className="flex min-w-0 flex-col gap-1 rounded-lg bg-[color-mix(in_oklab,var(--color-court-500)_24%,var(--color-ink-900))] p-1 shadow-sm ring-1 ring-court-400/55 sm:rounded-xl sm:p-1.5 lg:p-2"
     >
       <span className="flex items-center justify-center gap-0.5 sm:justify-start sm:gap-1">
         <Image src={away.team.logo} alt="" width={28} height={28} unoptimized className="size-4 sm:size-6 lg:size-7" />
