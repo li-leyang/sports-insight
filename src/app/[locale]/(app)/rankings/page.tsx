@@ -129,7 +129,7 @@ async function RecordsView({ board }: { board: CareerKey }) {
     const listed = entry.espnId ? allTimePlayer(entry.espnId) : undefined;
     return {
       name: entry.espnId ? playerName({ id: entry.espnId, name: entry.name }, locale) : entry.name,
-      photo: entry.espnId && listed?.photo !== false ? headshotUrl(entry.espnId) : undefined,
+      photo: entry.espnId && listed?.photo ? headshotUrl(entry.espnId) : undefined,
     };
   };
   const shown = records.career.find((b) => b.key === board) ?? records.career[0];
