@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { gameNote, teamName, venueLine } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
-import { formatGameTime } from "@/lib/format";
+import { formatBeijingTime, formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { SiteBadge } from "@/features/games/components/site-badge";
@@ -59,6 +59,7 @@ export function NextGameCard({
         <div className="text-2xl font-bold sm:text-3xl">
           {date} · {time}
         </div>
+        <div className="mt-1 text-white/60">{formatBeijingTime(game.date, locale)}</div>
         <div className="mt-1 text-lg text-court-300">
           <Countdown iso={game.date} />
         </div>

@@ -9,15 +9,17 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { gameTimeZone } from "@/features/games/time";
 import { setHolidays } from "@/features/profile/actions";
-import type { TempUnit } from "@/features/weather/components/forecast-strip";
+import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
+import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { useI18n } from "@/i18n/client";
 import { intlLocale, type Locale } from "@/i18n/config";
 import { cityName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import { formatDay, formatGameTime } from "@/lib/format";
+import { formatBeijingTime, formatDay, formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
+import type { DayForecast } from "@/lib/open-meteo/types";
 import { removeMyGame } from "../actions";
 import type { StayWeather } from "../api";
 import type { HolidayRegion } from "../holidays";
@@ -97,6 +99,24 @@ export function CalendarView({
     () => new Set(stays.filter((s) => s.atHome).flatMap((s) => s.games.map((g) => g.id))),
     [stays],
   );
+  const forecastFor = useMemo(() => {
+    const byStay = new Map<string, Map<string, DayForecast>>();
+    const stayOfGame = new Map<string, string>();
+    for (const stay of stays) {
+      const w = weather[stay.id];
+      if (w?.status === "ok") byStay.set(stay.id, new Map(w.days.map((d) => [d.date, d])));
+      for (const g of stay.games) stayOfGame.set(g.id, stay.id);
+    }
+    /** The forecast where she is that day: at the game, or where a travel day takes her. */
+    return (item: CalendarItem): DayForecast | undefined => {
+      const stayId = item.game
+        ? stayOfGame.get(item.game.id)
+        : item.travel
+          ? (item.travel.to ?? item.travel.from)?.id
+          : undefined;
+      return stayId ? byStay.get(stayId)?.get(item.day) : undefined;
+    };
+  }, [stays, weather]);
   const [selected, setSelected] = useState(today.startsWith(month) ? today : `${month}-01`);
   const [editing, setEditing] = useState<CalendarItem | "new" | null>(null);
   const close = useCallback(() => setEditing(null), []);
@@ -218,7 +238,12 @@ export function CalendarView({
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
                       "relative flex min-h-[5.5rem] min-w-0 flex-col gap-1 rounded-xl p-1 text-left align-top transition sm:min-h-[7.5rem] sm:rounded-2xl sm:p-1.5 lg:min-h-[9rem]",
-                      isSelected ? "bg-white/12 ring-2 ring-white/80" : "bg-white/[0.03] hover:bg-white/8",
+                      isSelected
+                        ? "bg-white/12 ring-2 ring-white/80"
+                        : games.length
+                          ? // A game day is a work day: the whole day is highlighted.
+                            "bg-court-400/[0.1] ring-1 ring-court-400/35 ring-inset hover:bg-court-400/[0.16]"
+                          : "bg-white/[0.03] hover:bg-white/8",
                     )}
                   >
                     <span className="flex items-center justify-between">
@@ -242,11 +267,20 @@ export function CalendarView({
                         key={item.key}
                         game={item.game!}
                         atHome={homeGames.has(item.game!.id)}
+                        forecast={forecastFor(item)}
+                        unit={unit}
                         locale={locale}
                       />
                     ))}
                     {others.slice(0, room).map((item) => (
-                      <Block key={item.key} item={item} locale={locale} t={t} />
+                      <Block
+                        key={item.key}
+                        item={item}
+                        forecast={forecastFor(item)}
+                        unit={unit}
+                        locale={locale}
+                        t={t}
+                      />
                     ))}
                     {others.length > room && (
                       <span className="px-1 text-[10px] leading-none text-white/50 sm:text-xs">
@@ -297,7 +331,13 @@ export function CalendarView({
             <ul className="grid grid-cols-1 gap-1">
               {dayItems.map((item) => (
                 <li key={item.key}>
-                  <CalendarItemRow item={item} onEdit={setEditing} onRemove={onRemove} />
+                  <CalendarItemRow
+                    item={item}
+                    forecast={forecastFor(item)}
+                    unit={unit}
+                    onEdit={setEditing}
+                    onRemove={onRemove}
+                  />
                 </li>
               ))}
             </ul>
@@ -333,11 +373,24 @@ export function CalendarView({
  * The big card for a game day: both teams' logos, the local tip-off time and the city. Phones only have room
  * for the two logos; the day's details below the calendar have everything else.
  */
-function GameCard({ game, atHome, locale }: { game: Game; atHome: boolean; locale: Locale }) {
+function GameCard({
+  game,
+  atHome,
+  forecast,
+  unit,
+  locale,
+}: {
+  game: Game;
+  atHome: boolean;
+  forecast?: DayForecast;
+  unit: TempUnit;
+  locale: Locale;
+}) {
   const { away, home } = game;
   const when = formatGameTime(game.date, locale, gameTimeZone(game));
   const city = game.venue?.city && cityName(game.venue.city, locale);
   const PlaceIcon = atHome ? House : MapPin;
+  const line = "hidden min-w-0 items-center gap-0.5 text-[11px] leading-tight sm:flex lg:text-xs";
   return (
     <span
       aria-hidden
@@ -354,11 +407,32 @@ function GameCard({ game, atHome, locale }: { game: Game; atHome: boolean; local
       <span className="hidden truncate text-[11px] leading-tight font-semibold text-court-300 sm:block lg:text-xs">
         {game.state === "post" ? `${away.score}-${home.score}` : when.time}
       </span>
+      {game.state !== "post" && (
+        <span
+          title={formatBeijingTime(game.date, locale)}
+          className="hidden truncate text-[11px] leading-tight text-white/60 lg:block lg:text-xs"
+        >
+          {formatBeijingTime(game.date, locale, true)}
+        </span>
+      )}
       {city && (
-        <span className="hidden min-w-0 items-center gap-0.5 text-[11px] leading-tight text-white/60 sm:flex lg:text-xs">
+        <span className={cn(line, "text-white/60")}>
           <PlaceIcon className="size-3 shrink-0" />
           <span className="truncate">{city}</span>
         </span>
+      )}
+      {forecast && (
+        <>
+          <span className={cn(line, "border-t border-white/10 pt-1 font-semibold text-white/80 tabular")}>
+            <WeatherIcon condition={forecast.condition} className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {formatTemp(forecast.maxC, unit)}
+              <span className="font-normal text-white/45">/{formatTemp(forecast.minC, unit)}</span>
+            </span>
+          </span>
+          {/* Phones: just the weather icon under the logos. */}
+          <WeatherIcon condition={forecast.condition} className="mx-auto size-3.5 sm:hidden" />
+        </>
       )}
     </span>
   );
@@ -368,7 +442,20 @@ function GameCard({ game, atHome, locale }: { game: Game; atHome: boolean; local
  * Anything else in a day cell: travel days, key dates, holidays and her events. Phone cells are too narrow for
  * words, so phones show only an icon.
  */
-function Block({ item, locale, t }: { item: CalendarItem; locale: Locale; t: Translate }) {
+function Block({
+  item,
+  forecast,
+  unit,
+  locale,
+  t,
+}: {
+  item: CalendarItem;
+  /** Weather where a travel day takes her. */
+  forecast?: DayForecast;
+  unit: TempUnit;
+  locale: Locale;
+  t: Translate;
+}) {
   const style = item.holiday ? { ...kindStyle.holiday, ...holidayStyle[item.holiday.region] } : kindStyle[item.kind];
   const Icon = style.icon;
   let label = "";
@@ -386,7 +473,13 @@ function Block({ item, locale, t }: { item: CalendarItem; locale: Locale; t: Tra
       )}
     >
       <Icon className="size-2.5 shrink-0 sm:size-3" />
-      <span className="hidden truncate sm:inline">{label}</span>
+      <span className="hidden min-w-0 flex-1 truncate sm:inline">{label}</span>
+      {forecast && (
+        <span className="hidden shrink-0 items-center gap-0.5 font-medium tabular lg:flex">
+          <WeatherIcon condition={forecast.condition} className="size-3" />
+          {formatTemp(forecast.maxC, unit)}
+        </span>
+      )}
     </span>
   );
 }

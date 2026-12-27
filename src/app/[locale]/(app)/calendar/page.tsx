@@ -8,8 +8,8 @@ import { CalendarView } from "@/features/calendar/components/calendar-view";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
 import { getMyGames } from "@/features/calendar/my-games";
-import { getProfile } from "@/features/profile/api";
-import { getT } from "@/i18n/server";
+import { getProfile, temperatureUnitFor } from "@/features/profile/api";
+import { getLocale, getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
@@ -48,7 +48,12 @@ async function CalendarContent({
   userId: string;
   searchParams: PageProps<"/[locale]/calendar">["searchParams"];
 }) {
-  const [{ month: monthParam }, profile, tz] = await Promise.all([searchParams, getProfile(userId), getTimeZone()]);
+  const [{ month: monthParam }, profile, tz, locale] = await Promise.all([
+    searchParams,
+    getProfile(userId),
+    getTimeZone(),
+    getLocale(),
+  ]);
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
@@ -64,7 +69,7 @@ async function CalendarContent({
       today={today}
       stays={stays}
       weather={weather}
-      unit={profile.temperatureUnit}
+      unit={temperatureUnitFor(profile, locale)}
       holidays={profile.holidays}
     />
   );

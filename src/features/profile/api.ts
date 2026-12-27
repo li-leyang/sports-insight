@@ -25,6 +25,11 @@ export interface Profile {
 
 const DEFAULT_PROFILE: Profile = { temperatureUnit: "F", home: DEFAULT_HOME, holidays: { us: true, cn: true } };
 
+/** The Chinese site always shows Celsius, as Chinese readers expect; English follows her setting. */
+export function temperatureUnitFor(profile: Profile, locale: "en" | "zh"): TemperatureUnit {
+  return locale === "zh" ? "C" : profile.temperatureUnit;
+}
+
 export async function getProfile(userId: string): Promise<Profile> {
   const supabase = await createClient();
   if (!supabase) return DEFAULT_PROFILE;

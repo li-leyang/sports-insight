@@ -11,7 +11,7 @@ import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
 import { buildSearchIndex } from "@/features/players/search-index";
-import { getProfile } from "@/features/profile/api";
+import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { NextGameCard } from "@/features/today/components/next-game-card";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { TravelToday } from "@/features/today/components/travel-today";
@@ -101,7 +101,7 @@ async function MyDay({ userId }: { userId: string }) {
         <NextGameCard
           game={nextGame}
           weather={gameDay}
-          unit={profile.temperatureUnit}
+          unit={temperatureUnitFor(profile, locale)}
           locale={locale}
           t={t}
           action={picker}
