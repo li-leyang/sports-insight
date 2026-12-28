@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { joinSentences } from "@/i18n/format";
 import { arenaName, cityName, draftText, venueLine } from "@/i18n/names";
 import { parseDraft } from "@/lib/espn/mappers";
 import { rawScheduleResponse, rawScoreboardResponse } from "@/lib/espn/schemas";
@@ -77,5 +78,13 @@ describe("arenas and cities", () => {
     expect(arenaName("crypto.com Arena", "zh")).toBe("加密网体育馆");
     expect(venueLine({ name: "Chase Center", city: "San Francisco" }, "en")).toBe("Chase Center · San Francisco");
     expect(arenaName("Brand New Arena", "zh")).toBe("Brand New Arena");
+  });
+});
+
+describe("joinSentences", () => {
+  it("leaves no space after a full-width full stop, one after a Western one", () => {
+    expect(joinSentences(["中位数。", "按每 36 分钟。", false, undefined])).toBe("中位数。按每 36 分钟。");
+    expect(joinSentences(["The median.", "Rates per 36.", false])).toBe("The median. Rates per 36.");
+    expect(joinSentences([])).toBe("");
   });
 });
