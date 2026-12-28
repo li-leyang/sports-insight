@@ -115,7 +115,12 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <Suspense fallback={<Skeleton className="h-96" />}>
           <Roster
             players={roster}
-            salaries={new Map(season.players.map((p) => [p.id, p.salary]))}
+            salaries={
+              new Map([
+                ...season.twoWay.map((id) => [id, 0] as const),
+                ...season.players.map((p) => [p.id, p.salary] as const),
+              ])
+            }
             schedule={schedule}
             today={today}
           />

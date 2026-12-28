@@ -8,11 +8,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ViewTabs } from "@/components/ui/view-tabs";
 import { dayIn } from "@/features/calendar/model";
 import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
-import { seasonSalaries } from "@/features/salaries/api";
+import { seasonCapLevels, seasonContracts, seasonSalaries } from "@/features/salaries/api";
+import { CapLines } from "@/features/salaries/components/cap-position";
 import { PlayerSalaryTable, type SalaryRow } from "@/features/salaries/components/player-salary-table";
 import { SeasonPicker } from "@/features/salaries/components/season-picker";
 import { TeamPayrollTable } from "@/features/salaries/components/team-payroll-table";
-import { currentSeasonEnd, salarySeasons } from "@/features/salaries/model";
+import { contractTags, currentSeasonEnd, salarySeasons } from "@/features/salaries/model";
 import { intlLocale } from "@/i18n/config";
 import { positionName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
@@ -59,19 +60,50 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
   const [salaries, rostered] = await Promise.all([seasonSalaries(season, today), getAllPlayers()]);
   const byId = new Map(teams.map((x) => [x.id, x]));
   const current = season >= currentSeasonEnd(today);
+  // Cap lines and contract terms are worked out from Basketball-Reference's contracts, so for its season only.
+  const counted = current && seasonContracts(season) !== undefined;
+  const levels = counted ? seasonCapLevels(season) : undefined;
 
   const tabs = VIEWS.map((v) => ({
     href: `?season=${season}&view=${v}`,
     label: t(`salaries.${v}`),
     current: v === view,
   }));
-  const source = current ? "https://www.espn.com/nba/salaries" : `https://www.espn.com/nba/salaries/_/year/${season}`;
+  const espnSource = current
+    ? "https://www.espn.com/nba/salaries"
+    : `https://www.espn.com/nba/salaries/_/year/${season}`;
+  const sources = [
+    { href: espnSource, label: `${t("salaries.source")} ${seasonLabel(season)}` },
+    ...(counted
+      ? [{ href: "https://www.basketball-reference.com/contracts/", label: t("salaries.contractsSource") }]
+      : []),
+    ...(levels
+      ? [
+          {
+            href: `https://www.nba.com/news/nba-salary-cap-${seasonLabel(season)}-season`,
+            label: t("salaries.cap.source"),
+          },
+        ]
+      : []),
+  ];
 
   let body;
   if (!salaries.players.length) {
     body = <EmptyState icon={<BadgeDollarSign />} title={t("salaries.none")} body={t("salaries.noneBody")} />;
   } else if (view === "teams") {
-    body = <TeamPayrollTable payrolls={salaries.teams} season={season} teams={byId} locale={locale} t={t} />;
+    body = (
+      <div className="grid gap-5">
+        {levels && <CapLines levels={levels} locale={locale} t={t} />}
+        <TeamPayrollTable
+          payrolls={salaries.teams}
+          season={season}
+          levels={levels}
+          teams={byId}
+          locale={locale}
+          t={t}
+        />
+      </div>
+    );
   } else {
     // Photos: today's rosters, then former players ESPN has a photo of.
     const photos = new Map(rostered.flatMap((p) => (p.headshot ? [[p.id, p.headshot] as const] : [])));
@@ -92,6 +124,7 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
         teamLogo: team?.logo,
         position: p.position && positionName(p.position, locale),
         salary: formatMoney(p.salary, locale),
+        tags: contractTags(p.terms),
       };
     });
     const teamOptions = teams
@@ -110,12 +143,21 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
       <Card>
         {body}
         <div className="mt-5 grid gap-1 border-t border-white/[0.06] pt-4 text-xs text-white/45">
-          {current && <p>{t("salaries.current")}</p>}
-          {view === "teams" && <p>{t("salaries.payrollNote")}</p>}
-          <p>
-            <a href={source} target="_blank" rel="noreferrer" className="text-court-300 hover:text-court-400">
-              {t("salaries.source")} {seasonLabel(season)} ↗
-            </a>
+          {current && <p>{t(counted ? "salaries.currentContracts" : "salaries.current")}</p>}
+          {view === "teams" && <p>{t(counted ? "salaries.cap.note" : "salaries.payrollNote")}</p>}
+          {view === "players" && counted && <p>{t("salaries.tagsNote", { next: seasonLabel(season + 1) })}</p>}
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {sources.map((s) => (
+              <a
+                key={s.href}
+                href={s.href}
+                target="_blank"
+                rel="noreferrer"
+                className="text-court-300 hover:text-court-400"
+              >
+                {s.label} ↗
+              </a>
+            ))}
           </p>
         </div>
       </Card>

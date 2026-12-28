@@ -166,6 +166,11 @@ These data files are generated; don't edit them by hand.
 - `data/salaries/<end year>.json`: ESPN's salary list for each of the five seasons covered ([ESPN NBA salaries](https://www.espn.com/nba/salaries)), one player a line.
   Run `npm run sync:salaries` weekly in the season and in July for the new one; it removes seasons older than five.
   For the current season the app puts each player on the team ESPN's rosters have him on now and takes a roster's contract over the list, so trades and signings show between syncs.
+- `data/contracts.json`: every team's contracts from [Basketball-Reference's team payrolls](https://www.basketball-reference.com/contracts/), matched to ESPN ids by name (Wikidata for names spelled differently).
+  It has each player's salary this season and the seasons after, with player, team and mutual options, salaries not fully guaranteed, rookie scale and two-way contracts, and pay still counted for players gone from a team (waived, or a 10-day contract that ended).
+  The current season's salaries and payrolls use it, since it counts the cap the NBA's way: two-way contracts don't count, and dead money stays with the team that waived the player.
+  Run `npm run sync:contracts` weekly in the season and after trades; it pauses between pages, as Basketball-Reference asks, and caches them for 12 hours.
+- `data/cap-levels.json` is edited by hand: each summer, add the new season's minimum team salary, cap, tax line and aprons from the NBA's announcement ([2026-27](https://www.nba.com/news/nba-salary-cap-2026-27-season)).
 
 `data/nicknames.json` is edited by hand: each team's and player's nicknames by ESPN id, `en` for US fans and `zh` for Chinese fans, most common first, and `zhAlt` for a team's Hong Kong and Taiwan name where it differs.
 A unit test checks every id names the right team or player.
