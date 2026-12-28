@@ -8,12 +8,23 @@ import { playerName } from "@/i18n/player-names";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
-import { type Axis, type AxisScore, playerProfile } from "../profile";
+import { cn } from "@/lib/cn";
+import { type Axis, type AxisScore, playerProfile, type Tier } from "../profile";
 import { ProfileHexagon } from "./profile-hexagon";
+
+/** Gold for the stars, blue for starters, plain for the rest. */
+const TIER_STYLE: Record<Tier, string> = {
+  superstar: "bg-gold-400/15 text-gold-400",
+  allStar: "bg-gold-400/15 text-gold-400",
+  qualityStarter: "bg-sky-400/15 text-sky-400",
+  starter: "bg-sky-400/15 text-sky-400",
+  rotation: "bg-white/[0.06] text-white/70",
+  bench: "bg-white/[0.06] text-white/70",
+};
 
 /**
  * The player's six-axis profile this regular season and the type of player it describes, against every
- * rotation player's numbers from the box scores. Nothing without games this season.
+ * rotation player's numbers from the box scores, with their level by Game Score. Nothing without games this season.
  */
 export async function ProfileCard({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
   const tz = await getTimeZone(); // request time, so the clock can be read
@@ -54,9 +65,16 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
       <CardHeader title={t("player.profile.title")} icon={<Hexagon className="size-4" />} />
       <div className="grid gap-1.5">
         <p className="flex flex-wrap items-center gap-2">
+          <span className={cn("rounded-full px-3 py-1 text-sm font-semibold", TIER_STYLE[profile.tier])}>
+            {t(`player.profile.tiers.${profile.tier}`)}
+          </span>
           <span className="rounded-full bg-court-400/15 px-3 py-1 text-sm font-semibold text-court-300">
             {t(`player.profile.types.${type}.name`)}
           </span>
+        </p>
+        <p className="text-xs text-white/45 tabular">
+          {/* A player short of the pool is ranked as one more in it. */}
+          {t("player.profile.rank", { rank: profile.rank, n: profile.poolSize + (profile.qualified ? 0 : 1) })}
         </p>
         <p className="leading-relaxed text-white/75">{t(`player.profile.types.${type}.desc`)}</p>
         {(profile.strengths.length > 0 || profile.weakness) && (

@@ -27,6 +27,24 @@ export const ARCHETYPES = [
 ] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 
+/**
+ * Levels by rank on Game Score a game among rotation players, sized to the league: about ten stars a
+ * season, the twenty-odd All-Stars and those just behind, the best starters, a starting five for each of
+ * the 30 teams, then the rest of the rotation. Ranks past the last named go to "bench".
+ */
+export const TIERS = [
+  { tier: "superstar", top: 10 },
+  { tier: "allStar", top: 30 },
+  { tier: "qualityStarter", top: 75 },
+  { tier: "starter", top: 150 },
+  { tier: "rotation", top: 240 },
+  { tier: "bench", top: Infinity },
+] as const;
+export type Tier = (typeof TIERS)[number]["tier"];
+
+/** The level of a player ranked `rank` (1 is the best). */
+export const tierOf = (rank: number): Tier => TIERS.find((t) => rank <= t.top)!.tier;
+
 export interface AxisScore {
   axis: Axis;
   /** 1-99: the share of rotation players this one is ahead of. */
@@ -36,6 +54,9 @@ export interface AxisScore {
 export interface PlayerProfile {
   axes: AxisScore[];
   archetype: Archetype;
+  /** Where the player ranks on Game Score a game among the pool (1 is the best), and the level that gives. */
+  rank: number;
+  tier: Tier;
   /** The best one or two axes, when they stand out (70th percentile and up), best first. */
   strengths: AxisScore[];
   /** The weakest axis, when it is clearly weak (30th percentile and under). */
@@ -143,7 +164,11 @@ export function playerProfile(
   const axes = AXES.map((axis) => ({ axis, pct: scores[axis] }));
   const ranked = [...axes].sort((a, b) => b.pct - a.pct);
   const lowest = ranked.at(-1)!;
+  // Ahead of everyone else in the pool scores 1; the player's own entry isn't counted against them.
+  const place = 1 + pool.filter((s) => s !== stats && s.gameScore > stats.gameScore).length;
   return {
+    rank: place,
+    tier: tierOf(place),
     axes,
     archetype: archetype(scores, positionGroup(position)),
     strengths: ranked.slice(0, 2).filter((a) => a.pct >= 70),
