@@ -232,7 +232,7 @@ export const en = {
         shooting: "{tpm36} threes per 36 · {tp} from three · {ft} at the line",
         efficiency: "True shooting {ts} · usage {usg}",
         rebounding: "Rebound rate {reb} · {rpg} a game",
-        defense: "Steal rate {stl} · block rate {blk}",
+        defense: "Steal rate {stl} · block rate {blk} · defensive RAPM {rapm} per 100",
         playmaking: "Assist rate {ast} · {astTo} assists per turnover",
       },
       compare: "Compare with",
@@ -243,7 +243,7 @@ export const en = {
       topPosition: "{name} (top {n}% at the position)",
       notePosition: "Percentiles among this regular season's {n} rotation {group}; 50 is the median at the position.",
       method:
-        "Rates per 36 minutes and per play, so skills show and not only minutes. Efficiency weighs shooting by the load carried; defense is the better of steal and block rates. Overall rank: Game Score and the six axes, half each.",
+        "Rates per 36 minutes and per play, so skills show and not only minutes. Efficiency weighs shooting by the load carried; defense is the better of steal and block rates, and points kept off per 100 possessions with the player on the floor, adjusted for the other nine (RAPM), half each. Garbage time is left out. Overall rank: Game Score and the six axes, half each.",
       strengths: "Strengths: {list}",
       weakness: "Weak spot: {name}",
       top: "{name} (top {n}% of the league)",

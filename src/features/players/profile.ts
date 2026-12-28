@@ -44,9 +44,15 @@ export const tierOf = (rank: number): Tier => TIERS.find((t) => rank <= t.top)!.
 
 export type Group = "G" | "F" | "C";
 
+/**
+ * A player's season numbers, outside garbage time, with their defensive RAPM (src/features/stats/rapm.ts)
+ * when the play-by-play has it.
+ */
+export type ProfileStats = PlayerStats & { defenseRapm?: number };
+
 /** A player's season numbers and ESPN position, as the profile reads them. */
 export interface Entry {
-  stats: PlayerStats;
+  stats: ProfileStats;
   position?: string;
 }
 
@@ -122,7 +128,7 @@ export function positionGroup(position: string | undefined): Group | undefined {
   return undefined;
 }
 
-type Measure = (s: PlayerStats) => number | undefined;
+type Measure = (s: ProfileStats) => number | undefined;
 const per36 = (s: PlayerStats, v: number) => (s.min > 0 ? (36 * v) / s.min : 0);
 
 /** The league's rates over the pool, attempt-weighted: what small samples are pulled toward. */
@@ -185,6 +191,7 @@ function measures(p: Priors) {
     reb: (s) => s.rebPct,
     stl: (s) => s.stlPct,
     blk: (s) => s.blkPct,
+    drapm: (s) => s.defenseRapm,
     ast: (s) => s.astPct,
     astTo: (s) => s.astTo,
     gameScore: (s) => s.gameScore,
@@ -207,30 +214,33 @@ const AXIS_SCORES: Record<Axis, (pct: (key: Key) => number | undefined) => numbe
   shooting: (pct) => mean([pct("tpm36"), pct("tp"), pct("ft")]),
   efficiency: (pct) => mean([pct("eff")]),
   rebounding: (pct) => mean([pct("reb")]),
-  // The defense a box score records, by the better of steals (guards, wings) and blocks (bigs).
-  defense: (pct) => Math.max(pct("stl") ?? 1, pct("blk") ?? 1),
+  // The defense a box score records, by the better of steals (guards, wings) and blocks (bigs), and the
+  // defense it doesn't (staying in front, contesting, rotating), as the points kept off with the player on
+  // the floor, half each. Either alone did worse on 2024-25: the box score missed defenders voted
+  // All-Defensive for what it doesn't count, and RAPM swung more from one half of the season to the other.
+  defense: (pct) => mean([Math.max(pct("stl") ?? 1, pct("blk") ?? 1), pct("drapm")]),
   // Creating for others, and doing it without giving the ball away.
   playmaking: (pct) => mean([pct("ast"), pct("astTo")]),
 };
 
 /** Scores players' six axes against a pool, as true percentiles (the pool spread evenly over 1-99). */
-function scorer(pool: PlayerStats[], p: Priors) {
+function scorer(pool: ProfileStats[], p: Priors) {
   const m = measures(p);
   const keys = Object.keys(m) as Key[];
   const values = Object.fromEntries(
     keys.map((k) => [k, pool.map(m[k]).filter((v): v is number => v !== undefined)]),
   ) as Record<Key, number[]>;
-  const pct = (s: PlayerStats, key: Key) => {
+  const pct = (s: ProfileStats, key: Key) => {
     const v = m[key](s);
     return v === undefined ? undefined : percentile(v, values[key]);
   };
-  const raw = (s: PlayerStats) =>
+  const raw = (s: ProfileStats) =>
     Object.fromEntries(AXES.map((axis) => [axis, AXIS_SCORES[axis]((key) => pct(s, key))])) as Record<Axis, number>;
   const poolRaw = pool.map(raw);
   const byAxis = Object.fromEntries(AXES.map((axis) => [axis, poolRaw.map((r) => r[axis])])) as Record<Axis, number[]>;
-  const cache = new Map<PlayerStats, Record<Axis, number>>();
+  const cache = new Map<ProfileStats, Record<Axis, number>>();
   return {
-    axes: (s: PlayerStats) => {
+    axes: (s: ProfileStats) => {
       let scores = cache.get(s);
       if (!scores) {
         const r = raw(s);
@@ -328,12 +338,12 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
 
   // Overall: impact (Game Score a game) and all-round ability (the six axes) count half each, so neither a
   // high-minutes volume shooter nor an efficient bench specialist is mistaken for a star.
-  const overall = (s: PlayerStats) => {
+  const overall = (s: ProfileStats) => {
     const axes = league.axes(s);
     return (league.pct(s, "gameScore")! + mean(AXES.map((a) => axes[a]))) / 2;
   };
   const mine = overall(own.stats);
-  const ahead = (among: PlayerStats[]) => 1 + among.filter((s) => s !== own.stats && overall(s) > mine).length;
+  const ahead = (among: ProfileStats[]) => 1 + among.filter((s) => s !== own.stats && overall(s) > mine).length;
   const place = ahead(stats);
   // A player short of the pool is ranked as one more in it.
   const extra = pool.includes(own) ? 0 : 1;

@@ -314,6 +314,25 @@ export const rawSeasonResponse = z.object({
 });
 
 /** `summary?event={id}`: one game's header and box score (teams' totals and every player's line). */
+/** One play of a game's play-by-play. */
+export const rawPlay = z.object({
+  type: z.object({ text: z.string().default("") }).default({ text: "" }),
+  text: z.string().default(""),
+  awayScore: z.number().default(0),
+  homeScore: z.number().default(0),
+  period: z.object({ number: z.number() }),
+  /** Time left in the period: "11:43", or "45.2" in the last minute. */
+  clock: z.object({ displayValue: z.string() }),
+  scoringPlay: z.boolean().default(false),
+  scoreValue: z.number().default(0),
+  shootingPlay: z.boolean().default(false),
+  pointsAttempted: z.number().default(0),
+  team: z.object({ id: z.string() }).optional(),
+  /** The players in it, the one who made the play first (the shooter, then an assister or a blocker). */
+  participants: z.array(z.object({ athlete: z.object({ id: z.string() }) })).default([]),
+});
+export type RawPlay = z.infer<typeof rawPlay>;
+
 export const rawGameSummary = z.object({
   header: z.object({
     season: z.object({ year: z.number(), type: z.number() }),
@@ -363,6 +382,8 @@ export const rawGameSummary = z.object({
         .default([]),
     })
     .optional(),
+  /** Every play, in order: what the play-by-play reading in src/lib/espn/plays.ts works from. */
+  plays: z.array(rawPlay).default([]),
 });
 export type RawGameSummary = z.infer<typeof rawGameSummary>;
 
