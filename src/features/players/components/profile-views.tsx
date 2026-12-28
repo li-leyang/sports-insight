@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { joinSentences } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import { type HexagonAxis, ProfileHexagon } from "./profile-hexagon";
 
@@ -62,9 +63,7 @@ export function ProfileViews({
         </div>
       )}
       <ProfileHexagon axes={shown.axes} name={name} caption={caption} median={shown.median} />
-      <p className="text-xs leading-relaxed text-white/40">
-        {shown.note} {footnote}
-      </p>
+      <p className="text-xs leading-relaxed text-white/40">{joinSentences([shown.note, footnote])}</p>
     </div>
   );
 }

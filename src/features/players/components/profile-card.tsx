@@ -3,6 +3,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { dayIn } from "@/features/calendar/model";
 import { profileStats } from "@/features/stats/api";
 import { intlLocale, type Locale } from "@/i18n/config";
+import { joinSentences } from "@/i18n/format";
 import { playerName } from "@/i18n/player-names";
 import type { Translate } from "@/i18n/translator";
 import { getAllPlayers } from "@/lib/espn/client";
@@ -131,9 +132,7 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
         name={name}
         caption={t("player.profile.caption", { name })}
         compareLabel={t("player.profile.compare")}
-        footnote={[t("player.profile.method"), !profile.qualified && t("player.profile.fewGames")]
-          .filter(Boolean)
-          .join(" ")}
+        footnote={joinSentences([t("player.profile.method"), !profile.qualified && t("player.profile.fewGames")])}
       />
     </Card>
   );
