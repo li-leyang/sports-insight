@@ -91,7 +91,7 @@ function Choice({
       <span
         className={cn(
           "grid size-4 shrink-0 place-items-center rounded border",
-          on ? "border-court-400 bg-court-400 text-ink-950" : "border-white/25",
+          on ? "border-court-400 bg-court-400 text-night" : "border-white/25",
         )}
       >
         {on && <Check className="size-3" strokeWidth={3} />}

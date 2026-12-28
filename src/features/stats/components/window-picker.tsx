@@ -23,7 +23,7 @@ export function statsQuery(params: Record<string, string | undefined>, part: Sea
 const pill = (on: boolean) =>
   cn(
     "shrink-0 rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition",
-    on ? "bg-court-400 text-ink-950" : "bg-white/[0.06] text-white/70 hover:text-white",
+    on ? "bg-court-400 text-night" : "bg-white/[0.06] text-white/70 hover:text-white",
   );
 
 /**

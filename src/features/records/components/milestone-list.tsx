@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Select } from "@/components/ui/field";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { useI18n } from "@/i18n/client";
 import { intlLocale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
@@ -13,6 +13,8 @@ export interface MilestoneRow {
   /** The player's id (or name, without one), for the filter. */
   player: string;
   playerName: string;
+  /** The English name, so a Chinese page finds 库里 by "curry" too. */
+  playerEn: string;
   photo?: string;
   text: string;
   total: string;
@@ -32,30 +34,27 @@ export function MilestoneList({ rows, empty }: { rows: MilestoneRow[]; empty: st
   const [all, setAll] = useState(false);
   // By pinyin in Chinese.
   const collator = new Intl.Collator(intlLocale[locale]);
-  const players = [...new Map(rows.map((r) => [r.player, r.playerName])).entries()].sort((a, b) =>
-    collator.compare(a[1], b[1]),
-  );
+  const players: ComboboxOption[] = [
+    ...new Map(
+      rows.map((r) => [r.player, { value: r.player, label: r.playerName, keywords: r.playerEn, image: r.photo ?? "" }]),
+    ).values(),
+  ].sort((a, b) => collator.compare(a.label, b.label));
   const shown = player ? rows.filter((r) => r.player === player) : rows;
   if (rows.length === 0) return <p className="text-white/50">{empty}</p>;
   return (
     <div className="grid gap-3">
       {players.length > 1 && (
-        <Select
-          aria-label={t("records.filterPlayer")}
+        <Combobox
+          options={players}
           value={player}
-          onChange={(e) => {
-            setPlayer(e.target.value);
+          onChange={(value) => {
+            setPlayer(value);
             setAll(false);
           }}
-          className="h-10 py-2 text-sm"
-        >
-          <option value="">{t("records.allPlayers", { n: players.length })}</option>
-          {players.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+          label={t("records.filterPlayer")}
+          placeholder={t("records.allPlayers", { n: players.length })}
+          noMatches={t("records.noPlayerMatch")}
+        />
       )}
       <ul className="divide-y divide-white/5">
         {shown.slice(0, all ? undefined : SHOWN).map((r, i) => (

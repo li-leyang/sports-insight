@@ -383,7 +383,7 @@ test.describe("rankings, honors and profile", () => {
       .filter({ hasText: "LeBron James" });
     await expect(board).toContainText("Active");
     await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
-    // Each card filters by player: only that player's rows are left, and passes say when and against whom.
+    // Each card filters by player, typed: an English name finds them on any page; Enter picks the first match.
     await expect(page.getByRole("combobox", { name: "Filter by player" })).toHaveCount(2);
     for (const title of [/^Moved up in /, /^Next up$/]) {
       // The innermost block with the card's heading and a filter: the card.
@@ -393,11 +393,17 @@ test.describe("rankings, honors and profile", () => {
         .filter({ has: page.getByRole("combobox") })
         .last();
       const filter = card.getByRole("combobox", { name: "Filter by player" });
-      const name = await filter.locator("option").nth(1).innerText();
-      await filter.selectOption({ index: 1 });
+      await filter.click();
+      const name = await card.getByRole("option").first().innerText();
+      await filter.fill(name.split(" ").at(-1)!.toLowerCase());
+      await expect(card.getByRole("option").first()).toContainText(name);
+      await filter.press("Enter");
+      await expect(filter).toHaveValue(name);
       const rows = card.getByRole("listitem");
-      await expect(rows.first()).toBeVisible();
       await expect.poll(async () => (await rows.allInnerTexts()).every((text) => text.startsWith(name))).toBe(true);
+      // Clearing goes back to everyone.
+      await card.getByRole("button", { name: /^All players/ }).click();
+      await expect(filter).toHaveValue("");
     }
     await expect(
       page
@@ -687,13 +693,13 @@ test.describe("trending", () => {
     await page.goto("/zh");
     await page.evaluate(() => {
       localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:read", "{}");
       localStorage.setItem("trending:announced", "{}");
     });
     await page.reload();
-    const button = page.getByRole("link", { name: /^热搜/ }).first();
-    await expect(button).toBeVisible();
-
-    await button.click();
+    // Into Trending from the notifications panel, which works on phones and desktops alike.
+    await page.getByRole("button", { name: /^通知/ }).filter({ visible: true }).click();
+    await page.getByRole("dialog", { name: "通知" }).getByRole("link", { name: "查看全部热搜" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
     // Chinese lists first for Chinese readers; a list with no NBA story right now, or that can't be read, has no card.
     const cards = page.getByRole("heading", { level: 2 });
@@ -709,11 +715,13 @@ test.describe("trending", () => {
     // Who, and for a game story when, where and how.
     await expect(page.locator("dt").filter({ hasText: /^谁$/ }).first()).toBeVisible();
 
-    // Seeing the page clears the alert.
-    await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);
+    // Seeing the page leaves nothing unread.
+    await expect(page.getByRole("button", { name: /条未读/ })).toHaveCount(0);
   });
 
-  test("a toast for a new entry is gone once the reader opens Trending, however they get there", async ({ page }) => {
+  test("new entries are notifications that say what they are, and the toast goes once the reader opens Trending", async ({
+    page,
+  }) => {
     // Two new entries, from a list the alert watches, whatever is on the lists today.
     await page.route("**/api/trending", (route) =>
       route.fulfill({
@@ -728,17 +736,33 @@ test.describe("trending", () => {
     await page.goto("/zh/calendar");
     await page.evaluate(() => {
       localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:read", "{}");
       localStorage.setItem("trending:announced", "{}");
     });
     await page.reload();
     const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题一" });
     await expect(toast).toBeVisible();
     await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("抖音热榜 · 新上榜");
     await expect(toast).toContainText("另有 1 条");
 
-    // Through the flame button, not the toast: the toast still goes, and stays gone on the next tab.
-    await page.getByRole("link", { name: "热搜，2 条新" }).filter({ visible: true }).click();
+    // The bell: two unread, each with where it trends and what it says. Opening the panel reads them.
+    const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+    await expect(bell).toHaveAccessibleName("通知，2 条未读");
+    await bell.click();
+    const panel = page.getByRole("dialog", { name: "通知" });
+    for (const title of ["E2E 测试话题一", "E2E 测试话题二"])
+      await expect(panel.getByRole("link").filter({ hasText: title })).toContainText("抖音热榜 · 新上榜");
+    // The panel has what the toast said, so the toast steps aside; closing the panel reads them.
+    await expect(toast).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(bell).toHaveAccessibleName("通知");
+    await bell.click();
+
+    // Into Trending from the panel, not the toast: the toast still goes, and stays gone on the next tab.
+    await panel.getByRole("link").filter({ hasText: "E2E 测试话题一" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await expect(toast).toHaveCount(0);
     await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/zh\/calendar$/);
@@ -778,7 +802,7 @@ test.describe("calendar", () => {
     await expect(dialog).toBeHidden();
     // On today, in the month and in the day's list.
     await expect(page.getByText("E2E 采访詹姆斯").first()).toBeVisible();
-    await expect(page.locator("[aria-pressed=true]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
+    await expect(page.locator("[data-day]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
 
     await page.goto("/zh");
     await expect(page.getByRole("button", { name: "添加日程" })).toBeVisible();
@@ -839,17 +863,45 @@ test.describe("calendar", () => {
     await clearMyGames();
   });
 
-  test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }) => {
+  test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }, testInfo) => {
+    // A tap on a phone opens the day in a sheet; a click elsewhere holds its card open.
+    const phone = testInfo.project.name === "phone";
+    const openDay = async (name: RegExp, text: string) => {
+      const day = page.getByRole("button", { name });
+      await (phone ? day.tap() : day.click());
+      const details = page.getByRole("dialog", { name: /Feb|2月/ });
+      await expect(details.getByText(text)).toBeVisible();
+      if (phone) {
+        await page.keyboard.press("Escape");
+        await expect(details).toBeHidden();
+      }
+    };
     await page.goto("/en/calendar?month=2027-02");
-    await page.getByRole("button", { name: /Feb 11, 2027/ }).click();
-    await expect(page.getByText("Trade deadline")).toBeVisible();
-    await page.getByRole("button", { name: /Feb 20, 2027/ }).click();
-    await expect(page.getByText("All-Star Weekend, Phoenix")).toBeVisible();
+    await openDay(/Feb 11, 2027/, "Trade deadline");
+    await openDay(/Feb 20, 2027/, "All-Star Weekend, Phoenix");
     await page.goto("/zh/calendar?month=2027-02");
-    await page.getByRole("button", { name: /2027年2月11日/ }).click();
-    await expect(page.getByText("交易截止日")).toBeVisible();
+    await openDay(/2027年2月11日/, "交易截止日");
     await page.getByRole("button", { name: "添加比赛" }).click();
     await expect(page.getByRole("dialog").getByRole("button", { name: /凯尔特人/ })).toBeVisible();
+  });
+
+  test("shows a day's details on hover, and a click holds them open", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "hovering needs a mouse");
+    await page.goto("/en/calendar?month=2027-02");
+    const card = page.getByRole("dialog", { name: "Thursday, Feb 11" });
+    await page.getByRole("button", { name: /Feb 11, 2027/ }).hover();
+    await expect(card.getByText("Trade deadline")).toBeVisible();
+    // Over the card it stays, so its buttons can be reached; off both, it goes.
+    await card.hover();
+    await expect(card).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).hover();
+    await expect(card).toBeHidden();
+
+    await page.getByRole("button", { name: /Feb 11, 2027/ }).click();
+    await page.getByRole("heading", { level: 1 }).hover();
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
   });
 });
 
@@ -918,8 +970,8 @@ test.describe("home city and holidays", () => {
     await resetSettings();
     await page.goto("/zh/calendar?month=2027-02");
     const cn = page.getByRole("checkbox", { name: "中国节假日" });
-    // The chosen day's agenda (the grid cells are buttons, the agenda rows list items).
-    const agenda = page.getByRole("main").getByRole("listitem");
+    // The day's details (the grid cells are buttons, the details' rows list items).
+    const agenda = page.getByRole("main").getByRole("dialog").getByRole("listitem");
     await expect(cn).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "美国节假日" })).toBeChecked();
     await page.getByRole("button", { name: /2027年2月6日.*春节/ }).click();
@@ -928,6 +980,8 @@ test.describe("home city and holidays", () => {
     // Hidden at once; the setting saves in the background.
     const saved = page.waitForResponse((r) => r.request().method() === "POST");
     await cn.uncheck();
+    await page.getByRole("button", { name: /2027年2月6日/ }).click();
+    await expect(page.getByRole("dialog", { name: "2月6日星期六" })).toBeVisible();
     await expect(agenda.getByText("春节", { exact: true })).toHaveCount(0);
     await saved;
     await page.reload();
@@ -937,6 +991,41 @@ test.describe("home city and holidays", () => {
     await page.getByRole("checkbox", { name: "中国节假日" }).check();
     await page.getByRole("button", { name: /2027年2月6日/ }).click();
     await expect(agenda.getByText("春节", { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("theme", () => {
+  test("is dark by default, switches to light and back, and remembers the choice", async ({ page }, testInfo) => {
+    const html = page.locator("html");
+    await page.goto("/en");
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    // In the top bar from tablets up; in the account menu on phones.
+    const toLight =
+      testInfo.project.name === "phone"
+        ? async () => {
+            await page.locator("summary").filter({ hasText: /^\w$/ }).first().click();
+            await page.getByRole("button", { name: "Light theme" }).click();
+          }
+        : () => page.getByRole("button", { name: "Switch to the light theme" }).first().click();
+    await toLight();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    // Kept across pages and reloads, and set before the page paints (the server sends dark).
+    await page.goto("/zh/calendar");
+    await expect(html).toHaveAttribute("data-theme", "light");
+    const surface = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--color-ink-950").trim(),
+    );
+    expect(surface).toBe("#f3f5fa");
+    await page.goto("/en");
+    if (testInfo.project.name === "phone") {
+      await page.locator("summary").filter({ hasText: /^\w$/ }).first().click();
+      await page.getByRole("button", { name: "Dark theme" }).click();
+    } else {
+      await page.getByRole("button", { name: "Switch to the dark theme" }).first().click();
+    }
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "dark");
   });
 });
 

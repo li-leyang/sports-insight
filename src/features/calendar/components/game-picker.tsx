@@ -74,7 +74,7 @@ function TeamGrid({ teams, myGames, onPick }: { teams: Team[]; myGames: Game[]; 
                 {n > 0 && (
                   <span
                     aria-label={t("calendar.gamesCount", { n })}
-                    className="absolute top-1.5 right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-court-500 px-1 text-[11px] font-bold text-ink-950 tabular"
+                    className="absolute top-1.5 right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-court-500 px-1 text-[11px] font-bold text-night tabular"
                   >
                     {n}
                   </span>
@@ -181,7 +181,7 @@ function TeamGames({
                   <span
                     className={cn(
                       "flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold",
-                      on ? "bg-court-400 text-ink-950" : "bg-white/10 text-white",
+                      on ? "bg-court-400 text-night" : "bg-white/10 text-white",
                     )}
                   >
                     {on ? <Check className="size-4" /> : <Plus className="size-4" />}

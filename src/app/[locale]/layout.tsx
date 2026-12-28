@@ -6,6 +6,7 @@ import { TimeZoneSync } from "@/components/layout/time-zone-sync";
 import { hasLocale, locales } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/client";
 import { getMessages } from "@/i18n/messages";
+import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 import "../globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#05070f",
+  themeColor: THEME_COLOR.dark,
   viewportFit: "cover",
 };
 
@@ -30,7 +31,16 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   const value = await rootLocale();
   if (!hasLocale(value)) notFound();
   return (
-    <html lang={value === "zh" ? "zh-CN" : "en"} className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+    <html
+      lang={value === "zh" ? "zh-CN" : "en"}
+      data-theme="dark"
+      // The theme script below may set the saved theme before React loads.
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <I18nProvider locale={value}>
           <TimeZoneSync />

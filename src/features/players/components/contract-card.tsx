@@ -70,7 +70,7 @@ export function ContractDetails({
                 <span className="text-white/55 tabular">{seasonLabel(h.seasonYear)}</span>
                 <span className="h-2.5 overflow-hidden rounded-full bg-white/5">
                   <span
-                    className="block h-full rounded-full bg-gradient-to-r from-court-500 to-gold-400"
+                    className="block h-full rounded-full bg-gradient-to-r from-court-500 to-sun"
                     style={{ width: `${Math.max(4, (h.salary / max) * 100)}%` }}
                   />
                 </span>

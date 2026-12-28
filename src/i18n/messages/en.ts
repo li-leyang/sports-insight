@@ -24,6 +24,10 @@ export const en = {
     glossaryShort: "Terms",
     social: "Social",
     language: "Language",
+    toLightTheme: "Switch to the light theme",
+    toDarkTheme: "Switch to the dark theme",
+    lightTheme: "Light theme",
+    darkTheme: "Dark theme",
   },
   common: {
     justNow: "just now",
@@ -140,6 +144,14 @@ export const en = {
     starter: "Starter",
     groups: { forward: "Forwards", center: "Centers", guard: "Guards", other: "Others" },
     note: "Per game this regular season. Starters started the team's latest game.",
+  },
+  notifications: {
+    title: "Notifications",
+    button: "Notifications, {n} unread",
+    trending: "New on {platform}",
+    allTrending: "All trending",
+    none: "No notifications right now",
+    unread: "Unread",
   },
   coaches: {
     title: "Coaching staff",
@@ -496,6 +508,7 @@ export const en = {
     withPlayoffs: "Technical fouls count the playoffs too.",
     hint: "Active players are highlighted, with their totals kept current from ESPN.",
     filterPlayer: "Filter by player",
+    noPlayerMatch: "No player by that name",
     allPlayers: "All players ({n})",
     showAllRows: "Show all {n}",
     showAll: "Show all {n}",
@@ -687,8 +700,6 @@ export const en = {
       others: "Kuaishou, Xiaohongshu and Threads: no public hot list.",
     },
     alert: {
-      button: "Trending, {n} new",
-      title: "NBA on {platform}",
       more: "and {n} more",
       dismiss: "Dismiss",
     },

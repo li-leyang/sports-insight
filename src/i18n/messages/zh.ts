@@ -22,6 +22,10 @@ export const zh: Messages = {
     glossaryShort: "术语",
     social: "社交",
     language: "语言",
+    toLightTheme: "切换到浅色主题",
+    toDarkTheme: "切换到深色主题",
+    lightTheme: "浅色主题",
+    darkTheme: "深色主题",
   },
   common: {
     justNow: "刚刚",
@@ -138,6 +142,14 @@ export const zh: Messages = {
     starter: "首发",
     groups: { forward: "前锋", center: "中锋", guard: "后卫", other: "其他" },
     note: "本赛季常规赛场均数据。首发为球队最近一场比赛的首发球员。",
+  },
+  notifications: {
+    title: "通知",
+    button: "通知，{n} 条未读",
+    trending: "{platform} · 新上榜",
+    allTrending: "查看全部热搜",
+    none: "暂无通知",
+    unread: "未读",
   },
   coaches: {
     title: "教练组",
@@ -486,6 +498,7 @@ export const zh: Messages = {
     withPlayoffs: "技术犯规含季后赛。",
     hint: "现役球员高亮显示，数据实时取自 ESPN。",
     filterPlayer: "按球员筛选",
+    noPlayerMatch: "没有找到这名球员",
     allPlayers: "全部球员（{n}）",
     showAllRows: "显示全部 {n} 条",
     showAll: "显示全部 {n} 名",
@@ -674,8 +687,6 @@ export const zh: Messages = {
       others: "快手、小红书、Threads：没有公开热榜。",
     },
     alert: {
-      button: "热搜，{n} 条新",
-      title: "NBA 话题上了{platform}",
       more: "另有 {n} 条",
       dismiss: "关闭",
     },

@@ -82,7 +82,12 @@ export function Milestones({
   });
   const base = (m: Milestone) => {
     const player = who(m.player);
-    return { player: m.player.espnId ?? m.player.name, playerName: player.name, photo: player.photo };
+    return {
+      player: m.player.espnId ?? m.player.name,
+      playerName: player.name,
+      playerEn: m.player.name,
+      photo: player.photo,
+    };
   };
   const passed: MilestoneRow[] = passes.map((m) => {
     const opponent = m.at && team(m.at.opponentId);
@@ -147,7 +152,7 @@ export function BoardPicker({ keys, current, t }: { keys: CareerKey[]; current: 
           aria-current={key === current ? "page" : undefined}
           className={cn(
             "rounded-full px-3.5 py-1.5 text-sm font-medium capitalize transition",
-            key === current ? "bg-court-400 text-ink-950" : "bg-white/[0.06] text-white/70 hover:text-white",
+            key === current ? "bg-court-400 text-night" : "bg-white/[0.06] text-white/70 hover:text-white",
           )}
         >
           {t(`records.boards.${key}`)}

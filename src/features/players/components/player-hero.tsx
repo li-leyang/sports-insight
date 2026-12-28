@@ -35,10 +35,12 @@ export function PlayerHero({
   const country = playerCountry(player.id, player.citizenship);
   const nicks = nicknames("player", player.id, locale);
   return (
+    // Team colors behind white text: dark in either theme.
     <section
+      data-theme="dark"
       className="relative overflow-hidden rounded-[2rem]"
       style={{
-        background: `linear-gradient(135deg, #${color}dd, #${color}40 60%, transparent), rgb(255 255 255 / 0.03)`,
+        background: `linear-gradient(135deg, #${color}dd, #${color}40 60%, transparent), color-mix(in oklab, var(--color-white) 3%, var(--color-ink-900))`,
       }}
     >
       <div className="relative flex flex-col sm:flex-row sm:items-end">
@@ -93,7 +95,7 @@ export function PlayerHero({
               href={localePath(locale, `/teams/${player.team.id}`)}
               className="mt-4 inline-flex items-center gap-2 rounded-full bg-black/25 py-1.5 pr-4 pl-1.5 font-medium hover:bg-black/40"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-white/90">
+              <span className="grid size-8 place-items-center rounded-full bg-snow/90">
                 <TeamLogo src={player.team.logo} name={player.team.name} size={24} />
               </span>
               {teamName(player.team, locale)}

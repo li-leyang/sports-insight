@@ -1,8 +1,9 @@
 import { type ReactNode, Suspense } from "react";
-import { TrendingButton, TrendingToast } from "@/features/trending/components/trending-alert";
+import { NotificationBell, TrendingToast } from "@/features/trending/components/trending-alert";
 import { Brand } from "./brand";
 import { LocaleToggle } from "./locale-toggle";
 import { SidebarNav, TabBar } from "./nav-links";
+import { ThemeToggle } from "./theme-toggle";
 
 export function AppShell({ children, account }: { children: ReactNode; account?: ReactNode }) {
   return (
@@ -17,12 +18,14 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
           <Brand compact />
           <div className="flex shrink-0 items-center gap-2">
             <Alert />
+            <ThemeToggle className="max-sm:hidden" />
             {account}
             <LocaleToggle />
           </div>
         </header>
         <div className="hidden items-center justify-end gap-3 px-10 pt-6 lg:flex">
           <Alert />
+          <ThemeToggle />
           {account}
           <LocaleToggle />
         </div>
@@ -37,11 +40,11 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
   );
 }
 
-/** The Trending button. It reads the URL, so it streams in; the placeholder keeps its place. */
+/** The notifications bell. It reads the URL, so it streams in; the placeholder keeps its place. */
 function Alert() {
   return (
     <Suspense fallback={<span aria-hidden className="size-10" />}>
-      <TrendingButton />
+      <NotificationBell />
     </Suspense>
   );
 }

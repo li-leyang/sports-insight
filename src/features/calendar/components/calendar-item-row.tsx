@@ -103,6 +103,13 @@ export function CalendarItemRow({
     detail = t("calendar.types.key");
   }
 
+  // What kind of item it is; left out where the detail line already says it (holidays, key dates).
+  const badge = item.holiday
+    ? t(`calendar.holidayRegions.${item.holiday.region}`)
+    : item.kind === "season"
+      ? t("calendar.types.key")
+      : t(`calendar.types.${item.kind}`);
+
   const content = (
     <>
       <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", style.chip)}>
@@ -142,13 +149,11 @@ export function CalendarItemRow({
           </span>
         )}
       </span>
-      <span className={cn("hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-medium sm:block", style.chip)}>
-        {item.holiday
-          ? t(`calendar.holidayRegions.${item.holiday.region}`)
-          : item.kind === "season"
-            ? t("calendar.types.key")
-            : t(`calendar.types.${item.kind}`)}
-      </span>
+      {badge !== detail && (
+        <span className={cn("hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-medium sm:block", style.chip)}>
+          {badge}
+        </span>
+      )}
     </>
   );
 
