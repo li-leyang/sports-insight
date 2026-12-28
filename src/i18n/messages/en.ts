@@ -267,11 +267,11 @@ export const en = {
         },
         scorer: {
           name: "Shot-making scorer",
-          desc: "Scores in volume and from range, efficiently; rebounding and defense are a smaller part of the game.",
+          desc: "A game built on scoring and shooting from range; rebounding and defense are a smaller part of it.",
         },
         shootingPlaymaker: {
           name: "Pass-first shooter",
-          desc: "Spaces the floor and moves the ball, efficient without needing many shots.",
+          desc: "Spaces the floor and moves the ball rather than taking many shots.",
         },
         connector: {
           name: "Defensive connector",
@@ -287,7 +287,7 @@ export const en = {
         },
         rimProtector: {
           name: "Interior anchor",
-          desc: "Protects the rim and owns the glass, scoring efficiently near the basket rather than from outside.",
+          desc: "Plays around the basket: rebounding and protecting the rim rather than shooting from outside or creating.",
         },
       },
     },
