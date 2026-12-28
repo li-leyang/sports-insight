@@ -146,12 +146,14 @@ test.describe("signed-in app", () => {
   });
 
   test("player stats switch between the season, the last few games and the playoffs", async ({ page }) => {
+    // Each switch loads the stats from ESPN on the server first, which can take a while when it is slow.
+    const NAVIGATION_TIMEOUT = 15_000;
     await page.goto("/en/players/3112335");
     // The country he plays for, with its flag.
     await expect(page.getByTitle("Country").filter({ hasText: "Serbia" })).toContainText("🇷🇸");
     const stats = page.getByRole("navigation", { name: "Games" });
     await stats.getByRole("link", { name: "Last 5" }).click();
-    await expect(page).toHaveURL(/last=5/);
+    await expect(page).toHaveURL(/last=5/, { timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByRole("heading", { name: /Regular season · Last 5$/ })).toBeVisible();
     // The box scores behind advanced stats load in the background on a fresh database; reload until they're in.
     await expect(async () => {
@@ -165,7 +167,7 @@ test.describe("signed-in app", () => {
       .getByRole("navigation", { name: "Part of the season" })
       .getByRole("link", { name: /playoffs/i })
       .click();
-    await expect(page).toHaveURL(/part=playoffs/);
+    await expect(page).toHaveURL(/part=playoffs/, { timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByRole("heading", { name: /Playoffs · Last 5$/ })).toBeVisible();
   });
 
@@ -941,7 +943,7 @@ test.describe("home city and holidays", () => {
   // Both settings live on the shared test account, so only one project changes them.
   const oneWriter = (project: string) => test.skip(project !== "desktop", "one writer for the shared test account");
 
-  /** Puts the test account back on the defaults: San Francisco, both holiday sets shown. */
+  /** Puts the test account back on the defaults: San Francisco, both holiday sets shown, no team schedules. */
   async function resetSettings() {
     const admin = adminClient();
     const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
@@ -955,6 +957,7 @@ test.describe("home city and holidays", () => {
         home_lon: -122.41942,
         show_us_holidays: true,
         show_cn_holidays: true,
+        calendar_team_ids: [],
       })
       .eq("user_id", user.id);
   }
@@ -993,6 +996,40 @@ test.describe("home city and holidays", () => {
     await expect(page.getByText("已保存").first()).toBeVisible();
     await page.goto("/en/profile");
     await expect(city).toHaveValue("San Francisco");
+  });
+
+  test("team schedules are off by default, and a picked team's games show and can be added", async ({
+    page,
+  }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    await page.goto("/en/calendar?month=2027-01");
+    const teamGameDays = page.getByRole("button", { name: /, \d+ team games?/ });
+    await expect(page.locator("[data-day]").first()).toBeVisible();
+    await expect(teamGameDays).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Team schedules" }).click();
+    const sheet = page.getByRole("dialog", { name: "Show team schedules" });
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await sheet.getByText("Celtics", { exact: true }).click();
+    await expect(sheet.getByRole("checkbox", { name: "Celtics" })).toBeChecked();
+    await saved;
+    await sheet.getByRole("button", { name: "Done" }).click();
+    // Every Celtics game of the month, kept after a reload.
+    await page.reload();
+    await expect(teamGameDays.first()).toBeVisible();
+    expect(await teamGameDays.count()).toBeGreaterThan(8);
+    await teamGameDays.first().click();
+    await expect(page.getByRole("button", { name: "Add to my games" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: /^Team schedules/ }).click();
+    const cleared = page.waitForResponse((r) => r.request().method() === "POST");
+    await sheet.getByRole("button", { name: "Clear all" }).click();
+    await cleared;
+    await page.reload();
+    await expect(page.locator("[data-day]").first()).toBeVisible();
+    await expect(teamGameDays).toHaveCount(0);
   });
 
   test("Chinese and US holidays show by default and each can be hidden", async ({ page }, testInfo) => {
