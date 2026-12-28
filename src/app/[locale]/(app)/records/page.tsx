@@ -16,8 +16,10 @@ import {
 import { TeamRecordGroups } from "@/features/records/components/team-record-groups";
 import type { CareerKey } from "@/features/records/model";
 import { teamRecords } from "@/features/records/team-records";
+import { teamName } from "@/i18n/names";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
+import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -58,11 +60,13 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/[locale]/record
 /** All-time records: this season's milestones, one career board at a time, and single-game records. */
 async function PlayerRecords({ board }: { board: CareerKey }) {
   const tz = await getTimeZone(); // request time, so the clock can be read
-  const [records, locale, t] = await Promise.all([
+  const [records, locale, t, teams] = await Promise.all([
     getRecords(dayIn(new Date().toISOString(), tz)),
     getLocale(),
     getT(),
+    getTeams(),
   ]);
+  const teamById = new Map(teams.map((x) => [x.id, x]));
   const who: Who = (entry) => {
     const listed = entry.espnId ? allTimePlayer(entry.espnId) : undefined;
     return {
@@ -75,7 +79,18 @@ async function PlayerRecords({ board }: { board: CareerKey }) {
     // One explicit column: an implicit one grows to fit its widest content on phones.
     <div className="grid grid-cols-1 gap-6">
       <p className="text-sm text-white/55">{t("records.hint")}</p>
-      <Milestones climbs={records.climbs} next={records.next} season={records.season} who={who} locale={locale} t={t} />
+      <Milestones
+        passes={records.passes}
+        next={records.next}
+        season={records.season}
+        who={who}
+        team={(id) => {
+          const found = teamById.get(id);
+          return found && { name: teamName(found, locale, true), logo: found.logo };
+        }}
+        locale={locale}
+        t={t}
+      />
       <section className="grid grid-cols-1 gap-4">
         <h2 className="text-xl font-bold">{t("records.careerTitle")}</h2>
         <BoardPicker keys={records.career.map((b) => b.key)} current={shown.key} t={t} />

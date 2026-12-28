@@ -1162,7 +1162,7 @@ export const GLOSSARY: GlossaryTerm[] = [
       term: "Triple-double",
       definition: "Ten or more in three of those categories in one game. Russell Westbrook holds the career record.",
     },
-    zh: { term: "三双", definition: "单场有三项数据达到两位数；拉塞尔·威斯布鲁克保持生涯三双纪录。" },
+    zh: { term: "三双", definition: "单场有三项数据达到两位数；拉塞尔·威斯布鲁克保持生涯三双记录。" },
     aliases: ["triple double", "trip-dub"],
   },
   {

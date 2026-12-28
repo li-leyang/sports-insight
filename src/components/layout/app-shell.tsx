@@ -1,5 +1,5 @@
 import { type ReactNode, Suspense } from "react";
-import { TrendingAlert } from "@/features/trending/components/trending-alert";
+import { TrendingButton, TrendingToast } from "@/features/trending/components/trending-alert";
 import { Brand } from "./brand";
 import { LocaleToggle } from "./locale-toggle";
 import { SidebarNav, TabBar } from "./nav-links";
@@ -30,15 +30,18 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
       </div>
 
       <TabBar />
+      <Suspense>
+        <TrendingToast />
+      </Suspense>
     </div>
   );
 }
 
-/** The Trending button and its alerts. It reads the URL, so it streams in; the placeholder keeps its place. */
+/** The Trending button. It reads the URL, so it streams in; the placeholder keeps its place. */
 function Alert() {
   return (
     <Suspense fallback={<span aria-hidden className="size-10" />}>
-      <TrendingAlert />
+      <TrendingButton />
     </Suspense>
   );
 }

@@ -1,3 +1,5 @@
+import type { StatLine } from "@/lib/nba/types";
+
 /**
  * All-time record boards and the milestones active players are chasing. Pure functions, unit tested in
  * tests/unit/records.test.ts; the data comes from data/nba-records.json (npm run sync:records) and ESPN.
@@ -77,12 +79,14 @@ export function milestones(snapshot: Board, live: Board, nearShare = 0.05): { pa
     if (!player.active || !player.live) return;
     const was = before.get(player.espnId ?? player.name);
     if (!was) return;
-    // Everyone now below them who was at or above their old total.
+    // Everyone now below them who was at or above their old total. Passing one of them took the player to
+    // the rank just above everyone else they passed who is ranked higher now (they were passed later).
+    const overtaken: number[] = [];
     for (let j = i + 1; j < live.leaders.length; j++) {
-      const other = live.leaders[j];
-      const otherBefore = before.get(other.espnId ?? other.name);
-      if (otherBefore && otherBefore.rank < was.rank) passed.push({ key: live.key, player, other, rank: i + 1 });
+      const otherBefore = before.get(live.leaders[j].espnId ?? live.leaders[j].name);
+      if (otherBefore && otherBefore.rank < was.rank) overtaken.push(j);
     }
+    overtaken.forEach((j, k) => passed.push({ key: live.key, player, other: live.leaders[j], rank: i + 1 + k }));
     const above = live.leaders[i - 1];
     if (above && above.total - player.total < player.total * nearShare)
       next.push({ key: live.key, player, other: above, rank: i, needed: above.total - player.total + 1 });
@@ -90,27 +94,92 @@ export function milestones(snapshot: Board, live: Board, nearShare = 0.05): { pa
   return { passed, next };
 }
 
-/** One player's climb on one board this season: everyone they passed, and where they stand now. */
-export interface Climb {
-  key: CareerKey;
-  player: Leader;
-  passed: Leader[];
-  rank: number;
+/** The game in which a player passed someone. */
+export interface PassGame {
+  gameId: string;
+  /** ISO tip-off. */
+  date: string;
+  atVs: "vs" | "@";
+  opponentId: string;
+}
+
+/** A pass this season, with the game it happened in when the game log tells. */
+export interface Pass extends Milestone {
+  at?: PassGame;
+}
+
+/** One game's line, as the boards count it. */
+export interface LoggedGame {
+  gameId: string;
+  date: string;
+  atVs: "vs" | "@";
+  opponent: { id: string };
+  stats: StatLine;
 }
 
 /**
- * Groups "passed" milestones by player and board, most important first: boards in `order`, then the
- * highest rank reached. Those passed are listed best first.
+ * What one game adds to a board: points, threes made ("6-13" -> 6), a double-double or triple-double (two or
+ * three of points, rebounds, assists, steals and blocks in double figures). Undefined for what game logs
+ * don't have (technical and flagrant fouls).
  */
-export function climbs(passed: Milestone[], order: CareerKey[]): Climb[] {
-  const groups = new Map<string, Climb>();
-  for (const m of passed) {
-    const id = `${m.key}:${m.player.espnId ?? m.player.name}`;
-    const group = groups.get(id) ?? { key: m.key, player: m.player, passed: [], rank: m.rank };
-    group.passed.push(m.other);
-    groups.set(id, group);
+export function gameValue(key: CareerKey, stats: StatLine): number | undefined {
+  const n = (v?: string) => Number(v?.split("-")[0] ?? NaN);
+  const tens = () =>
+    [stats.points, stats.rebounds, stats.assists, stats.steals, stats.blocks].filter((v) => n(v) >= 10).length;
+  const value =
+    key === "threePointers"
+      ? n(stats.threePointers)
+      : key === "doubleDoubles"
+        ? Number(tens() >= 2)
+        : key === "tripleDoubles"
+          ? Number(tens() >= 3)
+          : key === "technicalFouls" || key === "flagrantFouls"
+            ? NaN
+            : n(stats[key]);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * The game in which `player` passed `other`: the first of his games this season after which his running total
+ * is above the other's at that date (the other's own games count too while he is active). Totals are the live
+ * ones; the season began at the live total less the season's games.
+ */
+export function passedIn(
+  key: CareerKey,
+  player: { total: number; games: LoggedGame[] },
+  other: { total: number; games?: LoggedGame[] },
+): PassGame | undefined {
+  const values = (games: LoggedGame[]) =>
+    [...games].sort((a, b) => a.date.localeCompare(b.date)).map((g) => ({ g, v: gameValue(key, g.stats) }));
+  const mine = values(player.games);
+  if (mine.some((m) => m.v === undefined)) return undefined;
+  const theirs = values(other.games ?? []);
+  let total = player.total - mine.reduce((sum, m) => sum + m.v!, 0);
+  const theirStart = other.total - theirs.reduce((sum, m) => sum + (m.v ?? 0), 0);
+  for (const { g, v } of mine) {
+    total += v!;
+    const theirTotal = theirStart + theirs.filter((o) => o.g.date <= g.date).reduce((sum, o) => sum + (o.v ?? 0), 0);
+    if (total > theirTotal) return { gameId: g.gameId, date: g.date, atVs: g.atVs, opponentId: g.opponent.id };
   }
-  return [...groups.values()]
-    .map((g) => ({ ...g, passed: g.passed.sort((a, b) => b.total - a.total) }))
-    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key) || a.rank - b.rank);
+  return undefined;
+}
+
+/**
+ * This season's passes, newest first (those without a known game last), each with its game. `logs` has
+ * active players' game logs this season by ESPN id; players without one keep their pass undated.
+ */
+export function datedPasses(passed: Milestone[], logs: Map<string, LoggedGame[]>, order: CareerKey[]): Pass[] {
+  return passed
+    .map((m): Pass => {
+      const games = m.player.espnId ? logs.get(m.player.espnId) : undefined;
+      const theirs = m.other.active && m.other.espnId ? logs.get(m.other.espnId) : undefined;
+      const at = games && passedIn(m.key, { total: m.player.total, games }, { total: m.other.total, games: theirs });
+      return at ? { ...m, at } : m;
+    })
+    .sort(
+      (a, b) =>
+        (b.at?.date ?? "").localeCompare(a.at?.date ?? "") ||
+        order.indexOf(a.key) - order.indexOf(b.key) ||
+        a.rank - b.rank,
+    );
 }

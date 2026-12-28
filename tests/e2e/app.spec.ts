@@ -194,6 +194,34 @@ test.describe("signed-in app", () => {
     await expect(page.getByText("Payroll", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Payroll by season")).toBeVisible();
     await expect(page.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
+
+    // The roster by position, forwards, centers, then guards, each starting with its starters.
+    const roster = page.getByRole("region", { name: "Roster" });
+    const groups = roster.getByRole("columnheader").filter({ hasText: /^(Forwards|Centers|Guards|Others) · \d+$/ });
+    await expect(groups.first()).toBeVisible();
+    const order = (await groups.allInnerTexts()).map((g) => g.split(" ·")[0]);
+    expect(order).toEqual(["Forwards", "Centers", "Guards", "Others"].filter((g) => order.includes(g)));
+    for (const header of ["Age", "Country", "GP", "GS", "MIN", "PTS", "REB", "AST", "FG%", "3P%", "FT%", "Salary"])
+      await expect(roster.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
+    // Luka's row: age with birth date, country, and his numbers.
+    const luka = roster.getByRole("row").filter({ hasText: "Luka Doncic" });
+    await expect(luka).toContainText("2/28/1999");
+    await expect(luka).toContainText("Slovenia");
+    // Starters (the latest game's five) come first in their groups: no starter after a non-starter.
+    const rows = await roster
+      .locator("tbody tr")
+      .evaluateAll((trs) =>
+        trs.map((tr) =>
+          tr.querySelector("th[scope=colgroup]") ? "group" : tr.textContent!.includes("Starter") ? "S" : "-",
+        ),
+      );
+    expect(
+      rows
+        .join("")
+        .split("group")
+        .every((g) => !/-S/.test(g)),
+    ).toBe(true);
+    expect(rows.filter((r) => r === "S").length).toBe(5);
   });
 
   test("standings and all 30 teams are on Players & Teams", async ({ page }) => {
@@ -353,6 +381,29 @@ test.describe("rankings, honors and profile", () => {
       .filter({ hasText: "LeBron James" });
     await expect(board).toContainText("Active");
     await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
+    // Each card filters by player: only that player's rows are left, and passes say when and against whom.
+    await expect(page.getByRole("combobox", { name: "Filter by player" })).toHaveCount(2);
+    for (const title of [/^Moved up in /, /^Next up$/]) {
+      // The innermost block with the card's heading and a filter: the card.
+      const card = page
+        .locator("div")
+        .filter({ has: page.getByRole("heading", { name: title }) })
+        .filter({ has: page.getByRole("combobox") })
+        .last();
+      const filter = card.getByRole("combobox", { name: "Filter by player" });
+      const name = await filter.locator("option").nth(1).innerText();
+      await filter.selectOption({ index: 1 });
+      const rows = card.getByRole("listitem");
+      await expect(rows.first()).toBeVisible();
+      await expect.poll(async () => (await rows.allInnerTexts()).every((text) => text.startsWith(name))).toBe(true);
+    }
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: / passed / })
+        .first()
+        .getByRole("link", { name: /\w/ }),
+    ).toBeVisible();
 
     await page.getByRole("link", { name: "assists", exact: true }).click();
     await expect(page).toHaveURL(/board=assists/);
@@ -583,7 +634,7 @@ test.describe("salaries everywhere", () => {
     const roster = page.getByRole("region", { name: "阵容" });
     // Every player the Salaries page has, with its amount (players ESPN's roster has no contract for too).
     for (const [name, salary] of listed) {
-      const row = roster.getByRole("link").filter({ hasText: name });
+      const row = roster.getByRole("row").filter({ hasText: name });
       await expect(row, name).toContainText(salary);
     }
 
@@ -630,6 +681,39 @@ test.describe("trending", () => {
 
     // Seeing the page clears the alert.
     await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);
+  });
+
+  test("a toast for a new entry is gone once the reader opens Trending, however they get there", async ({ page }) => {
+    // Two new entries, from a list the alert watches, whatever is on the lists today.
+    await page.route("**/api/trending", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { key: "douyin:e2e-1", platform: "douyin", title: "E2E 测试话题一" },
+            { key: "douyin:e2e-2", platform: "douyin", title: "E2E 测试话题二" },
+          ],
+        },
+      }),
+    );
+    await page.goto("/zh/calendar");
+    await page.evaluate(() => {
+      localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:announced", "{}");
+    });
+    await page.reload();
+    const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题一" });
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("另有 1 条");
+
+    // Through the flame button, not the toast: the toast still goes, and stays gone on the next tab.
+    await page.getByRole("link", { name: "热搜，2 条新" }).filter({ visible: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    await expect(toast).toHaveCount(0);
+    await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/zh\/calendar$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(toast).toHaveCount(0);
   });
 });
 

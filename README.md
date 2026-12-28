@@ -22,7 +22,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Each row's ▲ or ▼ is how many places it moved on the sorted column in the last week.
   The filters are in the page address, so a filtered table can be bookmarked or shared.
   Every table says when its numbers were last updated ("Updated 5 minutes ago").
-- **Records** (纪录) has the NBA's all-time records, in two views.
+- **Records** (记录) has the NBA's all-time records, in two views.
   **Player records** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
   **Team records** has the NBA's team records: best and worst seasons, streaks, the largest margins in a game, half and quarter, and the most points, rebounds, assists, 3-pointers, steals, blocks, turnovers and fouls in a game, half or quarter.
   Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
