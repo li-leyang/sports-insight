@@ -1,0 +1,2029 @@
+{
+  "$comment": "Each player's primary role, labeled by hand, by ESPN player id (the name is only for reading). Edit by hand; roles are listed in src/features/players/roles.ts.",
+  "players": {
+    "1966": {
+      "name": "LeBron James",
+      "role": "hub"
+    },
+    "3195": {
+      "name": "Mike Conley",
+      "role": "creator"
+    },
+    "3202": {
+      "name": "Kevin Durant",
+      "role": "scorer"
+    },
+    "3213": {
+      "name": "Al Horford",
+      "role": "stretchBig"
+    },
+    "3442": {
+      "name": "DeAndre Jordan",
+      "role": "rimRunner"
+    },
+    "3448": {
+      "name": "Brook Lopez",
+      "role": "stretchBig"
+    },
+    "3975": {
+      "name": "Stephen Curry",
+      "role": "shootingStar"
+    },
+    "3978": {
+      "name": "DeMar DeRozan",
+      "role": "scorer"
+    },
+    "3992": {
+      "name": "James Harden",
+      "role": "creator"
+    },
+    "3995": {
+      "name": "Jrue Holiday",
+      "role": "comboGuard"
+    },
+    "4251": {
+      "name": "Paul George",
+      "role": "twoWayWing"
+    },
+    "6440": {
+      "name": "Tobias Harris",
+      "role": "stretchForward"
+    },
+    "6442": {
+      "name": "Kyrie Irving",
+      "role": "scorer"
+    },
+    "6450": {
+      "name": "Kawhi Leonard",
+      "role": "twoWayWing"
+    },
+    "6475": {
+      "name": "Klay Thompson",
+      "role": "shooter"
+    },
+    "6478": {
+      "name": "Nikola Vucevic",
+      "role": "stretchBig"
+    },
+    "6578": {
+      "name": "Harrison Barnes",
+      "role": "stretchForward"
+    },
+    "6583": {
+      "name": "Anthony Davis",
+      "role": "interiorBig"
+    },
+    "6585": {
+      "name": "Andre Drummond",
+      "role": "rimRunner"
+    },
+    "6589": {
+      "name": "Draymond Green",
+      "role": "glue"
+    },
+    "6606": {
+      "name": "Damian Lillard",
+      "role": "shootingStar"
+    },
+    "6609": {
+      "name": "Khris Middleton",
+      "role": "stretchForward"
+    },
+    "2488653": {
+      "name": "Mason Plumlee",
+      "role": "rimRunner"
+    },
+    "2490149": {
+      "name": "CJ McCollum",
+      "role": "shootingStar"
+    },
+    "2528210": {
+      "name": "Tim Hardaway Jr.",
+      "role": "shooter"
+    },
+    "2528426": {
+      "name": "Jordan Clarkson",
+      "role": "scorer"
+    },
+    "2530530": {
+      "name": "T.J. McConnell",
+      "role": "creator"
+    },
+    "2578185": {
+      "name": "Dorian Finney-Smith",
+      "role": "glue"
+    },
+    "2580365": {
+      "name": "Larry Nance Jr.",
+      "role": "glue"
+    },
+    "2581018": {
+      "name": "Kentavious Caldwell-Pope",
+      "role": "twoWayWing"
+    },
+    "2581184": {
+      "name": "Anthony Gill",
+      "role": "glue"
+    },
+    "2583632": {
+      "name": "Royce O'Neale",
+      "role": "glue"
+    },
+    "2595516": {
+      "name": "Norman Powell",
+      "role": "scorer"
+    },
+    "2596112": {
+      "name": "Javonte Green",
+      "role": "glue"
+    },
+    "2990962": {
+      "name": "Taurean Prince",
+      "role": "glue"
+    },
+    "2990969": {
+      "name": "Georges Niang",
+      "role": "stretchForward"
+    },
+    "2990984": {
+      "name": "Buddy Hield",
+      "role": "shooter"
+    },
+    "2990992": {
+      "name": "Marcus Smart",
+      "role": "comboGuard"
+    },
+    "2991043": {
+      "name": "Caris LeVert",
+      "role": "scorer"
+    },
+    "2991070": {
+      "name": "Jerami Grant",
+      "role": "stretchForward"
+    },
+    "2991139": {
+      "name": "Kris Dunn",
+      "role": "comboGuard"
+    },
+    "2991230": {
+      "name": "Fred VanVleet",
+      "role": "creator"
+    },
+    "2991235": {
+      "name": "Steven Adams",
+      "role": "rimRunner"
+    },
+    "2991350": {
+      "name": "Alex Caruso",
+      "role": "comboGuard"
+    },
+    "2993874": {
+      "name": "Kyle Anderson",
+      "role": "glue"
+    },
+    "2995706": {
+      "name": "Mario Hezonja",
+      "role": "stretchForward"
+    },
+    "3032976": {
+      "name": "Rudy Gobert",
+      "role": "rimRunner"
+    },
+    "3032977": {
+      "name": "Giannis Antetokounmpo",
+      "role": "interiorBig"
+    },
+    "3032979": {
+      "name": "Dennis Schroder",
+      "role": "creator"
+    },
+    "3037789": {
+      "name": "Bogdan Bogdanovic",
+      "role": "shooter"
+    },
+    "3059318": {
+      "name": "Joel Embiid",
+      "role": "interiorBig"
+    },
+    "3059319": {
+      "name": "Andrew Wiggins",
+      "role": "twoWayWing"
+    },
+    "3062679": {
+      "name": "Josh Hart",
+      "role": "comboGuard"
+    },
+    "3064290": {
+      "name": "Aaron Gordon",
+      "role": "stretchForward"
+    },
+    "3064440": {
+      "name": "Zach LaVine",
+      "role": "scorer"
+    },
+    "3064482": {
+      "name": "Bobby Portis",
+      "role": "stretchBig"
+    },
+    "3064514": {
+      "name": "Julius Randle",
+      "role": "scorer"
+    },
+    "3064560": {
+      "name": "Luke Kornet",
+      "role": "rimRunner"
+    },
+    "3078576": {
+      "name": "Derrick White",
+      "role": "comboGuard"
+    },
+    "3102529": {
+      "name": "Clint Capela",
+      "role": "rimRunner"
+    },
+    "3102530": {
+      "name": "Jusuf Nurkic",
+      "role": "rimRunner"
+    },
+    "3112335": {
+      "name": "Nikola Jokic",
+      "role": "hub"
+    },
+    "3133602": {
+      "name": "Svi Mykhailiuk",
+      "role": "shooter"
+    },
+    "3133603": {
+      "name": "Kelly Oubre Jr.",
+      "role": "twoWayWing"
+    },
+    "3133626": {
+      "name": "Kenrich Williams",
+      "role": "glue"
+    },
+    "3133628": {
+      "name": "Myles Turner",
+      "role": "stretchBig"
+    },
+    "3133635": {
+      "name": "Jevon Carter",
+      "role": "comboGuard"
+    },
+    "3134903": {
+      "name": "Gary Payton II",
+      "role": "glue"
+    },
+    "3134907": {
+      "name": "Kyle Kuzma",
+      "role": "stretchForward"
+    },
+    "3134908": {
+      "name": "Jakob Poeltl",
+      "role": "rimRunner"
+    },
+    "3134916": {
+      "name": "Jordan McLaughlin",
+      "role": "creator"
+    },
+    "3135045": {
+      "name": "Grayson Allen",
+      "role": "shooter"
+    },
+    "3135046": {
+      "name": "Tyus Jones",
+      "role": "creator"
+    },
+    "3136193": {
+      "name": "Devin Booker",
+      "role": "scorer"
+    },
+    "3136195": {
+      "name": "Karl-Anthony Towns",
+      "role": "stretchBig"
+    },
+    "3136196": {
+      "name": "Trey Lyles",
+      "role": "stretchForward"
+    },
+    "3136777": {
+      "name": "Jae'Sean Tate",
+      "role": "glue"
+    },
+    "3137259": {
+      "name": "Gabe Vincent",
+      "role": "comboGuard"
+    },
+    "3138160": {
+      "name": "Caleb Martin",
+      "role": "glue"
+    },
+    "3138196": {
+      "name": "Cameron Johnson",
+      "role": "stretchForward"
+    },
+    "3146557": {
+      "name": "Jock Landale",
+      "role": "stretchBig"
+    },
+    "3147657": {
+      "name": "Mikal Bridges",
+      "role": "twoWayWing"
+    },
+    "3149673": {
+      "name": "Pascal Siakam",
+      "role": "stretchForward"
+    },
+    "3150844": {
+      "name": "Moritz Wagner",
+      "role": "stretchBig"
+    },
+    "3155526": {
+      "name": "Dillon Brooks",
+      "role": "twoWayWing"
+    },
+    "3155535": {
+      "name": "Kevon Looney",
+      "role": "rimRunner"
+    },
+    "3155942": {
+      "name": "Domantas Sabonis",
+      "role": "hub"
+    },
+    "3157465": {
+      "name": "Duncan Robinson",
+      "role": "shooter"
+    },
+    "3899664": {
+      "name": "Simone Fontecchio",
+      "role": "shooter"
+    },
+    "3904625": {
+      "name": "Tacko Fall",
+      "role": "rimRunner"
+    },
+    "3907497": {
+      "name": "Dejounte Murray",
+      "role": "comboGuard"
+    },
+    "3907498": {
+      "name": "Matisse Thybulle",
+      "role": "twoWayWing"
+    },
+    "3907823": {
+      "name": "Terance Mann",
+      "role": "comboGuard"
+    },
+    "3908809": {
+      "name": "Donovan Mitchell",
+      "role": "scorer"
+    },
+    "3908845": {
+      "name": "John Collins",
+      "role": "stretchForward"
+    },
+    "3912848": {
+      "name": "Dean Wade",
+      "role": "glue"
+    },
+    "3913174": {
+      "name": "Luke Kennard",
+      "role": "shooter"
+    },
+    "3913176": {
+      "name": "Brandon Ingram",
+      "role": "scorer"
+    },
+    "3914044": {
+      "name": "Landry Shamet",
+      "role": "shooter"
+    },
+    "3917376": {
+      "name": "Jaylen Brown",
+      "role": "twoWayWing"
+    },
+    "3934672": {
+      "name": "Jalen Brunson",
+      "role": "creator"
+    },
+    "3934673": {
+      "name": "Donte DiVincenzo",
+      "role": "shooter"
+    },
+    "3934719": {
+      "name": "OG Anunoby",
+      "role": "twoWayWing"
+    },
+    "3934723": {
+      "name": "Thomas Bryant",
+      "role": "stretchBig"
+    },
+    "3936099": {
+      "name": "Derrick Jones Jr.",
+      "role": "glue"
+    },
+    "3936299": {
+      "name": "Jamal Murray",
+      "role": "scorer"
+    },
+    "3945274": {
+      "name": "Luka Doncic",
+      "role": "creator"
+    },
+    "4017837": {
+      "name": "Ivica Zubac",
+      "role": "rimRunner"
+    },
+    "4065648": {
+      "name": "Jayson Tatum",
+      "role": "twoWayWing"
+    },
+    "4065663": {
+      "name": "Josh Okogie",
+      "role": "glue"
+    },
+    "4065673": {
+      "name": "Tony Bradley",
+      "role": "rimRunner"
+    },
+    "4065731": {
+      "name": "Jay Huff",
+      "role": "stretchBig"
+    },
+    "4065732": {
+      "name": "De'Andre Hunter",
+      "role": "twoWayWing"
+    },
+    "4065733": {
+      "name": "Ty Jerome",
+      "role": "scorer"
+    },
+    "4065778": {
+      "name": "Max Strus",
+      "role": "shooter"
+    },
+    "4065804": {
+      "name": "Sam Hauser",
+      "role": "shooter"
+    },
+    "4065813": {
+      "name": "Alpha Diallo",
+      "role": "glue"
+    },
+    "4066211": {
+      "name": "Robert Williams III",
+      "role": "rimRunner"
+    },
+    "4066218": {
+      "name": "Grant Williams",
+      "role": "glue"
+    },
+    "4066259": {
+      "name": "De'Aaron Fox",
+      "role": "creator"
+    },
+    "4066261": {
+      "name": "Bam Adebayo",
+      "role": "interiorBig"
+    },
+    "4066262": {
+      "name": "Malik Monk",
+      "role": "scorer"
+    },
+    "4066268": {
+      "name": "Duop Reath",
+      "role": "stretchBig"
+    },
+    "4066320": {
+      "name": "Desmond Bane",
+      "role": "shootingStar"
+    },
+    "4066328": {
+      "name": "Jarrett Allen",
+      "role": "rimRunner"
+    },
+    "4066336": {
+      "name": "Lauri Markkanen",
+      "role": "stretchForward"
+    },
+    "4066354": {
+      "name": "Payton Pritchard",
+      "role": "shootingStar"
+    },
+    "4066372": {
+      "name": "Kevin Huerter",
+      "role": "shooter"
+    },
+    "4066383": {
+      "name": "Miles Bridges",
+      "role": "stretchForward"
+    },
+    "4066399": {
+      "name": "Micah Potter",
+      "role": "stretchBig"
+    },
+    "4066436": {
+      "name": "De'Anthony Melton",
+      "role": "comboGuard"
+    },
+    "4066457": {
+      "name": "Austin Reaves",
+      "role": "scorer"
+    },
+    "4066648": {
+      "name": "Rui Hachimura",
+      "role": "stretchForward"
+    },
+    "4066650": {
+      "name": "Zach Collins",
+      "role": "stretchBig"
+    },
+    "4066757": {
+      "name": "Sam Merrill",
+      "role": "shooter"
+    },
+    "4066993": {
+      "name": "Dru Smith",
+      "role": "comboGuard"
+    },
+    "4222252": {
+      "name": "Isaiah Hartenstein",
+      "role": "rimRunner"
+    },
+    "4277811": {
+      "name": "Collin Sexton",
+      "role": "scorer"
+    },
+    "4277813": {
+      "name": "Herbert Jones",
+      "role": "glue"
+    },
+    "4277843": {
+      "name": "Gary Trent Jr.",
+      "role": "shooter"
+    },
+    "4277847": {
+      "name": "Wendell Carter Jr.",
+      "role": "stretchBig"
+    },
+    "4277848": {
+      "name": "Marvin Bagley III",
+      "role": "rimRunner"
+    },
+    "4277869": {
+      "name": "Jose Alvarado",
+      "role": "comboGuard"
+    },
+    "4277905": {
+      "name": "Trae Young",
+      "role": "creator"
+    },
+    "4277919": {
+      "name": "Mo Bamba",
+      "role": "rimRunner"
+    },
+    "4277922": {
+      "name": "Jericho Sims",
+      "role": "rimRunner"
+    },
+    "4277951": {
+      "name": "Luka Garza",
+      "role": "stretchBig"
+    },
+    "4277956": {
+      "name": "Jordan Poole",
+      "role": "scorer"
+    },
+    "4277961": {
+      "name": "Jaren Jackson Jr.",
+      "role": "stretchBig"
+    },
+    "4278039": {
+      "name": "Nickeil Alexander-Walker",
+      "role": "scorer"
+    },
+    "4278049": {
+      "name": "Daniel Gafford",
+      "role": "rimRunner"
+    },
+    "4278053": {
+      "name": "Davion Mitchell",
+      "role": "creator"
+    },
+    "4278067": {
+      "name": "Nic Claxton",
+      "role": "rimRunner"
+    },
+    "4278073": {
+      "name": "Shai Gilgeous-Alexander",
+      "role": "scorer"
+    },
+    "4278076": {
+      "name": "Nick Richards",
+      "role": "rimRunner"
+    },
+    "4278077": {
+      "name": "Jarred Vanderbilt",
+      "role": "glue"
+    },
+    "4278078": {
+      "name": "P.J. Washington",
+      "role": "stretchForward"
+    },
+    "4278104": {
+      "name": "Michael Porter Jr.",
+      "role": "stretchForward"
+    },
+    "4278129": {
+      "name": "Deandre Ayton",
+      "role": "rimRunner"
+    },
+    "4278355": {
+      "name": "Obi Toppin",
+      "role": "stretchForward"
+    },
+    "4278402": {
+      "name": "Jordan Goodwin",
+      "role": "comboGuard"
+    },
+    "4278562": {
+      "name": "Paul Reed",
+      "role": "rimRunner"
+    },
+    "4278572": {
+      "name": "Jamal Cain",
+      "role": "stretchForward"
+    },
+    "4278580": {
+      "name": "Sandro Mamukelashvili",
+      "role": "stretchBig"
+    },
+    "4278585": {
+      "name": "Collin Gillespie",
+      "role": "creator"
+    },
+    "4278594": {
+      "name": "Naji Marshall",
+      "role": "glue"
+    },
+    "4279143": {
+      "name": "Tyreke Key",
+      "role": "shooter"
+    },
+    "4279318": {
+      "name": "Daeqwon Plowden",
+      "role": "glue"
+    },
+    "4279888": {
+      "name": "Ja Morant",
+      "role": "scorer"
+    },
+    "4280151": {
+      "name": "Corey Kispert",
+      "role": "shooter"
+    },
+    "4280245": {
+      "name": "Jamaree Bouyea",
+      "role": "creator"
+    },
+    "4348700": {
+      "name": "Goga Bitadze",
+      "role": "rimRunner"
+    },
+    "4351851": {
+      "name": "Anfernee Simons",
+      "role": "shootingStar"
+    },
+    "4351852": {
+      "name": "Mitchell Robinson",
+      "role": "rimRunner"
+    },
+    "4395625": {
+      "name": "RJ Barrett",
+      "role": "scorer"
+    },
+    "4395626": {
+      "name": "Tre Jones",
+      "role": "creator"
+    },
+    "4395628": {
+      "name": "Zion Williamson",
+      "role": "interiorBig"
+    },
+    "4395630": {
+      "name": "Devin Vassell",
+      "role": "twoWayWing"
+    },
+    "4395650": {
+      "name": "Leaky Black",
+      "role": "glue"
+    },
+    "4395651": {
+      "name": "Coby White",
+      "role": "scorer"
+    },
+    "4395702": {
+      "name": "Isaiah Joe",
+      "role": "shooter"
+    },
+    "4395712": {
+      "name": "Andrew Nembhard",
+      "role": "creator"
+    },
+    "4395723": {
+      "name": "Keldon Johnson",
+      "role": "stretchForward"
+    },
+    "4395724": {
+      "name": "Immanuel Quickley",
+      "role": "creator"
+    },
+    "4395725": {
+      "name": "Tyler Herro",
+      "role": "shootingStar"
+    },
+    "4396907": {
+      "name": "Darius Garland",
+      "role": "creator"
+    },
+    "4396909": {
+      "name": "Aaron Nesmith",
+      "role": "twoWayWing"
+    },
+    "4396971": {
+      "name": "Naz Reid",
+      "role": "stretchBig"
+    },
+    "4396993": {
+      "name": "Tyrese Haliburton",
+      "role": "creator"
+    },
+    "4397002": {
+      "name": "Ayo Dosunmu",
+      "role": "comboGuard"
+    },
+    "4397014": {
+      "name": "Quentin Grimes",
+      "role": "twoWayWing"
+    },
+    "4397020": {
+      "name": "Luguentz Dort",
+      "role": "twoWayWing"
+    },
+    "4397040": {
+      "name": "Brandon Williams",
+      "role": "creator"
+    },
+    "4397077": {
+      "name": "Jaxson Hayes",
+      "role": "rimRunner"
+    },
+    "4397114": {
+      "name": "Cormac Ryan",
+      "role": "shooter"
+    },
+    "4397136": {
+      "name": "Saddiq Bey",
+      "role": "stretchForward"
+    },
+    "4397140": {
+      "name": "Kevin Porter Jr.",
+      "role": "scorer"
+    },
+    "4397183": {
+      "name": "Aaron Wiggins",
+      "role": "shooter"
+    },
+    "4397189": {
+      "name": "Jalen Smith",
+      "role": "stretchBig"
+    },
+    "4397204": {
+      "name": "Colin Castleton",
+      "role": "rimRunner"
+    },
+    "4397233": {
+      "name": "Pete Nance",
+      "role": "stretchForward"
+    },
+    "4397251": {
+      "name": "Ron Harper Jr.",
+      "role": "shooter"
+    },
+    "4397424": {
+      "name": "Neemias Queta",
+      "role": "rimRunner"
+    },
+    "4397449": {
+      "name": "Elijah Harkless",
+      "role": "comboGuard"
+    },
+    "4397475": {
+      "name": "AJ Green",
+      "role": "shooter"
+    },
+    "4397688": {
+      "name": "Trey Murphy III",
+      "role": "stretchForward"
+    },
+    "4397689": {
+      "name": "Drew Peterson",
+      "role": "stretchForward"
+    },
+    "4397784": {
+      "name": "Malachi Smith",
+      "role": "comboGuard"
+    },
+    "4397882": {
+      "name": "Tolu Smith",
+      "role": "rimRunner"
+    },
+    "4397886": {
+      "name": "Charles Bassey",
+      "role": "rimRunner"
+    },
+    "4398207": {
+      "name": "Jalen Slawson",
+      "role": "glue"
+    },
+    "4398390": {
+      "name": "Jalen Pickett",
+      "role": "comboGuard"
+    },
+    "4431671": {
+      "name": "Jaden McDaniels",
+      "role": "twoWayWing"
+    },
+    "4431675": {
+      "name": "Trendon Watford",
+      "role": "glue"
+    },
+    "4431678": {
+      "name": "Tyrese Maxey",
+      "role": "scorer"
+    },
+    "4431679": {
+      "name": "Precious Achiuwa",
+      "role": "rimRunner"
+    },
+    "4431680": {
+      "name": "Onyeka Okongwu",
+      "role": "stretchBig"
+    },
+    "4431684": {
+      "name": "Trayce Jackson-Davis",
+      "role": "rimRunner"
+    },
+    "4431687": {
+      "name": "Patrick Williams",
+      "role": "glue"
+    },
+    "4431690": {
+      "name": "Zeke Nnaji",
+      "role": "rimRunner"
+    },
+    "4431695": {
+      "name": "Drew Timme",
+      "role": "stretchForward"
+    },
+    "4431714": {
+      "name": "Jalen Wilson",
+      "role": "stretchForward"
+    },
+    "4431734": {
+      "name": "Tristan Enaruna",
+      "role": "glue"
+    },
+    "4431736": {
+      "name": "Toumani Camara",
+      "role": "twoWayWing"
+    },
+    "4431752": {
+      "name": "Kobe Brown",
+      "role": "glue"
+    },
+    "4431767": {
+      "name": "Christian Braun",
+      "role": "twoWayWing"
+    },
+    "4431772": {
+      "name": "Myron Gardner",
+      "role": "glue"
+    },
+    "4431785": {
+      "name": "Scotty Pippen Jr.",
+      "role": "creator"
+    },
+    "4431786": {
+      "name": "Keshad Johnson",
+      "role": "glue"
+    },
+    "4431823": {
+      "name": "Miles McBride",
+      "role": "shooter"
+    },
+    "4431893": {
+      "name": "Jamison Battle",
+      "role": "shooter"
+    },
+    "4431941": {
+      "name": "RayJ Dennis",
+      "role": "creator"
+    },
+    "4432107": {
+      "name": "Marcus Sasser",
+      "role": "creator"
+    },
+    "4432158": {
+      "name": "Evan Mobley",
+      "role": "interiorBig"
+    },
+    "4432165": {
+      "name": "Jalen Suggs",
+      "role": "comboGuard"
+    },
+    "4432166": {
+      "name": "Cade Cunningham",
+      "role": "creator"
+    },
+    "4432170": {
+      "name": "Isaiah Jackson",
+      "role": "rimRunner"
+    },
+    "4432174": {
+      "name": "Cam Thomas",
+      "role": "scorer"
+    },
+    "4432181": {
+      "name": "Julian Strawther",
+      "role": "shooter"
+    },
+    "4432185": {
+      "name": "Micah Peavy",
+      "role": "glue"
+    },
+    "4432187": {
+      "name": "Reece Beekman",
+      "role": "comboGuard"
+    },
+    "4432194": {
+      "name": "Day'Ron Sharpe",
+      "role": "rimRunner"
+    },
+    "4432241": {
+      "name": "Jamal Shead",
+      "role": "comboGuard"
+    },
+    "4432247": {
+      "name": "Jaylen Clark",
+      "role": "comboGuard"
+    },
+    "4432446": {
+      "name": "Jabari Walker",
+      "role": "stretchForward"
+    },
+    "4432573": {
+      "name": "Paolo Banchero",
+      "role": "hub"
+    },
+    "4432582": {
+      "name": "Max Christie",
+      "role": "twoWayWing"
+    },
+    "4432586": {
+      "name": "Nate Bittle",
+      "role": "stretchBig"
+    },
+    "4432639": {
+      "name": "Jabari Smith Jr.",
+      "role": "stretchForward"
+    },
+    "4432737": {
+      "name": "Jaden Bradley",
+      "role": "comboGuard"
+    },
+    "4432808": {
+      "name": "James Wiseman",
+      "role": "rimRunner"
+    },
+    "4432810": {
+      "name": "Isaiah Stewart",
+      "role": "stretchBig"
+    },
+    "4432811": {
+      "name": "Josh Green",
+      "role": "shooter"
+    },
+    "4432816": {
+      "name": "LaMelo Ball",
+      "role": "creator"
+    },
+    "4432819": {
+      "name": "Tre Mann",
+      "role": "scorer"
+    },
+    "4432822": {
+      "name": "Isaac Okoro",
+      "role": "twoWayWing"
+    },
+    "4432823": {
+      "name": "Jaylin Williams",
+      "role": "stretchBig"
+    },
+    "4432827": {
+      "name": "Oscar Tshiebwe",
+      "role": "rimRunner"
+    },
+    "4432847": {
+      "name": "Terrence Shannon Jr.",
+      "role": "scorer"
+    },
+    "4432848": {
+      "name": "Jaime Jaquez Jr.",
+      "role": "scorer"
+    },
+    "4432907": {
+      "name": "Justin Champagnie",
+      "role": "glue"
+    },
+    "4433076": {
+      "name": "Ben Sheppard",
+      "role": "shooter"
+    },
+    "4433083": {
+      "name": "Cam Spencer",
+      "role": "creator"
+    },
+    "4433134": {
+      "name": "Scottie Barnes",
+      "role": "hub"
+    },
+    "4433136": {
+      "name": "Walker Kessler",
+      "role": "rimRunner"
+    },
+    "4433137": {
+      "name": "Ziaire Williams",
+      "role": "twoWayWing"
+    },
+    "4433144": {
+      "name": "Caleb Love",
+      "role": "scorer"
+    },
+    "4433149": {
+      "name": "LJ Cryer",
+      "role": "shooter"
+    },
+    "4433159": {
+      "name": "Dalen Terry",
+      "role": "glue"
+    },
+    "4433174": {
+      "name": "Dylan Cardwell",
+      "role": "rimRunner"
+    },
+    "4433188": {
+      "name": "Devin Carter",
+      "role": "comboGuard"
+    },
+    "4433192": {
+      "name": "Tari Eason",
+      "role": "glue"
+    },
+    "4433225": {
+      "name": "Tyler Kolek",
+      "role": "creator"
+    },
+    "4433247": {
+      "name": "Jonathan Kuminga",
+      "role": "stretchForward"
+    },
+    "4433249": {
+      "name": "Moussa Diabate",
+      "role": "rimRunner"
+    },
+    "4433255": {
+      "name": "Chet Holmgren",
+      "role": "interiorBig"
+    },
+    "4433287": {
+      "name": "Brandon Miller",
+      "role": "scorer"
+    },
+    "4433569": {
+      "name": "Johni Broome",
+      "role": "rimRunner"
+    },
+    "4433607": {
+      "name": "DaRon Holmes II",
+      "role": "rimRunner"
+    },
+    "4433618": {
+      "name": "Harrison Ingram",
+      "role": "glue"
+    },
+    "4433621": {
+      "name": "Jalen Duren",
+      "role": "rimRunner"
+    },
+    "4433627": {
+      "name": "Keyonte George",
+      "role": "creator"
+    },
+    "4433629": {
+      "name": "Ryan Nembhard",
+      "role": "creator"
+    },
+    "4437244": {
+      "name": "Jalen Green",
+      "role": "scorer"
+    },
+    "4565698": {
+      "name": "Bryce Hopkins",
+      "role": "glue"
+    },
+    "4566434": {
+      "name": "Franz Wagner",
+      "role": "twoWayWing"
+    },
+    "4576060": {
+      "name": "Ryan Kalkbrenner",
+      "role": "rimRunner"
+    },
+    "4576086": {
+      "name": "Bryce McGowens",
+      "role": "shooter"
+    },
+    "4576087": {
+      "name": "Peyton Watson",
+      "role": "glue"
+    },
+    "4578893": {
+      "name": "Vit Krejci",
+      "role": "shooter"
+    },
+    "4591725": {
+      "name": "Ryan Rollins",
+      "role": "comboGuard"
+    },
+    "4592427": {
+      "name": "Spencer Jones",
+      "role": "glue"
+    },
+    "4592435": {
+      "name": "Branden Carlson",
+      "role": "stretchBig"
+    },
+    "4592479": {
+      "name": "Julian Champagnie",
+      "role": "twoWayWing"
+    },
+    "4592492": {
+      "name": "Bones Hyland",
+      "role": "scorer"
+    },
+    "4592691": {
+      "name": "Jake LaRavia",
+      "role": "glue"
+    },
+    "4592714": {
+      "name": "Pat Spencer",
+      "role": "creator"
+    },
+    "4592829": {
+      "name": "Quenton Jackson",
+      "role": "comboGuard"
+    },
+    "4592857": {
+      "name": "Isaiah Crawford",
+      "role": "glue"
+    },
+    "4592979": {
+      "name": "Zyon Pullin",
+      "role": "creator"
+    },
+    "4593016": {
+      "name": "Quinten Post",
+      "role": "stretchBig"
+    },
+    "4593034": {
+      "name": "Alex Morales",
+      "role": "glue"
+    },
+    "4593043": {
+      "name": "John Tonje",
+      "role": "shooter"
+    },
+    "4593125": {
+      "name": "Santi Aldama",
+      "role": "stretchBig"
+    },
+    "4593803": {
+      "name": "Jalen Williams",
+      "role": "twoWayWing"
+    },
+    "4593841": {
+      "name": "Baylor Scheierman",
+      "role": "glue"
+    },
+    "4594268": {
+      "name": "Anthony Edwards",
+      "role": "scorer"
+    },
+    "4594326": {
+      "name": "Kris Murray",
+      "role": "glue"
+    },
+    "4594327": {
+      "name": "Keegan Murray",
+      "role": "stretchForward"
+    },
+    "4595400": {
+      "name": "Olivier-Maxence Prosper",
+      "role": "glue"
+    },
+    "4596528": {
+      "name": "Lawson Lovering",
+      "role": "rimRunner"
+    },
+    "4600663": {
+      "name": "Zach Edey",
+      "role": "rimRunner"
+    },
+    "4601023": {
+      "name": "Oso Ighodaro",
+      "role": "rimRunner"
+    },
+    "4601025": {
+      "name": "Pelle Larsson",
+      "role": "comboGuard"
+    },
+    "4602025": {
+      "name": "Sion James",
+      "role": "comboGuard"
+    },
+    "4683021": {
+      "name": "Deni Avdija",
+      "role": "twoWayWing"
+    },
+    "4683634": {
+      "name": "Bennedict Mathurin",
+      "role": "scorer"
+    },
+    "4683678": {
+      "name": "Scoot Henderson",
+      "role": "creator"
+    },
+    "4683689": {
+      "name": "Jordan Walsh",
+      "role": "glue"
+    },
+    "4683692": {
+      "name": "Cason Wallace",
+      "role": "comboGuard"
+    },
+    "4683730": {
+      "name": "Jaden Akins",
+      "role": "comboGuard"
+    },
+    "4683736": {
+      "name": "Kobe Bufkin",
+      "role": "comboGuard"
+    },
+    "4683742": {
+      "name": "Julian Reese",
+      "role": "rimRunner"
+    },
+    "4683747": {
+      "name": "Jaylon Tyson",
+      "role": "twoWayWing"
+    },
+    "4683750": {
+      "name": "Jordan Hawkins",
+      "role": "shooter"
+    },
+    "4683766": {
+      "name": "Isaiah Collier",
+      "role": "creator"
+    },
+    "4683771": {
+      "name": "Ronald Holland II",
+      "role": "twoWayWing"
+    },
+    "4683774": {
+      "name": "Bronny James",
+      "role": "comboGuard"
+    },
+    "4683778": {
+      "name": "Jared McCain",
+      "role": "shootingStar"
+    },
+    "4683860": {
+      "name": "Quadir Copeland",
+      "role": "creator"
+    },
+    "4683934": {
+      "name": "Jahmai Mashack",
+      "role": "comboGuard"
+    },
+    "4683935": {
+      "name": "Blake Wesley",
+      "role": "comboGuard"
+    },
+    "4684208": {
+      "name": "Brooks Barnhizer",
+      "role": "glue"
+    },
+    "4684272": {
+      "name": "Ja'Kobe Walter",
+      "role": "twoWayWing"
+    },
+    "4684443": {
+      "name": "Rafael Castro",
+      "role": "rimRunner"
+    },
+    "4684682": {
+      "name": "Jonas Aidoo",
+      "role": "rimRunner"
+    },
+    "4684740": {
+      "name": "Amen Thompson",
+      "role": "twoWayWing"
+    },
+    "4684742": {
+      "name": "Ausar Thompson",
+      "role": "glue"
+    },
+    "4684793": {
+      "name": "Kyle Filipowski",
+      "role": "stretchBig"
+    },
+    "4684806": {
+      "name": "Taylor Hendricks",
+      "role": "stretchForward"
+    },
+    "4687718": {
+      "name": "Josh Minott",
+      "role": "stretchForward"
+    },
+    "4697268": {
+      "name": "Kam Jones",
+      "role": "creator"
+    },
+    "4698719": {
+      "name": "Trevon Brazile",
+      "role": "stretchForward"
+    },
+    "4700852": {
+      "name": "Chaz Lanier",
+      "role": "shooter"
+    },
+    "4701208": {
+      "name": "Moussa Cisse",
+      "role": "rimRunner"
+    },
+    "4701225": {
+      "name": "PJ Hall",
+      "role": "stretchBig"
+    },
+    "4701230": {
+      "name": "Jalen Johnson",
+      "role": "hub"
+    },
+    "4701233": {
+      "name": "Craig Porter Jr.",
+      "role": "comboGuard"
+    },
+    "4702099": {
+      "name": "Zack Austin",
+      "role": "glue"
+    },
+    "4702134": {
+      "name": "Norchad Omier",
+      "role": "rimRunner"
+    },
+    "4702177": {
+      "name": "Keon Ellis",
+      "role": "comboGuard"
+    },
+    "4702352": {
+      "name": "Kobe Sanders",
+      "role": "comboGuard"
+    },
+    "4702382": {
+      "name": "Tristan da Silva",
+      "role": "stretchForward"
+    },
+    "4702384": {
+      "name": "Nique Clifford",
+      "role": "glue"
+    },
+    "4702656": {
+      "name": "Alijah Martin",
+      "role": "comboGuard"
+    },
+    "4702670": {
+      "name": "Grant Nelson",
+      "role": "rimRunner"
+    },
+    "4702745": {
+      "name": "Amari Williams",
+      "role": "rimRunner"
+    },
+    "4702972": {
+      "name": "Chris Manon",
+      "role": "glue"
+    },
+    "4703115": {
+      "name": "Jaron Pierre Jr.",
+      "role": "shooter"
+    },
+    "4703396": {
+      "name": "Graham Ike",
+      "role": "rimRunner"
+    },
+    "4703889": {
+      "name": "Jayson Kent",
+      "role": "shooter"
+    },
+    "4706557": {
+      "name": "Chris Youngblood",
+      "role": "shooter"
+    },
+    "4709138": {
+      "name": "Brandin Podziemski",
+      "role": "comboGuard"
+    },
+    "4711272": {
+      "name": "Reed Sheppard",
+      "role": "comboGuard"
+    },
+    "4711294": {
+      "name": "Matas Buzelis",
+      "role": "stretchForward"
+    },
+    "4711297": {
+      "name": "Justin Edwards",
+      "role": "twoWayWing"
+    },
+    "4712849": {
+      "name": "Anthony Black",
+      "role": "comboGuard"
+    },
+    "4712862": {
+      "name": "Malik Dia",
+      "role": "stretchForward"
+    },
+    "4712896": {
+      "name": "Noah Clowney",
+      "role": "stretchForward"
+    },
+    "4713010": {
+      "name": "David Jones Garcia",
+      "role": "twoWayWing"
+    },
+    "4781746": {
+      "name": "Javon Small",
+      "role": "creator"
+    },
+    "4837356": {
+      "name": "Tre Donaldson",
+      "role": "creator"
+    },
+    "4838721": {
+      "name": "Tyler Nickel",
+      "role": "shooter"
+    },
+    "4845363": {
+      "name": "Cam Christie",
+      "role": "shooter"
+    },
+    "4845367": {
+      "name": "Stephon Castle",
+      "role": "comboGuard"
+    },
+    "4845374": {
+      "name": "Bub Carrington",
+      "role": "comboGuard"
+    },
+    "4848625": {
+      "name": "Dailyn Swain",
+      "role": "glue"
+    },
+    "4868423": {
+      "name": "Jaden Hardy",
+      "role": "scorer"
+    },
+    "4869342": {
+      "name": "Dyson Daniels",
+      "role": "comboGuard"
+    },
+    "4869780": {
+      "name": "Derik Queen",
+      "role": "rimRunner"
+    },
+    "4870562": {
+      "name": "Dominick Barlow",
+      "role": "rimRunner"
+    },
+    "4870564": {
+      "name": "Joshua Jefferson",
+      "role": "glue"
+    },
+    "4871144": {
+      "name": "Alperen Sengun",
+      "role": "hub"
+    },
+    "4871145": {
+      "name": "Josh Giddey",
+      "role": "creator"
+    },
+    "4873090": {
+      "name": "Labaron Philon Jr.",
+      "role": "creator"
+    },
+    "4873138": {
+      "name": "Ace Bailey",
+      "role": "scorer"
+    },
+    "4873153": {
+      "name": "Morez Johnson Jr.",
+      "role": "rimRunner"
+    },
+    "4873201": {
+      "name": "Asa Newell",
+      "role": "stretchForward"
+    },
+    "4888725": {
+      "name": "Ryan Dunn",
+      "role": "glue"
+    },
+    "4895758": {
+      "name": "Cody Williams",
+      "role": "twoWayWing"
+    },
+    "4896372": {
+      "name": "Walter Clayton Jr.",
+      "role": "creator"
+    },
+    "4897262": {
+      "name": "Will Richard",
+      "role": "comboGuard"
+    },
+    "4897449": {
+      "name": "Malevy Leons",
+      "role": "glue"
+    },
+    "4897943": {
+      "name": "Dalton Knecht",
+      "role": "stretchForward"
+    },
+    "4898010": {
+      "name": "Jaylin Sellers",
+      "role": "scorer"
+    },
+    "4898371": {
+      "name": "Maxime Raynaud",
+      "role": "rimRunner"
+    },
+    "4900671": {
+      "name": "Ajay Mitchell",
+      "role": "scorer"
+    },
+    "4903027": {
+      "name": "Cedric Coward",
+      "role": "twoWayWing"
+    },
+    "4917149": {
+      "name": "Alex Karaban",
+      "role": "stretchForward"
+    },
+    "4997526": {
+      "name": "Ousmane Dieng",
+      "role": "glue"
+    },
+    "4997528": {
+      "name": "Nikola Jovic",
+      "role": "stretchForward"
+    },
+    "4997530": {
+      "name": "Khalifa Diop",
+      "role": "rimRunner"
+    },
+    "4997536": {
+      "name": "Gui Santos",
+      "role": "glue"
+    },
+    "4997538": {
+      "name": "Karlo Matkovic",
+      "role": "stretchBig"
+    },
+    "5023693": {
+      "name": "Tyrese Proctor",
+      "role": "comboGuard"
+    },
+    "5037871": {
+      "name": "Dylan Harper",
+      "role": "scorer"
+    },
+    "5037873": {
+      "name": "Drake Powell",
+      "role": "twoWayWing"
+    },
+    "5041935": {
+      "name": "Cameron Boozer",
+      "role": "hub"
+    },
+    "5041939": {
+      "name": "Cooper Flagg",
+      "role": "twoWayWing"
+    },
+    "5041951": {
+      "name": "Meleek Thomas",
+      "role": "scorer"
+    },
+    "5041953": {
+      "name": "Koa Peat",
+      "role": "stretchForward"
+    },
+    "5041955": {
+      "name": "Darryn Peterson",
+      "role": "scorer"
+    },
+    "5044385": {
+      "name": "Leonard Miller",
+      "role": "glue"
+    },
+    "5060631": {
+      "name": "Adou Thiero",
+      "role": "glue"
+    },
+    "5060701": {
+      "name": "Christian Anderson",
+      "role": "creator"
+    },
+    "5061568": {
+      "name": "Carter Bryant",
+      "role": "glue"
+    },
+    "5061575": {
+      "name": "Kon Knueppel",
+      "role": "shootingStar"
+    },
+    "5061585": {
+      "name": "Isaiah Evans",
+      "role": "shooter"
+    },
+    "5061589": {
+      "name": "Yves Missi",
+      "role": "rimRunner"
+    },
+    "5075626": {
+      "name": "Baba Miller",
+      "role": "glue"
+    },
+    "5081727": {
+      "name": "Sidy Cissoko",
+      "role": "glue"
+    },
+    "5082206": {
+      "name": "Brayden Burries",
+      "role": "scorer"
+    },
+    "5093267": {
+      "name": "Collin Murray-Boyles",
+      "role": "glue"
+    },
+    "5095151": {
+      "name": "Caleb Wilson",
+      "role": "stretchForward"
+    },
+    "5099752": {
+      "name": "Rayan Rupert",
+      "role": "glue"
+    },
+    "5101761": {
+      "name": "Mikel Brown Jr.",
+      "role": "creator"
+    },
+    "5104155": {
+      "name": "Bilal Coulibaly",
+      "role": "glue"
+    },
+    "5104157": {
+      "name": "Victor Wembanyama",
+      "role": "interiorBig"
+    },
+    "5105337": {
+      "name": "Maliq Brown",
+      "role": "glue"
+    },
+    "5105550": {
+      "name": "GG Jackson",
+      "role": "stretchForward"
+    },
+    "5105553": {
+      "name": "Julian Phillips",
+      "role": "glue"
+    },
+    "5105555": {
+      "name": "Tobe Awaka",
+      "role": "rimRunner"
+    },
+    "5105565": {
+      "name": "Donovan Clingan",
+      "role": "rimRunner"
+    },
+    "5105592": {
+      "name": "Cam Whitmore",
+      "role": "stretchForward"
+    },
+    "5105623": {
+      "name": "Kel'el Ware",
+      "role": "stretchBig"
+    },
+    "5105626": {
+      "name": "Tyler Bilodeau",
+      "role": "stretchForward"
+    },
+    "5105637": {
+      "name": "Adem Bona",
+      "role": "rimRunner"
+    },
+    "5105800": {
+      "name": "Josh Dix",
+      "role": "comboGuard"
+    },
+    "5105806": {
+      "name": "Jett Howard",
+      "role": "shooter"
+    },
+    "5105809": {
+      "name": "Tarris Reed Jr.",
+      "role": "rimRunner"
+    },
+    "5105817": {
+      "name": "Carson Cooper",
+      "role": "rimRunner"
+    },
+    "5105832": {
+      "name": "Nick Martinelli",
+      "role": "stretchForward"
+    },
+    "5105837": {
+      "name": "Bruce Thornton",
+      "role": "creator"
+    },
+    "5105839": {
+      "name": "Brice Sensabaugh",
+      "role": "shooter"
+    },
+    "5105841": {
+      "name": "Felix Okpara",
+      "role": "rimRunner"
+    },
+    "5105854": {
+      "name": "Braden Smith",
+      "role": "creator"
+    },
+    "5105977": {
+      "name": "Rasheer Fleming",
+      "role": "stretchForward"
+    },
+    "5106040": {
+      "name": "Tobi Lawal",
+      "role": "stretchForward"
+    },
+    "5106058": {
+      "name": "Emanuel Sharp",
+      "role": "shooter"
+    },
+    "5106060": {
+      "name": "Jarace Walker",
+      "role": "glue"
+    },
+    "5106258": {
+      "name": "Gradey Dick",
+      "role": "shooter"
+    },
+    "5106261": {
+      "name": "Ernest Udeh Jr.",
+      "role": "rimRunner"
+    },
+    "5106262": {
+      "name": "Zuby Ejiofor",
+      "role": "rimRunner"
+    },
+    "5106283": {
+      "name": "Dillon Mitchell",
+      "role": "glue"
+    },
+    "5106708": {
+      "name": "John Ukomadu",
+      "role": "glue"
+    },
+    "5107157": {
+      "name": "Ryan Conwell",
+      "role": "shooter"
+    },
+    "5107173": {
+      "name": "Danny Wolf",
+      "role": "stretchBig"
+    },
+    "5107199": {
+      "name": "Daniss Jenkins",
+      "role": "creator"
+    },
+    "5107818": {
+      "name": "Isaac Jones",
+      "role": "rimRunner"
+    },
+    "5107897": {
+      "name": "Jonathan Mogbo",
+      "role": "glue"
+    },
+    "5107968": {
+      "name": "Ja'Kobi Gillespie",
+      "role": "creator"
+    },
+    "5108024": {
+      "name": "Yanic Konan Niederhauser",
+      "role": "rimRunner"
+    },
+    "5112087": {
+      "name": "Jaylen Wells",
+      "role": "twoWayWing"
+    },
+    "5113969": {
+      "name": "Cameron Carr",
+      "role": "shooter"
+    },
+    "5124612": {
+      "name": "VJ Edgecombe",
+      "role": "twoWayWing"
+    },
+    "5142620": {
+      "name": "Darius Acuff Jr.",
+      "role": "creator"
+    },
+    "5142621": {
+      "name": "Chris Cenac Jr.",
+      "role": "stretchForward"
+    },
+    "5142718": {
+      "name": "AJ Dybantsa",
+      "role": "scorer"
+    },
+    "5144091": {
+      "name": "Jeremiah Fears",
+      "role": "creator"
+    },
+    "5144126": {
+      "name": "Will Riley",
+      "role": "stretchForward"
+    },
+    "5149077": {
+      "name": "Kingston Flemings",
+      "role": "creator"
+    },
+    "5149115": {
+      "name": "Allen Graves",
+      "role": "glue"
+    },
+    "5157066": {
+      "name": "Johnny Furphy",
+      "role": "shooter"
+    },
+    "5157587": {
+      "name": "Rocco Zikarsky",
+      "role": "rimRunner"
+    },
+    "5159925": {
+      "name": "Nikola Topic",
+      "role": "creator"
+    },
+    "5160992": {
+      "name": "Alex Sarr",
+      "role": "stretchBig"
+    },
+    "5164559": {
+      "name": "Nate Ament",
+      "role": "stretchForward"
+    },
+    "5170947": {
+      "name": "AJ Johnson",
+      "role": "comboGuard"
+    },
+    "5174563": {
+      "name": "Kyshawn George",
+      "role": "twoWayWing"
+    },
+    "5174655": {
+      "name": "Chaney Johnson",
+      "role": "glue"
+    },
+    "5174983": {
+      "name": "Aday Mara",
+      "role": "rimRunner"
+    },
+    "5175643": {
+      "name": "Egor Demin",
+      "role": "creator"
+    },
+    "5175647": {
+      "name": "Hugo Gonzalez",
+      "role": "twoWayWing"
+    },
+    "5175737": {
+      "name": "Yaxel Lendeborg",
+      "role": "twoWayWing"
+    },
+    "5177362": {
+      "name": "Riley Minix",
+      "role": "stretchForward"
+    },
+    "5203685": {
+      "name": "Khaman Maluach",
+      "role": "rimRunner"
+    },
+    "5211175": {
+      "name": "Zaccharie Risacher",
+      "role": "twoWayWing"
+    },
+    "5211176": {
+      "name": "Tidjane Salaun",
+      "role": "stretchForward"
+    },
+    "5211983": {
+      "name": "Pacome Dadiet",
+      "role": "shooter"
+    },
+    "5214640": {
+      "name": "Kasparas Jakucionis",
+      "role": "creator"
+    },
+    "5214989": {
+      "name": "Bogoljub Markovic",
+      "role": "stretchBig"
+    },
+    "5217746": {
+      "name": "Yang Hansen",
+      "role": "rimRunner"
+    },
+    "5231919": {
+      "name": "Karim Lopez",
+      "role": "twoWayWing"
+    },
+    "5238230": {
+      "name": "Tre Johnson",
+      "role": "shooter"
+    },
+    "5239561": {
+      "name": "Jase Richardson",
+      "role": "comboGuard"
+    },
+    "5239590": {
+      "name": "Liam McNeeley",
+      "role": "shooter"
+    },
+    "5241364": {
+      "name": "Bennett Stirtz",
+      "role": "comboGuard"
+    },
+    "5242496": {
+      "name": "Noa Essengue",
+      "role": "stretchForward"
+    },
+    "5242502": {
+      "name": "Ben Saraf",
+      "role": "creator"
+    },
+    "5254165": {
+      "name": "Keaton Wagler",
+      "role": "comboGuard"
+    },
+    "5258459": {
+      "name": "Ebuka Okorie",
+      "role": "scorer"
+    },
+    "5279129": {
+      "name": "Sergio de Larrea",
+      "role": "creator"
+    },
+    "5279130": {
+      "name": "Nolan Traore",
+      "role": "creator"
+    },
+    "5279133": {
+      "name": "Joan Beringer",
+      "role": "rimRunner"
+    },
+    "5281370": {
+      "name": "Hannes Steinbach",
+      "role": "rimRunner"
+    },
+    "5289900": {
+      "name": "Mohamed Diawara",
+      "role": "glue"
+    }
+  }
+}

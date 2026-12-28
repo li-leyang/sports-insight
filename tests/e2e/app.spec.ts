@@ -115,7 +115,7 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
   });
 
-  test("player page shows the six-axis profile and the type of player", async ({ page }, testInfo) => {
+  test("player page shows the six-axis profile and the role", async ({ page }, testInfo) => {
     await page.goto("/en/players/3112335");
     const card = page.locator(".glass").filter({ has: page.getByRole("heading", { name: "Player profile" }) });
     // Built from the season's box scores, which a fresh database loads in the background.
@@ -126,9 +126,9 @@ test.describe("signed-in app", () => {
     await expect(card.getByRole("img", { name: /^Nikola Joki.'s six percentiles this season$/ })).toBeVisible();
     const corners = card.getByRole("button", { name: /: \d+th percentile, / });
     await expect(corners).toHaveCount(6);
-    await expect(
-      card.getByText(/^(Frontcourt hub|Ball-dominant creator|Interior anchor|Two-way frontcourt)$/),
-    ).toBeVisible();
+    // The role, labeled by hand.
+    await expect(card.getByText("Playmaking hub", { exact: true })).toBeVisible();
+    await expect(card.getByText(/^The offense runs through the ball at the top/)).toBeVisible();
     // Against the same position first, the whole league a tap away.
     await expect(card.getByRole("button", { name: "Same position", pressed: true })).toBeVisible();
     await expect(card.getByText("Position median", { exact: true })).toBeVisible();
