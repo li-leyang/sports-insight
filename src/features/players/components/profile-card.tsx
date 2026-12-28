@@ -103,6 +103,11 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
           <span className="rounded-full bg-court-400/15 px-3 py-1 text-sm font-semibold text-court-300">
             {t(`player.profile.types.${type}.name`)}
           </span>
+          {profile.alsoType && (
+            <span className="text-sm text-white/55">
+              {t("player.profile.also", { type: t(`player.profile.types.${profile.alsoType}.name`) })}
+            </span>
+          )}
         </p>
         <p className="text-xs text-white/45 tabular">
           {/* A player short of the pool is ranked as one more in it. */}
