@@ -233,6 +233,11 @@ The first page load of a season fetches a couple of dozen games right away and t
 The finished tables (every player's and team's numbers for each part of the season and window) are kept in the host's shared cache (`'use cache: remote'`), so serverless instances don't each recompute them; a newly saved game changes the cache key, so it shows on the next visit.
 A player page reads only the games that player played in, through the GIN index on `player_ids` (migration `0010`).
 
+Each box score also carries what the app reads from the game's play-by-play (`src/lib/espn/plays.ts`): who was on the floor for every play, which stretch was garbage time (as [Cleaning the Glass](https://cleaningtheglass.com/stats/guide/garbage_time) defines it), each player's line in it, and every stint of ten outside it.
+A game whose plays don't add up to its box score (about one in twenty) is kept without them.
+The player profile leaves garbage time out, and rates defense half by the box score and half by defensive RAPM, a ridge regression over the season's stints (`src/features/stats/rapm.ts`).
+Box scores saved in an older shape are fetched again in the background, so a new reading fills in within a few page loads.
+
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).

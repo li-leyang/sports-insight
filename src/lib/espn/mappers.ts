@@ -30,6 +30,7 @@ import type {
 } from "@/lib/nba/types";
 import { seasonLabel } from "@/lib/format";
 import type { z } from "zod";
+import { withPlays } from "./plays";
 import type {
   RawAthleteGameLog,
   RawGameSummary,
@@ -657,7 +658,10 @@ export function mapBoxScore(gameId: string, raw: RawGameSummary): BoxScore | und
   );
   a.ptsOffTov = conceded[1];
   b.ptsOffTov = conceded[0];
-  return { gameId, date: competition.date, season: raw.header.season.year, seasonType: type, teams: [a, b] };
+  return withPlays(
+    { gameId, date: competition.date, season: raw.header.season.year, seasonType: type, teams: [a, b] },
+    raw.plays,
+  );
 }
 
 /** Transactions newest first, dated by the day (ESPN stamps them at midnight Pacific, in UTC). */

@@ -4,7 +4,10 @@
  * summed over the window's games: a player's usage, for example, uses their team's totals in the games they played.
  * Pure functions, unit tested in tests/unit/stats-model.test.ts.
  */
-import type { BoxLine, BoxPlayer, BoxScore, BoxTeam } from "@/lib/nba/types";
+import { possessions } from "@/lib/nba/possessions";
+import type { BoxLine, BoxPlayer, BoxScore, BoxTeam, PartLine } from "@/lib/nba/types";
+
+export { possessions };
 
 /** The regular season, the playoffs, or every game of the season (both). */
 export const SEASON_PARTS = ["regular", "playoffs", "all"] as const;
@@ -89,13 +92,27 @@ function sum(lines: BoxLine[]): BoxLine {
   return total;
 }
 
-/** Basketball-Reference's possession estimate for a team against an opponent (averaged with the opponent's). */
-export function possessions(t: BoxLine, o: BoxLine): number {
-  const one = (a: BoxLine, b: BoxLine) => {
-    const orebShare = a.oreb + b.dreb > 0 ? a.oreb / (a.oreb + b.dreb) : 0;
-    return a.fga + 0.4 * a.fta - 1.07 * orebShare * (a.fga - a.fgm) + a.tov;
-  };
-  return 0.5 * (one(t, o) + one(o, t));
+const minus = (a: BoxLine, b: BoxLine | undefined): BoxLine =>
+  b ? (Object.fromEntries(KEYS.map((k) => [k, a[k] - b[k]])) as unknown as BoxLine) : a;
+const NO_GARBAGE: PartLine = { ...(Object.fromEntries(KEYS.map((k) => [k, 0])) as unknown as BoxLine), min: 0 };
+
+/**
+ * A game without its garbage time (see src/lib/espn/plays.ts): each line less what it added then, and the
+ * players who only played then left out, as if they hadn't played. Unchanged when the play-by-play wasn't
+ * read. Plus-minus stays the game's.
+ */
+export function withoutGarbage(game: BoxScore): BoxScore {
+  if (game.teams.every((t) => !t.garbage?.min)) return game;
+  const teams = game.teams.map((t): BoxTeam => ({
+    ...t,
+    ...minus(t, t.garbage),
+    min: t.min - (t.garbage?.min ?? 0),
+    garbage: t.garbage && NO_GARBAGE,
+    players: t.players
+      .map((p): BoxPlayer => ({ ...p, ...minus(p, p.garbage), min: p.min - (p.garbage?.min ?? 0), garbage: undefined }))
+      .filter((p) => p.on && p.on.min > 0),
+  }));
+  return { ...game, teams: teams as BoxScore["teams"] };
 }
 
 /** The average of the values given, skipping missing ones (box scores saved before a stat was added). */
@@ -173,6 +190,24 @@ export function playerStats(rows: PlayerGame[]) {
   const oppPoss = rows.reduce((s, r) => s + possessions(r.opp, r.team), 0);
   // The share of the team's time they were on the floor: minutes over a fifth of the team's minutes.
   const onFloor = teamMin > 0 ? min / (teamMin / 5) : 0;
+  // With the play-by-play: the team's points for and against a hundred possessions with them on the floor
+  // and off it, outside garbage time.
+  const read = rows.filter((r) => r.team.garbage && r.opp.garbage && r.player.on);
+  const on = { pts: 0, opp: 0, poss: 0 };
+  const off = { pts: 0, opp: 0, poss: 0 };
+  for (const r of read) {
+    const o = r.player.on!;
+    const team = minus(r.team, r.team.garbage);
+    const opp = minus(r.opp, r.opp.garbage);
+    const offTeam = minus(team, o.team);
+    const offOpp = minus(opp, o.opp);
+    on.pts += o.team.pts;
+    on.opp += o.opp.pts;
+    on.poss += possessions(o.team, o.opp);
+    off.pts += offTeam.pts;
+    off.opp += offOpp.pts;
+    off.poss += possessions(offTeam, offOpp);
+  }
   return {
     games,
     starts: rows.filter((r) => r.player.starter).length,
@@ -190,6 +225,14 @@ export function playerStats(rows: PlayerGame[]) {
     stlPct: pct(p.stl, onFloor * oppPoss),
     blkPct: pct(p.blk, onFloor * (op.fga - op.tpa)),
     tovPct: pct(p.tov, p.fga + 0.44 * p.fta + p.tov),
+    /** Games and possessions on the floor the on/off numbers come from. */
+    onOffGames: read.length,
+    onPoss: on.poss,
+    offPoss: off.poss,
+    onOrtg: pct(on.pts, on.poss),
+    onDrtg: pct(on.opp, on.poss),
+    offOrtg: pct(off.pts, off.poss),
+    offDrtg: pct(off.opp, off.poss),
   };
 }
 

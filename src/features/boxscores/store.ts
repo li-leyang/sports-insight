@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag } from "next/cache";
 import { after } from "next/server";
 import { getBoxScore, getFinishedGames, getTeams } from "@/lib/espn/client";
-import type { BoxScore } from "@/lib/nba/types";
+import type { BoxScore, Stint } from "@/lib/nba/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -16,9 +16,10 @@ const CONCURRENCY = 12;
 const SAVE_CHUNK = 25;
 /**
  * The shape of the saved box scores. Bump it when the mapper adds something (2: paint, fast break and
- * off-turnover points); older rows are still used, and refetched from ESPN in the background.
+ * off-turnover points; 3: garbage time, time on the floor and stints, from the play-by-play); older rows
+ * are still used, and refetched from ESPN in the background.
  */
-const VERSION = 2;
+const VERSION = 3;
 
 /** Box scores are public NBA data: read with the publishable key, no user session needed. */
 function database() {
@@ -26,13 +27,17 @@ function database() {
   return env ? createClient<Database>(env.url, env.key, { auth: { persistSession: false } }) : undefined;
 }
 
-type Row = Pick<Tables<"box_scores">, "game_id" | "played_at" | "season" | "season_type" | "data">;
+/** The columns of a box score, with only the teams out of `data`: the stints are read on their own. */
+const COLUMNS = "game_id, played_at, season, season_type, teams:data->teams";
+type Row = Pick<Tables<"box_scores">, "game_id" | "played_at" | "season" | "season_type"> & {
+  teams: Tables<"box_scores">["data"]["teams"];
+};
 const toBoxScore = (row: Row): BoxScore => ({
   gameId: row.game_id,
   date: row.played_at,
   season: row.season,
   seasonType: row.season_type as 2 | 3,
-  teams: row.data.teams,
+  teams: row.teams,
 });
 
 /**
@@ -77,7 +82,7 @@ export async function seasonGames(season: number, seasonType: 2 | 3): Promise<Bo
     (from, to) =>
       db
         .from("box_scores")
-        .select("game_id, played_at, season, season_type, data")
+        .select(COLUMNS)
         .eq("season", season)
         .eq("season_type", seasonType)
         .order("played_at", { ascending: false })
@@ -99,7 +104,7 @@ export async function playerGames(playerId: string, season: number, seasonType: 
   if (!db) return [];
   const { data, error } = await db
     .from("box_scores")
-    .select("game_id, played_at, season, season_type, data")
+    .select(COLUMNS)
     .eq("season", season)
     .eq("season_type", seasonType)
     // A JSON array, as `player_ids` is jsonb (an array here would be sent as a Postgres array).
@@ -110,6 +115,24 @@ export async function playerGames(playerId: string, season: number, seasonType: 
   console.error("Reading a player's box scores failed; reading the season instead", error);
   const games = await seasonGames(season, seasonType);
   return games.filter((g) => g.teams.some((t) => t.players.some((p) => p.id === playerId)));
+}
+
+/** A season's stints, every game's (those whose play-by-play was read). */
+export async function seasonStints(season: number, seasonType: 2 | 3): Promise<Stint[]> {
+  const db = database();
+  if (!db) return [];
+  const rows = await readAll(
+    (from, to) =>
+      db
+        .from("box_scores")
+        .select("game_id, stints:data->stints")
+        .eq("season", season)
+        .eq("season_type", seasonType)
+        .order("game_id")
+        .range(from, to),
+    FULL_ROWS,
+  );
+  return rows.flatMap((r) => (r.stints as Stint[] | null) ?? []);
 }
 
 /** Saves box scores through add_box_scores, when this server has a box-score token. */
@@ -125,7 +148,7 @@ async function save(games: BoxScore[]): Promise<void> {
         played_at: g.date,
         season: g.season,
         season_type: g.seasonType,
-        data: { version: VERSION, teams: g.teams },
+        data: { version: VERSION, teams: g.teams, ...(g.stints && { stints: g.stints }) },
       })),
     });
     if (error) console.error("Saving box scores failed", error);

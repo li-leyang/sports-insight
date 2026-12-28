@@ -222,7 +222,7 @@ export const zh: Messages = {
         shooting: "每 36 分钟三分 {tpm36} 个 · 三分 {tp} · 罚球 {ft}",
         efficiency: "真实命中率 {ts} · 使用率 {usg}",
         rebounding: "篮板率 {reb} · 场均 {rpg} 个",
-        defense: "抢断率 {stl} · 盖帽率 {blk}",
+        defense: "抢断率 {stl} · 盖帽率 {blk} · 防守 RAPM {rapm}（每百回合）",
         playmaking: "助攻率 {ast} · 助攻失误比 {astTo}",
       },
       compare: "比较对象",
@@ -233,7 +233,7 @@ export const zh: Messages = {
       topPosition: "{name}（同位置前 {n}%）",
       notePosition: "与本赛季常规赛 {n} 名轮换{group}比较的百分位，50 为同位置中位数。",
       method:
-        "按每 36 分钟和各项占比计算，反映能力而不只是上场时间。效率兼顾命中率和承担的球权；防守取抢断率和盖帽率中较好的一项。综合排名：比赛评分（Game Score）与六项能力各占一半。",
+        "按每 36 分钟和各项占比计算，反映能力而不只是上场时间。效率兼顾命中率和承担的球权；防守一半取抢断率和盖帽率中较好的一项，一半取在场时每百回合少丢的分（扣除其余九人影响的 RAPM）。不计垃圾时间。综合排名：比赛评分（Game Score）与六项能力各占一半。",
       strengths: "强项：{list}",
       weakness: "短板：{name}",
       top: "{name}（联盟前 {n}%）",

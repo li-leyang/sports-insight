@@ -290,6 +290,18 @@ export interface BoxLine {
   pf: number;
 }
 
+/** A line over part of a game, with the minutes it covers (player-minutes, five a minute, for a team). */
+export interface PartLine extends BoxLine {
+  min: number;
+}
+
+/** A player's time on the floor outside garbage time: the minutes, and their team's and the opponent's lines. */
+export interface OnFloor {
+  min: number;
+  team: BoxLine;
+  opp: BoxLine;
+}
+
 export interface BoxPlayer extends BoxLine {
   id: string;
   name: string;
@@ -298,6 +310,12 @@ export interface BoxPlayer extends BoxLine {
   min: number;
   /** Plus-minus. */
   pm: number;
+  /**
+   * From the play-by-play, when it was read (see `garbage` on the team): the player's line in garbage time,
+   * if they played in it, and their time on the floor outside it.
+   */
+  garbage?: PartLine;
+  on?: OnFloor;
 }
 
 export interface BoxTeam extends BoxLine {
@@ -315,6 +333,11 @@ export interface BoxTeam extends BoxLine {
   paintPts?: number;
   fastBreakPts?: number;
   ptsOffTov?: number;
+  /**
+   * The team's line in garbage time (all zeros when there was none), from the play-by-play. Missing when the
+   * play-by-play wasn't read: box scores saved before it was, or a game whose plays didn't add up.
+   */
+  garbage?: PartLine;
 }
 
 /** A finished game's box score. `seasonType` is ESPN's: 2 regular season, 3 playoffs. */
@@ -326,6 +349,18 @@ export interface BoxScore {
   season: number;
   seasonType: 2 | 3;
   teams: [BoxTeam, BoxTeam];
+  /** Outside garbage time, every set of ten on the floor, from the play-by-play (when it was read). */
+  stints?: Stint[];
+}
+
+/**
+ * A stretch of a game with the same ten on the floor: each of the box score's teams' five, the points each
+ * scored, and the possessions (each team had about as many).
+ */
+export interface Stint {
+  players: [string[], string[]];
+  pts: [number, number];
+  poss: number;
 }
 
 /** A league transaction as ESPN notes it, e.g. "Signed G Blake Wesley to a 10-day contract." */

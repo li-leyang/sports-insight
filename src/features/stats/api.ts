@@ -2,7 +2,7 @@ import "server-only";
 
 import { seasonEndYear } from "@/features/calendar/model";
 import { cacheLife, cacheTag } from "next/cache";
-import { playerGames, seasonGames, syncSeason } from "@/features/boxscores/store";
+import { playerGames, seasonGames, seasonStints, syncSeason } from "@/features/boxscores/store";
 import type { BoxScore } from "@/lib/nba/types";
 import {
   gamesByPlayer,
@@ -14,7 +14,9 @@ import {
   type StatWindow,
   teamStats,
   type TeamStats,
+  withoutGarbage,
 } from "./model";
+import { rapm } from "./rapm";
 
 export { isSeasonPart, type SeasonPart } from "./model";
 
@@ -138,6 +140,28 @@ async function computeLeague(season: number, types: (2 | 3)[], window: StatWindo
 export async function leagueStats(part: SeasonPart, window: StatWindow, today: string) {
   const { season, types, source, stamp } = await syncPart(part, today);
   return { source, ...(await computeLeague(season, types, window, today, stamp)) };
+}
+
+/**
+ * Every player's regular-season numbers for the player profile: outside garbage time, with their RAPM. In
+ * the shared cache like the league's numbers, keyed by the box scores' stamp.
+ */
+async function computeProfiles(season: number, stamp: string) {
+  "use cache: remote";
+  cacheLife("minutes");
+  cacheTag(`box-scores:${season}:2`, `profiles:${stamp}`);
+  const [games, stints] = await Promise.all([partGames(season, [2]), seasonStints(season, 2)]);
+  const ratings = rapm(stints);
+  return playerRows(games.map(withoutGarbage), "season").map((row) => ({
+    ...row,
+    stats: { ...row.stats, defenseRapm: ratings.get(row.id)?.defense },
+  }));
+}
+
+/** Every player's numbers this regular season for the player profile (see computeProfiles). */
+export async function profileStats(today: string) {
+  const { season, source, stamp } = await syncPart("regular", today);
+  return { source, players: await computeProfiles(season, stamp) };
 }
 
 /** One player's numbers in a window and part of the season (no `stats` if they haven't played in it). */

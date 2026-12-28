@@ -1,7 +1,7 @@
 import { Hexagon } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { dayIn } from "@/features/calendar/model";
-import { leagueStats } from "@/features/stats/api";
+import { profileStats } from "@/features/stats/api";
 import { intlLocale, type Locale } from "@/i18n/config";
 import { playerName } from "@/i18n/player-names";
 import type { Translate } from "@/i18n/translator";
@@ -30,7 +30,7 @@ const TIER_STYLE: Record<Tier, string> = {
 export async function ProfileCard({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
   const tz = await getTimeZone(); // request time, so the clock can be read
   const [league, rostered] = await Promise.all([
-    leagueStats("regular", "season", dayIn(new Date().toISOString(), tz)).catch((error: unknown) => {
+    profileStats(dayIn(new Date().toISOString(), tz)).catch((error: unknown) => {
       console.error(error);
       return undefined;
     }),
@@ -55,7 +55,11 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
     shooting: { tpm36: per36(s.tpm), tp: pct(s.tpPct), ft: pct(s.ftPct) },
     efficiency: { ts: pct(s.tsPct), usg: pct(s.usgPct) },
     rebounding: { reb: pct(s.rebPct), rpg: f(s.reb) },
-    defense: { stl: pct(s.stlPct), blk: pct(s.blkPct) },
+    defense: {
+      stl: pct(s.stlPct),
+      blk: pct(s.blkPct),
+      rapm: s.defenseRapm === undefined ? "-" : `${s.defenseRapm >= 0 ? "+" : ""}${one.format(s.defenseRapm)}`,
+    },
     playmaking: { ast: pct(s.astPct), astTo: f(s.astTo) },
   };
   const axisName = (a: AxisScore) => t(`player.profile.axes.${a.axis}`);
