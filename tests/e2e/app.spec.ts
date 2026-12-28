@@ -168,7 +168,7 @@ test.describe("signed-in app", () => {
     await page.goto("/zh/teams/9");
     await expect(page.getByText("大通中心 · 旧金山")).toBeVisible();
     // A payroll over 100 million dollars reads in 亿, not tens of thousands of 万.
-    await expect(page.getByText(/^\d+(\.\d+)?亿美元$/)).toBeVisible();
+    await expect(page.getByText(/^\d+(\.\d+)?亿美元$/).first()).toBeVisible();
   });
 
   test("team page shows the coaching staff, in Chinese with the English names", async ({ page }) => {
@@ -191,7 +191,8 @@ test.describe("signed-in app", () => {
     await expect(page.getByText("Recent results").filter({ visible: true })).toBeVisible();
     // The last 10 games' record, e.g. "Last 10: 7-3".
     await expect(page.getByText(/^Last 10: \d+-\d+$/)).toBeVisible();
-    await expect(page.getByText(/Payroll/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Payroll", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Payroll by season")).toBeVisible();
     await expect(page.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
   });
 
@@ -519,6 +520,48 @@ test.describe("transactions", () => {
     const year = page.getByRole("combobox", { name: "年份" });
     await expect(year.locator("option")).toHaveCount(5);
     await expect(year).toHaveValue(String(new Date().getFullYear()));
+  });
+});
+
+test.describe("salaries", () => {
+  test("team payrolls and player salaries rank by season, filter by team, and show on team and player pages", async ({
+    page,
+  }, testInfo) => {
+    await page.goto("/zh/salaries");
+    await expect(page.getByRole("heading", { level: 1, name: "薪资" })).toBeVisible();
+    // Every team's payroll, ranked.
+    await expect(page.locator("tbody tr")).toHaveCount(30);
+    const season = page.getByRole("combobox", { name: "赛季" });
+    await expect(season.locator("option")).toHaveCount(5);
+    await season.selectOption({ label: "2023-24" });
+    await expect(page).toHaveURL(/season=2024/);
+    await expect(page.getByRole("link", { name: /来源：ESPN薪资榜 2023-24/ })).toHaveAttribute(
+      "href",
+      "https://www.espn.com/nba/salaries/_/year/2024",
+    );
+
+    // A team's player count (wider screens; phones keep rank, team and payroll) leads to its players that season.
+    if (testInfo.project.name === "desktop") {
+      await page.locator('tbody tr a[href*="view=players"]').first().click();
+      await expect(page).toHaveURL(/season=2024&view=players&team=\d+/);
+      await expect(page.getByRole("combobox", { name: "球队" })).not.toHaveValue("");
+    }
+
+    // Choosing a team happens in the browser; the address keeps it.
+    await page.goto("/zh/salaries?view=players");
+    await expect(page.getByText(/^第1-50名，共\d+人$/)).toBeVisible();
+    await page.getByRole("combobox", { name: "球队" }).selectOption({ label: "金州勇士" });
+    await expect(page).toHaveURL(/view=players&team=9$/);
+    await expect(page.getByRole("link", { name: "斯蒂芬·库里" })).toBeVisible();
+    await expect(page.locator("tbody tr").filter({ hasNotText: "勇士" })).toHaveCount(0);
+
+    await page.goto("/zh/teams/9");
+    await expect(page.getByText(/^联盟第\d+ · \d+名球员$/)).toBeVisible();
+    const history = page.locator("li").filter({ hasText: /^2022-23/ });
+    await expect(history).toContainText(/亿美元第\d+$/);
+
+    await page.goto("/en/players/3975");
+    await expect(page.getByText(/^\d{4}-\d{2} · No\. \d+ in the league$/).filter({ visible: true })).toBeVisible();
   });
 });
 

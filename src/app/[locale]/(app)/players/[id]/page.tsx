@@ -19,6 +19,7 @@ import { allTimePlayer, careerYears, formerPlayerWiki } from "@/features/players
 import { BioList } from "@/features/players/components/bio-list";
 import { CareerTiles } from "@/features/players/components/career-tiles";
 import { ContractDetails } from "@/features/players/components/contract-card";
+import { playerSalaries } from "@/features/salaries/api";
 import { HonorsList } from "@/features/players/components/honors-list";
 import { NewsList } from "@/features/players/components/news-list";
 import { PlayerHero } from "@/features/players/components/player-hero";
@@ -64,9 +65,10 @@ async function PlayerContent({
   const window = isWindow(query.last) ? query.last : "season";
   const [player, locale, t] = await Promise.all([getPlayer(id), getLocale(), getT()]);
   if (!player) notFound();
-  const [teams, schedule] = await Promise.all([
+  const [teams, schedule, salaries] = await Promise.all([
     getTeams(),
     player.teamId ? getTeamSchedule(player.teamId) : Promise.resolve([]),
+    getTimeZone().then((tz) => playerSalaries(player.id, dayIn(new Date().toISOString(), tz))),
   ]);
   const nextGame = schedule.find((g) => g.state !== "post");
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
@@ -153,10 +155,10 @@ async function PlayerContent({
             <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
             <BioList player={shown} locale={locale} t={t} />
           </Card>
-          {!former && (
+          {(!former || salaries.length > 0) && (
             <Card>
               <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
-              <ContractDetails contract={player.contract} locale={locale} t={t} />
+              <ContractDetails contract={player.contract} salaries={salaries} locale={locale} t={t} />
             </Card>
           )}
         </div>

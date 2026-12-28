@@ -12,7 +12,12 @@ import { splitGames } from "@/features/games/time";
 import { coachingStaff } from "@/features/teams/coaches";
 import { CoachingStaffView } from "@/features/teams/components/coaching-staff";
 import { RosterList } from "@/features/teams/components/roster-list";
+import { dayIn } from "@/features/calendar/model";
+import { getTimeZone } from "@/lib/time-zone";
 import { PlayoffHistoryView } from "@/features/teams/components/playoff-history";
+import { teamPayrolls } from "@/features/salaries/api";
+import { PayrollHistory } from "@/features/salaries/components/payroll-history";
+import { currentSeasonEnd } from "@/features/salaries/model";
 import { TeamHero } from "@/features/teams/components/team-hero";
 import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
@@ -39,19 +44,22 @@ export default function TeamPage({ params }: PageProps<"/[locale]/teams/[id]">) 
 async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]">["params"] }) {
   const { id } = await params;
   if (!teamExtra(id)) notFound();
-  const [team, roster, headCoach, ranks, schedule, locale, t] = await Promise.all([
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const today = dayIn(new Date().toISOString(), tz);
+  const [team, roster, headCoach, ranks, schedule, payrolls, locale, t] = await Promise.all([
     getTeam(id),
     getRoster(id),
     getHeadCoach(id),
     getTeamRanks(),
     getTeamSchedule(id),
+    teamPayrolls(id, today),
     getLocale(),
     getT(),
   ]);
   // ESPN's franchise venue can be years out of date (e.g. a renamed or replaced arena); its home games are not.
   const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
-  const payroll = roster.reduce((sum, p) => sum + (p.contract?.salary ?? 0), 0);
-  const withSalary = roster.filter((p) => p.contract).length;
+  // This season's payroll as the salary rankings have it (ESPN's salary list and rosters together).
+  const payroll = payrolls[0]?.end === currentSeasonEnd(today) ? payrolls[0].payroll : undefined;
   const staff = coachingStaff(id, headCoach);
 
   return (
@@ -81,17 +89,25 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <CardHeader title={t("coaches.title")} icon={<ClipboardList className="size-4" />} />
         <CoachingStaffView staff={staff} locale={locale} t={t} />
       </Card>
+      {payrolls.length > 0 && (
+        <Card>
+          <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
+          <PayrollHistory team={id} seasons={payrolls} locale={locale} t={t} />
+        </Card>
+      )}
       <Card role="region" aria-label={t("team.roster")}>
         <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
-        <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
-          <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">
-            <Wallet className="size-4" /> {t("team.payroll")}
-          </span>
-          <span className="text-gradient text-2xl font-bold tabular">{formatMoney(payroll, locale)}</span>
-          <span className="text-xs text-white/45">
-            {t("team.payrollBody", { n: withSalary, total: roster.length })}
-          </span>
-        </div>
+        {payroll && (
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
+            <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">
+              <Wallet className="size-4" /> {t("team.payroll")}
+            </span>
+            <span className="text-gradient text-2xl font-bold tabular">{formatMoney(payroll.payroll, locale)}</span>
+            <span className="text-xs text-white/45">
+              {t("team.payrollBody", { rank: payroll.rank, n: payroll.players })}
+            </span>
+          </div>
+        )}
         <RosterList players={roster} locale={locale} t={t} />
       </Card>
     </div>

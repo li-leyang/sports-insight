@@ -41,6 +41,12 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Today shows the latest moves around the league, and each team page shows its own.
 - Team and player pages show what fans call them: US fans' nicknames on the English site ("Greek Freak"), Chinese fans' on the Chinese site (字母哥), and the Chinese site also gives a team's Hong Kong and Taiwan name (塞尔提克).
   Search finds them by nickname, or Hong Kong and Taiwan name, in either language.
+- **Salaries** (in the sidebar) ranks every team's payroll and every player's salary for the last five seasons.
+  Pick a season, switch between team payrolls and player salaries, and choose a team to see its players; the choices are in the page address.
+  A team's payroll is the sum of its players' salaries (money still owed to waived players isn't included), with its highest-paid player.
+  The current season follows ESPN's team rosters, so a traded player counts for his new team within hours.
+  Team pages show their payroll and league rank in each of those seasons, and player pages show their league rank next to each season's salary.
+  Each season links to ESPN's salary list it comes from.
 - A team page's recent results list the last 10 games with their record ("Last 10: 7-3"), and the current streak when it is two games or more.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
@@ -145,6 +151,10 @@ These data files are generated; don't edit them by hand.
 
 - `data/transactions/<year>.json`: ESPN's transaction notes for the four finished years the feed covers (it covers five with the current one), so only the current year is asked of ESPN; the sync removes older years.
   Run `npm run sync:transactions` in January to save the year just finished (`--year 2025` redoes one year).
+
+- `data/salaries/<end year>.json`: ESPN's salary list for each of the five seasons covered ([ESPN NBA salaries](https://www.espn.com/nba/salaries)), one player a line.
+  Run `npm run sync:salaries` weekly in the season and in July for the new one; it removes seasons older than five.
+  For the current season the app puts each player on the team ESPN's rosters have him on now and takes a roster's contract over the list, so trades and signings show between syncs.
 
 `data/nicknames.json` is edited by hand: each team's and player's nicknames by ESPN id, `en` for US fans and `zh` for Chinese fans, most common first, and `zhAlt` for a team's Hong Kong and Taiwan name where it differs.
 A unit test checks every id names the right team or player.
