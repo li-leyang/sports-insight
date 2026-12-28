@@ -65,12 +65,16 @@ export interface PlayerSeasonSalary {
   of: number;
 }
 
-/** A player's salary and league rank in each season covered, newest first. */
-export async function playerSalaries(id: string, today: string): Promise<PlayerSeasonSalary[]> {
-  return (await allSeasons(today)).flatMap((s) => {
+/** The seasons covered, and a player's salary and league rank in each he is ranked in, newest first. */
+export async function playerSalaries(
+  id: string,
+  today: string,
+): Promise<{ covered: number[]; seasons: PlayerSeasonSalary[] }> {
+  const seasons = (await allSeasons(today)).flatMap((s) => {
     const entry = s.players.find((p) => p.id === id);
     return entry ? [{ end: s.end, entry, of: s.players.length }] : [];
   });
+  return { covered: salarySeasons(today), seasons };
 }
 
 /** A team's payroll and league rank in each season covered, newest first. */

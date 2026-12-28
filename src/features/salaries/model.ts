@@ -117,3 +117,28 @@ export function currentSalaries(end: number, listed: SalaryEntry[], rostered: Ro
   });
   return [...fromList, ...fromRosters];
 }
+
+/** One season of a player's salary, as his page shows it. */
+export interface SeasonSalary {
+  seasonYear: number;
+  salary: number;
+  /** League rank, for the seasons the salary rankings cover. */
+  rank?: number;
+}
+
+/**
+ * A player's salary by season, newest first, the same as the Salaries page: the seasons it covers come from
+ * the salary rankings (a season he isn't ranked in is left out), older ones from his ESPN contract history,
+ * leaving out seasons it has as $0 (two-way and unsigned years).
+ */
+export function salaryHistory(
+  covered: number[],
+  ranked: { end: number; salary: number; rank: number }[],
+  contractHistory: { seasonYear: number; salary: number }[] = [],
+): SeasonSalary[] {
+  const oldest = Math.min(...covered);
+  return [
+    ...ranked.map((r) => ({ seasonYear: r.end, salary: r.salary, rank: r.rank })),
+    ...contractHistory.filter((h) => h.seasonYear < oldest && h.salary > 0),
+  ].sort((a, b) => b.seasonYear - a.seasonYear);
+}

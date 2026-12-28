@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { adminClient, E2E_EMAIL } from "./auth";
 
 test.describe("signed-in app", () => {
@@ -562,6 +562,39 @@ test.describe("salaries", () => {
 
     await page.goto("/en/players/3975");
     await expect(page.getByText(/^\d{4}-\d{2} · No\. \d+ in the league$/).filter({ visible: true })).toBeVisible();
+  });
+});
+
+test.describe("salaries everywhere", () => {
+  /** A team's players on the Salaries page for a season: name to salary. */
+  async function salariesPage(page: Page, team: string, season?: number) {
+    await page.goto(`/zh/salaries?view=players&team=${team}${season ? `&season=${season}` : ""}`);
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    return new Map(
+      await page
+        .locator("tbody tr")
+        .evaluateAll((rows) => rows.map((r) => [r.querySelector("a")!.textContent!, r.lastElementChild!.textContent!])),
+    );
+  }
+
+  test("team and player pages show the Salaries page's numbers", async ({ page }) => {
+    const listed = await salariesPage(page, "9");
+    await page.goto("/zh/teams/9");
+    const roster = page.getByRole("region", { name: "阵容" });
+    // Every player the Salaries page has, with its amount (players ESPN's roster has no contract for too).
+    for (const [name, salary] of listed) {
+      const row = roster.getByRole("link").filter({ hasText: name });
+      await expect(row, name).toContainText(salary);
+    }
+
+    // Stephen Curry's page: each season the Salaries page covers, with the same amount.
+    for (const season of [2023, 2024, 2025, 2026]) {
+      const amounts = await salariesPage(page, "9", season);
+      const curry = amounts.get("斯蒂芬·库里")!;
+      await page.goto("/zh/players/3975");
+      const row = page.locator("li").filter({ hasText: new RegExp(`^${season - 1}-${String(season).slice(2)}`) });
+      await expect(row.filter({ visible: true })).toContainText(curry);
+    }
   });
 });
 

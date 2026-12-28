@@ -4,6 +4,7 @@ import {
   currentSalaries,
   currentSeasonEnd,
   rankSeason,
+  salaryHistory,
   type SalaryEntry,
   salarySeasons,
   SEASONS,
@@ -107,5 +108,26 @@ describe("saved salary lists", () => {
         String(s.end),
       ).toEqual([]);
     }
+  });
+});
+
+describe("a player's salary by season", () => {
+  it("takes the covered seasons from the rankings and older ones from his contract, leaving out $0 years", () => {
+    const covered = [2027, 2026, 2025, 2024, 2023];
+    const ranked = [
+      { end: 2027, salary: 20, rank: 96 },
+      { end: 2025, salary: 30, rank: 54 },
+    ];
+    const contract = [
+      { seasonYear: 2027, salary: 99 }, // the rankings win in the seasons they cover
+      { seasonYear: 2026, salary: 0 }, // not ranked that season: left out, like the Salaries page
+      { seasonYear: 2022, salary: 10 },
+      { seasonYear: 2021, salary: 0 }, // a two-way year
+    ];
+    expect(salaryHistory(covered, ranked, contract)).toEqual([
+      { seasonYear: 2027, salary: 20, rank: 96 },
+      { seasonYear: 2025, salary: 30, rank: 54 },
+      { seasonYear: 2022, salary: 10 },
+    ]);
   });
 });

@@ -155,7 +155,7 @@ async function PlayerContent({
             <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
             <BioList player={shown} locale={locale} t={t} />
           </Card>
-          {(!former || salaries.length > 0) && (
+          {(!former || salaries.seasons.length > 0) && (
             <Card>
               <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
               <ContractDetails contract={player.contract} salaries={salaries} locale={locale} t={t} />

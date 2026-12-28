@@ -4,31 +4,35 @@ import type { Translate } from "@/i18n/translator";
 import { formatMoney, seasonLabel } from "@/lib/format";
 import type { Contract } from "@/lib/nba/types";
 import type { PlayerSeasonSalary } from "@/features/salaries/api";
+import { salaryHistory } from "@/features/salaries/model";
 
 /**
- * The player's contract (this season's salary, years left) and salary by season, with the league rank of
- * each season the salary rankings cover. Without a contract on ESPN's roster, the salary rankings alone
- * give the seasons they have.
+ * The player's contract (this season's salary, years left) and salary by season, with numbers and league
+ * ranks the same as the Salaries page for the seasons it covers (older seasons from ESPN's contract history).
+ * Without a contract on ESPN's roster, the seasons the salary rankings have still show.
  */
 export function ContractDetails({
   contract,
-  salaries = [],
+  salaries,
   locale,
   t,
 }: {
   contract?: Contract;
-  /** The player's seasons in the salary rankings (the last five). */
-  salaries?: PlayerSeasonSalary[];
+  /** The seasons the salary rankings cover, and the player's in them. */
+  salaries?: { covered: number[]; seasons: PlayerSeasonSalary[] };
   locale: Locale;
   t: Translate;
 }) {
-  if (!contract && !salaries.length) return <p className="text-white/55">{t("player.noContract")}</p>;
-  const rank = new Map(salaries.map((s) => [s.end, s.entry.rank]));
-  const history = contract
-    ? contract.history.slice(0, 6)
-    : salaries.map((s) => ({ seasonYear: s.end, salary: s.entry.salary }));
+  const history = salaryHistory(
+    salaries?.covered ?? [],
+    (salaries?.seasons ?? []).map((s) => ({ end: s.end, salary: s.entry.salary, rank: s.entry.rank })),
+    contract?.history,
+  ).slice(0, 6);
+  if (!contract && !history.length) return <p className="text-white/55">{t("player.noContract")}</p>;
+  // This season as the Salaries page has it, or the contract's when the rankings don't have him.
+  const now = contract && history.find((h) => h.seasonYear === contract.seasonYear);
   const max = Math.max(...history.map((h) => h.salary), 1);
-  const ranked = history.some((h) => rank.has(h.seasonYear));
+  const ranked = history.some((h) => h.rank);
   return (
     <div className="grid gap-5">
       {contract && (
@@ -36,13 +40,10 @@ export function ContractDetails({
           <div className="rounded-3xl bg-white/[0.05] p-4">
             <div className="text-xs text-white/50">{t("player.salaryThisSeason")}</div>
             <div className="mt-1 text-gradient text-[clamp(1.25rem,2.4vw,1.875rem)] leading-tight font-bold whitespace-nowrap tabular">
-              {formatMoney(contract.salary, locale)}
+              {formatMoney(now?.salary ?? contract.salary, locale)}
             </div>
             <div className="text-xs text-white/40">
-              {[
-                seasonLabel(contract.seasonYear),
-                rank.has(contract.seasonYear) && t("player.leagueRank", { rank: rank.get(contract.seasonYear)! }),
-              ]
+              {[seasonLabel(contract.seasonYear), now?.rank && t("player.leagueRank", { rank: now.rank })]
                 .filter(Boolean)
                 .join(" · ")}
             </div>
@@ -76,7 +77,7 @@ export function ContractDetails({
                 <span className="text-right font-medium tabular">{formatMoney(h.salary, locale)}</span>
                 {ranked && (
                   <span className="text-right text-xs text-white/45 tabular">
-                    {rank.has(h.seasonYear) && t("player.rankShort", { rank: rank.get(h.seasonYear)! })}
+                    {h.rank && t("player.rankShort", { rank: h.rank })}
                   </span>
                 )}
               </li>
