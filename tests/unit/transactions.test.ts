@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import allTime from "../../data/players-all-time.json";
 import { kindsOf, parseSentence, type Resolvers, sentences, teamsIn } from "@/features/transactions/parse";
 import { type Names, noteBlocks, type Piece, renderNote } from "@/features/transactions/render";
 import { dealOf, entries } from "@/features/transactions/feed";
-import { eraName, playerResolver, teamResolver } from "@/features/transactions/resolve";
+import { playerResolver, teamResolver } from "@/features/transactions/resolve";
 import { mapTransactions } from "@/lib/espn/mappers";
 import { rawTransactionsResponse } from "@/lib/espn/schemas";
 
@@ -254,12 +254,13 @@ describe("transaction notes", () => {
     );
   });
 
-  it("parse most notes of every year since 2001", () => {
-    for (let y = 2001; y <= 2025; y++) {
+  it("parse most notes of every saved year", () => {
+    const saved = readdirSync("data/transactions").map((f) => Number(f.replace(".json", "")));
+    expect(saved).toHaveLength(4);
+    for (const y of saved) {
       const all = savedYear(y).flatMap((t) => sentences(t.note));
       const parsed = all.filter((x) => parseSentence(x, { ...resolve, year: y })).length / all.length;
-      // ESPN's wording settled around 2021; before, notes are freer.
-      expect(parsed, String(y)).toBeGreaterThan(y >= 2021 ? 0.88 : 0.65);
+      expect(parsed, String(y)).toBeGreaterThan(0.88);
     }
   });
 
@@ -291,7 +292,18 @@ describe("transaction notes", () => {
     ]);
 
     // The Doncic trade: Dallas's note and Utah's three-team note are one trade of three teams.
-    const feb2 = savedYear(2025).filter((t) => t.date === "2025-02-02" && ["6", "26"].includes(t.teamId ?? ""));
+    const feb2 = [
+      {
+        date: "2025-02-02",
+        teamId: "26",
+        note: "Received a second-round draft pick from Dallas. Received G Jalen Hood Schifino and a second-round draft pick from the Los Angeles Lakers.",
+      },
+      {
+        date: "2025-02-02",
+        teamId: "6",
+        note: "Received G Max Christie, F Anthony Davis and a 2029 first-round draft pick from the Los Angeles Lakers in exchange for Fs Luka Doncic, Maxi Kleber and Markieff Morris.",
+      },
+    ];
     const merged = entries(feb2, { ...resolve, year: 2025 });
     expect(merged).toHaveLength(1);
     const three = dealOf(merged[0], { ...resolve, year: 2025 })!;
@@ -334,16 +346,6 @@ describe("transaction name lookup", () => {
     expect(team("Cavaliers")).toBe("5");
     expect(team("L.A. Clippers")).toBe("12");
     expect(team("Los Angeles")).toBeUndefined();
-  });
-
-  it("finds teams by their names of the time", () => {
-    expect(team("New Jersey Nets", 2010)).toBe("17");
-    expect(team("Seattle", 2005)).toBe("25");
-    expect(team("Hornets", 2010)).toBe("3");
-    expect(team("Hornets", 2020)).toBe("30");
-    expect(team("Charlotte Bobcats", 2008)).toBe("30");
-    expect(eraName("25", 2005)).toBe("Seattle SuperSonics");
-    expect(eraName("25", 2010)).toBeUndefined();
   });
 
   it("finds a misspelled player among those in the league that year", () => {

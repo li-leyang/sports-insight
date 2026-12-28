@@ -1,24 +1,31 @@
 #!/usr/bin/env node
 /**
- * Saves ESPN's league transactions for every finished calendar year (2001 on) to data/transactions/<year>.json,
- * so the app reads past years from the repo and asks ESPN only for the current year.
+ * Saves ESPN's league transactions for the last four finished calendar years to data/transactions/<year>.json,
+ * so the app reads them from the repo and asks ESPN only for the current year. The app covers five years
+ * (this one and the four before), so older files are removed.
  *
  * Past years rarely change, but ESPN fixes notes now and then. Run with the other syncs (weekly), and in
  * January to add the year just finished: `npm run sync:transactions`. `--year 2025` refreshes one year.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 
-const FIRST_YEAR = 2001;
+/** Years the app covers, this one included; keep in step with YEARS in src/features/transactions/api.ts. */
+const YEARS = 5;
 const OUT = new URL("../data/transactions/", import.meta.url);
 const USER_AGENT = "sports-insight-transactions-sync/1.0";
 const URL_BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/transactions";
 
 const only = process.argv.includes("--year") ? Number(process.argv[process.argv.indexOf("--year") + 1]) : undefined;
 const lastYear = new Date().getUTCFullYear() - 1;
-const years = only ? [only] : Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
-if (years.some((y) => !(y >= FIRST_YEAR && y <= lastYear))) throw new Error(`Years are ${FIRST_YEAR}-${lastYear}.`);
+const firstYear = lastYear - (YEARS - 2);
+const years = only ? [only] : Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+if (years.some((y) => !(y >= firstYear && y <= lastYear))) throw new Error(`Years are ${firstYear}-${lastYear}.`);
 
 await mkdir(OUT, { recursive: true });
+for (const file of await readdir(OUT)) {
+  const year = Number(file.replace(/\.json$/, ""));
+  if (year < firstYear) await rm(new URL(file, OUT));
+}
 for (const year of years) {
   const res = await fetch(`${URL_BASE}?season=${year}&limit=1000`, {
     headers: { accept: "application/json", "user-agent": USER_AGENT },
