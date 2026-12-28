@@ -693,13 +693,13 @@ test.describe("trending", () => {
     await page.goto("/zh");
     await page.evaluate(() => {
       localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:read", "{}");
       localStorage.setItem("trending:announced", "{}");
     });
     await page.reload();
-    const button = page.getByRole("link", { name: /^热搜/ }).first();
-    await expect(button).toBeVisible();
-
-    await button.click();
+    // Into Trending from the notifications panel, which works on phones and desktops alike.
+    await page.getByRole("button", { name: /^通知/ }).filter({ visible: true }).click();
+    await page.getByRole("dialog", { name: "通知" }).getByRole("link", { name: "查看全部热搜" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
     // Chinese lists first for Chinese readers; a list with no NBA story right now, or that can't be read, has no card.
     const cards = page.getByRole("heading", { level: 2 });
@@ -715,11 +715,13 @@ test.describe("trending", () => {
     // Who, and for a game story when, where and how.
     await expect(page.locator("dt").filter({ hasText: /^谁$/ }).first()).toBeVisible();
 
-    // Seeing the page clears the alert.
-    await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);
+    // Seeing the page leaves nothing unread.
+    await expect(page.getByRole("button", { name: /条未读/ })).toHaveCount(0);
   });
 
-  test("a toast for a new entry is gone once the reader opens Trending, however they get there", async ({ page }) => {
+  test("new entries are notifications that say what they are, and the toast goes once the reader opens Trending", async ({
+    page,
+  }) => {
     // Two new entries, from a list the alert watches, whatever is on the lists today.
     await page.route("**/api/trending", (route) =>
       route.fulfill({
@@ -734,17 +736,33 @@ test.describe("trending", () => {
     await page.goto("/zh/calendar");
     await page.evaluate(() => {
       localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:read", "{}");
       localStorage.setItem("trending:announced", "{}");
     });
     await page.reload();
     const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题一" });
     await expect(toast).toBeVisible();
     await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("抖音热榜 · 新上榜");
     await expect(toast).toContainText("另有 1 条");
 
-    // Through the flame button, not the toast: the toast still goes, and stays gone on the next tab.
-    await page.getByRole("link", { name: "热搜，2 条新" }).filter({ visible: true }).click();
+    // The bell: two unread, each with where it trends and what it says. Opening the panel reads them.
+    const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+    await expect(bell).toHaveAccessibleName("通知，2 条未读");
+    await bell.click();
+    const panel = page.getByRole("dialog", { name: "通知" });
+    for (const title of ["E2E 测试话题一", "E2E 测试话题二"])
+      await expect(panel.getByRole("link").filter({ hasText: title })).toContainText("抖音热榜 · 新上榜");
+    // The panel has what the toast said, so the toast steps aside; closing the panel reads them.
+    await expect(toast).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(bell).toHaveAccessibleName("通知");
+    await bell.click();
+
+    // Into Trending from the panel, not the toast: the toast still goes, and stays gone on the next tab.
+    await panel.getByRole("link").filter({ hasText: "E2E 测试话题一" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await expect(toast).toHaveCount(0);
     await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/zh\/calendar$/);

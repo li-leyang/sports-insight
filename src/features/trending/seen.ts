@@ -1,9 +1,10 @@
 /**
  * What the reader has already seen of the hot lists, kept in this browser: the entries shown on the Trending
- * page (`seen`), and those an alert has already announced (`announced`), so nothing is announced twice. Keys
- * are dropped after three days; by then an entry is long off its list.
+ * page (`seen`), those read in the notifications panel (`read`), and those a toast has already announced
+ * (`announced`), so nothing is announced twice. Keys are dropped after three days; by then an entry is long
+ * off its list.
  */
-export type SeenStore = "seen" | "announced";
+export type SeenStore = "seen" | "read" | "announced";
 
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 const EVENT = "trending-seen";

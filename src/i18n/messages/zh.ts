@@ -139,6 +139,14 @@ export const zh: Messages = {
     groups: { forward: "前锋", center: "中锋", guard: "后卫", other: "其他" },
     note: "本赛季常规赛场均数据。首发为球队最近一场比赛的首发球员。",
   },
+  notifications: {
+    title: "通知",
+    button: "通知，{n} 条未读",
+    trending: "{platform} · 新上榜",
+    allTrending: "查看全部热搜",
+    none: "暂无通知",
+    unread: "未读",
+  },
   coaches: {
     title: "教练组",
     headCoach: "主教练",
@@ -675,8 +683,6 @@ export const zh: Messages = {
       others: "快手、小红书、Threads：没有公开热榜。",
     },
     alert: {
-      button: "热搜，{n} 条新",
-      title: "NBA 话题上了{platform}",
       more: "另有 {n} 条",
       dismiss: "关闭",
     },
