@@ -383,7 +383,7 @@ test.describe("rankings, honors and profile", () => {
       .filter({ hasText: "LeBron James" });
     await expect(board).toContainText("Active");
     await expect(page.getByText(/^Moved up in \d{4}-\d{2}$/)).toBeVisible();
-    // Each card filters by player: only that player's rows are left, and passes say when and against whom.
+    // Each card filters by player, typed: an English name finds them on any page; Enter picks the first match.
     await expect(page.getByRole("combobox", { name: "Filter by player" })).toHaveCount(2);
     for (const title of [/^Moved up in /, /^Next up$/]) {
       // The innermost block with the card's heading and a filter: the card.
@@ -393,11 +393,17 @@ test.describe("rankings, honors and profile", () => {
         .filter({ has: page.getByRole("combobox") })
         .last();
       const filter = card.getByRole("combobox", { name: "Filter by player" });
-      const name = await filter.locator("option").nth(1).innerText();
-      await filter.selectOption({ index: 1 });
+      await filter.click();
+      const name = await card.getByRole("option").first().innerText();
+      await filter.fill(name.split(" ").at(-1)!.toLowerCase());
+      await expect(card.getByRole("option").first()).toContainText(name);
+      await filter.press("Enter");
+      await expect(filter).toHaveValue(name);
       const rows = card.getByRole("listitem");
-      await expect(rows.first()).toBeVisible();
       await expect.poll(async () => (await rows.allInnerTexts()).every((text) => text.startsWith(name))).toBe(true);
+      // Clearing goes back to everyone.
+      await card.getByRole("button", { name: /^All players/ }).click();
+      await expect(filter).toHaveValue("");
     }
     await expect(
       page

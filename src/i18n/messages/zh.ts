@@ -486,6 +486,7 @@ export const zh: Messages = {
     withPlayoffs: "技术犯规含季后赛。",
     hint: "现役球员高亮显示，数据实时取自 ESPN。",
     filterPlayer: "按球员筛选",
+    noPlayerMatch: "没有找到这名球员",
     allPlayers: "全部球员（{n}）",
     showAllRows: "显示全部 {n} 条",
     showAll: "显示全部 {n} 名",

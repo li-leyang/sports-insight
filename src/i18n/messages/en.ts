@@ -496,6 +496,7 @@ export const en = {
     withPlayoffs: "Technical fouls count the playoffs too.",
     hint: "Active players are highlighted, with their totals kept current from ESPN.",
     filterPlayer: "Filter by player",
+    noPlayerMatch: "No player by that name",
     allPlayers: "All players ({n})",
     showAllRows: "Show all {n}",
     showAll: "Show all {n}",

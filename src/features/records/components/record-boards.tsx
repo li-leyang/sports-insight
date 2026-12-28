@@ -82,7 +82,12 @@ export function Milestones({
   });
   const base = (m: Milestone) => {
     const player = who(m.player);
-    return { player: m.player.espnId ?? m.player.name, playerName: player.name, photo: player.photo };
+    return {
+      player: m.player.espnId ?? m.player.name,
+      playerName: player.name,
+      playerEn: m.player.name,
+      photo: player.photo,
+    };
   };
   const passed: MilestoneRow[] = passes.map((m) => {
     const opponent = m.at && team(m.at.opponentId);
