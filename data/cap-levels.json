@@ -1,0 +1,19 @@
+{
+  "$comment": "Salary cap lines by the year a season ends, as the NBA announces them each summer: https://www.nba.com/news/nba-salary-cap-2026-27-season and https://www.nba.com/news/nba-salary-cap-2025-26-season. Add the new season when it's announced.",
+  "seasons": {
+    "2026": {
+      "minimum": 139182000,
+      "cap": 154647000,
+      "tax": 187895000,
+      "firstApron": 195945000,
+      "secondApron": 207824000
+    },
+    "2027": {
+      "minimum": 148465000,
+      "cap": 164961000,
+      "tax": 200428000,
+      "firstApron": 209015000,
+      "secondApron": 221686000
+    }
+  }
+}

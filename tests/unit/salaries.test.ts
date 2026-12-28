@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CAP_LINES,
+  type CapLevels,
+  capPosition,
+  type Contract,
+  contractTags,
+  contractTerms,
   currentSalaries,
+  deadMoneyByTeam,
   currentSeasonEnd,
   rankSeason,
   salaryHistory,
@@ -129,5 +136,114 @@ describe("a player's salary by season", () => {
       { seasonYear: 2025, salary: 30, rank: 54 },
       { seasonYear: 2022, salary: 10 },
     ]);
+  });
+});
+
+describe("the current season's contracts", () => {
+  const listed = [entry("1", "9", 50), entry("2", "9", 30), entry("3", "13", 5)];
+  const rostered = [
+    { id: "1", name: "P1", teamId: "9", experienceYears: 10 },
+    // Waived by the Warriors (who still owe him) and signed by the Lakers on a minimum.
+    { id: "2", name: "P2", teamId: "13", experienceYears: 12 },
+    // On a two-way contract: ESPN lists a salary, but it doesn't count toward the cap.
+    { id: "3", name: "P3", teamId: "13", experienceYears: 1 },
+    // Not in the contracts: ESPN's roster contract stands.
+    { id: "4", name: "P4", teamId: "2", contract: { salary: 7, seasonYear: 2027 } },
+  ];
+  const contracts: Contract[] = [
+    { id: "1", name: "P1", team: "9", salary: 52, future: [{ end: 2028, salary: 55, option: "player" }] },
+    { id: "2", name: "P2", team: "9", salary: 28, former: true },
+    { id: "2", name: "P2", team: "13", salary: 2 },
+    { id: "3", name: "P3", team: "13", salary: 0, twoWay: true },
+    // Signed, but not on ESPN's rosters yet.
+    {
+      id: "5",
+      name: "P5",
+      team: "2",
+      salary: 3,
+      rookieScale: true,
+      future: [{ end: 2028, salary: 4, option: "team" }],
+    },
+  ];
+
+  it("pay what the contracts say, on today's team, leaving out two-way contracts", () => {
+    const entries = currentSalaries(2027, listed, rostered, contracts);
+    expect(entries.map((e) => [e.id, e.team, e.salary])).toEqual([
+      ["1", "9", 52],
+      ["2", "13", 2],
+      ["3", "13", 0],
+      ["4", "2", 7],
+      ["5", "2", 3],
+    ]);
+    const season = rankSeason(2027, entries, deadMoneyByTeam(contracts));
+    // The Warriors' payroll counts what they owe the player they waived.
+    expect(season.teams.map((t) => [t.team, t.payroll, t.deadMoney, t.players])).toEqual([
+      ["9", 80, 28, 1],
+      ["2", 10, 0, 2],
+      ["13", 2, 0, 1],
+    ]);
+    expect(entries.map((e) => contractTags(e.terms))).toEqual([
+      ["playerOption"],
+      ["ufa"],
+      ["rfa"],
+      [],
+      ["teamOption", "rookieScale"],
+    ]);
+  });
+
+  it("make players finishing a rookie scale deal, or three years in, restricted free agents", () => {
+    const ending = { name: "P", team: "1", salary: 1 };
+    expect(contractTerms({ ...ending, rookieScale: true }, 3).expiring).toBe("rfa");
+    expect(contractTerms(ending, 2).expiring).toBe("rfa");
+    expect(contractTerms(ending, 3).expiring).toBe("ufa");
+    expect(contractTerms(ending).expiring).toBe("ufa");
+    const guaranteed = { ...ending, future: [{ end: 2028, salary: 2 }] };
+    expect(contractTerms(guaranteed, 5)).toEqual({});
+    const partial = { ...ending, future: [{ end: 2028, salary: 2, guarantee: "partial" as const }] };
+    expect(contractTags(contractTerms(partial, 5))).toEqual(["partiallyGuaranteed"]);
+  });
+});
+
+describe("cap position", () => {
+  const levels = { minimum: 100, cap: 110, tax: 130, firstApron: 135, secondApron: 140 };
+
+  it("is the highest line a payroll is over, and how far the next one is", () => {
+    expect(capPosition(95, levels)).toEqual({ next: { line: "minimum", by: 5 } });
+    expect(capPosition(105, levels)).toEqual({ over: "minimum", next: { line: "cap", by: 5 } });
+    expect(capPosition(110, levels)).toEqual({ over: "cap", next: { line: "tax", by: 20 } });
+    expect(capPosition(134, levels)).toEqual({ over: "tax", next: { line: "firstApron", by: 1 } });
+    expect(capPosition(139, levels)).toEqual({ over: "firstApron", next: { line: "secondApron", by: 1 } });
+    expect(capPosition(150, levels)).toEqual({ over: "secondApron" });
+  });
+});
+
+describe("saved contracts and cap lines", () => {
+  const saved = JSON.parse(readFileSync("data/contracts.json", "utf8")) as {
+    season: string;
+    totals: Record<string, number>;
+    players: Contract[];
+  };
+  const levels = JSON.parse(readFileSync("data/cap-levels.json", "utf8")) as {
+    seasons: Record<string, CapLevels>;
+  };
+
+  it("add up to each team's total, and match every player to an ESPN id", () => {
+    expect(Object.keys(saved.totals)).toHaveLength(30);
+    for (const [team, total] of Object.entries(saved.totals)) {
+      const sum = saved.players.filter((p) => p.team === team).reduce((s, p) => s + p.salary, 0);
+      expect(sum, team).toBe(total);
+    }
+    expect(saved.players.filter((p) => !p.id)).toEqual([]);
+    // One contract a player is paid under now, the rest counted by teams he left.
+    const active = saved.players.filter((p) => !p.former).map((p) => p.id);
+    expect(new Set(active).size).toBe(active.length);
+  });
+
+  it("have the cap lines for the contracts' season, in order", () => {
+    const end = Number(saved.season.slice(0, 4)) + 1;
+    const lines = levels.seasons[String(end)];
+    expect(lines).toBeDefined();
+    for (const l of Object.values(levels.seasons))
+      expect(CAP_LINES.map((line) => l[line])).toEqual(CAP_LINES.map((line) => l[line]).sort((a, b) => a - b));
   });
 });

@@ -40,7 +40,7 @@ export function RosterList({
   t,
 }: {
   players: PlayerSummary[];
-  /** This season's salary by player id, from the salary rankings. */
+  /** This season's salary by player id, from the salary rankings; 0 for a two-way contract. */
   salaries: Map<string, number>;
   /** This regular season's numbers by player id. */
   stats: Map<string, PlayerStats>;
@@ -102,6 +102,7 @@ export function RosterList({
       label: t("roster.salary"),
       cell: (p) => {
         const usd = salary(p);
+        if (usd === 0) return <span className="text-white/60">{t("salaries.twoWay")}</span>;
         return (
           usd !== undefined && (
             <span className="grid">

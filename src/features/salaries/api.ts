@@ -1,14 +1,21 @@
 /**
  * Salaries for the seasons covered, from ESPN's salary lists saved in data/salaries (by `npm run
- * sync:salaries`); the current season also follows ESPN's team rosters, so trades and signings show at once.
- * Rankings are worked out once per season and cached, so pages read them at once.
+ * sync:salaries`). The current season counts contracts as the cap does, from Basketball-Reference's team
+ * payrolls in data/contracts.json (by `npm run sync:contracts`), and follows ESPN's team rosters, so trades and
+ * signings show at once. Rankings are worked out once per season and cached, so pages read them at once.
  */
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { z } from "zod";
 import { getAllPlayers } from "@/lib/espn/client";
+import capData from "../../../data/cap-levels.json";
+import contractsData from "../../../data/contracts.json";
 import {
+  type CapLevels,
+  type Contract,
   currentSalaries,
+  deadMoneyByTeam,
   currentSeasonEnd,
   rankSeason,
   type RankedPlayer,
@@ -28,6 +35,51 @@ const POSITIONS: Record<string, string> = {
   SF: "Small Forward",
   PF: "Power Forward",
 };
+
+const money = z.number().int().nonnegative();
+const contractsSchema = z.object({
+  season: z.string().regex(/^\d{4}-\d{2}$/),
+  players: z.array(
+    z.object({
+      id: z.string().regex(/^\d+$/).optional(),
+      name: z.string().min(1),
+      team: z.string().regex(/^\d+$/),
+      salary: money,
+      future: z
+        .array(
+          z.object({
+            end: z.number().int(),
+            salary: money,
+            option: z.enum(["player", "team", "mutual"]).optional(),
+            guarantee: z.enum(["none", "partial"]).optional(),
+          }),
+        )
+        .optional(),
+      rookieScale: z.boolean().optional(),
+      twoWay: z.boolean().optional(),
+      former: z.boolean().optional(),
+    }),
+  ),
+});
+const contracts = contractsSchema.parse(contractsData);
+/** The season data/contracts.json covers, by the year it ends. */
+const contractsEnd = Number(contracts.season.slice(0, 4)) + 1;
+
+/** The contracts for a season, when data/contracts.json covers it. */
+export function seasonContracts(end: number): Contract[] | undefined {
+  return end === contractsEnd ? contracts.players : undefined;
+}
+
+const capSchema = z.object({
+  seasons: z.record(
+    z.string().regex(/^\d{4}$/),
+    z.object({ minimum: money, cap: money, tax: money, firstApron: money, secondApron: money }),
+  ),
+});
+const capLevels = capSchema.parse(capData).seasons;
+
+/** A season's cap lines, when announced and saved in data/cap-levels.json. */
+export const seasonCapLevels = (end: number): CapLevels | undefined => capLevels[String(end)];
 
 /** A season saved in the repo; undefined if not saved (a new season before the sync runs). */
 async function savedSeason(end: number): Promise<SalaryEntry[] | undefined> {
@@ -50,7 +102,9 @@ export async function seasonSalaries(end: number, today: string): Promise<Season
   else cacheLife("weeks");
   cacheTag(`salaries:${end}`);
   const saved = (await savedSeason(end)) ?? [];
-  return rankSeason(end, current ? currentSalaries(end, saved, await getAllPlayers()) : saved);
+  if (!current) return rankSeason(end, saved);
+  const signed = seasonContracts(end) ?? [];
+  return rankSeason(end, currentSalaries(end, saved, await getAllPlayers(), signed), deadMoneyByTeam(signed));
 }
 
 /** Every season covered, newest first. */

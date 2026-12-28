@@ -626,10 +626,21 @@ test.describe("salaries", () => {
     await expect(page.getByRole("heading", { level: 1, name: "薪资" })).toBeVisible();
     // Every team's payroll, ranked.
     await expect(page.locator("tbody tr")).toHaveCount(30);
+    // This season: the cap's lines, and where each team sits against them.
+    for (const line of ["工资下限", "工资帽", "奢侈税线", "第一土豪线", "第二土豪线"])
+      await expect(page.getByRole("term").filter({ hasText: line })).toBeVisible();
+    const tiers = /^(低于工资下限|有薪资空间|超出工资帽|超出奢侈税线|超出第一土豪线|超出第二土豪线)$/;
+    await expect(page.locator("tbody").getByText(tiers).filter({ visible: true })).toHaveCount(30);
+    await expect(page.getByRole("link", { name: /工资帽：NBA官方/ })).toHaveAttribute(
+      "href",
+      /^https:\/\/www\.nba\.com\/news\/nba-salary-cap-\d{4}-\d{2}-season$/,
+    );
     const season = page.getByRole("combobox", { name: "赛季" });
     await expect(season.locator("option")).toHaveCount(5);
     await season.selectOption({ label: "2023-24" });
     await expect(page).toHaveURL(/season=2024/);
+    // Past seasons have ESPN's lists only, so no cap positions.
+    await expect(page.getByRole("term")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /来源：ESPN薪资榜 2023-24/ })).toHaveAttribute(
       "href",
       "https://www.espn.com/nba/salaries/_/year/2024",
@@ -649,6 +660,22 @@ test.describe("salaries", () => {
     await expect(page).toHaveURL(/view=players&team=9$/);
     await expect(page.getByRole("link", { name: "斯蒂芬·库里" })).toBeVisible();
     await expect(page.locator("tbody tr").filter({ hasNotText: "勇士" })).toHaveCount(0);
+
+    // Contract tags: next season's options and next summer's free agents, which the contract filter picks.
+    await page.getByRole("combobox", { name: "球队" }).selectOption({ label: "全部球队" });
+    const contract = page.getByRole("combobox", { name: "合同" });
+    for (const [filter, tag] of [
+      ["受限自由球员（RFA）", "到期·RFA"],
+      ["下赛季球员选项", "球员选项"],
+    ]) {
+      await contract.selectOption({ label: filter });
+      await expect(page.locator("tbody tr").first()).toBeVisible();
+      await expect(page.locator("tbody tr").filter({ hasNotText: tag })).toHaveCount(0);
+    }
+    await expect(page).toHaveURL(/contract=playerOption/);
+    // Nikola Jokic has a player option for next season.
+    await contract.selectOption({ label: "全部合同" });
+    await expect(page.locator("tbody tr").filter({ hasText: "尼古拉·约基奇" })).toContainText("球员选项");
 
     await page.goto("/zh/teams/9");
     await expect(page.getByText(/^联盟第\d+ · \d+名球员$/)).toBeVisible();
