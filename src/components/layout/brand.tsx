@@ -20,14 +20,18 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-/** App icon and name. `compact` (the phone header) drops the tagline to leave room for the account and language. */
+/**
+ * App icon and name. `compact` (the phone header) drops the tagline, and on narrow phones the name, to leave
+ * room for Trending, the account and the language.
+ */
 export async function Brand({ compact = false }: { compact?: boolean }) {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   return (
-    <Link href={localePath(locale)} className="flex min-w-0 items-center gap-3">
+    <Link href={localePath(locale)} aria-label={t("app.name")} className="flex min-w-0 items-center gap-3">
       <BrandMark />
-      <span className="min-w-0 leading-tight">
-        <span className="block font-bold tracking-tight">{t("app.name")}</span>
+      {/* Narrow phones have room for the icon only, next to Trending, the account and the language. */}
+      <span className={cn("min-w-0 leading-tight", compact && "hidden min-[440px]:block")}>
+        <span className="block truncate font-bold tracking-tight">{t("app.name")}</span>
         {!compact && <span className="block text-xs text-white/50">{t("app.tagline")}</span>}
       </span>
     </Link>

@@ -47,6 +47,11 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   The current season follows ESPN's team rosters, so a traded player counts for his new team within hours.
   Team pages show their payroll and league rank in each of those seasons, and player pages show their league rank next to each season's salary.
   Each season links to ESPN's salary list it comes from.
+- **Trending** (the flame in the top bar, and in the sidebar) shows the NBA stories on the hot lists of Hupu's NBA board, Douyin, Baidu, Toutiao, Bilibili, X (US trends), Google Trends (US) and Bluesky.
+  Each entry links to the platform and is tagged with the teams and players it names, which link to their pages.
+  The general lists are about everything, so only their NBA entries show; Hupu's NBA board shows its 20 most discussed threads.
+  When an NBA story reaches a general hot list, the flame shows how many are new and a short alert appears in the app.
+  Weibo and Zhihu (sign-in only), Reddit (needs a Reddit developer app), X's own trends (paid API), Kuaishou, Xiaohongshu and Threads (no public list) aren't included; the page says so.
 - A team page's recent results list the last 10 games with their record ("Last 10: 7-3"), and the current streak when it is two games or more.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
@@ -94,6 +99,11 @@ Everything you add syncs between your phone and laptop.
 ESPN's endpoints are unofficial.
 All ESPN access lives in `src/lib/espn`, so if they change, only that folder needs updating.
 The saved responses in `tests/fixtures/espn` catch shape changes in tests.
+
+The hot lists are read from each platform's public page or feed in `src/features/trending/sources.ts`, with a plain `sports-insight-trending/1.0` User-Agent and nothing about the reader.
+Each list is read at most once a minute, however many people have the app open.
+Finding NBA entries (`src/features/trending/match.ts` and `terms.ts`) works on names: team and player names in English and Chinese, nicknames and head coaches.
+Names that are also everyday words or belong to another sport ("火箭", "Heat", "Deebo") only count next to a second NBA name or word.
 
 ### Code layout
 

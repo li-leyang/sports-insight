@@ -5,6 +5,7 @@ import {
   Medal,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
+  Flame,
   House,
   Plane,
   Search,
@@ -36,6 +37,8 @@ export const navItems: NavItem[] = [
     sidebarOnly: true,
   },
   { path: "/salaries", label: "nav.salaries", icon: BadgeDollarSign, sidebarOnly: true },
+  // Phones reach it from the flame button in the top bar.
+  { path: "/trending", label: "nav.trending", icon: Flame, sidebarOnly: true },
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },

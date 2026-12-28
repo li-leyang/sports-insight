@@ -36,3 +36,8 @@ export function searchNicknames(kind: NicknameKind, id: string): string[] {
   const n = of(kind, id);
   return n ? [...n.en, ...n.zh, ...(n.zhAlt ?? [])] : [];
 }
+
+/** Every player with a nickname, the retired stars included. */
+export function nicknamedPlayers(): { id: string; name: string }[] {
+  return Object.entries(players).map(([id, n]) => ({ id, name: n.name }));
+}
