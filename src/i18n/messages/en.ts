@@ -258,6 +258,7 @@ export const en = {
         bench: "Bench",
       },
       rank: "Overall No. {rank} of {n}",
+      positionRank: "No. {rank} of {n} {group}",
       also: "Also close to: {type}",
       types: {
         creator: {

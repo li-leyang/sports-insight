@@ -248,10 +248,11 @@ export const zh: Messages = {
         bench: "替补",
       },
       rank: "综合排名 联盟第 {rank} / {n}",
+      positionRank: "{group}第 {rank} / {n}",
       also: "也接近：{type}",
       types: {
         creator: { name: "持球核心", desc: "球权集中在手，既自己得分又为队友创造机会，效率和篮板为此有所让步。" },
-        scorer: { name: "投射得分手", desc: "得分量大、射程远且效率高，篮板和防守在其比赛中占比较小。" },
+        scorer: { name: "投射得分手", desc: "得分量大、射程远且效率高，篮板和防守相对次要。" },
         shootingPlaymaker: { name: "组织型射手", desc: "拉开空间、转移球，不需要大量出手也能保持高效。" },
         connector: { name: "防守型串联者", desc: "以防守、传球和各种细节串联阵容，得分不是重点。" },
         offensiveHub: { name: "前场进攻枢纽", desc: "凭身材得分抢板，进攻常在低位或肘区经手发起。" },

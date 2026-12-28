@@ -164,6 +164,7 @@ describe("playerProfile", () => {
     expect(profile.qualified).toBe(true);
     expect(profile.league.poolSize).toBe(101);
     expect(profile.position).toMatchObject({ group: "G", poolSize: 35 });
+    expect(profile.positionRank).toEqual({ rank: 1, n: 35 });
     expect(profile.position!.strengths.length).toBeGreaterThan(0);
   });
 

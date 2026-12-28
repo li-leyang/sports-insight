@@ -137,7 +137,7 @@ test.describe("signed-in app", () => {
     await expect(card.getByText("League median", { exact: true })).toBeVisible();
     await expect(corners).toHaveCount(6);
     await expect(card.getByText(/^(Superstar|All-Star level|Quality starter)$/)).toBeVisible();
-    await expect(card.getByText(/^Overall No\. \d+ of \d+$/)).toBeVisible();
+    await expect(card.getByText(/^Overall No\. \d+ of \d+ · No\. \d+ of \d+ centers$/)).toBeVisible();
     // The numbers behind a corner, on hover with a mouse.
     if (testInfo.project.name === "desktop") {
       await corners.first().locator("circle").first().hover();
