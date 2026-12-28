@@ -22,7 +22,9 @@ import { TeamHero } from "@/features/teams/components/team-hero";
 import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
+import { getBoxScore, getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
+import { leagueStats } from "@/features/stats/api";
+import type { Game, PlayerSummary } from "@/lib/nba/types";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 
@@ -109,15 +111,45 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
             </span>
           </div>
         )}
-        <RosterList
-          players={roster}
-          salaries={new Map(season.players.map((p) => [p.id, p.salary]))}
-          locale={locale}
-          t={t}
-        />
+        {/* The numbers come from a season of box scores, so the table streams in after the rest. */}
+        <Suspense fallback={<Skeleton className="h-96" />}>
+          <Roster
+            players={roster}
+            salaries={new Map(season.players.map((p) => [p.id, p.salary]))}
+            schedule={schedule}
+            today={today}
+          />
+        </Suspense>
       </Card>
     </div>
   );
+}
+
+/** The roster with this regular season's numbers, and who started the team's latest game. */
+async function Roster({
+  players,
+  salaries,
+  schedule,
+  today,
+}: {
+  players: PlayerSummary[];
+  salaries: Map<string, number>;
+  schedule: Game[];
+  today: string;
+}) {
+  const latest = schedule.filter((g) => g.state === "post").sort((a, b) => b.date.localeCompare(a.date))[0];
+  const [league, box, locale, t] = await Promise.all([
+    leagueStats("regular", "season", today).catch(() => undefined),
+    latest ? getBoxScore(latest.id).catch(() => undefined) : undefined,
+    getLocale(),
+    getT(),
+  ]);
+  const onRoster = new Set(players.map((p) => p.id));
+  const starters = new Set(
+    (box?.teams ?? []).flatMap((team) => team.players).flatMap((p) => (p.starter && onRoster.has(p.id) ? [p.id] : [])),
+  );
+  const stats = new Map((league?.players ?? []).filter((p) => onRoster.has(p.id)).map((p) => [p.id, p.stats]));
+  return <RosterList players={players} salaries={salaries} stats={stats} starters={starters} locale={locale} t={t} />;
 }
 
 async function Schedule({ teamId }: { teamId: string }) {

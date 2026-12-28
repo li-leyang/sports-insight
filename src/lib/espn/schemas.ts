@@ -61,6 +61,8 @@ export const rawRosterAthlete = z.object({
   fullName: z.string(),
   jersey: z.string().optional(),
   age: z.number().optional(),
+  /** ISO, e.g. "2004-11-21T08:00Z": midnight Pacific, so the first ten characters are the date. */
+  dateOfBirth: z.string().optional(),
   displayHeight: z.string().optional(),
   displayWeight: z.string().optional(),
   birthPlace: z

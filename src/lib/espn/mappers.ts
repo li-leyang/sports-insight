@@ -130,6 +130,7 @@ export function mapRosterAthlete(raw: RawRosterAthlete, teamId: string): PlayerS
     headshot: raw.headshot?.href,
     teamId,
     age: raw.age,
+    birthDate: raw.dateOfBirth?.slice(0, 10),
     height: raw.displayHeight,
     weight: raw.displayWeight,
     birthPlace: formatBirthPlace(raw.birthPlace),

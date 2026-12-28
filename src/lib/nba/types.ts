@@ -94,6 +94,8 @@ export interface PlayerSummary {
   headshot?: string;
   teamId?: TeamId;
   age?: number;
+  /** `YYYY-MM-DD`. */
+  birthDate?: string;
   height?: string;
   weight?: string;
   birthPlace?: string;
