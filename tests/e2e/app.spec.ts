@@ -631,6 +631,39 @@ test.describe("trending", () => {
     // Seeing the page clears the alert.
     await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);
   });
+
+  test("a toast for a new entry is gone once the reader opens Trending, however they get there", async ({ page }) => {
+    // Two new entries, from a list the alert watches, whatever is on the lists today.
+    await page.route("**/api/trending", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { key: "douyin:e2e-1", platform: "douyin", title: "E2E 测试话题一" },
+            { key: "douyin:e2e-2", platform: "douyin", title: "E2E 测试话题二" },
+          ],
+        },
+      }),
+    );
+    await page.goto("/zh/calendar");
+    await page.evaluate(() => {
+      localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:announced", "{}");
+    });
+    await page.reload();
+    const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题一" });
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("另有 1 条");
+
+    // Through the flame button, not the toast: the toast still goes, and stays gone on the next tab.
+    await page.getByRole("link", { name: "热搜，2 条新" }).filter({ visible: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    await expect(toast).toHaveCount(0);
+    await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/zh\/calendar$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(toast).toHaveCount(0);
+  });
 });
 
 test.describe("calendar", () => {
