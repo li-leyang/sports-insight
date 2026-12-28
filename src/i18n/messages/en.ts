@@ -240,6 +240,15 @@ export const en = {
       top: "{name} (top {n}%)",
       note: "Percentiles among this regular season's {n} rotation players (enough games, 15+ minutes a game); 50 is the league median. Defense is the better of steals and blocks.",
       fewGames: "Few games or minutes so far, so read this loosely.",
+      tiers: {
+        superstar: "Superstar",
+        allStar: "All-Star level",
+        qualityStarter: "Quality starter",
+        starter: "Starter level",
+        rotation: "Rotation player",
+        bench: "Bench",
+      },
+      rank: "No. {rank} of {n} on Game Score a game",
       types: {
         allround: {
           name: "Complete player",

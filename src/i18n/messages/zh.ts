@@ -230,6 +230,15 @@ export const zh: Messages = {
       top: "{name}（联盟前 {n}%）",
       note: "与本赛季常规赛 {n} 名轮换球员（出场足够、场均 15 分钟以上）比较的百分位，50 为联盟中位数。防守取抢断和盖帽中较好的一项。",
       fewGames: "目前出场或时间较少，仅供参考。",
+      tiers: {
+        superstar: "超级巨星",
+        allStar: "全明星级",
+        qualityStarter: "优质首发",
+        starter: "首发级",
+        rotation: "轮换球员",
+        bench: "替补",
+      },
+      rank: "场均比赛评分（Game Score）联盟第 {rank} / {n}",
       types: {
         allround: { name: "六边形战士", desc: "攻防各项都在联盟前列，没有明显短板。" },
         playmakingBig: { name: "组织型内线", desc: "以内线身份串联全队进攻，用传球为队友创造机会。" },

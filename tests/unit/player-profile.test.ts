@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archetype, percentile, playerProfile, positionGroup, rotationPool } from "@/features/players/profile";
+import { archetype, percentile, playerProfile, positionGroup, rotationPool, tierOf } from "@/features/players/profile";
 import type { PlayerStats } from "@/features/stats/model";
 
 /** A season line with only what the profile reads; the rest left at zero. */
@@ -17,6 +17,7 @@ function line(over: Partial<PlayerStats>): PlayerStats {
     tpa: 3,
     tpPct: 33,
     tsPct: 56,
+    gameScore: 8,
     ...over,
   } as PlayerStats;
 }
@@ -25,6 +26,7 @@ function line(over: Partial<PlayerStats>): PlayerStats {
 const league = (n: number) =>
   Array.from({ length: n }, (_, i) =>
     line({
+      gameScore: 2 + i / 10,
       pts: 5 + i / 5,
       reb: 2 + i / 20,
       ast: 1 + i / 30,
@@ -76,10 +78,27 @@ describe("archetype", () => {
   });
 });
 
+describe("tierOf", () => {
+  it("sizes the levels to the league", () => {
+    expect([1, 10, 11, 30, 31, 75, 150, 151, 240, 241].map(tierOf)).toEqual([
+      "superstar",
+      "superstar",
+      "allStar",
+      "allStar",
+      "qualityStarter",
+      "qualityStarter",
+      "starter",
+      "rotation",
+      "rotation",
+      "bench",
+    ]);
+  });
+});
+
 describe("playerProfile", () => {
   it("ranks a player against the pool and picks strengths and a weak spot", () => {
     const all = league(100);
-    const star = line({ pts: 32, reb: 5, ast: 8, stl: 1, blk: 0.2, tpm: 4, tpPct: 41, tsPct: 64 });
+    const star = line({ gameScore: 30, pts: 32, reb: 5, ast: 8, stl: 1, blk: 0.2, tpm: 4, tpPct: 41, tsPct: 64 });
     const profile = playerProfile(star, [...all, star], "Guard")!;
     const pct = Object.fromEntries(profile.axes.map((a) => [a.axis, a.pct]));
     expect(pct.scoring).toBe(99);
@@ -88,6 +107,8 @@ describe("playerProfile", () => {
     expect(profile.strengths.map((a) => a.axis)).toHaveLength(2);
     expect(profile.qualified).toBe(true);
     expect(profile.poolSize).toBe(101);
+    expect(profile.rank).toBe(1);
+    expect(profile.tier).toBe("superstar");
   });
 
   it("scores defense by the better of steals and blocks", () => {
