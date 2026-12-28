@@ -31,6 +31,8 @@
   --color-sun: #ffc65c;
   /* A card's color as one solid fill, for what must hide what scrolls under it. */
   --color-card: #0f121b;
+  /* A chart's one series: the brand orange, stepped to read on the theme's cards (checked with the validator). */
+  --color-chart: #f8641f;
 
   --radius-card: 1.5rem;
   --shadow-glow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 20px 60px -20px rgb(0 0 0 / 0.7);
@@ -51,6 +53,7 @@
   --color-ink-700: #e1e6f0;
   --color-ink-600: #c9d1e2;
   --color-card: #ffffff;
+  --color-chart: #ec6a24;
   --color-trip: #d5defc;
   --color-trip-edge: #5b74e0;
 
@@ -81,6 +84,7 @@
   --color-ink-700: #1b2447;
   --color-ink-600: #2a3563;
   --color-card: #0f121b;
+  --color-chart: #f8641f;
   --color-trip: #3b4f96;
   --color-trip-edge: #8ea6ff;
   --color-court-400: #ff8a4c;

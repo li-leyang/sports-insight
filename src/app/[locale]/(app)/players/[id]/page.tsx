@@ -23,6 +23,7 @@ import { playerSalaries } from "@/features/salaries/api";
 import { HonorsList } from "@/features/players/components/honors-list";
 import { NewsList } from "@/features/players/components/news-list";
 import { PlayerHero } from "@/features/players/components/player-hero";
+import { ProfileCard } from "@/features/players/components/profile-card";
 import { RecentGames } from "@/features/players/components/recent-games";
 import { SeasonTable } from "@/features/players/components/season-table";
 import { SplitTables } from "@/features/players/components/split-tables";
@@ -102,6 +103,13 @@ async function PlayerContent({
         ? { ...player, draft: undefined }
         : player;
 
+  const bio = (
+    <Card>
+      <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
+      <BioList player={shown} locale={locale} t={t} />
+    </Card>
+  );
+
   return (
     <div className="grid grid-cols-1 gap-6">
       <PlayerHero
@@ -123,38 +131,44 @@ async function PlayerContent({
         </Card>
       )}
 
+      {/* Two columns of about equal height: the stats and bio, then the profile (or bio) and contract. */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
-        {former ? (
-          <Card>
-            <CardHeader title={t("player.careerStats")} icon={<BarChart3 className="size-4" />} />
-            <CareerTiles
-              averages={player.careerAverages}
-              totals={player.careerTotals && trustedTotals(player.careerTotals, player.seasons[0]?.seasonYear)}
-              wiki={wiki}
-              locale={locale}
-              t={t}
-            />
-          </Card>
-        ) : (
-          <Suspense
-            fallback={
-              <Card>
-                <CardHeader
-                  title={player.seasonLabel ?? t("player.thisSeason")}
-                  icon={<BarChart3 className="size-4" />}
-                />
-                <StatTiles season={player.season} career={player.career} t={t} />
-              </Card>
-            }
-          >
-            <PlayerWindow player={player} part={part} window={window} query={query} t={t} />
-          </Suspense>
-        )}
         <div className="grid gap-6">
-          <Card>
-            <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
-            <BioList player={shown} locale={locale} t={t} />
-          </Card>
+          {former ? (
+            <Card>
+              <CardHeader title={t("player.careerStats")} icon={<BarChart3 className="size-4" />} />
+              <CareerTiles
+                averages={player.careerAverages}
+                totals={player.careerTotals && trustedTotals(player.careerTotals, player.seasons[0]?.seasonYear)}
+                wiki={wiki}
+                locale={locale}
+                t={t}
+              />
+            </Card>
+          ) : (
+            <Suspense
+              fallback={
+                <Card>
+                  <CardHeader
+                    title={player.seasonLabel ?? t("player.thisSeason")}
+                    icon={<BarChart3 className="size-4" />}
+                  />
+                  <StatTiles season={player.season} career={player.career} t={t} />
+                </Card>
+              }
+            >
+              <PlayerWindow player={player} part={part} window={window} query={query} t={t} />
+            </Suspense>
+          )}
+          {!former && bio}
+        </div>
+        <div className="grid gap-6">
+          {!former && (
+            <Suspense fallback={<Skeleton className="h-[34rem]" />}>
+              <ProfileCard player={player} locale={locale} t={t} />
+            </Suspense>
+          )}
+          {former && bio}
           {(!former || salaries.seasons.length > 0) && (
             <Card>
               <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
