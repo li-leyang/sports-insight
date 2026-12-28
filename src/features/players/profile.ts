@@ -78,6 +78,8 @@ export interface PlayerProfile {
   alsoType?: Archetype;
   /** Overall rank in the league's rotation (1 is the best): Game Score a game and the six axes, half each. */
   rank: number;
+  /** The same overall rank among rotation players at the position, out of `n`, when the position is compared. */
+  positionRank?: { rank: number; n: number };
   tier: Tier;
   /** Whether the player is in the rotation pool; if not (few games or minutes), the shape is less reliable. */
   qualified: boolean;
@@ -331,7 +333,10 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
     return (league.pct(s, "gameScore")! + mean(AXES.map((a) => axes[a]))) / 2;
   };
   const mine = overall(own.stats);
-  const place = 1 + stats.filter((s) => s !== own.stats && overall(s) > mine).length;
+  const ahead = (among: PlayerStats[]) => 1 + among.filter((s) => s !== own.stats && overall(s) > mine).length;
+  const place = ahead(stats);
+  // A player short of the pool is ranked as one more in it.
+  const extra = pool.includes(own) ? 0 : 1;
   const type = archetype(leagueScores);
   return {
     league: compare(leagueScores, pool.length),
@@ -339,6 +344,10 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
     archetype: type.type,
     alsoType: type.also,
     rank: place,
+    positionRank: position && {
+      rank: ahead(peers.map((e) => e.stats)),
+      n: peers.length + extra,
+    },
     tier: tierOf(place),
     qualified: pool.includes(own),
   };

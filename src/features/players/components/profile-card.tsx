@@ -115,6 +115,12 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
             rank: profile.rank,
             n: profile.league.poolSize + (profile.qualified ? 0 : 1),
           })}
+          {profile.positionRank &&
+            profile.position?.group &&
+            ` · ${t("player.profile.positionRank", {
+              ...profile.positionRank,
+              group: t(`player.profile.groups.${profile.position.group}`),
+            })}`}
         </p>
         <p className="leading-relaxed text-white/75">{t(`player.profile.types.${type}.desc`)}</p>
       </div>
