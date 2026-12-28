@@ -7,17 +7,23 @@ import "server-only";
 import { cache } from "react";
 import { allTimePlayer, allTimePlayers, headshotUrl } from "@/features/players/all-time";
 import type { Locale } from "@/i18n/config";
-import { franchiseName, teamName } from "@/i18n/names";
+import { teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import { getAllPlayers, getTeams, getTransactions } from "@/lib/espn/client";
 import type { Transaction } from "@/lib/nba/types";
 import { dealOf, type Entry, entries, forNote } from "./feed";
 import { KINDS, type Kind, type Resolvers, teamsIn } from "./parse";
 import { type AssetView, assetView, type Block, noteBlocks, type Piece } from "./render";
-import { eraName, playerResolver, teamResolver } from "./resolve";
+import { playerResolver, teamResolver } from "./resolve";
 
-/** The first calendar year ESPN has in full. */
-export const FIRST_YEAR = 2001;
+/** How many calendar years the feed covers: this one and the four before (scripts/sync-transactions.mjs keeps those). */
+export const YEARS = 5;
+
+/** The years the feed covers, newest first. `today` is `YYYY-MM-DD`. */
+export function transactionYears(today: string): number[] {
+  const thisYear = Number(today.slice(0, 4));
+  return Array.from({ length: YEARS }, (_, i) => thisYear - i);
+}
 
 export interface TransactionQuery {
   year: number;
@@ -129,14 +135,7 @@ export interface TransactionItem {
 /** Entries as items to show in a language, with players' photos. */
 export async function transactionItems(list: Entry[], locale: Locale): Promise<TransactionItem[]> {
   const [resolve, photo] = await Promise.all([resolvers(), photos()]);
-  // Teams by their name of the time: 新泽西篮网 in 2010, not 篮网.
-  const namesIn = (year: number) => ({
-    playerZh: playerZhName,
-    teamZh: (id: string) => {
-      const era = eraName(id, year);
-      return era ? franchiseName(era, "zh") : teamName({ id, name: id }, "zh", true);
-    },
-  });
+  const names = { playerZh: playerZhName, teamZh: (id: string) => teamName({ id, name: id }, "zh", true) };
   const asset = (a: AssetView): AssetView =>
     "player" in a
       ? { player: { ...a.player, photo: a.player.id ? photo(a.player.id) : undefined } }
@@ -144,7 +143,7 @@ export async function transactionItems(list: Entry[], locale: Locale): Promise<T
   return list.map((entry) => {
     const deal = dealOf(entry, resolve);
     const blocks = entry.notes.flatMap((t) =>
-      noteBlocks(t.note, locale, forNote(resolve, t), namesIn(Number(t.date.slice(0, 4))))
+      noteBlocks(t.note, locale, forNote(resolve, t), names)
         // A trade's parsed sentences are in its sides.
         .filter((b) => !(deal && b.kind === "trade" && b.parsed))
         .map((block) => ({ teamId: t.teamId, block: { ...block, pieces: withPhotos(block.pieces, photo) } })),
@@ -154,9 +153,7 @@ export async function transactionItems(list: Entry[], locale: Locale): Promise<T
       kinds: entry.kinds,
       deal: deal?.parties.map((p) => ({
         team: p.team,
-        gets: p.gets.map((a) =>
-          asset(assetView(a, locale, forNote(resolve, entry.notes[0]), namesIn(Number(entry.date.slice(0, 4))))),
-        ),
+        gets: p.gets.map((a) => asset(assetView(a, locale, forNote(resolve, entry.notes[0]), names))),
       })),
       blocks,
       sources: entry.notes,

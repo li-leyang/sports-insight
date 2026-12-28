@@ -514,9 +514,11 @@ test.describe("transactions", () => {
       /^https:\/\/www\.espn\.com\/nba\/team\/transactions\/_\/name\/\w+\/season\/2025$/,
     );
 
-    // An older year is read from the repo, with the franchise's name of the time.
-    await page.goto("/zh/transactions?year=2010&team=17");
-    await expect(page.getByText(/新泽西篮网/).first()).toBeVisible();
+    // The feed covers five years; an older one shows this year.
+    await page.goto("/zh/transactions?year=2010");
+    const year = page.getByRole("combobox", { name: "年份" });
+    await expect(year.locator("option")).toHaveCount(5);
+    await expect(year).toHaveValue(String(new Date().getFullYear()));
   });
 });
 

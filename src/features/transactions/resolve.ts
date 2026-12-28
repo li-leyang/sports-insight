@@ -73,33 +73,6 @@ export function playerResolver(players: KnownPlayer[]): (name: string, year?: nu
   };
 }
 
-/**
- * Franchises' former names, by ESPN id and the calendar years they were used, so old notes ("from the New
- * Jersey Nets") find the franchise and show the name of the time.
- */
-const ERAS: { id: string; full: string; city: string; nickname: string; from: number; to: number }[] = [
-  { id: "17", full: "New Jersey Nets", city: "New Jersey", nickname: "Nets", from: 1977, to: 2012 },
-  { id: "25", full: "Seattle SuperSonics", city: "Seattle", nickname: "SuperSonics", from: 1967, to: 2008 },
-  { id: "29", full: "Vancouver Grizzlies", city: "Vancouver", nickname: "Grizzlies", from: 1995, to: 2001 },
-  { id: "3", full: "New Orleans Hornets", city: "New Orleans", nickname: "Hornets", from: 2002, to: 2013 },
-  {
-    id: "3",
-    full: "New Orleans/Oklahoma City Hornets",
-    city: "New Orleans/Oklahoma City",
-    nickname: "Hornets",
-    from: 2005,
-    to: 2007,
-  },
-  { id: "30", full: "Charlotte Bobcats", city: "Charlotte", nickname: "Bobcats", from: 2004, to: 2014 },
-];
-
-const inEra = (e: (typeof ERAS)[number], year?: number) => year === undefined || (year >= e.from && year <= e.to);
-
-/** A franchise's name in a year, when it differs from today's ("New Jersey Nets" in 2010). */
-export function eraName(id: string, year: number): string | undefined {
-  return ERAS.find((e) => e.id === id && inEra(e, year) && !e.full.includes("/"))?.full;
-}
-
 export interface TeamNames {
   id: string;
   /** "Los Angeles" */
@@ -114,7 +87,7 @@ export interface TeamNames {
  * NBA team id by how a note names it: "Cleveland", "the Cleveland Cavaliers", "Cavaliers", "L.A. Clippers".
  * A city with two teams (Los Angeles) alone matches neither.
  */
-export function teamResolver(teams: TeamNames[]): (text: string, year?: number) => string | undefined {
+export function teamResolver(teams: TeamNames[]): (text: string) => string | undefined {
   const byName = new Map<string, string>();
   const cities = new Map<string, string[]>();
   for (const t of teams) {
@@ -128,12 +101,8 @@ export function teamResolver(teams: TeamNames[]): (text: string, year?: number) 
     const city = normalizeName(t.location === "LA" ? "Los Angeles" : t.location);
     cities.set(city, [...(cities.get(city) ?? []), t.id]);
   }
-  return (text, year) => {
+  return (text) => {
     const key = normalizeName(text.replace(/^the\s+/i, "")).replace(/^l a /, "la ");
-    // A former name, in its years: "Seattle" in 2005 is the SuperSonics; a nickname then wins over today's
-    // ("Hornets" in 2010 is New Orleans).
-    const era = ERAS.find((e) => inEra(e, year) && [e.full, e.city, e.nickname].some((n) => normalizeName(n) === key));
-    if (era && year !== undefined) return era.id;
     const named = byName.get(key);
     if (named) return named;
     const inCity = cities.get(key === "la" ? "los angeles" : key);

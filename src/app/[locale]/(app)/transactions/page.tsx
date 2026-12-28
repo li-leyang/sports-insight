@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dayIn } from "@/features/calendar/model";
 import { pageLinks, pageOf } from "@/features/stats/table";
-import { FIRST_YEAR, findTransactions, kindCounts, transactionItems } from "@/features/transactions/api";
+import { findTransactions, kindCounts, transactionItems, transactionYears } from "@/features/transactions/api";
 import { isKind } from "@/features/transactions/parse";
 import { TransactionFilters, type FilterValues } from "@/features/transactions/components/transaction-filters";
 import { TransactionList } from "@/features/transactions/components/transaction-list";
@@ -51,7 +51,7 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
   ]);
   const today = dayIn(new Date().toISOString(), tz);
   const thisYear = Number(today.slice(0, 4));
-  const years = Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => thisYear - i);
+  const years = transactionYears(today);
 
   const year = Number(one(params.year));
   const month = Number(one(params.month));
