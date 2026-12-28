@@ -27,7 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: "latest" asks the GitHub API, which rate-limits shared runners.
+          version: 3.8.0
       - name: Start a local Supabase for sign-in (applies migrations and seed.sql)
         run: |
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
