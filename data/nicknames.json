@@ -1,12 +1,25 @@
 {
-  "$comment": "Edited by hand: what US fans (en) and Chinese fans (zh) call teams and players, by ESPN id. name is only for reading.",
+  "$comment": "Edited by hand: what US fans (en) and Chinese fans (zh) call teams and players, by ESPN id; zhAlt is a team's Hong Kong and Taiwan name. name is only for reading.",
   "teams": {
-    "2": {"name": "Boston Celtics", "en": ["C's", "Celts"], "zh": ["绿军", "绿衫军"]},
-    "13": {"name": "Los Angeles Lakers", "en": ["Lake Show", "Purple and Gold", "Showtime (1980s)"], "zh": ["紫金军团"]},
-    "9": {"name": "Golden State Warriors", "en": ["Dubs"], "zh": []},
-    "20": {"name": "Philadelphia 76ers", "en": ["Sixers"], "zh": []},
+    "2": {"name": "Boston Celtics", "en": ["C's", "Celts"], "zh": ["绿军", "我凯"], "zhAlt": ["塞尔提克"]},
+    "5": {"name": "Cleveland Cavaliers", "en": ["Cavs"], "zh": []},
     "6": {"name": "Dallas Mavericks", "en": ["Mavs"], "zh": ["小牛"]},
-    "5": {"name": "Cleveland Cavaliers", "en": ["Cavs"], "zh": []}
+    "7": {"name": "Denver Nuggets", "en": [], "zh": ["高原魔鬼主场", "约老师队"], "zhAlt": ["金块"]},
+    "9": {"name": "Golden State Warriors", "en": ["Dubs"], "zh": ["我勇", "小破勇"]},
+    "11": {"name": "Indiana Pacers", "en": [], "zh": [], "zhAlt": ["溜马"]},
+    "12": {"name": "LA Clippers", "en": [], "zh": ["破船（调侃）"], "zhAlt": ["快艇"]},
+    "13": {"name": "Los Angeles Lakers", "en": ["Lake Show", "Purple and Gold", "Showtime (1980s)"], "zh": ["紫金军团", "我湖"]},
+    "15": {"name": "Milwaukee Bucks", "en": [], "zh": [], "zhAlt": ["公鹿"]},
+    "16": {"name": "Minnesota Timberwolves", "en": [], "zh": ["哈士奇（调侃）", "狼队"], "zhAlt": ["灰狼", "木狼"]},
+    "17": {"name": "Brooklyn Nets", "en": [], "zh": ["破网"]},
+    "18": {"name": "New York Knicks", "en": [], "zh": [], "zhAlt": ["尼克"]},
+    "20": {"name": "Philadelphia 76ers", "en": ["Sixers"], "zh": []},
+    "22": {"name": "Portland Trail Blazers", "en": [], "zh": ["撕裂之城"], "zhAlt": ["拓荒者"]},
+    "23": {"name": "Sacramento Kings", "en": [], "zh": [], "zhAlt": ["帝王"]},
+    "24": {"name": "San Antonio Spurs", "en": [], "zh": ["圣城"]},
+    "25": {"name": "Oklahoma City Thunder", "en": [], "zh": ["俄城"]},
+    "27": {"name": "Washington Wizards", "en": [], "zh": [], "zhAlt": ["巫师"]},
+    "28": {"name": "Toronto Raptors", "en": [], "zh": [], "zhAlt": ["暴龙"]}
   },
   "players": {
     "1966": {"name": "LeBron James", "en": ["King James", "LBJ", "The Chosen One", "Bron"], "zh": ["詹皇", "小皇帝", "老詹"]},
