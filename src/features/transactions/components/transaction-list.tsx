@@ -55,11 +55,7 @@ function Pieces({ pieces, locale }: { pieces: Piece[]; locale: Locale }) {
       );
     return (
       <span key={i} className="whitespace-nowrap">
-        {p.player.photo && (
-          <span className="-mt-0.5 mr-1 inline-block">
-            <Headshot photo={p.player.photo} size={20} />
-          </span>
-        )}
+        <Headshot photo={p.player.photo} size={20} inline className="-mt-0.5 mr-1" />
         <PlayerName player={p.player} locale={locale} />
       </span>
     );

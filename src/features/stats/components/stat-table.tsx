@@ -181,7 +181,7 @@ function TeamPicker({
               return (
                 <li key={team.id}>
                   <Choice on={on} onToggle={() => toggle(team.id)}>
-                    {team.logo && <Image src={team.logo} alt="" width={18} height={18} unoptimized />}
+                    {team.logo && <Image src={team.logo} alt="" width={18} height={18} />}
                     <span className="truncate">{team.name}</span>
                   </Choice>
                 </li>
@@ -652,7 +652,6 @@ export function StatTable({
                               alt=""
                               fill
                               sizes="28px"
-                              unoptimized={kind === "teams"}
                               className={kind === "players" ? "object-cover object-top" : "object-contain"}
                             />
                           )}

@@ -7,9 +7,9 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
     remotePatterns: [new URL("https://a.espncdn.com/**")],
-    // Set NEXT_IMAGE_UNOPTIMIZED=1 where the server can't reach the image host directly
-    // (for example behind a restrictive local proxy). Production keeps optimization on.
-    unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === "1",
+    // ESPN resizes its own images, so Vercel's image optimization (billed per transformation) is never used.
+    loader: "custom",
+    loaderFile: "./src/lib/images/espn-loader.ts",
   },
   turbopack: {
     rules: {
