@@ -3,7 +3,7 @@
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, House, MapPin, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -63,7 +63,10 @@ const blockOrder: Record<CalendarItem["kind"], number> = {
   personal: 5,
 };
 
-/** Full-size month calendar with big game cards, and the chosen day's details below it. */
+/**
+ * Full-size month calendar with big game cards. A day's details show in a card beside it on hover (a click
+ * holds it open), and in a sheet on touch screens.
+ */
 export function CalendarView({
   items,
   month,
@@ -125,9 +128,61 @@ export function CalendarView({
       return stayId ? byStay.get(stayId)?.get(item.day) : undefined;
     };
   }, [stays, weather]);
+  // The day whose details are showing: in a card beside it with a mouse (on hover, or held open by a click),
+  // in a sheet on a touch screen. `selected` stays the last one shown, the day new events default to.
   const [selected, setSelected] = useState(today.startsWith(month) ? today : `${month}-01`);
+  const [shownDay, setShownDay] = useState<{ day: string; anchor: DOMRect; held: boolean; sheet: boolean }>();
   const [editing, setEditing] = useState<CalendarItem | "new" | null>(null);
   const close = useCallback(() => setEditing(null), []);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pointer = useRef<string>("mouse");
+  const popover = useRef<HTMLDivElement>(null);
+  const show = (day: string, cell: HTMLElement, held: boolean) => {
+    clearTimeout(hoverTimer.current);
+    setSelected(day);
+    setShownDay({ day, anchor: cell.getBoundingClientRect(), held, sheet: pointer.current === "touch" });
+  };
+  // A hovered card waits a moment before opening and closing, so passing over days doesn't flash them.
+  const hoverIn = (day: string, cell: HTMLElement) => {
+    clearTimeout(hoverTimer.current);
+    if (shownDay?.held) return;
+    hoverTimer.current = setTimeout(() => show(day, cell, false), shownDay ? 60 : 180);
+  };
+  const hoverOut = () => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setShownDay((d) => (d?.held ? d : undefined)), 160);
+  };
+  const keepOpen = () => clearTimeout(hoverTimer.current);
+  const hide = useCallback(() => setShownDay(undefined), []);
+  const cardOpen = Boolean(shownDay && !shownDay.sheet);
+
+  // A held card closes on a click elsewhere or Escape.
+  useEffect(() => {
+    if (!cardOpen) return;
+    const outside = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (popover.current?.contains(target) || target.closest("[data-day]") || target.closest("dialog")) return;
+      hide();
+    };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && hide();
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    // The card follows its day when the page scrolls or resizes.
+    const follow = () =>
+      setShownDay((d) => {
+        const cell = d && document.querySelector(`[data-day="${d.day}"]`);
+        return d && cell ? { ...d, anchor: cell.getBoundingClientRect() } : d;
+      });
+    window.addEventListener("scroll", follow, { passive: true });
+    window.addEventListener("resize", follow);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("scroll", follow);
+      window.removeEventListener("resize", follow);
+    };
+  }, [cardOpen, hide]);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const [y, m] = month.split("-").map(Number);
   const monthLabel = new Intl.DateTimeFormat(intlLocale[locale], {
@@ -139,10 +194,6 @@ export function CalendarView({
     new Intl.DateTimeFormat(intlLocale[locale], { weekday: "short", timeZone: "UTC" }).format(
       new Date(Date.UTC(2023, 0, 1 + i)),
     ),
-  );
-  const dayItems = byDay.get(selected) ?? [];
-  const dayStays = stays.filter(
-    (s) => s.weatherFrom <= selected && s.weatherTo >= selected && !s.games.every((g) => removed.has(g.id)),
   );
   const href = (mm: string) => `${localePath(locale, "/calendar")}?month=${mm}`;
   const hasGames = visible.some((i) => i.kind === "game");
@@ -158,6 +209,60 @@ export function CalendarView({
       setShown([region, on]);
       await setHolidays(region, on);
     });
+
+  /**
+   * A day's games, events and stays, with "Add" for a new event on it: beside the title in the card, at the
+   * bottom of the sheet (which has the title in its own header).
+   */
+  const dayDetails = (day: string, inSheet = false) => {
+    const list = byDay.get(day) ?? [];
+    const dayStays = stays.filter(
+      (st) => st.weatherFrom <= day && st.weatherTo >= day && !st.games.every((g) => removed.has(g.id)),
+    );
+    const add = (size: "sm" | "md") => (
+      <Button
+        size={size}
+        variant="secondary"
+        onClick={() => {
+          setSelected(day);
+          setEditing("new");
+        }}
+      >
+        <Plus className="size-4" /> {t("common.add")}
+      </Button>
+    );
+    return (
+      <div className="grid gap-3">
+        {!inSheet && (
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{formatDay(day, locale, { weekday: "long" })}</h2>
+            {add("sm")}
+          </div>
+        )}
+        {list.length ? (
+          <ul className="grid grid-cols-1 gap-1">
+            {list.map((item) => (
+              <li key={item.key}>
+                <CalendarItemRow
+                  item={item}
+                  forecast={forecastFor(item)}
+                  unit={unit}
+                  onEdit={setEditing}
+                  onRemove={onRemove}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-4 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
+        )}
+        {dayStays.map((stay) => (
+          <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={day} />
+        ))}
+        {inSheet && add("md")}
+      </div>
+    );
+  };
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -234,7 +339,7 @@ export function CalendarView({
                 const games = list.filter((i) => i.game);
                 const others = list.filter((i) => !i.game);
                 const room = Math.max(0, 3 - games.length);
-                const isSelected = day === selected;
+                const isSelected = day === shownDay?.day;
                 const isToday = day === today;
                 const isWorkDay = games.length > 0 || working.has(day);
                 const alert = alerts.get(day);
@@ -242,7 +347,15 @@ export function CalendarView({
                   <button
                     key={day}
                     type="button"
-                    onClick={() => setSelected(day)}
+                    data-day={day}
+                    onPointerDown={(e) => (pointer.current = e.pointerType)}
+                    onPointerEnter={(e) => e.pointerType === "mouse" && hoverIn(day, e.currentTarget)}
+                    onPointerLeave={(e) => e.pointerType === "mouse" && hoverOut()}
+                    onFocus={(e) => e.currentTarget.matches(":focus-visible") && show(day, e.currentTarget, false)}
+                    onClick={(e) =>
+                      shownDay?.held && shownDay.day === day ? hide() : show(day, e.currentTarget, true)
+                    }
+                    aria-expanded={shownDay?.day === day}
                     aria-pressed={isSelected}
                     data-work-day={isWorkDay || undefined}
                     aria-label={dayLabel(day, list, alert, locale, t)}
@@ -334,40 +447,26 @@ export function CalendarView({
         {!hasGames && <p className="mt-3 px-1 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
       </Card>
 
-      <Card className="p-4 sm:p-6">
-        <div className="mb-3 flex items-center justify-between gap-3 px-1">
-          <h2 className="text-lg font-semibold sm:text-xl">{formatDay(selected, locale, { weekday: "long" })}</h2>
-          <Button size="sm" variant="secondary" onClick={() => setEditing("new")}>
-            <Plus className="size-4" /> {t("common.add")}
-          </Button>
+      {shownDay && !shownDay.sheet && (
+        <div
+          ref={popover}
+          role="dialog"
+          aria-label={formatDay(shownDay.day, locale, { weekday: "long" })}
+          onPointerEnter={keepOpen}
+          onPointerLeave={hoverOut}
+          style={popoverPlace(shownDay.anchor)}
+          className="fixed z-40 w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl bg-ink-900 p-4 shadow-[var(--shadow-glow)] ring-1 ring-white/15"
+        >
+          {dayDetails(shownDay.day)}
         </div>
-        <div className={cn("grid grid-cols-1 gap-4", dayStays.length > 0 && "lg:grid-cols-2 lg:items-start")}>
-          {dayItems.length ? (
-            <ul className="grid grid-cols-1 gap-1">
-              {dayItems.map((item) => (
-                <li key={item.key}>
-                  <CalendarItemRow
-                    item={item}
-                    forecast={forecastFor(item)}
-                    unit={unit}
-                    onEdit={setEditing}
-                    onRemove={onRemove}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-1 py-6 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
-          )}
-          {dayStays.length > 0 && (
-            <div className="grid grid-cols-1 gap-3">
-              {dayStays.map((stay) => (
-                <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={selected} />
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
+      )}
+      <Dialog
+        open={Boolean(shownDay?.sheet) && editing === null}
+        onClose={hide}
+        title={shownDay ? formatDay(shownDay.day, locale, { weekday: "long" }) : ""}
+      >
+        {shownDay && dayDetails(shownDay.day, true)}
+      </Dialog>
 
       <Dialog
         open={editing !== null}
@@ -386,7 +485,7 @@ export function CalendarView({
 
 /**
  * The big card for a game day: both teams' logos, the local tip-off time and the city. Phones only have room
- * for the two logos; the day's details below the calendar have everything else.
+ * for the two logos; the day's details (on hover, or a tap) have everything else.
  */
 function GameCard({
   game,
@@ -514,4 +613,19 @@ function dayLabel(
   for (const h of items.filter((i) => i.holiday)) parts.push(h.holiday![locale]);
   if (alert) parts.push(t("calendar.alertsLabel"));
   return parts.join(", ");
+}
+
+/** Where a day's card goes: beside the day, on whichever side has room, kept within the window. */
+function popoverPlace(anchor: DOMRect): React.CSSProperties {
+  const width = Math.min(416, window.innerWidth - 16);
+  const gap = 8;
+  const right = anchor.right + gap + width <= window.innerWidth - 8;
+  const left = right ? anchor.right + gap : Math.max(8, anchor.left - gap - width);
+  // Lined up with the day's top, or, for a day low on the screen, with its bottom, growing upward.
+  if (anchor.top < window.innerHeight / 2) {
+    const top = Math.max(8, anchor.top);
+    return { left, top, maxHeight: window.innerHeight - top - 8 };
+  }
+  const bottom = Math.max(8, window.innerHeight - anchor.bottom);
+  return { left, bottom, maxHeight: window.innerHeight - bottom - 8 };
 }

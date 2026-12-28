@@ -802,7 +802,7 @@ test.describe("calendar", () => {
     await expect(dialog).toBeHidden();
     // On today, in the month and in the day's list.
     await expect(page.getByText("E2E 采访詹姆斯").first()).toBeVisible();
-    await expect(page.locator("[aria-pressed=true]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
+    await expect(page.locator("[data-day]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
 
     await page.goto("/zh");
     await expect(page.getByRole("button", { name: "添加日程" })).toBeVisible();
@@ -863,17 +863,45 @@ test.describe("calendar", () => {
     await clearMyGames();
   });
 
-  test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }) => {
+  test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }, testInfo) => {
+    // A tap on a phone opens the day in a sheet; a click elsewhere holds its card open.
+    const phone = testInfo.project.name === "phone";
+    const openDay = async (name: RegExp, text: string) => {
+      const day = page.getByRole("button", { name });
+      await (phone ? day.tap() : day.click());
+      const details = page.getByRole("dialog", { name: /Feb|2月/ });
+      await expect(details.getByText(text)).toBeVisible();
+      if (phone) {
+        await page.keyboard.press("Escape");
+        await expect(details).toBeHidden();
+      }
+    };
     await page.goto("/en/calendar?month=2027-02");
-    await page.getByRole("button", { name: /Feb 11, 2027/ }).click();
-    await expect(page.getByText("Trade deadline")).toBeVisible();
-    await page.getByRole("button", { name: /Feb 20, 2027/ }).click();
-    await expect(page.getByText("All-Star Weekend, Phoenix")).toBeVisible();
+    await openDay(/Feb 11, 2027/, "Trade deadline");
+    await openDay(/Feb 20, 2027/, "All-Star Weekend, Phoenix");
     await page.goto("/zh/calendar?month=2027-02");
-    await page.getByRole("button", { name: /2027年2月11日/ }).click();
-    await expect(page.getByText("交易截止日")).toBeVisible();
+    await openDay(/2027年2月11日/, "交易截止日");
     await page.getByRole("button", { name: "添加比赛" }).click();
     await expect(page.getByRole("dialog").getByRole("button", { name: /凯尔特人/ })).toBeVisible();
+  });
+
+  test("shows a day's details on hover, and a click holds them open", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "hovering needs a mouse");
+    await page.goto("/en/calendar?month=2027-02");
+    const card = page.getByRole("dialog", { name: "Thursday, Feb 11" });
+    await page.getByRole("button", { name: /Feb 11, 2027/ }).hover();
+    await expect(card.getByText("Trade deadline")).toBeVisible();
+    // Over the card it stays, so its buttons can be reached; off both, it goes.
+    await card.hover();
+    await expect(card).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).hover();
+    await expect(card).toBeHidden();
+
+    await page.getByRole("button", { name: /Feb 11, 2027/ }).click();
+    await page.getByRole("heading", { level: 1 }).hover();
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
   });
 });
 
@@ -942,8 +970,8 @@ test.describe("home city and holidays", () => {
     await resetSettings();
     await page.goto("/zh/calendar?month=2027-02");
     const cn = page.getByRole("checkbox", { name: "中国节假日" });
-    // The chosen day's agenda (the grid cells are buttons, the agenda rows list items).
-    const agenda = page.getByRole("main").getByRole("listitem");
+    // The day's details (the grid cells are buttons, the details' rows list items).
+    const agenda = page.getByRole("main").getByRole("dialog").getByRole("listitem");
     await expect(cn).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "美国节假日" })).toBeChecked();
     await page.getByRole("button", { name: /2027年2月6日.*春节/ }).click();
@@ -952,6 +980,8 @@ test.describe("home city and holidays", () => {
     // Hidden at once; the setting saves in the background.
     const saved = page.waitForResponse((r) => r.request().method() === "POST");
     await cn.uncheck();
+    await page.getByRole("button", { name: /2027年2月6日/ }).click();
+    await expect(page.getByRole("dialog", { name: "2月6日星期六" })).toBeVisible();
     await expect(agenda.getByText("春节", { exact: true })).toHaveCount(0);
     await saved;
     await page.reload();
