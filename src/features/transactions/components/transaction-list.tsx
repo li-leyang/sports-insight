@@ -2,18 +2,19 @@ import { ArrowLeftRight, Ticket } from "lucide-react";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import { intlLocale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { franchiseName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import { playerName } from "@/i18n/player-names";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import type { Team } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
-import type { TransactionItem } from "../api";
+import type { DealSide, TransactionItem } from "../api";
 import { Headshot } from "./headshot";
+import { eraName } from "../resolve";
 import { KIND_STYLES } from "./kind-styles";
 import type { Kind, Person } from "../parse";
-import { type AssetView, type Piece, positionLabel, type TradeView } from "../render";
+import { type AssetView, type Piece, positionLabel } from "../render";
 
 export function KindBadge({ kind, t, className }: { kind: Kind; t: Translate; className?: string }) {
   return (
@@ -24,6 +25,12 @@ export function KindBadge({ kind, t, className }: { kind: Kind; t: Translate; cl
 }
 
 const link = "font-medium text-white hover:text-court-300";
+
+/** A team's name in a year: today's short name, or the franchise's name then ("新泽西篮网" in 2010). */
+function teamIn(team: Team, year: number, locale: Locale, short = true): string {
+  const era = eraName(team.id, year);
+  return era ? franchiseName(era, locale) : teamName(team, locale, short);
+}
 
 function PlayerName({ player, locale }: { player: Person; locale: Locale }) {
   const name = player.id ? playerName({ id: player.id, name: player.name }, locale) : player.name;
@@ -103,7 +110,7 @@ function TradeSide({
 }) {
   const title = (
     <>
-      <TeamLogo src={team?.logo} name={name} size={24} />
+      <TeamLogo src={team?.logo} name="" size={24} />
       <span className="truncate">{t("transactions.gets", { team: name })}</span>
     </>
   );
@@ -132,35 +139,91 @@ function TradeSide({
   );
 }
 
-/** A two-team trade as two columns: what each team gets. The list's own team is on the left. */
-function Trade({
-  trade,
-  filedBy,
+/**
+ * A trade as one column per team: what each gets. Two teams sit either side of an arrow; three or more are
+ * a multi-team trade, named as such. The list's own team comes first. Phones stack the teams.
+ */
+function Deal({
+  sides,
+  year,
   listTeam,
   teams,
   locale,
   t,
 }: {
-  trade: TradeView;
-  filedBy?: Team;
+  sides: DealSide[];
+  year: number;
   listTeam?: string;
   teams: Map<string, Team>;
   locale: Locale;
   t: Translate;
 }) {
-  const other = trade.other.id ? teams.get(trade.other.id) : undefined;
-  const sides = [
-    { team: filedBy, name: filedBy ? teamName(filedBy, locale, true) : "", assets: trade.ours },
-    { team: other, name: other ? teamName(other, locale, true) : trade.other.name, assets: trade.theirs },
-  ];
-  if (listTeam && trade.other.id === listTeam) sides.reverse();
+  const ordered = [...sides].sort((a, b) => Number(b.team.id === listTeam) - Number(a.team.id === listTeam));
+  const shown = ordered.map((side) => {
+    const team = side.team.id ? teams.get(side.team.id) : undefined;
+    return { team, name: team ? teamIn(team, year, locale) : side.team.name, assets: side.gets };
+  });
+  if (shown.length === 2)
+    return (
+      <div className="grid grid-cols-1 gap-3 rounded-xl bg-white/[0.03] p-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <TradeSide {...shown[0]} locale={locale} t={t} />
+        <ArrowLeftRight
+          aria-hidden
+          className="size-4 rotate-90 justify-self-center text-white/30 sm:mt-1 sm:rotate-0"
+        />
+        <TradeSide {...shown[1]} locale={locale} t={t} />
+      </div>
+    );
   return (
-    // Phones: one side above the other, so names have the width to show in full.
-    <div className="grid grid-cols-1 gap-3 rounded-xl bg-white/[0.03] p-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-      <TradeSide {...sides[0]} locale={locale} t={t} />
-      <ArrowLeftRight aria-hidden className="size-4 rotate-90 justify-self-center text-white/30 sm:mt-1 sm:rotate-0" />
-      <TradeSide {...sides[1]} locale={locale} t={t} />
+    <div className="grid gap-3 rounded-xl bg-white/[0.03] p-3">
+      <p className="text-xs font-semibold text-gold-400">
+        {t("transactions.multiTeam", {
+          n: locale === "zh" ? (["", "", "两", "三", "四", "五", "六"][shown.length] ?? shown.length) : shown.length,
+          teams: shown.map((s) => s.name).join(" · "),
+        })}
+      </p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {shown.map((side, i) => (
+          <TradeSide key={i} {...side} locale={locale} t={t} />
+        ))}
+      </div>
     </div>
+  );
+}
+
+/** ESPN's original notes, with links to each team's transactions on ESPN, to check anything against. */
+function Sources({ item, teams, t }: { item: TransactionItem; teams: Map<string, Team>; t: Translate }) {
+  const year = item.date.slice(0, 4);
+  return (
+    <details className="group text-xs text-white/45">
+      <summary className="w-fit cursor-pointer list-none hover:text-white/70 [&::-webkit-details-marker]:hidden">
+        {t("transactions.source")}
+        <span aria-hidden className="ml-1 inline-block transition group-open:rotate-90">
+          ›
+        </span>
+      </summary>
+      <ul className="mt-2 grid gap-2 border-l border-white/10 pl-3">
+        {item.sources.map((source, i) => {
+          const team = source.teamId ? teams.get(source.teamId) : undefined;
+          const url = team
+            ? `https://www.espn.com/nba/team/transactions/_/name/${team.abbreviation.toLowerCase()}/season/${year}`
+            : "https://www.espn.com/nba/transactions";
+          return (
+            <li key={i} className="grid gap-0.5">
+              <span lang="en" className="leading-relaxed text-white/60">
+                {team && (
+                  <span className="font-semibold text-white/70">{eraName(team.id, Number(year)) ?? team.name}: </span>
+                )}
+                {source.note}
+              </span>
+              <a href={url} target="_blank" rel="noreferrer" className="w-fit text-court-300 hover:text-court-400">
+                {t("transactions.onEspn")} ↗
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -177,8 +240,8 @@ function dayLabel(date: string, locale: Locale, withYear: boolean): string {
 
 /**
  * Transactions grouped by day, newest first. Each shows its team (unless it is the list's own), a tag for
- * every kind of move in it, and its sentences, with players and teams linked; two-team trades show what each
- * side gets. Chinese notes keep ESPN's English as a tooltip.
+ * every kind of move in it, and its sentences, with players and teams linked; a trade shows what each team
+ * gets, from all its teams' notes. Every item lists ESPN's original notes, with links to check them.
  */
 export function TransactionList({
   items,
@@ -206,8 +269,13 @@ export function TransactionList({
           </h3>
           <ul className="grid gap-2">
             {list.map((item, i) => {
-              const filedBy = item.teamId ? teams.get(item.teamId) : undefined;
-              const shownTeam = filedBy && filedBy.id !== listTeam ? filedBy : undefined;
+              const year = Number(item.date.slice(0, 4));
+              // A trade shows its teams in its sides; anything else shows the team whose note it is.
+              const filedBy =
+                item.sources.length === 1 && item.sources[0].teamId ? teams.get(item.sources[0].teamId) : undefined;
+              const shownTeam = !item.deal && filedBy && filedBy.id !== listTeam ? filedBy : undefined;
+              // With several teams' notes, each sentence says whose it is.
+              const whose = Boolean(item.deal) || item.sources.length > 1;
               return (
                 <li key={i} className="flex gap-3 rounded-2xl bg-white/[0.04] p-3">
                   {shownTeam && (
@@ -218,10 +286,10 @@ export function TransactionList({
                       aria-hidden
                       tabIndex={-1}
                     >
-                      <TeamLogo src={shownTeam.logo} name={shownTeam.name} size={32} />
+                      <TeamLogo src={shownTeam.logo} name="" size={32} />
                     </Link>
                   )}
-                  <div className="grid min-w-0 flex-1 gap-2" title={locale === "zh" ? item.note : undefined}>
+                  <div className="grid min-w-0 flex-1 gap-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       {shownTeam && (
                         <Link
@@ -229,30 +297,31 @@ export function TransactionList({
                           className="flex items-center gap-2 text-sm font-semibold hover:text-court-300"
                         >
                           <TeamLogo src={shownTeam.logo} name="" size={22} className="sm:hidden" />
-                          {teamName(shownTeam, locale, true)}
+                          {teamIn(shownTeam, year, locale)}
                         </Link>
                       )}
                       {item.kinds.map((kind) => (
                         <KindBadge key={kind} kind={kind} t={t} />
                       ))}
                     </div>
-                    {item.blocks.map((block, j) =>
-                      block.trade && filedBy ? (
-                        <Trade
-                          key={j}
-                          trade={block.trade}
-                          filedBy={filedBy}
-                          listTeam={listTeam}
-                          teams={teams}
-                          locale={locale}
-                          t={t}
-                        />
-                      ) : (
+                    {item.deal && (
+                      <Deal sides={item.deal} year={year} listTeam={listTeam} teams={teams} locale={locale} t={t} />
+                    )}
+                    {item.blocks.map(({ teamId, block }, j) => {
+                      const team = whose && teamId ? teams.get(teamId) : undefined;
+                      return (
                         <p key={j} className="text-sm leading-relaxed break-words text-white/70">
+                          {team && (
+                            <span className="font-semibold text-white/85">
+                              {teamIn(team, year, locale)}
+                              {locale === "zh" ? "：" : ": "}
+                            </span>
+                          )}
                           <Pieces pieces={block.pieces} locale={locale} />
                         </p>
-                      ),
-                    )}
+                      );
+                    })}
+                    <Sources item={item} teams={teams} t={t} />
                   </div>
                 </li>
               );

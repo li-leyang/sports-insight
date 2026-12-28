@@ -463,6 +463,32 @@ test.describe("transactions", () => {
     await expect(page).toHaveURL(/\/zh\/transactions\?year=\d{4}&team=13$/);
     await expect(page.getByRole("combobox", { name: "球队" })).toHaveValue("13");
   });
+
+  test("a trade every team noted is one item, named as multi-team, with ESPN's notes as its source", async ({
+    page,
+  }) => {
+    await page.goto("/zh/transactions?year=2025&month=2&team=6");
+    // Dallas and Utah each noted the Doncic trade; it shows once, as the three-team trade it was.
+    const label = page.getByText(/^三方交易：/);
+    await expect(label).toHaveCount(1);
+    for (const team of ["独行侠", "湖人", "爵士"]) await expect(label).toContainText(team);
+    // The innermost item holding the label: the trade itself, not its day.
+    const trade = page.getByRole("listitem").filter({ has: label }).last();
+    await expect(trade.getByText("爵士得到")).toBeVisible();
+    // Its source: both teams' notes as ESPN wrote them, each linking to the team's page on ESPN.
+    await trade.getByText("来源：ESPN原文").click();
+    await expect(trade.getByText(/Received G Max Christie/)).toBeVisible();
+    const links = trade.getByRole("link", { name: /在ESPN查看该队交易记录/ });
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute(
+      "href",
+      /^https:\/\/www\.espn\.com\/nba\/team\/transactions\/_\/name\/\w+\/season\/2025$/,
+    );
+
+    // An older year is read from the repo, with the franchise's name of the time.
+    await page.goto("/zh/transactions?year=2010&team=17");
+    await expect(page.getByText(/新泽西篮网/).first()).toBeVisible();
+  });
 });
 
 test.describe("calendar", () => {

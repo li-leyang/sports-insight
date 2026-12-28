@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import allTime from "../../data/players-all-time.json";
 import { kindsOf, parseSentence, type Resolvers, sentences, teamsIn } from "@/features/transactions/parse";
 import { type Names, noteBlocks, type Piece, renderNote } from "@/features/transactions/render";
-import { playerResolver, teamResolver } from "@/features/transactions/resolve";
+import { dealOf, entries } from "@/features/transactions/feed";
+import { eraName, playerResolver, teamResolver } from "@/features/transactions/resolve";
 import { mapTransactions } from "@/lib/espn/mappers";
 import { rawTransactionsResponse } from "@/lib/espn/schemas";
 
@@ -22,10 +23,16 @@ const resolve: Resolvers = {
   player: playerResolver(
     [...allTime.players]
       .sort((a, b) => ((a as { to?: number }).to ?? 0) - ((b as { to?: number }).to ?? 0))
-      .map((p) => ({ id: p.id, name: p.en })),
+      .map((p) => ({ id: p.id, name: p.en, from: (p as { from?: number }).from, to: (p as { to?: number }).to })),
   ),
   team: teamResolver(teams),
 };
+const savedYear = (y: number) =>
+  (
+    JSON.parse(readFileSync(`data/transactions/${y}.json`, "utf8")) as {
+      transactions: { date: string; team?: string; note: string }[];
+    }
+  ).transactions.map((t) => ({ date: t.date, teamId: t.team, note: t.note }));
 
 /** Chinese team names as "T<id>" and players as "[name]" (or "[?name]" when unknown), to read the shape. */
 const names: Names = { playerZh: () => undefined, teamZh: (id) => `T${id}` };
@@ -142,9 +149,10 @@ describe("transaction notes", () => {
       year: 3,
       people: [{ position: "F" }, { position: "F" }],
     });
-    expect(parseSentence("Signed head coach Charles Lee to a contract extension", resolve)).toEqual({
-      verb: "coachExtended",
-      person: { name: "Charles Lee" },
+    expect(parseSentence("Signed head coach Charles Lee to a contract extension", resolve)).toMatchObject({
+      verb: "staff",
+      action: "extended",
+      people: [{ name: "Charles Lee" }],
     });
   });
 
@@ -160,8 +168,11 @@ describe("transaction notes", () => {
       "与后卫[Cason Wallace]签下新秀续约合同。",
     );
     expect(zh("Fired head coach Doug Christie.")).toBe("解雇主教练[?Doug Christie]。");
-    expect(zh("Hired Masai Ujiri as president and alternate governor.")).toBe(
-      "Hired Masai Ujiri as president and alternate governor.",
+    expect(zh("Named Paul Pressey and Chris Jent assistant coaches.")).toBe(
+      "任命[?Paul Pressey]和[?Chris Jent]为助理教练。",
+    );
+    expect(zh("Hired Masai Ujiri as president and alternate governor and team spokesman.")).toBe(
+      "Hired Masai Ujiri as president and alternate governor and team spokesman.",
     );
   });
 
@@ -202,37 +213,109 @@ describe("transaction notes", () => {
     ).toEqual(["trade"]);
   });
 
-  it("lay out two-team trades as what each side gets", () => {
+  it("read older notes: positions written out, semicolons, injuries, the D-League and staff", () => {
+    const at2003 = { ...resolve, year: 2003 };
+    const note =
+      "Activated G Wesley Person from the ijured list; placed forward Robert Archibald on the injured list with tendinitis in his left knee.";
+    expect(sentences(note)).toEqual([
+      "Activated G Wesley Person from the injured list",
+      "Placed F Robert Archibald on the injured list with tendinitis in his left knee",
+    ]);
+    expect(sentences(note).map((x) => parseSentence(x, at2003)?.verb)).toEqual(["activated", "injured"]);
+    expect(kindsOf(note)).toEqual(["injury"]);
+    expect(sentences("Released forwards Anthony Miller and Gabe Muoneke and guard Alex Scales.")).toEqual([
+      "Released Fs Anthony Miller and Gabe Muoneke and G Alex Scales",
+    ]);
+    expect(
+      parseSentence(
+        sentences("Signed free agent guard Corey Benjamin, who had been with the Atlanta Hawks.")[0],
+        at2003,
+      ),
+    ).toMatchObject({ verb: "signed", deals: [{ people: [{ name: "Corey Benjamin", position: "G" }] }] });
+    expect(parseSentence("Assigned C Cole Aldrich to Tulsa (NBADL)", resolve)).toMatchObject({
+      verb: "assigned",
+      club: "Tulsa",
+    });
+    expect(
+      parseSentence("Suspended G Bonzi Wells two games without pay for conduct detrimental to the team", at2003),
+    ).toMatchObject({
+      verb: "suspended",
+      games: 2,
+      withoutPay: true,
+    });
+    expect(parseSentence("Named Lon Babby president of basketball operations", resolve)).toMatchObject({
+      verb: "staff",
+      action: "named",
+      role: "president of basketball operations",
+    });
+    expect(parseSentence("Fired coach Tim Floyd", resolve)).toMatchObject({ action: "fired", role: "coach" });
+    expect(zh("Suspended G Bonzi Wells two games without pay for conduct detrimental to the team.")).toMatch(
+      /^对后卫\[.*Bonzi Wells\]禁赛2场（停薪）。$/,
+    );
+  });
+
+  it("parse most notes of every year since 2001", () => {
+    for (let y = 2001; y <= 2025; y++) {
+      const all = savedYear(y).flatMap((t) => sentences(t.note));
+      const parsed = all.filter((x) => parseSentence(x, { ...resolve, year: y })).length / all.length;
+      // ESPN's wording settled around 2021; before, notes are freer.
+      expect(parsed, String(y)).toBeGreaterThan(y >= 2021 ? 0.88 : 0.65);
+    }
+  });
+
+  it("put each trade's notes together, and only the same trade's", () => {
+    const day = [
+      {
+        date: "2026-07-06",
+        teamId: "25",
+        note: "Acquired draft considerations from Atlanta Hawks for G Aaron Wiggins.",
+      },
+      {
+        date: "2026-07-06",
+        teamId: "8",
+        note: "Acquired G Isaiah Joe from the Oklahoma City Thunder for draft considerations. Signed G Ebuka Okorie to a rookie scale contract.",
+      },
+      {
+        date: "2026-07-06",
+        teamId: "1",
+        note: "Acquired G Aaron Wiggins from the Oklahoma City Thunder in exchange for draft considerations.",
+      },
+    ];
+    const found = entries(day, resolve);
+    // Thunder and Hawks noted the same trade; the Pistons' trade with the Thunder is another.
+    expect(found.map((e) => e.notes.map((n) => n.teamId))).toEqual([["25", "1"], ["8"]]);
+    const deal = dealOf(found[0], resolve)!;
+    expect(deal.parties.map((p) => [p.team.id, p.gets.map((a) => a.kind)])).toEqual([
+      ["25", ["considerations"]],
+      ["1", ["person"]],
+    ]);
+
+    // The Doncic trade: Dallas's note and Utah's three-team note are one trade of three teams.
+    const feb2 = savedYear(2025).filter((t) => t.date === "2025-02-02" && ["6", "26"].includes(t.teamId ?? ""));
+    const merged = entries(feb2, { ...resolve, year: 2025 });
+    expect(merged).toHaveLength(1);
+    const three = dealOf(merged[0], { ...resolve, year: 2025 })!;
+    expect(three.parties.map((p) => p.team.id).sort()).toEqual(["13", "26", "6"]);
+    const lakers = three.parties.find((p) => p.team.id === "13")!;
+    expect(lakers.gets.map((a) => (a.kind === "person" ? a.person.name : a.kind))).toContain("Luka Doncic");
+  });
+
+  it("read a multi-team trade and each team's side", () => {
     const blocks = noteBlocks(
-      "Received G Max Christie, F Anthony Davis and a 2029 first-round draft pick from the Los Angeles Lakers in exchange for Fs Luka Doncic, Maxi Kleber and Markieff Morris. Waived G Kessler Edwards.",
-      "en",
+      "Acquired G Ryan Nembhard from Dallas and G Luguentz Dort from Oklahoma City in a three-team trade that sent F Zaccharie Risacher to Dallas. Dallas received draft consideration from Atlanta, while Oklahoma City received draft considerations from Atlanta and Dallas.",
+      "zh",
       resolve,
       names,
     );
-    expect(blocks.map((b) => b.kind)).toEqual(["trade", "release"]);
-    const trade = blocks[0].trade!;
-    expect(trade.other).toMatchObject({ id: "13" });
-    expect(trade.ours.map((a) => ("player" in a ? a.player.name : show(a.pieces)))).toEqual([
-      "Max Christie",
-      "Anthony Davis",
-      "2029 first-round pick",
+    expect(blocks.map((b) => [b.kind, b.parsed])).toEqual([
+      ["trade", true],
+      ["trade", true],
+      ["trade", true],
     ]);
-    expect(trade.theirs.map((a) => ("player" in a ? `${a.player.position} ${a.player.name}` : ""))).toEqual([
-      "F Luka Doncic",
-      "F Maxi Kleber",
-      "F Markieff Morris",
-    ]);
-    expect(blocks[1].trade).toBeUndefined();
-
-    const zhTrade = noteBlocks("Traded G Nique Clifford to Sacramento for a 2030 pick swap.", "zh", resolve, names)[0]
-      .trade!;
-    expect(zhTrade.other).toEqual({ id: "23", name: "T23" });
-    expect(zhTrade.ours.map((a) => ("pieces" in a ? show(a.pieces) : ""))).toEqual(["2030年选秀权互换"]);
-    // Several teams at once has no two sides.
-    expect(
-      noteBlocks("Acquired G A from Dallas and G B from Oklahoma City in a three-team trade.", "en", resolve, names)[0]
-        .trade,
-    ).toBeUndefined();
+    expect(show(blocks[0].pieces)).toBe(
+      "在三方交易中从{T6}得到后卫[Ryan Nembhard]，从{T25}得到后卫[Luguentz Dort]，将前锋[Zaccharie Risacher]送至{T6}。",
+    );
+    expect(show(blocks[2].pieces)).toBe("{T25}从{T1}得到选秀补偿。");
   });
 
   it("map ESPN's response to days, newest first", () => {
@@ -251,6 +334,30 @@ describe("transaction name lookup", () => {
     expect(team("Cavaliers")).toBe("5");
     expect(team("L.A. Clippers")).toBe("12");
     expect(team("Los Angeles")).toBeUndefined();
+  });
+
+  it("finds teams by their names of the time", () => {
+    expect(team("New Jersey Nets", 2010)).toBe("17");
+    expect(team("Seattle", 2005)).toBe("25");
+    expect(team("Hornets", 2010)).toBe("3");
+    expect(team("Hornets", 2020)).toBe("30");
+    expect(team("Charlotte Bobcats", 2008)).toBe("30");
+    expect(eraName("25", 2005)).toBe("Seattle SuperSonics");
+    expect(eraName("25", 2010)).toBeUndefined();
+  });
+
+  it("finds a misspelled player among those in the league that year", () => {
+    const player = playerResolver([
+      { id: "1", name: "Andrew Wiggins", from: 2014 },
+      { id: "2", name: "Aaron Wiggins", from: 2021 },
+      { id: "3", name: "Mitchell Wiggins", from: 1983, to: 1990 },
+    ]);
+    expect(player("Andres Wiggins", 2026)).toBe("1");
+    expect(player("Aron Wiggins", 2026)).toBe("2");
+    // Someone else entirely stays unknown, and so does a name close to two players.
+    expect(player("Andres Wiggins", 1985)).toBeUndefined();
+    expect(player("Andrew Wiggles", 2026)).toBe("1");
+    expect(player("Someone Wiggins", 2026)).toBeUndefined();
   });
 
   it("finds players with or without suffixes and initials' periods", () => {
