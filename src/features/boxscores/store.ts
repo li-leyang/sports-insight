@@ -35,32 +35,56 @@ const toBoxScore = (row: Row): BoxScore => ({
   teams: row.data.teams,
 });
 
-/** Every row a query matches, newest first; Supabase returns at most 1,000 rows per request. */
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+/**
+ * Every row a query matches, `size` rows per request (Supabase returns at most 1,000). A failed request is
+ * tried twice more, then throws: a partial season must never be taken for the whole one, since what is read
+ * here goes into the shared cache (and missing games would be fetched and saved again). Thrown errors aren't
+ * cached, so the next request tries again. Exported for tests.
+ */
+export async function readAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  size = 1000,
+): Promise<T[]> {
   const rows: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error || !data) {
-      console.error("Reading box scores failed", error);
-      return rows;
+  for (let from = 0; ; from += size) {
+    let data: T[] | null = null;
+    for (let attempt = 1; ; attempt++) {
+      const result = await page(from, from + size - 1);
+      if (!result.error && result.data) {
+        data = result.data;
+        break;
+      }
+      console.error(`Reading box scores failed (attempt ${attempt})`, result.error);
+      if (attempt === 3) throw new Error("Reading box scores failed", { cause: result.error });
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
     }
     rows.push(...data);
-    if (data.length < 1000) return rows;
+    if (data.length < size) return rows;
   }
 }
+
+/**
+ * Full box scores per request: each row is a whole game's JSON, so a thousand at once can run past the
+ * database's statement timeout when several pages are read at the same time.
+ */
+const FULL_ROWS = 200;
 
 /** A season's saved box scores (end year; 2 regular season, 3 playoffs), newest first. */
 export async function seasonGames(season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
   const db = database();
   if (!db) return [];
-  const rows = await readAll((from, to) =>
-    db
-      .from("box_scores")
-      .select("game_id, played_at, season, season_type, data")
-      .eq("season", season)
-      .eq("season_type", seasonType)
-      .order("played_at", { ascending: false })
-      .range(from, to),
+  const rows = await readAll(
+    (from, to) =>
+      db
+        .from("box_scores")
+        .select("game_id, played_at, season, season_type, data")
+        .eq("season", season)
+        .eq("season_type", seasonType)
+        .order("played_at", { ascending: false })
+        // Many games tip off at the same time; without a unique order, pages could skip or repeat them.
+        .order("game_id")
+        .range(from, to),
+    FULL_ROWS,
   );
   return rows.map(toBoxScore);
 }

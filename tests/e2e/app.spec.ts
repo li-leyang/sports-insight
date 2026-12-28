@@ -207,6 +207,8 @@ test.describe("signed-in app", () => {
     const luka = roster.getByRole("row").filter({ hasText: "Luka Doncic" });
     await expect(luka).toContainText("2/28/1999");
     await expect(luka).toContainText("Slovenia");
+    // His season numbers, from the box scores (one decimal), not dashes.
+    await expect(luka).toContainText(/\d\.\d/);
     // Starters (the latest game's five) come first in their groups: no starter after a non-starter.
     const rows = await roster
       .locator("tbody tr")
