@@ -16,7 +16,7 @@ import {
   type TeamStats,
   withoutGarbage,
 } from "./model";
-import { rapm } from "./rapm";
+import { defensePrior, rapm } from "./rapm";
 
 export { isSeasonPart, type SeasonPart } from "./model";
 
@@ -151,8 +151,13 @@ async function computeProfiles(season: number, stamp: string) {
   cacheLife("minutes");
   cacheTag(`box-scores:${season}:2`, `profiles:${stamp}`);
   const [games, stints] = await Promise.all([partGames(season, [2]), seasonStints(season, 2)]);
-  const ratings = rapm(stints);
-  return playerRows(games.map(withoutGarbage), "season").map((row) => ({
+  const rows = playerRows(games.map(withoutGarbage), "season");
+  const byId = new Map(rows.map((r) => [r.id, r.stats]));
+  const ratings = rapm(stints, undefined, (id) => {
+    const stats = byId.get(id);
+    return stats ? defensePrior(stats) : 0;
+  });
+  return rows.map((row) => ({
     ...row,
     stats: { ...row.stats, defenseRapm: ratings.get(row.id)?.defense },
   }));

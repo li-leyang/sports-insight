@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rapm } from "@/features/stats/rapm";
+import { defensePrior, rapm } from "@/features/stats/rapm";
 import type { Stint } from "@/lib/nba/types";
 
 const five = (team: string, ...ids: string[]) =>
@@ -33,5 +33,26 @@ describe("RAPM", () => {
 
   it("is empty without stints", () => {
     expect(rapm([]).size).toBe(0);
+  });
+});
+
+describe("RAPM with a prior", () => {
+  it("starts from the prior, and moves off it only as far as the stints say", () => {
+    const stints: Stint[] = Array.from({ length: 40 }, (): Stint => ({
+      players: [five("a"), five("b")],
+      pts: [100, 100],
+      poss: 100,
+    }));
+    // Nothing tells the ten apart: each stays at what the prior expects.
+    const r = rapm(stints, 2000, (id) => (id === "a1" ? 2 : 0));
+    expect(r.get("a1")!.defense).toBeCloseTo(2, 0);
+    expect(Math.abs(r.get("b1")!.defense)).toBeLessThan(0.5);
+  });
+
+  it("expects more of a defender with more steals and blocks, and less of one who fouls", () => {
+    const base = { stlPct: 1.5, blkPct: 1.5, drebPct: 15, pf: 2, min: 30 };
+    expect(defensePrior({ ...base, stlPct: 2.5 })).toBeGreaterThan(defensePrior(base));
+    expect(defensePrior({ ...base, blkPct: 5 })).toBeGreaterThan(defensePrior(base));
+    expect(defensePrior({ ...base, pf: 4 })).toBeLessThan(defensePrior(base));
   });
 });

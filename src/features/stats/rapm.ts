@@ -21,8 +21,32 @@ export interface Rapm {
 export const RAPM_LAMBDA = 8000;
 const ITERATIONS = 200;
 
-/** Every player's RAPM over the stints. */
-export function rapm(stints: Stint[], lambda = RAPM_LAMBDA): Map<string, Rapm> {
+/** The rates the defensive prior reads: steal, block and defensive rebound percentages, fouls and minutes a game. */
+export interface DefenseRates {
+  stlPct?: number;
+  blkPct?: number;
+  drebPct?: number;
+  pf: number;
+  min: number;
+}
+
+/**
+ * The defense a player's box-score rates predict, in points per 100 possessions: a weighted least-squares
+ * fit of 2022-23 to 2024-25 defensive RAPM (without a prior) on them. Each season fitted from the other two
+ * gave nearly the same weights, and with it the defense axis held up better from one half of a season to
+ * the other (0.48-0.56 to 0.58-0.65) with no fewer All-Defensive players ranked high.
+ */
+export function defensePrior(s: DefenseRates): number {
+  const fouls36 = s.min > 0 ? (36 * s.pf) / s.min : 0;
+  return -0.548 + 0.312 * (s.stlPct ?? 0) + 0.109 * (s.blkPct ?? 0) + 0.009 * (s.drebPct ?? 0) - 0.061 * fouls36;
+}
+
+/**
+ * Every player's RAPM over the stints. `prior` gives what each player's defense is expected to be before
+ * the stints are seen (0 when missing): estimates are pulled toward it rather than toward average, so a
+ * player always on the floor with the same teammates isn't handed their share of the team's defense.
+ */
+export function rapm(stints: Stint[], lambda = RAPM_LAMBDA, prior?: (id: string) => number): Map<string, Rapm> {
   const index = new Map<string, number>();
   const idx = (id: string) => {
     let i = index.get(id);
@@ -64,10 +88,14 @@ export function rapm(stints: Stint[], lambda = RAPM_LAMBDA): Map<string, Rapm> {
     for (let i = 0; i < size; i++) out[i] += lambda * x[i];
     return out;
   };
+  // Solve for the difference from the prior: points per 100 less what the priors already explain.
+  const expected = new Float64Array(n);
+  if (prior) for (const [id, i] of index) expected[i] = prior(id) || 0;
   const rhs = new Float64Array(size);
   const played = new Float64Array(n);
   for (const row of rows) {
-    const v = row.w * (row.y - average);
+    // A defense expected to be good (positive) allows fewer points.
+    const v = row.w * (row.y - average + row.def.reduce((sum, i) => sum + expected[i], 0));
     for (const i of row.off) {
       rhs[i] += v;
       played[i] += row.w;
@@ -79,7 +107,9 @@ export function rapm(stints: Stint[], lambda = RAPM_LAMBDA): Map<string, Rapm> {
   }
   const beta = conjugateGradient(times, rhs);
   return new Map(
-    [...index].map(([id, i]) => [id, { offense: beta[i], defense: -beta[n + i], poss: played[i] }] as const),
+    [...index].map(
+      ([id, i]) => [id, { offense: beta[i], defense: expected[i] - beta[n + i], poss: played[i] }] as const,
+    ),
   );
 }
 
