@@ -127,13 +127,19 @@ test.describe("signed-in app", () => {
     const corners = card.getByRole("button", { name: /: \d+th percentile, / });
     await expect(corners).toHaveCount(6);
     await expect(card.getByText(/Playmaking big|Primary creator|Complete player|Interior scorer/)).toBeVisible();
+    // Against the same position first, the whole league a tap away.
+    await expect(card.getByRole("button", { name: "Same position", pressed: true })).toBeVisible();
+    await expect(card.getByText("Position median", { exact: true })).toBeVisible();
+    await expect(card.getByText(/rotation centers; 50 is the median at the position/)).toBeVisible();
+    await card.getByRole("button", { name: "Whole league" }).click();
     await expect(card.getByText("League median", { exact: true })).toBeVisible();
+    await expect(corners).toHaveCount(6);
     await expect(card.getByText(/^(Superstar|All-Star level|Quality starter)$/)).toBeVisible();
-    await expect(card.getByText(/^No\. \d+ of \d+ on Game Score a game$/)).toBeVisible();
+    await expect(card.getByText(/^Overall No\. \d+ of \d+$/)).toBeVisible();
     // The numbers behind a corner, on hover with a mouse.
     if (testInfo.project.name === "desktop") {
       await corners.first().locator("circle").first().hover();
-      await expect(page.getByRole("tooltip")).toContainText(/Scoring · \d+th percentile.*points a game/);
+      await expect(page.getByRole("tooltip")).toContainText(/Scoring · \d+th percentile.*points per 36 minutes/);
     }
   });
 
@@ -1110,8 +1116,12 @@ test.describe("layout", () => {
         const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
         return [...main.querySelectorAll("*")]
           .filter((el) => {
-            // Scrolling tables and absolutely positioned decorations (clipped team logos) may extend.
-            if (el.closest(".overflow-x-auto, .overflow-hidden") || getComputedStyle(el).position === "absolute")
+            // Scrolling tables, absolutely positioned decorations (clipped team logos) and what only screen
+            // readers get (clipped to nothing) may extend.
+            if (
+              el.closest(".overflow-x-auto, .overflow-hidden, .sr-only") ||
+              getComputedStyle(el).position === "absolute"
+            )
               return false;
             return el.getBoundingClientRect().right > edge + 1;
           })

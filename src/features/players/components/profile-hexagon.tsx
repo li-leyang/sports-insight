@@ -29,7 +29,7 @@ const path = (points: { x: number; y: number }[]) =>
   points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("") + "Z";
 
 /**
- * A player's six percentiles as a hexagon over rings at 25, 50 (the league median), 75 and 100. Each corner
+ * A player's six percentiles as a hexagon over rings at 25, 50 (the median), 75 and 100. Each corner
  * is labeled with its axis and percentile; hovering or focusing one shows the numbers behind it. A table
  * of the same is there for screen readers.
  */
@@ -37,11 +37,14 @@ export function ProfileHexagon({
   axes,
   name,
   caption,
+  median,
 }: {
   axes: HexagonAxis[];
   /** The player's series, in the legend. */
   name: string;
   caption: string;
+  /** What the dashed 50 ring is the median of: the league, or the position. */
+  median: string;
 }) {
   const { t } = useI18n();
   const pctLabel = (n: number) => t("player.profile.percentile", { n });
@@ -158,21 +161,24 @@ export function ProfileHexagon({
         </span>
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="w-4 border-t-[1.5px] border-dashed border-white/50" />
-          {t("player.profile.median")}
+          {median}
         </span>
       </div>
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <tbody>
-          {axes.map((a) => (
-            <tr key={a.label}>
-              <th scope="row">{a.label}</th>
-              <td>{pctLabel(a.pct)}</td>
-              <td>{a.detail}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Hidden in a box of its own: a table's rows don't take the clipping of sr-only on the table. */}
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <tbody>
+            {axes.map((a) => (
+              <tr key={a.label}>
+                <th scope="row">{a.label}</th>
+                <td>{pctLabel(a.pct)}</td>
+                <td>{a.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
