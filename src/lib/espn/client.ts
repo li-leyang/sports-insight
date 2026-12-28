@@ -182,6 +182,18 @@ export async function getScoreboard(day: string): Promise<Game[]> {
   return locateNeutralVenues(mapSchedule(raw));
 }
 
+/**
+ * Games on one day while some may be on: kept for seconds, not minutes, so live scores move. `day` is
+ * `YYYYMMDD` in US Eastern time.
+ */
+export async function getLiveScoreboard(day: string): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 15, expire: 120 });
+  cacheTag(`espn:scoreboard:${day}`);
+  const raw = await getJson(`${SITE}/scoreboard?dates=${encodeURIComponent(day)}`, rawScoreboardResponse);
+  return locateNeutralVenues(mapSchedule(raw));
+}
+
 export async function getStandings(): Promise<Standings> {
   "use cache";
   cacheLife("hours");

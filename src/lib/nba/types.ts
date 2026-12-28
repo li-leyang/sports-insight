@@ -227,6 +227,10 @@ export interface Game {
   name: string;
   state: GameState;
   statusDetail: string;
+  /** While on and after: the quarter, 5 and up for overtimes. */
+  period?: number;
+  /** The game clock in the period, e.g. "5:21"; "0.0" between periods. */
+  clock?: string;
   home: GameSide;
   away: GameSide;
   venue?: Venue;

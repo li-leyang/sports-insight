@@ -78,6 +78,16 @@ export function kindCounts(list: Entry[]): Record<Kind, number> {
   return counts;
 }
 
+/**
+ * Every entry from `since` (`YYYY-MM-DD`) to `today`, newest first, for the league or one team: the last two
+ * weeks reach into last year early in January.
+ */
+export async function recentTransactions(today: string, since: string, team?: string): Promise<Entry[]> {
+  const years = [...new Set([Number(since.slice(0, 4)), Number(today.slice(0, 4))])];
+  const found = await Promise.all(years.reverse().map((year) => findTransactions({ year, team }, today)));
+  return found.flat().filter((e) => e.date >= since && e.date <= today);
+}
+
 /** The newest `n` entries, for the league or one team, reaching into last year early in January. */
 export async function latestTransactions(today: string, n: number, team?: string): Promise<Entry[]> {
   const year = Number(today.slice(0, 4));

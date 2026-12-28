@@ -537,9 +537,13 @@ test.describe("transactions", () => {
       "/zh/players/3945274",
     );
 
+    // Today: only the last two weeks (14 days counting today).
     await page.goto("/zh");
-    const latest = page.getByRole("region", { name: "最新交易动态" });
-    await expect(latest.getByRole("listitem").first()).toBeVisible();
+    const recent = page.getByRole("region", { name: "最近14天交易动态" });
+    await expect(recent).toBeVisible();
+    const since = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+    for (const day of await recent.locator("time").evaluateAll((ts) => ts.map((x) => x.getAttribute("datetime")!)))
+      expect(day >= since, day).toBe(true);
 
     await page.goto("/zh/teams/13");
     await page.getByRole("link", { name: "全部动态" }).click();
@@ -648,6 +652,30 @@ test.describe("salaries everywhere", () => {
       const row = page.locator("li").filter({ hasText: new RegExp(`^${season - 1}-${String(season).slice(2)}`) });
       await expect(row.filter({ visible: true })).toContainText(curry);
     }
+  });
+});
+
+test.describe("today", () => {
+  test("the league's games are the reader's day, away and home marked, with how they stand", async ({ page }) => {
+    await page.goto("/zh");
+    const board = page.getByRole("region", { name: "今日联盟赛况" });
+    await expect(board).toBeVisible();
+    const games = board.getByRole("listitem");
+    if ((await games.count()) === 0) {
+      await expect(board).toContainText("今天没有 NBA 比赛");
+      return;
+    }
+    // Each game: the away team (客) above the home team (主).
+    for (const game of await games.all()) {
+      const links = game.getByRole("link");
+      await expect(links.nth(0)).toContainText("客");
+      await expect(links.nth(1)).toContainText("主");
+    }
+    // Over, on, or a tip-off time in the reader's zone ("19:30"), never ESPN's Eastern "7:30 PM EST".
+    const statuses = await games.evaluateAll((items) => items.map((li) => li.lastElementChild!.textContent!));
+    for (const status of statuses) expect(status).toMatch(/^(已结束|第\d节|中场休息|加时|第\d个加时|\d{1,2}:\d{2})/);
+    const allOver = statuses.every((s) => s.startsWith("已结束"));
+    await expect(board.getByText("今日比赛已全部结束")).toHaveCount(allOver ? 1 : 0);
   });
 });
 
