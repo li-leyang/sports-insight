@@ -7,13 +7,14 @@ import "server-only";
 import { cache } from "react";
 import { allTimePlayer, allTimePlayers, headshotUrl } from "@/features/players/all-time";
 import type { Locale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { franchiseName, teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import { getAllPlayers, getTeams, getTransactions } from "@/lib/espn/client";
 import type { Transaction } from "@/lib/nba/types";
-import { KINDS, type Kind, kindsOf, type Resolvers, teamsIn } from "./parse";
-import { type AssetView, type Block, noteBlocks, type Piece } from "./render";
-import { playerResolver, teamResolver } from "./resolve";
+import { dealOf, type Entry, entries, forNote } from "./feed";
+import { KINDS, type Kind, type Resolvers, teamsIn } from "./parse";
+import { type AssetView, assetView, type Block, noteBlocks, type Piece } from "./render";
+import { eraName, playerResolver, teamResolver } from "./resolve";
 
 /** The first calendar year ESPN has in full. */
 export const FIRST_YEAR = 2001;
@@ -26,32 +27,53 @@ export interface TransactionQuery {
   team?: string;
 }
 
-/**
- * A year's transactions, newest first, for a month and a team: the team's own, and trades filed under the
- * other team that name it. `today` is `YYYY-MM-DD`.
- */
-export async function findTransactions(query: TransactionQuery, today: string): Promise<Transaction[]> {
-  const [all, resolve] = await Promise.all([
-    getTransactions(query.year, query.year === Number(today.slice(0, 4))),
-    resolvers(),
-  ]);
-  const month = query.month ? `${query.year}-${String(query.month).padStart(2, "0")}` : undefined;
-  const team = query.team;
-  return all.filter((t) => {
-    if (month && !t.date.startsWith(month)) return false;
-    return !team || t.teamId === team || (kindsOf(t.note).includes("trade") && teamsIn(t.note, resolve).includes(team));
-  });
+/** A finished year, saved in data/transactions by `npm run sync:transactions`; undefined if not saved yet. */
+async function savedYear(year: number): Promise<Transaction[] | undefined> {
+  try {
+    const file = (await import(`../../../data/transactions/${year}.json`)) as {
+      default: { transactions: { date: string; team?: string; note: string }[] };
+    };
+    return file.default.transactions.map((t) => ({ date: t.date, teamId: t.team, note: t.note }));
+  } catch {
+    return undefined;
+  }
 }
 
-/** How many notes have each kind of move (a note with a signing and a release counts for both). */
-export function kindCounts(list: Transaction[]): Record<Kind, number> {
+/**
+ * A year's notes: past years from the repo, so only the current year (and last year in January, until the
+ * sync saves it) asks ESPN.
+ */
+async function yearOf(year: number, today: string): Promise<Transaction[]> {
+  const current = year >= Number(today.slice(0, 4));
+  return (!current && (await savedYear(year))) || getTransactions(year, current);
+}
+
+/**
+ * A year's entries, newest first, for a month and a team: the team's own notes, and trades that name it,
+ * with each trade's notes together. `today` is `YYYY-MM-DD`.
+ */
+export async function findTransactions(query: TransactionQuery, today: string): Promise<Entry[]> {
+  const [all, resolve] = await Promise.all([yearOf(query.year, today), resolvers()]);
+  const month = query.month ? `${query.year}-${String(query.month).padStart(2, "0")}` : undefined;
+  const team = query.team;
+  const found = entries(month ? all.filter((t) => t.date.startsWith(month)) : all, resolve);
+  if (!team) return found;
+  return found.filter((e) =>
+    e.notes.some(
+      (t) => t.teamId === team || (e.kinds.includes("trade") && teamsIn(t.note, forNote(resolve, t)).includes(team)),
+    ),
+  );
+}
+
+/** How many entries have each kind of move (one with a signing and a release counts for both). */
+export function kindCounts(list: Entry[]): Record<Kind, number> {
   const counts = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>;
-  for (const t of list) for (const k of kindsOf(t.note)) counts[k]++;
+  for (const e of list) for (const k of e.kinds) counts[k]++;
   return counts;
 }
 
-/** The newest `n` transactions, for the league or one team, reaching into last year early in January. */
-export async function latestTransactions(today: string, n: number, team?: string): Promise<Transaction[]> {
+/** The newest `n` entries, for the league or one team, reaching into last year early in January. */
+export async function latestTransactions(today: string, n: number, team?: string): Promise<Entry[]> {
   const year = Number(today.slice(0, 4));
   const latest = await findTransactions({ year, team }, today);
   if (latest.length >= n) return latest.slice(0, n);
@@ -59,24 +81,22 @@ export async function latestTransactions(today: string, n: number, team?: string
 }
 
 /**
- * Who's who in the notes: everyone who has played (later careers win a shared name), then today's rosters,
- * and the 30 teams. Built once per request.
+ * Who's who in the notes: everyone who has played (later careers win a shared name, and careers let a
+ * misspelled name match a player of the time), then today's rosters, and the 30 teams. Built once per request.
  */
 const resolvers = cache(async (): Promise<Resolvers> => {
   const [rostered, teams] = await Promise.all([getAllPlayers(), getTeams()]);
   const former = [...allTimePlayers()].sort((a, b) => (a.to ?? 0) - (b.to ?? 0));
   return {
-    player: playerResolver([...former.map((p) => ({ id: p.id, name: p.en })), ...rostered]),
+    player: playerResolver([
+      ...former.map((p) => ({ id: p.id, name: p.en, from: p.from, to: p.to })),
+      ...rostered.map((p) => ({ id: p.id, name: p.name })),
+    ]),
     team: teamResolver(
       teams.map((t) => ({ id: t.id, location: t.location, name: t.shortName, abbreviation: t.abbreviation })),
     ),
   };
 });
-
-export interface TransactionItem extends Transaction {
-  kinds: Kind[];
-  blocks: Block[];
-}
 
 /** Headshots by ESPN id: today's rosters, and former players ESPN has a photo of. */
 const photos = cache(async (): Promise<(id: string) => string | undefined> => {
@@ -89,21 +109,57 @@ function withPhotos(pieces: Piece[], photo: (id: string) => string | undefined):
   return pieces.map((p) => ("player" in p && p.player.id ? { player: { ...p.player, photo: photo(p.player.id) } } : p));
 }
 
-/** Transactions as blocks to show in a language, with players' photos. */
-export async function transactionItems(list: Transaction[], locale: Locale): Promise<TransactionItem[]> {
+/** One team in a trade, and what it gets. */
+export interface DealSide {
+  team: { id?: string; name: string };
+  gets: AssetView[];
+}
+
+export interface TransactionItem {
+  date: string;
+  kinds: Kind[];
+  /** The trade, with every team in it (two, or three or more for a multi-team trade). */
+  deal?: DealSide[];
+  /** The sentences to show as text, with the team whose note they are from. */
+  blocks: { teamId?: string; block: Block }[];
+  /** ESPN's notes this entry comes from, as written. */
+  sources: Transaction[];
+}
+
+/** Entries as items to show in a language, with players' photos. */
+export async function transactionItems(list: Entry[], locale: Locale): Promise<TransactionItem[]> {
   const [resolve, photo] = await Promise.all([resolvers(), photos()]);
-  const names = { playerZh: playerZhName, teamZh: (id: string) => teamName({ id, name: id }, "zh", true) };
+  // Teams by their name of the time: 新泽西篮网 in 2010, not 篮网.
+  const namesIn = (year: number) => ({
+    playerZh: playerZhName,
+    teamZh: (id: string) => {
+      const era = eraName(id, year);
+      return era ? franchiseName(era, "zh") : teamName({ id, name: id }, "zh", true);
+    },
+  });
   const asset = (a: AssetView): AssetView =>
     "player" in a
       ? { player: { ...a.player, photo: a.player.id ? photo(a.player.id) : undefined } }
       : { pieces: withPhotos(a.pieces, photo) };
-  return list.map((t) => ({
-    ...t,
-    kinds: kindsOf(t.note),
-    blocks: noteBlocks(t.note, locale, resolve, names).map((b) => ({
-      ...b,
-      pieces: withPhotos(b.pieces, photo),
-      trade: b.trade && { ...b.trade, ours: b.trade.ours.map(asset), theirs: b.trade.theirs.map(asset) },
-    })),
-  }));
+  return list.map((entry) => {
+    const deal = dealOf(entry, resolve);
+    const blocks = entry.notes.flatMap((t) =>
+      noteBlocks(t.note, locale, forNote(resolve, t), namesIn(Number(t.date.slice(0, 4))))
+        // A trade's parsed sentences are in its sides.
+        .filter((b) => !(deal && b.kind === "trade" && b.parsed))
+        .map((block) => ({ teamId: t.teamId, block: { ...block, pieces: withPhotos(block.pieces, photo) } })),
+    );
+    return {
+      date: entry.date,
+      kinds: entry.kinds,
+      deal: deal?.parties.map((p) => ({
+        team: p.team,
+        gets: p.gets.map((a) =>
+          asset(assetView(a, locale, forNote(resolve, entry.notes[0]), namesIn(Number(entry.date.slice(0, 4))))),
+        ),
+      })),
+      blocks,
+      sources: entry.notes,
+    };
+  });
 }

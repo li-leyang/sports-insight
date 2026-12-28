@@ -605,6 +605,9 @@ export const zh: Messages = {
     team: "球队",
   },
   transactions: {
+    multiTeam: "{n}方交易：{teams}",
+    source: "来源：ESPN原文",
+    onEspn: "在ESPN查看该队交易记录",
     gets: "{team}得到",
     notListed: "未列出",
     kind: "类型",
@@ -628,6 +631,8 @@ export const zh: Messages = {
       release: "裁员",
       trade: "交易",
       gLeague: "发展联盟",
+      injury: "伤病",
+      suspension: "禁赛",
       staff: "人事",
       other: "其他",
     },

@@ -26,13 +26,17 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   **Player records** has the NBA's career leaders (points, rebounds, assists, 3-pointers, steals, blocks, double- and triple-doubles, turnovers, fouls, technical and flagrant fouls) and single-game records, with active players highlighted.
   **Team records** has the NBA's team records: best and worst seasons, streaks, the largest margins in a game, half and quarter, and the most points, rebounds, assists, 3-pointers, steals, blocks, turnovers and fouls in a game, half or quarter.
   Active players' totals are live from ESPN, and the top of the page says whom they have passed this season ("Stephen Curry passed Hakeem Olajuwon, now No. 15 in points") and whom they are about to pass.
-- **Transactions** (in the sidebar; on phones, from Today and team pages) is the league's feed of signings, waivers, trades, G League moves and coaching changes, newest first, grouped by day.
-  Pick a year (2001 on), a month and a team, and tap tags (Signing, Release, Trade, G League, Staff) to show only those moves; each tag says how many notes it has.
+- **Transactions** (in the sidebar; on phones, from Today and team pages) is the league's feed of signings, waivers, trades, G League moves, injuries, suspensions and front-office changes, newest first, grouped by day.
+  Pick a year (2001 on), a month and a team, and tap tags (Signing, Release, Trade, G League, Injury, Suspension, Staff) to show only those moves; each tag says how many items it has.
   The choices are in the page address, so a view can be bookmarked or shared.
   A note with several moves ("Signed A. Waived B.") has a tag for each.
-  Two-team trades show both sides next to each other (one above the other on phones): what each team gets, players with their photos and positions, and picks, cash and draft considerations.
-  A team's feed includes trades that ESPN files under the other team, marked with that team's logo.
-  The Chinese site writes the usual moves in Chinese with Chinese player and team names ("与后卫布莱克·韦斯理签下剩余赛季合同。"); unusual ones (three-team trades, front-office hires) stay in ESPN's English, and hovering any note shows ESPN's original.
+  A trade is one item even when every team in it filed its own note: the item shows what each team gets, players with their photos and positions, and picks, cash and draft considerations.
+  Two teams sit next to each other (one above the other on phones); a trade of three or more teams says so ("三方交易：独行侠 · 湖人 · 爵士") and shows a column per team.
+  A team's feed includes trades that ESPN files under the other team.
+  The Chinese site writes the usual moves in Chinese with Chinese player and team names ("与后卫布莱克·韦斯理签下剩余赛季合同。"), and teams by their name at the time (新泽西篮网 in 2010).
+  Misspelled names in ESPN's notes ("Andres Wiggins") still find the player, among those in the league that year.
+  Anything unusual, and players who never played an NBA game, stay in ESPN's English.
+  Every item has a "来源：ESPN原文" (Source: ESPN) link that opens ESPN's original notes, with a link to each team's transactions on ESPN, to check anything against.
   Players and teams in a note link to their pages.
   Today shows the latest moves around the league, and each team page shows its own.
 - A team page's recent results list the last 10 games with their record ("Last 10: 7-3"), and the current streak when it is two games or more.
@@ -105,7 +109,7 @@ TypeScript fails the build if a Chinese string is missing.
 
 ### Data that is refreshed by script
 
-Nine data files are generated; don't edit them by hand.
+These data files are generated; don't edit them by hand.
 
 - `data/players-zh.json`: a Simplified Chinese name for every rostered player.
   Run `npm run sync:names` at the start of a season and after trades or signings.
@@ -136,6 +140,9 @@ Nine data files are generated; don't edit them by hand.
 - `data/team-history.json`: how far each franchise went in every postseason since 1946-47, from each team's "List of seasons" page on English Wikipedia.
   Run `npm run sync:history` once a year, after the NBA Finals.
   It checks every season has one champion, one Finals loser and a complete bracket, and stops if Wikipedia's tables can't be read.
+
+- `data/transactions/<year>.json`: ESPN's transaction notes for each finished year since 2001, so only the current year is asked of ESPN.
+  Run `npm run sync:transactions` in January to save the year just finished (`--year 2025` redoes one year).
 
 `data/nba-key-dates.json` is edited by hand: each summer, copy the next season's dates from the NBA's [key dates page](https://www.nba.com/news/key-dates).
 Until a season is added there, the calendar shows only ESPN's season phases (regular season, play-in, playoffs).

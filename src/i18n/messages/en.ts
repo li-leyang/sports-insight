@@ -618,6 +618,9 @@ export const en = {
     team: "Team",
   },
   transactions: {
+    multiTeam: "{n}-team trade: {teams}",
+    source: "Source: ESPN",
+    onEspn: "Team transactions on ESPN",
     gets: "{team} get",
     notListed: "Not listed",
     kind: "Type",
@@ -641,6 +644,8 @@ export const en = {
       release: "Release",
       trade: "Trade",
       gLeague: "G League",
+      injury: "Injury",
+      suspension: "Suspension",
       staff: "Staff",
       other: "Other",
     },

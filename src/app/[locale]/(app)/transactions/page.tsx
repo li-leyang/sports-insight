@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { dayIn } from "@/features/calendar/model";
 import { pageLinks, pageOf } from "@/features/stats/table";
 import { FIRST_YEAR, findTransactions, kindCounts, transactionItems } from "@/features/transactions/api";
-import { isKind, kindsOf } from "@/features/transactions/parse";
+import { isKind } from "@/features/transactions/parse";
 import { TransactionFilters, type FilterValues } from "@/features/transactions/components/transaction-filters";
 import { TransactionList } from "@/features/transactions/components/transaction-list";
 import { intlLocale } from "@/i18n/config";
@@ -68,9 +68,7 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
     { year: values.year, month: values.month || undefined, team: values.team || undefined },
     today,
   );
-  const found = values.kinds.length
-    ? inScope.filter((x) => kindsOf(x.note).some((k) => values.kinds.includes(k)))
-    : inScope;
+  const found = values.kinds.length ? inScope.filter((x) => x.kinds.some((k) => values.kinds.includes(k))) : inScope;
   const shown = pageOf(found, PAGE_SIZE, Number(one(params.page)) || 1);
   const items = await transactionItems(shown.rows, locale);
 

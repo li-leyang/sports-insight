@@ -20,7 +20,8 @@
     "sync:coaches": "node scripts/sync-team-coaches.mjs",
     "sync:all-time": "node scripts/sync-all-time-players.mjs",
     "sync:records": "node scripts/sync-records.mjs",
-    "sync:team-records": "node scripts/sync-team-records.mjs"
+    "sync:team-records": "node scripts/sync-team-records.mjs",
+    "sync:transactions": "node scripts/sync-transactions.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -8,6 +8,7 @@ import {
   type Contract,
   type Kind,
   kindOfSentence,
+  ROLES,
   parseSentence,
   type Person,
   type Resolvers,
@@ -139,7 +140,7 @@ function sentenceZh(s: Sentence, resolve: Resolvers, names: Names): Piece[] {
       return [
         text("执行"),
         ...peopleZh(s.people),
-        text(`的第${NUMBERS_ZH[s.year] === "两" ? "二" : NUMBERS_ZH[s.year]}年球队选项`),
+        text(s.year ? `的第${s.year === 3 ? "三" : "四"}年球队选项` : "的合同选项"),
       ];
     case "coachExtended":
       return [text("与主教练"), { player: s.person }, text("续约")];
@@ -159,12 +160,66 @@ function sentenceZh(s: Sentence, resolve: Resolvers, names: Names): Piece[] {
         teamZh(s.to, names),
         ...(s.get ? [text("，换来"), ...assetsZh(s.get, resolve, names)] : []),
       ];
-    case "hired":
-      return [text("聘请"), { player: s.person }, text("为主教练")];
-    case "fired":
-      return [text("解雇主教练"), { player: s.person }];
+    case "injured":
+      return [text("将"), ...peopleZh(s.people), text("放入伤病名单")];
+    case "activated":
+      return [text("将"), ...peopleZh(s.people), text("从伤病名单中激活")];
+    case "suspended":
+      return [
+        text("对"),
+        ...peopleZh(s.people),
+        text(`禁赛${s.games ? `${s.games}场` : ""}${s.withoutPay ? "（停薪）" : ""}`),
+      ];
+    case "retired":
+      return [...peopleZh(s.people), text("宣布退役")];
+    case "qualifyingOffer":
+      return [text("向"), ...peopleZh(s.people), text("发出合格报价")];
+    case "staff": {
+      const role = ROLES[s.role];
+      const who = joinZh(s.people.map((p) => [{ player: p }]));
+      if (s.action === "fired") return [text(`解雇${role}`), ...who];
+      if (s.action === "resigned") return [text(role), ...who, text("辞职")];
+      if (s.action === "extended") return [text(`与${role}`), ...who, text("续约")];
+      return [
+        text(s.action === "promoted" ? "将" : "任命"),
+        ...who,
+        text(s.action === "promoted" ? `提拔为${role}` : `为${role}`),
+      ];
+    }
+    case "offerSheet":
+      return [
+        text(s.matched ? "匹配" : "放弃匹配"),
+        ...(s.by ? [teamZh(s.by, names), text("给")] : []),
+        ...peopleZh(s.people),
+        text("的报价单"),
+      ];
+    case "received":
+      return [
+        teamZh(s.team, names),
+        ...(s.from ? [text("从"), teamZh(s.from, names)] : []),
+        text("得到"),
+        ...assetsZh(s.assets, resolve, names),
+      ];
+    case "multiTrade":
+      return [
+        text(`在${PARTIES_ZH[s.parties ?? 3] ?? "多"}方交易中`),
+        ...s.get.flatMap((leg, i) => [
+          text(i ? "，从" : "从"),
+          ...(leg.from ? [teamZh(leg.from, names)] : []),
+          text("得到"),
+          ...assetsZh(leg.assets, resolve, names),
+        ]),
+        ...s.sent.flatMap((leg) => [
+          text("，将"),
+          ...assetsZh(leg.assets, resolve, names),
+          text("送至"),
+          teamZh(leg.to, names),
+        ]),
+      ];
   }
 }
+
+const PARTIES_ZH: Record<number, string> = { 3: "三", 4: "四", 5: "五" };
 
 /** Everyone a sentence names, for linking them in the English text. */
 function peopleIn(s: Sentence): Person[] {
@@ -178,10 +233,12 @@ function peopleIn(s: Sentence): Person[] {
       return [...ofAssets(s.get), ...ofAssets(s.give)];
     case "traded":
       return [...ofAssets(s.give), ...ofAssets(s.get)];
-    case "hired":
-    case "fired":
     case "coachExtended":
       return [s.person];
+    case "received":
+      return ofAssets(s.assets);
+    case "multiTrade":
+      return [...s.get.flatMap((l) => ofAssets(l.assets)), ...s.sent.flatMap((l) => ofAssets(l.assets))];
     default:
       return s.people;
   }
@@ -257,39 +314,22 @@ function assetEn(a: Exclude<Asset, { kind: "person" }>): Piece[] {
   }
 }
 
-function assetView(a: Asset, locale: "en" | "zh", resolve: Resolvers, names: Names): AssetView {
+export function assetView(a: Asset, locale: "en" | "zh", resolve: Resolvers, names: Names): AssetView {
   if (a.kind === "person") return { player: a.person };
   return { pieces: locale === "zh" ? assetZh(a, resolve, names) : assetEn(a) };
 }
 
-/** A two-team trade from the filing team's side: what it gets, and what the other team gets. */
-export interface TradeView {
-  other: { id?: string; name: string };
-  ours: AssetView[];
-  /** Empty when the note doesn't say. */
-  theirs: AssetView[];
-}
-
-/** A sentence of a note, tagged with its kind; two-team trades also come as both sides. */
+/** A sentence of a note, tagged with its kind. */
 export interface Block {
   kind: Kind;
   pieces: Piece[];
-  trade?: TradeView;
-}
-
-function tradeView(s: Sentence, locale: "en" | "zh", resolve: Resolvers, names: Names): TradeView | undefined {
-  const views = (list: Asset[] = []) => list.map((a) => assetView(a, locale, resolve, names));
-  const other = (t: { id?: string; name: string }) =>
-    t.id && locale === "zh" ? { id: t.id, name: names.teamZh(t.id) } : t;
-  if (s.verb === "acquired" && s.from && !s.multiTeam)
-    return { other: other(s.from), ours: views(s.get), theirs: views(s.give) };
-  if (s.verb === "traded") return { other: other(s.to), ours: views(s.get), theirs: views(s.give) };
-  return undefined;
+  /** It followed the usual grammar (so a trade sentence is shown in its trade's sides instead). */
+  parsed: boolean;
 }
 
 /**
  * A note as blocks, one a sentence: Chinese sentences (or ESPN's English where they don't parse), each with
- * its kind, and two-team trades with both sides laid out.
+ * its kind.
  */
 export function noteBlocks(note: string, locale: "en" | "zh", resolve: Resolvers, names: Names): Block[] {
   return sentences(note).map((raw) => {
@@ -298,6 +338,6 @@ export function noteBlocks(note: string, locale: "en" | "zh", resolve: Resolvers
       locale === "en" || !parsed
         ? linkedEnglish(`${raw}.`, parsed ? peopleIn(parsed) : [])
         : [...sentenceZh(parsed, resolve, names), text("。")];
-    return { kind: kindOfSentence(raw), pieces, trade: parsed && tradeView(parsed, locale, resolve, names) };
+    return { kind: kindOfSentence(raw), pieces, parsed: Boolean(parsed) };
   });
 }
