@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BadgeDollarSign,
   BookOpen,
   Medal,
   CalendarDays,
@@ -34,6 +35,7 @@ export const navItems: NavItem[] = [
     icon: ArrowLeftRight,
     sidebarOnly: true,
   },
+  { path: "/salaries", label: "nav.salaries", icon: BadgeDollarSign, sidebarOnly: true },
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },
