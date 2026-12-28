@@ -1,28 +1,13 @@
 /**
  * A player's profile in six parts of the game, as percentiles among the league's rotation players this
- * season, and the type of player that shape describes. Pure functions over the season's box-score numbers,
- * unit tested in tests/unit/player-profile.test.ts.
+ * season, with their overall rank and level. Pure functions over the season's box-score numbers, unit tested
+ * in tests/unit/player-profile.test.ts. A player's role is labeled by hand (./roles.ts).
  */
 import type { PlayerStats } from "@/features/stats/model";
 
 /** The six axes, clockwise from the top: related ones sit side by side. */
 export const AXES = ["scoring", "shooting", "efficiency", "rebounding", "defense", "playmaking"] as const;
 export type Axis = (typeof AXES)[number];
-
-/**
- * Kinds of player, by the shape of their six axes apart from how good they are (the tier says that): the
- * clusters the 2024-25 rotation fell into.
- */
-export const ARCHETYPES = [
-  "creator",
-  "scorer",
-  "shootingPlaymaker",
-  "connector",
-  "offensiveHub",
-  "twoWayFrontcourt",
-  "rimProtector",
-] as const;
-export type Archetype = (typeof ARCHETYPES)[number];
 
 /**
  * Levels by overall rank among rotation players, sized to the league: about ten stars a season, the
@@ -78,10 +63,6 @@ export interface PlayerProfile {
   league: Comparison;
   /** Against the same position, when it is known and enough players share it. */
   position?: Comparison;
-  /** From the league comparison, so a type means the same whichever is shown. */
-  archetype: Archetype;
-  /** A second type the shape is nearly as close to, if any. */
-  alsoType?: Archetype;
   /** Overall rank in the league's rotation (1 is the best): Game Score a game and the six axes, half each. */
   rank: number;
   /** The same overall rank among rotation players at the position, out of `n`, when the position is compared. */
@@ -270,47 +251,6 @@ function compare(scores: Record<Axis, number>, poolSize: number, group?: Group):
 }
 
 /**
- * Each type's shape: its six axes (scoring, shooting, efficiency, rebounding, defense, playmaking) against
- * its own average, from k-means over the 2024-25 rotation's league percentiles (seven clusters kept the
- * most players in the same one from the first half of the season to the second).
- */
-const SHAPES: Record<Archetype, number[]> = {
-  creator: [19, 9, -27, -25, -6, 30],
-  scorer: [13, 30, 18, -24, -30, -7],
-  shootingPlaymaker: [-24, 20, 12, -20, -4, 16],
-  connector: [-20, -17, -17, 7, 26, 21],
-  offensiveHub: [14, -11, -5, 22, -21, 2],
-  twoWayFrontcourt: [2, 2, -3, 12, 17, -29],
-  rimProtector: [-13, -43, 15, 36, 29, -23],
-};
-/** A second type is named when it is nearly as close as the first: within this many percentile points. */
-const ALSO_WITHIN = 3;
-
-/** The six axes against their own average: the shape apart from the level. */
-const centered = (p: Record<Axis, number>) => {
-  const v = AXES.map((a) => p[a]);
-  const avg = v.reduce((a, b) => a + b, 0) / v.length;
-  return v.map((x) => x - avg);
-};
-
-/** The types, closest first (root-mean-square distance in percentile points). */
-export function closestTypes(p: Record<Axis, number>) {
-  const v = centered(p);
-  return Object.entries(SHAPES)
-    .map(([type, shape]) => ({
-      type: type as Archetype,
-      distance: Math.sqrt(shape.reduce((sum, x, i) => sum + (v[i] - x) ** 2, 0) / AXES.length),
-    }))
-    .sort((a, b) => a.distance - b.distance);
-}
-
-/** The type six league percentiles describe, and a second one when the shape is nearly as close to it. */
-export function archetype(p: Record<Axis, number>): { type: Archetype; also?: Archetype } {
-  const [first, second] = closestTypes(p);
-  return { type: first.type, also: second.distance - first.distance <= ALSO_WITHIN ? second.type : undefined };
-}
-
-/**
  * A player's profile against the season's rotation players, league-wide and at their position. `all` is
  * every player's entry, and `own` the player's entry in it (so whether they are in the pool is known).
  */
@@ -347,12 +287,9 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
   const place = ahead(stats);
   // A player short of the pool is ranked as one more in it.
   const extra = pool.includes(own) ? 0 : 1;
-  const type = archetype(leagueScores);
   return {
     league: compare(leagueScores, pool.length),
     position,
-    archetype: type.type,
-    alsoType: type.also,
     rank: place,
     positionRank: position && {
       rank: ahead(peers.map((e) => e.stats)),

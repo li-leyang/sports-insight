@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ARCHETYPES,
-  archetype,
-  AXES,
-  type Axis,
-  closestTypes,
-  type Entry,
-  percentile,
-  playerProfile,
-  positionGroup,
-  rotationPool,
-  tierOf,
-} from "@/features/players/profile";
+import { type Entry, percentile, playerProfile, positionGroup, rotationPool, tierOf } from "@/features/players/profile";
 import type { PlayerStats } from "@/features/stats/model";
 
 /** A season line with only what the profile reads. */
@@ -108,34 +96,6 @@ describe("tierOf", () => {
   });
 });
 
-describe("archetype", () => {
-  const of = (v: number[]) => Object.fromEntries(AXES.map((a, i) => [a, v[i]])) as Record<Axis, number>;
-  it("names the shapes, whatever the level", () => {
-    // Scoring, shooting, efficiency, rebounding, defense, playmaking.
-    expect(archetype(of([80, 60, 30, 30, 45, 85])).type).toBe("creator");
-    expect(archetype(of([60, 75, 65, 25, 20, 40])).type).toBe("scorer");
-    expect(archetype(of([30, 70, 60, 30, 45, 65])).type).toBe("shootingPlaymaker");
-    expect(archetype(of([30, 35, 35, 55, 75, 70])).type).toBe("connector");
-    expect(archetype(of([70, 40, 45, 75, 30, 50])).type).toBe("offensiveHub");
-    expect(archetype(of([50, 50, 45, 60, 65, 20])).type).toBe("twoWayFrontcourt");
-    expect(archetype(of([40, 10, 65, 90, 80, 25])).type).toBe("rimProtector");
-    // The same shape twenty points up is the same type: the tier tells the level.
-    expect(archetype(of([60, 30, 85, 99, 99, 45])).type).toBe("rimProtector");
-  });
-  it("names a second type when the shape sits between two", () => {
-    const between = (a: number[], b: number[]) => of(a.map((x, i) => 50 + (x + b[i]) / 2));
-    const { type, also } = archetype(between([19, 9, -27, -25, -6, 30], [13, 30, 18, -24, -30, -7]));
-    expect([type, also].sort()).toEqual(["creator", "scorer"]);
-    expect(archetype(of([40, 10, 65, 90, 80, 25])).also).toBeUndefined();
-  });
-  it("lists every type, closest first", () => {
-    const types = closestTypes(of([40, 10, 65, 90, 80, 25]));
-    expect(types.map((t) => t.type).sort()).toEqual([...ARCHETYPES].sort());
-    expect(types[0].type).toBe("rimProtector");
-    expect(types.every((t, i) => i === 0 || t.distance >= types[i - 1].distance)).toBe(true);
-  });
-});
-
 describe("playerProfile", () => {
   it("ranks a star first, league-wide and at the position", () => {
     const star: Entry = {
@@ -158,7 +118,6 @@ describe("playerProfile", () => {
     const profile = playerProfile(star, [...league(100), star])!;
     expect(pctOf(profile.league.axes, "scoring")).toBe(99);
     expect(pctOf(profile.league.axes, "playmaking")).toBe(99);
-    expect(ARCHETYPES).toContain(profile.archetype);
     expect(profile.rank).toBe(1);
     expect(profile.tier).toBe("superstar");
     expect(profile.qualified).toBe(true);

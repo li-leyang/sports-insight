@@ -243,7 +243,7 @@ export const en = {
       topPosition: "{name} (top {n}% at the position)",
       notePosition: "Percentiles among this regular season's {n} rotation {group}; 50 is the median at the position.",
       method:
-        "Rates per 36 minutes and per play, so skills show and not only minutes. Efficiency weighs shooting by the load carried; defense is the better of steal and block rates, and points kept off per 100 possessions with the player on the floor, adjusted for the other nine (RAPM), half each. Garbage time is left out. Overall rank: Game Score and the six axes, half each.",
+        "Rates per 36 minutes and per play, so skills show and not only minutes. Efficiency weighs shooting by the load carried; defense is the better of steal and block rates, and points kept off per 100 possessions with the player on the floor, adjusted for the other nine (RAPM), half each. Garbage time is left out. Overall rank: Game Score and the six axes, half each. Roles are labeled by hand.",
       strengths: "Strengths: {list}",
       weakness: "Weak spot: {name}",
       top: "{name} (top {n}% of the league)",
@@ -259,35 +259,54 @@ export const en = {
       },
       rank: "Overall No. {rank} of {n}",
       positionRank: "No. {rank} of {n} {group}",
-      also: "Also close to: {type}",
-      types: {
+      roles: {
         creator: {
-          name: "Ball-dominant creator",
-          desc: "The offense runs through the ball in these hands: scoring and setting up teammates, at some cost to efficiency and rebounding.",
+          name: "Primary creator",
+          desc: "The offense starts with the ball in these hands, out of pick-and-rolls and drives: scoring and setting up teammates.",
         },
         scorer: {
-          name: "Shot-making scorer",
-          desc: "A game built on scoring and shooting from range; rebounding and defense are a smaller part of it.",
+          name: "Slasher and isolation scorer",
+          desc: "Scores by driving, isolating and pulling up from midrange, creating shots off the dribble.",
         },
-        shootingPlaymaker: {
-          name: "Pass-first shooter",
-          desc: "Spaces the floor and moves the ball rather than taking many shots.",
+        shootingStar: {
+          name: "On- and off-ball shooting star",
+          desc: "A threat from deep with or without the ball, off the dribble and running off screens; the gravity comes from the shooting.",
         },
-        connector: {
-          name: "Defensive connector",
-          desc: "Defends, passes and does the small things that link a lineup, more than scoring.",
+        comboGuard: {
+          name: "Secondary creator and utility guard",
+          desc: "Shares the ball handling beside the lead creator, and does a bit of everything: shooting, defending, moving the ball.",
         },
-        offensiveHub: {
-          name: "Frontcourt hub",
-          desc: "Scores and rebounds with size, and the offense often runs through the post or the elbow.",
+        shooter: {
+          name: "Movement and spot-up shooter",
+          desc: "Runs off screens or waits in the corner and shoots on the catch, with little creating off the dribble.",
         },
-        twoWayFrontcourt: {
-          name: "Two-way frontcourt",
-          desc: "Rebounds and defends while keeping the floor spaced, with little of the playmaking.",
+        twoWayWing: {
+          name: "Two-way wing",
+          desc: "Takes on tough perimeter defensive assignments while scoring and shooting steadily at the other end.",
         },
-        rimProtector: {
+        stretchForward: {
+          name: "Stretch and finishing forward",
+          desc: "Spaces the floor with size and shooting, and scores off mismatches, cuts and the break, with little playmaking.",
+        },
+        glue: {
+          name: "Defensive connector and glue forward",
+          desc: "Holds lineups together with defense, rebounding, passing and the little things; scoring is not the focus.",
+        },
+        hub: {
+          name: "Playmaking hub",
+          desc: "The offense runs through the ball at the top, the elbow or the post, passing and scoring alike.",
+        },
+        interiorBig: {
           name: "Interior anchor",
-          desc: "Plays around the basket: rebounding and protecting the rim rather than shooting from outside or creating.",
+          desc: "Dominates the paint at both ends: scoring inside, rebounding and protecting the rim.",
+        },
+        stretchBig: {
+          name: "Stretch big",
+          desc: "A big who shoots from three while still protecting the rim and rebounding.",
+        },
+        rimRunner: {
+          name: "Rim runner and anchor",
+          desc: "Works around the basket: sets screens, rolls and finishes, and protects the rim and rebounds on defense.",
         },
       },
     },

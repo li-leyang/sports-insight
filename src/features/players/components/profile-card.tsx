@@ -10,6 +10,7 @@ import type { PlayerDetail } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/cn";
 import { type Axis, type AxisScore, type Comparison, playerProfile, type Tier } from "../profile";
+import { playerRole } from "../roles";
 import { ProfileViews, type ProfileViewData } from "./profile-views";
 
 /** Gold for the stars, blue for starters, plain for the rest. */
@@ -23,9 +24,9 @@ const TIER_STYLE: Record<Tier, string> = {
 };
 
 /**
- * The player's six-axis profile this regular season, at their position and league-wide, with the type of
- * player and level it gives, from every rotation player's numbers in the box scores. Nothing without games
- * this season.
+ * The player's six-axis profile this regular season, at their position and league-wide, with the level it
+ * gives, from every rotation player's numbers in the box scores, and their hand-labeled role. Nothing
+ * without games this season.
  */
 export async function ProfileCard({ player, locale, t }: { player: PlayerDetail; locale: Locale; t: Translate }) {
   const tz = await getTimeZone(); // request time, so the clock can be read
@@ -94,7 +95,7 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
       : t("player.profile.note", { n: c.poolSize }),
   });
   const name = playerName(player, locale);
-  const type = profile.archetype;
+  const role = playerRole(player.id);
 
   return (
     <Card>
@@ -104,12 +105,9 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
           <span className={cn("rounded-full px-3 py-1 text-sm font-semibold", TIER_STYLE[profile.tier])}>
             {t(`player.profile.tiers.${profile.tier}`)}
           </span>
-          <span className="rounded-full bg-court-400/15 px-3 py-1 text-sm font-semibold text-court-300">
-            {t(`player.profile.types.${type}.name`)}
-          </span>
-          {profile.alsoType && (
-            <span className="text-sm text-white/55">
-              {t("player.profile.also", { type: t(`player.profile.types.${profile.alsoType}.name`) })}
+          {role && (
+            <span className="rounded-full bg-court-400/15 px-3 py-1 text-sm font-semibold text-court-300">
+              {t(`player.profile.roles.${role}.name`)}
             </span>
           )}
         </p>
@@ -126,7 +124,7 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
               group: t(`player.profile.groups.${profile.position.group}`),
             })}`}
         </p>
-        <p className="leading-relaxed text-white/75">{t(`player.profile.types.${type}.desc`)}</p>
+        {role && <p className="leading-relaxed text-white/75">{t(`player.profile.roles.${role}.desc`)}</p>}
       </div>
       <ProfileViews
         views={[profile.position, profile.league].filter((c) => c !== undefined).map(view)}
