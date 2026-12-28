@@ -9,21 +9,18 @@ import type { PlayerStats } from "@/features/stats/model";
 export const AXES = ["scoring", "shooting", "efficiency", "rebounding", "defense", "playmaking"] as const;
 export type Axis = (typeof AXES)[number];
 
+/**
+ * Kinds of player, by the shape of their six axes apart from how good they are (the tier says that): the
+ * clusters the 2024-25 rotation fell into.
+ */
 export const ARCHETYPES = [
-  "allround",
-  "playmakingBig",
   "creator",
-  "interiorScorer",
   "scorer",
-  "floorGeneral",
+  "shootingPlaymaker",
+  "connector",
+  "offensiveHub",
+  "twoWayFrontcourt",
   "rimProtector",
-  "rebounder",
-  "threeAndD",
-  "shooter",
-  "stopper",
-  "stretchBig",
-  "versatile",
-  "role",
 ] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 
@@ -77,6 +74,8 @@ export interface PlayerProfile {
   position?: Comparison;
   /** From the league comparison, so a type means the same whichever is shown. */
   archetype: Archetype;
+  /** A second type the shape is nearly as close to, if any. */
+  alsoType?: Archetype;
   /** Overall rank in the league's rotation (1 is the best): Game Score a game and the six axes, half each. */
   rank: number;
   tier: Tier;
@@ -124,20 +123,63 @@ export function positionGroup(position: string | undefined): Group | undefined {
 type Measure = (s: PlayerStats) => number | undefined;
 const per36 = (s: PlayerStats, v: number) => (s.min > 0 ? (36 * v) / s.min : 0);
 
+/** The league's rates over the pool, attempt-weighted: what small samples are pulled toward. */
+export interface Priors {
+  /** True shooting, three-point and free-throw percentages, 0-100. */
+  ts: number;
+  tp: number;
+  ft: number;
+}
+
+export function priors(pool: PlayerStats[]): Priors {
+  const sum = (f: (s: PlayerStats) => number) => pool.reduce((a, s) => a + f(s) * s.games, 0);
+  const ratio = (a: number, b: number, fallback: number) => (b > 0 ? (100 * a) / b : fallback);
+  return {
+    ts: ratio(
+      sum((s) => s.pts),
+      2 * sum((s) => s.fga + 0.44 * s.fta),
+      57,
+    ),
+    tp: ratio(
+      sum((s) => s.tpm),
+      sum((s) => s.tpa),
+      36,
+    ),
+    ft: ratio(
+      sum((s) => s.ftm),
+      sum((s) => s.fta),
+      78,
+    ),
+  };
+}
+
+/**
+ * How many league-average attempts each percentage is blended with, about where each settles (where half of
+ * what's seen is skill): shooting percentages swing on small samples, so a hot start on a few shots counts
+ * for less than the same over a season.
+ */
+const SHRINK = { ts: 400, tp: 750, ft: 250 };
+
+/** A percentage over `attempts` (a season's total), blended with `prior` over `weight` average attempts. */
+export const shrunk = (made: number, attempts: number, prior: number, weight: number) =>
+  (100 * made + prior * weight) / (attempts + weight);
+
 /**
  * The numbers behind the axes, as rates rather than per game, so a bench player's skills show and not only
- * their minutes. `avgTs` is the league's true shooting, for efficiency over average. Undefined: too little
- * to judge, left out of the axis.
+ * their minutes, with shooting percentages steadied toward the league's. Undefined: too little to judge,
+ * left out of the axis.
  */
-function measures(avgTs: number) {
+function measures(p: Priors) {
+  const total = (s: PlayerStats, v: number) => v * s.games;
+  const ts = (s: PlayerStats) => shrunk(total(s, s.pts) / 2, total(s, s.fga + 0.44 * s.fta), p.ts, SHRINK.ts);
   return {
     pts36: (s) => per36(s, s.pts),
     tpm36: (s) => per36(s, s.tpm),
-    tp: (s) => (s.tpa >= MIN_THREES ? (s.tpPct ?? 0) : 0),
-    ft: (s) => (s.fta >= MIN_FREE_THROWS ? s.ftPct : undefined),
+    tp: (s) => (s.tpa >= MIN_THREES ? shrunk(total(s, s.tpm), total(s, s.tpa), p.tp, SHRINK.tp) : 0),
+    ft: (s) => (s.fta >= MIN_FREE_THROWS ? shrunk(total(s, s.ftm), total(s, s.fta), p.ft, SHRINK.ft) : undefined),
     // Points of true shooting over average, times the share of plays used: efficiency that carries a load
     // counts for more than the same on a few open dunks.
-    eff: (s) => (s.tsPct === undefined || s.usgPct === undefined ? undefined : (s.tsPct - avgTs) * s.usgPct),
+    eff: (s) => (s.usgPct === undefined ? undefined : (ts(s) - p.ts) * s.usgPct),
     reb: (s) => s.rebPct,
     stl: (s) => s.stlPct,
     blk: (s) => s.blkPct,
@@ -153,7 +195,10 @@ const mean = (values: (number | undefined)[]) => {
   return known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
 };
 
-/** Each axis from the percentiles of the numbers behind it (`pct` gives one, or undefined). */
+/**
+ * Each axis's raw score from the percentiles of the numbers behind it (`pct` gives one, or undefined). Raw:
+ * an average or a best-of two percentiles isn't one itself, so the scores are ranked again among the pool.
+ */
 const AXIS_SCORES: Record<Axis, (pct: (key: Key) => number | undefined) => number> = {
   scoring: (pct) => mean([pct("pts36")]),
   // Volume and accuracy from three, and free throws, the purest read of a shooting touch.
@@ -166,21 +211,36 @@ const AXIS_SCORES: Record<Axis, (pct: (key: Key) => number | undefined) => numbe
   playmaking: (pct) => mean([pct("ast"), pct("astTo")]),
 };
 
-/** Scores players' six axes against a pool. */
-function scorer(pool: PlayerStats[], avgTs: number) {
-  const m = measures(avgTs);
+/** Scores players' six axes against a pool, as true percentiles (the pool spread evenly over 1-99). */
+function scorer(pool: PlayerStats[], p: Priors) {
+  const m = measures(p);
   const keys = Object.keys(m) as Key[];
   const values = Object.fromEntries(
     keys.map((k) => [k, pool.map(m[k]).filter((v): v is number => v !== undefined)]),
   ) as Record<Key, number[]>;
-  const pct = (s: PlayerStats) => (key: Key) => {
+  const pct = (s: PlayerStats, key: Key) => {
     const v = m[key](s);
     return v === undefined ? undefined : percentile(v, values[key]);
   };
+  const raw = (s: PlayerStats) =>
+    Object.fromEntries(AXES.map((axis) => [axis, AXIS_SCORES[axis]((key) => pct(s, key))])) as Record<Axis, number>;
+  const poolRaw = pool.map(raw);
+  const byAxis = Object.fromEntries(AXES.map((axis) => [axis, poolRaw.map((r) => r[axis])])) as Record<Axis, number[]>;
+  const cache = new Map<PlayerStats, Record<Axis, number>>();
   return {
-    axes: (s: PlayerStats) =>
-      Object.fromEntries(AXES.map((axis) => [axis, Math.round(AXIS_SCORES[axis](pct(s)))])) as Record<Axis, number>,
-    pct: (s: PlayerStats, key: Key) => pct(s)(key),
+    axes: (s: PlayerStats) => {
+      let scores = cache.get(s);
+      if (!scores) {
+        const r = raw(s);
+        scores = Object.fromEntries(AXES.map((axis) => [axis, percentile(r[axis], byAxis[axis])])) as Record<
+          Axis,
+          number
+        >;
+        cache.set(s, scores);
+      }
+      return scores;
+    },
+    pct,
   };
 }
 
@@ -198,26 +258,44 @@ function compare(scores: Record<Axis, number>, poolSize: number, group?: Group):
 }
 
 /**
- * The type of player six league percentiles and a position describe: the first rule that fits, from the
- * rarest shapes to the most common.
+ * Each type's shape: its six axes (scoring, shooting, efficiency, rebounding, defense, playmaking) against
+ * its own average, from k-means over the 2024-25 rotation's league percentiles (seven clusters kept the
+ * most players in the same one from the first half of the season to the second).
  */
-export function archetype(p: Record<Axis, number>, position: Group | undefined): Archetype {
-  const big = position === "C";
-  const all = AXES.map((a) => p[a]);
-  if (Math.min(...all) >= 75) return "allround";
-  if (big && p.playmaking >= 80) return "playmakingBig";
-  if (p.scoring >= 85 && p.playmaking >= 80) return "creator";
-  if (big && p.scoring >= 80) return "interiorScorer";
-  if (p.scoring >= 85) return "scorer";
-  if (p.playmaking >= 85) return "floorGeneral";
-  if (big && p.rebounding >= 80 && p.defense >= 75) return "rimProtector";
-  if (big && p.rebounding >= 80) return "rebounder";
-  if (p.shooting >= 75 && p.defense >= 65) return "threeAndD";
-  if (p.shooting >= 85) return "shooter";
-  if (p.defense >= 85) return "stopper";
-  if (big && p.shooting >= 65) return "stretchBig";
-  if (all.reduce((a, b) => a + b, 0) / all.length >= 50) return "versatile";
-  return "role";
+const SHAPES: Record<Archetype, number[]> = {
+  creator: [19, 9, -27, -25, -6, 30],
+  scorer: [13, 30, 18, -24, -30, -7],
+  shootingPlaymaker: [-24, 20, 12, -20, -4, 16],
+  connector: [-20, -17, -17, 7, 26, 21],
+  offensiveHub: [14, -11, -5, 22, -21, 2],
+  twoWayFrontcourt: [2, 2, -3, 12, 17, -29],
+  rimProtector: [-13, -43, 15, 36, 29, -23],
+};
+/** A second type is named when it is nearly as close as the first: within this many percentile points. */
+const ALSO_WITHIN = 3;
+
+/** The six axes against their own average: the shape apart from the level. */
+const centered = (p: Record<Axis, number>) => {
+  const v = AXES.map((a) => p[a]);
+  const avg = v.reduce((a, b) => a + b, 0) / v.length;
+  return v.map((x) => x - avg);
+};
+
+/** The types, closest first (root-mean-square distance in percentile points). */
+export function closestTypes(p: Record<Axis, number>) {
+  const v = centered(p);
+  return Object.entries(SHAPES)
+    .map(([type, shape]) => ({
+      type: type as Archetype,
+      distance: Math.sqrt(shape.reduce((sum, x, i) => sum + (v[i] - x) ** 2, 0) / AXES.length),
+    }))
+    .sort((a, b) => a.distance - b.distance);
+}
+
+/** The type six league percentiles describe, and a second one when the shape is nearly as close to it. */
+export function archetype(p: Record<Axis, number>): { type: Archetype; also?: Archetype } {
+  const [first, second] = closestTypes(p);
+  return { type: first.type, also: second.distance - first.distance <= ALSO_WITHIN ? second.type : undefined };
 }
 
 /**
@@ -228,8 +306,8 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
   const pool = rotationPool(all);
   if (pool.length < MIN_POOL) return undefined;
   const stats = pool.map((e) => e.stats);
-  const avgTs = mean(stats.map((s) => s.tsPct));
-  const league = scorer(stats, avgTs);
+  const p = priors(stats);
+  const league = scorer(stats, p);
   const leagueScores = league.axes(own.stats);
 
   const group = positionGroup(own.position);
@@ -239,7 +317,7 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
       ? compare(
           scorer(
             peers.map((e) => e.stats),
-            avgTs,
+            p,
           ).axes(own.stats),
           peers.length,
           group,
@@ -254,10 +332,12 @@ export function playerProfile(own: Entry, all: Entry[]): PlayerProfile | undefin
   };
   const mine = overall(own.stats);
   const place = 1 + stats.filter((s) => s !== own.stats && overall(s) > mine).length;
+  const type = archetype(leagueScores);
   return {
     league: compare(leagueScores, pool.length),
     position,
-    archetype: archetype(leagueScores, group),
+    archetype: type.type,
+    alsoType: type.also,
     rank: place,
     tier: tierOf(place),
     qualified: pool.includes(own),

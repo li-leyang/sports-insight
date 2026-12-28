@@ -126,7 +126,9 @@ test.describe("signed-in app", () => {
     await expect(card.getByRole("img", { name: /^Nikola Joki.'s six percentiles this season$/ })).toBeVisible();
     const corners = card.getByRole("button", { name: /: \d+th percentile, / });
     await expect(corners).toHaveCount(6);
-    await expect(card.getByText(/Playmaking big|Primary creator|Complete player|Interior scorer/)).toBeVisible();
+    await expect(
+      card.getByText(/^(Frontcourt hub|Ball-dominant creator|Interior anchor|Two-way frontcourt)$/),
+    ).toBeVisible();
     // Against the same position first, the whole league a tap away.
     await expect(card.getByRole("button", { name: "Same position", pressed: true })).toBeVisible();
     await expect(card.getByText("Position median", { exact: true })).toBeVisible();

@@ -258,30 +258,36 @@ export const en = {
         bench: "Bench",
       },
       rank: "Overall No. {rank} of {n}",
+      also: "Also close to: {type}",
       types: {
-        allround: {
-          name: "Complete player",
-          desc: "Above most of the league in every part of the game, with no clear weakness.",
+        creator: {
+          name: "Ball-dominant creator",
+          desc: "The offense runs through the ball in these hands: scoring and setting up teammates, at some cost to efficiency and rebounding.",
         },
-        playmakingBig: {
-          name: "Playmaking big",
-          desc: "A big the offense runs through, creating for teammates with the pass.",
+        scorer: {
+          name: "Shot-making scorer",
+          desc: "Scores in volume and from range, efficiently; rebounding and defense are a smaller part of the game.",
         },
-        creator: { name: "Primary creator", desc: "Scores and sets up teammates alike; the offense starts here." },
-        interiorScorer: { name: "Interior scorer", desc: "A big who carries the scoring load around the basket." },
-        scorer: { name: "Scorer", desc: "A go-to scorer whose game starts with getting a shot up." },
-        floorGeneral: { name: "Floor general", desc: "Pass first, running the offense and making teammates better." },
+        shootingPlaymaker: {
+          name: "Pass-first shooter",
+          desc: "Spaces the floor and moves the ball, efficient without needing many shots.",
+        },
+        connector: {
+          name: "Defensive connector",
+          desc: "Defends, passes and does the small things that link a lineup, more than scoring.",
+        },
+        offensiveHub: {
+          name: "Frontcourt hub",
+          desc: "Scores and rebounds with size, and the offense often runs through the post or the elbow.",
+        },
+        twoWayFrontcourt: {
+          name: "Two-way frontcourt",
+          desc: "Rebounds and defends while keeping the floor spaced, with little of the playmaking.",
+        },
         rimProtector: {
-          name: "Rim protector",
-          desc: "Guards the basket and controls the glass: the back line of the defense.",
+          name: "Interior anchor",
+          desc: "Protects the rim and owns the glass, scoring efficiently near the basket rather than from outside.",
         },
-        rebounder: { name: "Rebounding big", desc: "Wins the boards and gives the team extra possessions." },
-        threeAndD: { name: "3-and-D", desc: "Spaces the floor from three and holds up on defense: a two-way piece." },
-        shooter: { name: "Sharpshooter", desc: "Stretches defenses with high-volume, accurate three-point shooting." },
-        stopper: { name: "Defensive specialist", desc: "Makes a mark with steals and blocks more than with the ball." },
-        stretchBig: { name: "Stretch big", desc: "A big who shoots from outside and opens the lane for others." },
-        versatile: { name: "Versatile contributor", desc: "Helps in many ways without one standout skill." },
-        role: { name: "Role player", desc: "Fills a specific role in limited usage." },
       },
     },
     bio: "Bio",
