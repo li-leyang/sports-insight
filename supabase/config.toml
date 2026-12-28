@@ -1,12 +1,18 @@
 # Local Supabase for development and CI (`supabase start`). The hosted project is configured in its dashboard.
 project_id = "sports-insight"
 
+# Ports sit below 32768: Linux hands out 32768-60999 to outgoing connections, so the CLI's defaults
+# (54320-54329) can already be taken on a CI runner ("address already in use").
 [api]
-port = 54321
+port = 24321
 
 [db]
-port = 54322
+port = 24322
+shadow_port = 24320
 major_version = 17
+
+[db.pooler]
+port = 24329
 
 [db.seed]
 enabled = true
@@ -15,6 +21,9 @@ sql_paths = ["./seed.sql"]
 [studio]
 enabled = false
 
+[local_smtp]
+port = 24324
+
 [auth]
 site_url = "http://localhost:3200"
 # The app asks for the same (see src/features/auth/password.ts).
@@ -22,7 +31,7 @@ minimum_password_length = 8
 additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3200/**"]
 
 [auth.email]
-enable_signup = true
+enabled = true
 enable_confirmations = false
 
 # Same templates as the hosted project (see README): each link works on any device.
