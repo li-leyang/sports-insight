@@ -112,6 +112,7 @@ export const en = {
     addMyTeam: "Add to my teams",
     removeMyTeam: "Remove from my teams",
     conferenceRank: "{rank} in the {conference}",
+    nicknames: "Nicknames",
     divisionRank: "{rank} in the {division} Division",
   },
   coaches: {
@@ -192,6 +193,7 @@ export const en = {
     thisSeason: "This season",
     career: "Career",
     formerPlayer: "Former player",
+    nicknames: "Nicknames",
     died: "Died",
     perGame: "per game",
     noCareerStats: "No career stats on file for this player.",

@@ -39,6 +39,8 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Every item has a "来源：ESPN原文" (Source: ESPN) link that opens ESPN's original notes, with a link to each team's transactions on ESPN, to check anything against.
   Players and teams in a note link to their pages.
   Today shows the latest moves around the league, and each team page shows its own.
+- Team and player pages show what fans call them: US fans' nicknames on the English site ("Greek Freak"), Chinese fans' on the Chinese site (字母哥).
+  Search finds them by nickname in either language.
 - A team page's recent results list the last 10 games with their record ("Last 10: 7-3"), and the current streak when it is two games or more.
 - A team page also shows the coaching staff: the head coach (with their season count as an NBA head coach) and every assistant, with roles like associate head coach.
 - A player page also lists the player's honors, most important first, with the years: MVP, Finals MVP, titles, All-NBA, All-Star, contests and more.
@@ -143,6 +145,9 @@ These data files are generated; don't edit them by hand.
 
 - `data/transactions/<year>.json`: ESPN's transaction notes for each finished year since 2001, so only the current year is asked of ESPN.
   Run `npm run sync:transactions` in January to save the year just finished (`--year 2025` redoes one year).
+
+`data/nicknames.json` is edited by hand: each team's and player's nicknames by ESPN id, `en` for US fans and `zh` for Chinese fans, most common first.
+A unit test checks every id names the right team or player.
 
 `data/nba-key-dates.json` is edited by hand: each summer, copy the next season's dates from the NBA's [key dates page](https://www.nba.com/news/key-dates).
 Until a season is added there, the calendar shows only ESPN's season phases (regular season, play-in, playoffs).

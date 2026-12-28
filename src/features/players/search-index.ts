@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/config";
 import { normalizeName, positionName, teamExtra } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import type { PlayerSummary, Team } from "@/lib/nba/types";
+import { searchNicknames } from "@/features/nicknames";
 import { allTimePlayer } from "./all-time";
 import type { SearchEntry } from "./search";
 
@@ -17,7 +18,7 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
       label: locale === "zh" && extra ? extra.zh : t.name,
       detail: t.abbreviation,
       image: t.logo,
-      keys: [t.name, t.abbreviation, extra?.zh, extra?.zhShort]
+      keys: [t.name, t.abbreviation, extra?.zh, extra?.zhShort, ...searchNicknames("team", t.id)]
         .filter(Boolean)
         .map((k) => normalizeName(k!))
         .join(" | "),
@@ -35,7 +36,7 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
       detail: [teamLabel, p.position && positionName(p.position, locale)].filter(Boolean).join(" · "),
       image: p.headshot,
       fame: allTimePlayer(p.id)?.fame,
-      keys: [p.name, zh]
+      keys: [p.name, zh, ...searchNicknames("player", p.id)]
         .filter(Boolean)
         .map((k) => normalizeName(k!))
         .join(" | "),

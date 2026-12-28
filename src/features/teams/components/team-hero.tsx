@@ -5,6 +5,7 @@ import { divisionName, teamName, venueLine } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
+import { nicknames } from "@/features/nicknames";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
@@ -20,6 +21,7 @@ export function TeamHero({
   t: Translate;
   action?: ReactNode;
 }) {
+  const nicks = nicknames("team", team.id, locale);
   return (
     <section
       className="relative overflow-hidden rounded-[2rem] p-6 sm:p-8"
@@ -37,6 +39,12 @@ export function TeamHero({
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{teamName(team, locale)}</h1>
           {locale === "zh" && <p className="text-white/60">{team.name}</p>}
+          {nicks.length > 0 && (
+            <p className="mt-1 text-sm text-white/80">
+              <span className="mr-2 text-white/50">{t("team.nicknames")}</span>
+              {nicks.join(" · ")}
+            </p>
+          )}
           {rank && (
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
               <span className="rounded-full bg-black/30 px-3 py-1">
