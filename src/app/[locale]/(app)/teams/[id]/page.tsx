@@ -15,7 +15,7 @@ import { RosterList } from "@/features/teams/components/roster-list";
 import { dayIn } from "@/features/calendar/model";
 import { getTimeZone } from "@/lib/time-zone";
 import { PlayoffHistoryView } from "@/features/teams/components/playoff-history";
-import { teamPayrolls } from "@/features/salaries/api";
+import { seasonSalaries, teamPayrolls } from "@/features/salaries/api";
 import { PayrollHistory } from "@/features/salaries/components/payroll-history";
 import { currentSeasonEnd } from "@/features/salaries/model";
 import { TeamHero } from "@/features/teams/components/team-hero";
@@ -46,13 +46,14 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   if (!teamExtra(id)) notFound();
   const tz = await getTimeZone(); // request time, so the clock can be read
   const today = dayIn(new Date().toISOString(), tz);
-  const [team, roster, headCoach, ranks, schedule, payrolls, locale, t] = await Promise.all([
+  const [team, roster, headCoach, ranks, schedule, payrolls, season, locale, t] = await Promise.all([
     getTeam(id),
     getRoster(id),
     getHeadCoach(id),
     getTeamRanks(),
     getTeamSchedule(id),
     teamPayrolls(id, today),
+    seasonSalaries(currentSeasonEnd(today), today),
     getLocale(),
     getT(),
   ]);
@@ -108,7 +109,12 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
             </span>
           </div>
         )}
-        <RosterList players={roster} locale={locale} t={t} />
+        <RosterList
+          players={roster}
+          salaries={new Map(season.players.map((p) => [p.id, p.salary]))}
+          locale={locale}
+          t={t}
+        />
       </Card>
     </div>
   );

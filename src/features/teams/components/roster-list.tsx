@@ -8,8 +8,24 @@ import type { Translate } from "@/i18n/translator";
 import { formatMoney } from "@/lib/format";
 import type { PlayerSummary } from "@/lib/nba/types";
 
-export function RosterList({ players, locale, t }: { players: PlayerSummary[]; locale: Locale; t: Translate }) {
-  const sorted = [...players].sort((a, b) => (b.contract?.salary ?? 0) - (a.contract?.salary ?? 0));
+/**
+ * The roster, highest paid first. Salaries are this season's from the salary rankings (the Salaries page's
+ * numbers), so players ESPN's roster has no contract for still show theirs; years left come from the contract.
+ */
+export function RosterList({
+  players,
+  salaries,
+  locale,
+  t,
+}: {
+  players: PlayerSummary[];
+  /** This season's salary by player id, from the salary rankings. */
+  salaries: Map<string, number>;
+  locale: Locale;
+  t: Translate;
+}) {
+  const salary = (p: PlayerSummary) => salaries.get(p.id) ?? p.contract?.salary;
+  const sorted = [...players].sort((a, b) => (salary(b) ?? 0) - (salary(a) ?? 0));
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {sorted.map((p) => (
@@ -36,12 +52,14 @@ export function RosterList({ players, locale, t }: { players: PlayerSummary[]; l
                   .join(" · ")}
               </span>
             </span>
-            {p.contract && (
+            {salary(p) !== undefined && (
               <span className="shrink-0 text-right">
-                <span className="block font-semibold tabular">{formatMoney(p.contract.salary, locale)}</span>
-                <span className="block text-xs text-white/40">
-                  {t("player.yearsLeft")}: {p.contract.yearsRemaining}
-                </span>
+                <span className="block font-semibold tabular">{formatMoney(salary(p)!, locale)}</span>
+                {p.contract && (
+                  <span className="block text-xs text-white/40">
+                    {t("player.yearsLeft")}: {p.contract.yearsRemaining}
+                  </span>
+                )}
               </span>
             )}
           </Link>
