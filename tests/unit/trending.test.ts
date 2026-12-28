@@ -123,3 +123,31 @@ describe("NBA hot-list entries", () => {
     expect(match("詹姆斯·哈登三双")!.players).toEqual(["3992"]);
   });
 });
+
+describe("r/nba's feed", () => {
+  const entry = (title: string, id: string) =>
+    `<entry><author><name>/u/someone</name></author><category term="nba" label="r/nba"/><content type="html">&lt;p&gt;text&lt;/p&gt;</content><id>t3_${id}</id><link href="https://www.reddit.com/r/nba/comments/${id}/a_post/" /><updated>2026-12-28T04:00:00+00:00</updated><title>${title}</title></entry>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>hot</title>${[
+    entry("Daily Discussion Thread + Game Thread Index", "a1"),
+    entry("GAME THREAD: Houston Rockets @ Oklahoma City Thunder", "a2"),
+    entry("[Charania] The Cavaliers are trading Donovan Mitchell to the Nets", "a3"),
+    entry("Post Game Thread: The Thunder defeat the Rockets, 119-102", "a4"),
+    entry("Cooper Flagg drops 41 &amp; leads the comeback", "a5"),
+  ].join("")}</feed>`;
+
+  it("keeps the stories, in order, without Reddit's game threads and daily discussions", async () => {
+    const { redditFeedEntries } = await import("@/features/trending/sources");
+    expect(redditFeedEntries(xml)).toEqual([
+      {
+        rank: 1,
+        title: "[Charania] The Cavaliers are trading Donovan Mitchell to the Nets",
+        url: "https://www.reddit.com/r/nba/comments/a3/a_post/",
+      },
+      {
+        rank: 2,
+        title: "Cooper Flagg drops 41 & leads the comeback",
+        url: "https://www.reddit.com/r/nba/comments/a5/a_post/",
+      },
+    ]);
+  });
+});
