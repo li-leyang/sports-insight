@@ -5,7 +5,8 @@ import { divisionName, teamName, venueLine } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
-import { nicknames } from "@/features/nicknames";
+import { NicknameList } from "@/features/nickname-list";
+import { nicknames, regionalNames } from "@/features/nicknames";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
@@ -21,7 +22,11 @@ export function TeamHero({
   t: Translate;
   action?: ReactNode;
 }) {
-  const nicks = nicknames("team", team.id, locale);
+  // What fans call the team, and (in Chinese) its Hong Kong and Taiwan name.
+  const names = [
+    { label: t("team.nicknames"), list: nicknames("team", team.id, locale) },
+    { label: t("team.regionalName"), list: locale === "zh" ? regionalNames(team.id) : [] },
+  ].filter((n) => n.list.length > 0);
   return (
     <section
       className="relative overflow-hidden rounded-[2rem] p-6 sm:p-8"
@@ -39,10 +44,14 @@ export function TeamHero({
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{teamName(team, locale)}</h1>
           {locale === "zh" && <p className="text-white/60">{team.name}</p>}
-          {nicks.length > 0 && (
-            <p className="mt-1 text-sm text-white/80">
-              <span className="mr-2 text-white/50">{t("team.nicknames")}</span>
-              {nicks.join(" · ")}
+          {names.length > 0 && (
+            <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/80">
+              {names.map(({ label, list }) => (
+                <span key={label}>
+                  <span className="mr-2 text-white/50">{label}</span>
+                  <NicknameList list={list} locale={locale} />
+                </span>
+              ))}
             </p>
           )}
           {rank && (

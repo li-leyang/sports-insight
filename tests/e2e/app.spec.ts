@@ -50,11 +50,16 @@ test.describe("signed-in app", () => {
     await expect(page.getByText(/^Nicknames\s*Black Mamba$/)).toBeVisible();
 
     await page.goto("/zh/teams/2");
-    await expect(page.getByText(/^外号\s*绿军 · 绿衫军$/)).toBeVisible();
+    await expect(page.getByText(/^外号\s*绿军、我凯$/)).toBeVisible();
+    await expect(page.getByText(/^港台译名\s*塞尔提克$/)).toBeVisible();
     // A team without a nickname in the language has no line.
-    await page.goto("/zh/teams/9");
-    await expect(page.getByRole("heading", { level: 1, name: "金州勇士" })).toBeVisible();
+    await page.goto("/zh/teams/20");
+    await expect(page.getByRole("heading", { level: 1, name: "费城76人" })).toBeVisible();
     await expect(page.getByText(/^外号/)).toHaveCount(0);
+    // Hong Kong and Taiwan names find the team too.
+    await page.goto("/zh/explore");
+    await page.getByRole("searchbox").fill("溜马");
+    await expect(page.getByRole("link", { name: /印第安纳步行者/ })).toBeVisible();
   });
 
   test("finds former players, most famous first, and shows their careers", async ({ page }) => {

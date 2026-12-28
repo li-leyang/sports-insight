@@ -113,6 +113,7 @@ export const en = {
     removeMyTeam: "Remove from my teams",
     conferenceRank: "{rank} in the {conference}",
     nicknames: "Nicknames",
+    regionalName: "Hong Kong and Taiwan name",
     divisionRank: "{rank} in the {division} Division",
   },
   coaches: {

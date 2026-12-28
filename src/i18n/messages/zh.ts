@@ -111,6 +111,7 @@ export const zh: Messages = {
     removeMyTeam: "从我的球队移除",
     conferenceRank: "{conference}第{rank}",
     nicknames: "外号",
+    regionalName: "港台译名",
     divisionRank: "{division}赛区第{rank}",
   },
   coaches: {

@@ -7,6 +7,7 @@ import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
+import { NicknameList } from "@/features/nickname-list";
 import { nicknames } from "@/features/nicknames";
 import { countryName, flagEmoji, playerCountry } from "../country";
 
@@ -84,7 +85,7 @@ export function PlayerHero({
           {nicks.length > 0 && (
             <p className="mt-2 text-sm text-white/80">
               <span className="mr-2 text-white/50">{t("player.nicknames")}</span>
-              {nicks.join(" · ")}
+              <NicknameList list={nicks} locale={locale} />
             </p>
           )}
           {player.team && (
