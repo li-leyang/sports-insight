@@ -7,6 +7,9 @@
   --color-ink-800: #111832;
   --color-ink-700: #1b2447;
   --color-ink-600: #2a3563;
+  /* Days on a work trip in the calendar: well clear of the page and of ordinary days. */
+  --color-trip: #3b4f96;
+  --color-trip-edge: #8ea6ff;
 
   --color-court-500: #ff6b2c;
   --color-court-400: #ff8a4c;

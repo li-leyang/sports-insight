@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar } from "@/features/calendar/api";
+import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
@@ -92,7 +93,12 @@ async function MyDay({ userId }: { userId: string }) {
     home: profile.home,
     holidays: (["us", "cn"] as const).filter((r) => profile.holidays[r]),
   });
-  const picker = <GamePicker teams={teams} myGames={games} />;
+  const picker = (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <AddEventButton defaultDay={today} />
+      <GamePicker teams={teams} myGames={games} />
+    </div>
+  );
   const nextGame = splitGames(games, now).upcoming[0];
   const travelToday = upcoming.filter((i) => i.travel && i.day === today);
   const forecast = nextGame ? await getGameForecast(nextGame) : undefined;

@@ -44,8 +44,11 @@ export function NextGameCard({
   const { date, time } = formatGameTime(game.date, locale, gameTimeZone(game));
   return (
     <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-court-500/25 via-ink-800/60 to-sky-400/15 p-6 shadow-[var(--shadow-glow)] sm:p-8">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold tracking-wide text-white/60 uppercase">{t("today.nextGame")}</h2>
+      {/* On phones the title has its own line and the buttons wrap below it, instead of squeezing it. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold tracking-wide whitespace-nowrap text-white/60 uppercase">
+          {t("today.nextGame")}
+        </h2>
         {action}
       </div>
       <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">

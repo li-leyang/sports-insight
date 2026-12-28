@@ -301,6 +301,7 @@ export const en = {
     today: "Today",
     month: "Month",
     agenda: "List",
+    addEventButton: "Add event",
     addEvent: "Add to calendar",
     editEvent: "Edit event",
     nothingThisDay: "Nothing planned",

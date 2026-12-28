@@ -248,13 +248,13 @@ export function CalendarView({
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
                       "relative flex min-h-[5.5rem] min-w-0 flex-col gap-1 rounded-xl p-1 text-left align-top transition sm:min-h-[7.5rem] sm:rounded-2xl sm:p-1.5 lg:min-h-[9rem]",
-                      isSelected
-                        ? "bg-white/12 ring-2 ring-white/80"
-                        : isWorkDay
-                          ? // Game days, travel days and days on the road are work days. The color is cool so
-                            // the orange game cards stand out from it.
-                            "bg-ink-600/75 ring-1 ring-white/15 ring-inset hover:bg-ink-600"
-                          : "bg-white/[0.03] hover:bg-white/8",
+                      // The whole trip, game days, travel days and days on the road, stands out from the rest
+                      // of the month. The color is cool so the orange game cards stand out from it in turn.
+                      isWorkDay
+                        ? "bg-trip ring-1 ring-trip-edge ring-inset hover:brightness-110"
+                        : "bg-white/[0.03] hover:bg-white/8",
+                      // Picking a day rings it; a trip day keeps its color.
+                      isSelected && (isWorkDay ? "ring-2 ring-white" : "bg-white/12 ring-2 ring-white/80"),
                     )}
                   >
                     <span className="flex items-center justify-between">
@@ -319,7 +319,7 @@ export function CalendarView({
             </li>
           ))}
           <li className="flex items-center gap-1.5">
-            <span className="size-3 rounded-[4px] bg-ink-600 ring-1 ring-white/25" />
+            <span className="size-3 rounded-[4px] bg-trip ring-1 ring-trip-edge" />
             {t("calendar.workDay")}
           </li>
           <li className="flex items-center gap-1.5">

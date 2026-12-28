@@ -291,6 +291,7 @@ export const zh: Messages = {
     today: "今天",
     month: "月",
     agenda: "列表",
+    addEventButton: "添加日程",
     addEvent: "添加日程",
     editEvent: "编辑日程",
     nothingThisDay: "没有安排",

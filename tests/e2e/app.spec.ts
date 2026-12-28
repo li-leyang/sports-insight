@@ -756,6 +756,35 @@ test.describe("calendar", () => {
     if (user) await admin.from("my_games").delete().eq("user_id", user.id);
   }
 
+  test("adds an interview from the button beside Add games, and it shows on its day", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "one writer for the shared test account");
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL)!;
+    const clear = () => admin.from("events").delete().eq("user_id", user.id).like("title", "E2E %");
+    await clear();
+
+    await page.goto("/zh/calendar");
+    // Side by side in the header: 添加日程 and 添加比赛.
+    const header = page
+      .locator("header, div")
+      .filter({ has: page.getByRole("button", { name: "添加比赛" }) })
+      .last();
+    await header.getByRole("button", { name: "添加日程" }).click();
+    const dialog = page.getByRole("dialog", { name: "添加日程" });
+    await expect(dialog.getByRole("button", { name: "采访", pressed: true })).toBeVisible();
+    await dialog.getByLabel("标题").fill("E2E 采访詹姆斯");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await expect(dialog).toBeHidden();
+    // On today, in the month and in the day's list.
+    await expect(page.getByText("E2E 采访詹姆斯").first()).toBeVisible();
+    await expect(page.locator("[aria-pressed=true]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
+
+    await page.goto("/zh");
+    await expect(page.getByRole("button", { name: "添加日程" })).toBeVisible();
+    await clear();
+  });
+
   test("picks a game team first, shows it with its trip and weather, and removes it", async ({ page }, testInfo) => {
     // Phone and desktop share the test account; writing from one project keeps them from racing.
     test.skip(testInfo.project.name !== "desktop", "one writer for the shared test account");
