@@ -1,0 +1,172 @@
+import { ArrowUpRight, CircleSlash, Flame, Unplug } from "lucide-react";
+import type { Metadata } from "next";
+import { type ReactNode, Suspense } from "react";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { allTimePlayer } from "@/features/players/all-time";
+import { getTrending, type PlatformTrends, type TrendItem } from "@/features/trending/api";
+import { type TrendRow, TrendRows, TrendingSeen } from "@/features/trending/components/trend-rows";
+import { PLATFORMS, platformOrder } from "@/features/trending/platforms";
+import type { Locale } from "@/i18n/config";
+import { teamName } from "@/i18n/names";
+import { localePath } from "@/i18n/paths";
+import { playerName } from "@/i18n/player-names";
+import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translator";
+import { getAllPlayers, getTeams } from "@/lib/espn/client";
+import { formatCompact } from "@/lib/format";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("trending.title") };
+}
+
+export default async function TrendingPage() {
+  const t = await getT();
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title={t("trending.title")} subtitle={t("trending.subtitle")} className="mb-0" />
+      <Suspense
+        fallback={
+          <div className="grid gap-6 lg:grid-cols-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-80 rounded-[var(--radius-card)]" />
+            ))}
+          </div>
+        }
+      >
+        <Trending />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Trending() {
+  const [locale, t, teams, rostered] = await Promise.all([getLocale(), getT(), getTeams(), getAllPlayers()]);
+  const lists = await getTrending(platformOrder(locale));
+  const teamById = new Map(teams.map((x) => [x.id, x]));
+  const names = new Map(rostered.map((p) => [p.id, p.name]));
+  const nameOf = (id: string) => names.get(id) ?? allTimePlayer(id)?.en;
+  const row = (list: PlatformTrends, item: TrendItem): TrendRow => ({
+    key: item.key,
+    rank: item.rank,
+    title: item.title,
+    url: item.url,
+    heat: heat(list, item, locale, t),
+    detail: item.detail,
+    tags: [
+      ...item.teams.flatMap((id) => {
+        const team = teamById.get(id);
+        return team
+          ? [{ href: localePath(locale, `/teams/${id}`), label: teamName(team, locale, true), logo: team.logo }]
+          : [];
+      }),
+      ...item.players.flatMap((id) => {
+        const name = nameOf(id);
+        return name ? [{ href: localePath(locale, `/players/${id}`), label: playerName({ id, name }, locale) }] : [];
+      }),
+    ],
+  });
+  return (
+    <TrendingSeen keys={lists.flatMap((l) => l.items.map((i) => i.key))}>
+      {/* Lists differ in length (Hupu's 20 threads, Baidu's none), so cards stack in two columns without gaps. */}
+      <div className="gap-6 lg:columns-2 [&>*]:mb-6 [&>*]:break-inside-avoid">
+        {lists.map((list) => (
+          <PlatformCard
+            key={list.platform}
+            list={list}
+            rows={list.items.map((i) => row(list, i))}
+            locale={locale}
+            t={t}
+          />
+        ))}
+        <Missing t={t} />
+      </div>
+    </TrendingSeen>
+  );
+}
+
+function heat(list: PlatformTrends, item: TrendItem, locale: Locale, t: Translate): string | undefined {
+  if (item.heat === undefined) return undefined;
+  const n = formatCompact(item.heat, locale) + (item.heatPlus ? "+" : "");
+  const kind = PLATFORMS[list.platform].heat;
+  return kind && kind !== "score" ? t(`trending.heat.${kind}`, { n }) : n;
+}
+
+function PlatformCard({
+  list,
+  rows,
+  locale,
+  t,
+}: {
+  list: PlatformTrends;
+  rows: TrendRow[];
+  locale: Locale;
+  t: Translate;
+}) {
+  const platform = PLATFORMS[list.platform];
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold">
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: platform.color }} />
+          {platform.name[locale]}
+        </h2>
+        <a
+          href={platform.home}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-court-300"
+        >
+          {t("trending.open")}
+          <ArrowUpRight className="size-3.5" />
+        </a>
+      </div>
+      {list.fetchedAt && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-white/45">
+          <span>
+            {platform.nbaBoard ? t("trending.board") : t("trending.nbaOf", { n: rows.length, total: list.total })}
+          </span>
+          <UpdatedAgo at={list.fetchedAt} />
+        </div>
+      )}
+      {!list.fetchedAt ? (
+        <Quiet icon={<Unplug />} title={t("trending.unavailable")} body={t("trending.unavailableBody")} />
+      ) : rows.length === 0 ? (
+        <Quiet icon={<CircleSlash />} title={t("trending.none")} body={t("trending.noneBody", { total: list.total })} />
+      ) : (
+        <TrendRows rows={rows} />
+      )}
+    </Card>
+  );
+}
+
+/** A list with nothing to show: one quiet line, so it doesn't take the room of a full one. */
+function Quiet({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
+  return (
+    <div className="flex items-start gap-3 border-t border-white/[0.06] pt-3 text-sm">
+      <span className="mt-0.5 text-white/35 [&_svg]:size-4">{icon}</span>
+      <p>
+        <span className="text-white/70">{title}</span> <span className="text-white/40">{body}</span>
+      </p>
+    </div>
+  );
+}
+
+function Missing({ t }: { t: Translate }) {
+  const lines = (["weibo", "reddit", "x", "others"] as const).map((k) => t(`trending.missing.${k}`));
+  return (
+    <Card>
+      <h2 className="mb-3 flex items-center gap-2.5 text-lg font-semibold">
+        <Flame className="size-4 text-white/40" />
+        {t("trending.missing.title")}
+      </h2>
+      <ul className="grid gap-2 text-sm text-white/60">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

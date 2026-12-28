@@ -598,6 +598,47 @@ test.describe("salaries everywhere", () => {
   });
 });
 
+test.describe("trending", () => {
+  test("shows each platform's NBA entries tagged with teams and players, and the top bar alerts to new ones", async ({
+    page,
+  }) => {
+    // A returning reader who hasn't seen today's lists: what is on them counts as new.
+    await page.goto("/zh");
+    await page.evaluate(() => {
+      localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:announced", "{}");
+    });
+    await page.reload();
+    const button = page.getByRole("link", { name: /^热搜/ }).first();
+    await expect(button).toBeVisible();
+
+    await button.click();
+    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    // Chinese lists first for Chinese readers; every list reads, has nothing on the NBA, or says it can't be read.
+    const cards = page.getByRole("heading", { level: 2 });
+    await expect(cards.first()).toHaveText("虎扑 NBA");
+    for (const name of [
+      "抖音热榜",
+      "百度热搜",
+      "今日头条热榜",
+      "B站热搜",
+      "X 美国趋势",
+      "Google 美国热搜",
+      "Bluesky 趋势",
+    ])
+      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "未收录" })).toBeVisible();
+
+    // Hupu's NBA board: its most discussed threads, linking out, tagged with our team and player pages.
+    const hupu = page.locator("li").filter({ has: page.locator('a[href^="https://bbs.hupu.com/"]') });
+    await expect(hupu).toHaveCount(20);
+    await expect(page.locator('ol a[href*="/zh/teams/"], ol a[href*="/zh/players/"]').first()).toBeVisible();
+
+    // Seeing the page clears the alert.
+    await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);
+  });
+});
+
 test.describe("calendar", () => {
   /** The test account's saved games, cleared so each run starts empty. Only this account's rows. */
   async function clearMyGames() {
@@ -805,6 +846,8 @@ test.describe("layout", () => {
       "/zh/records",
       "/zh/records?view=teams",
       "/zh/transactions",
+      "/zh/salaries",
+      "/zh/trending",
       "/zh/glossary",
       "/zh/trips",
       "/zh/social",
