@@ -482,6 +482,8 @@ export function mapEvent(raw: RawEvent): Game | undefined {
     name: raw.name,
     state,
     statusDetail: c.status.type.shortDetail ?? c.status.type.detail ?? "",
+    period: c.status.period || undefined,
+    clock: c.status.displayClock,
     home: mapSide(home),
     away: mapSide(away),
     venue: c.venue?.fullName

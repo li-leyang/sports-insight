@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar, getStayWeather, type StayWeather } from "@/features/calendar/api";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
+import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
 import { getMyGames } from "@/features/calendar/my-games";
@@ -36,9 +37,16 @@ export default async function CalendarPage({ searchParams }: PageProps<"/[locale
   );
 }
 
+/** Adding to the calendar: events of her own, and games she covers. */
 async function Picker() {
+  const tz = await getTimeZone(); // request time, so the clock can be read
   const [teams, games] = await Promise.all([getTeams(), getMyGames()]);
-  return <GamePicker teams={teams} myGames={games} />;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <AddEventButton defaultDay={dayIn(new Date().toISOString(), tz)} />
+      <GamePicker teams={teams} myGames={games} />
+    </div>
+  );
 }
 
 async function CalendarContent({

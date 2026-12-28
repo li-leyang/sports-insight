@@ -263,6 +263,10 @@ export const rawEvent = z.object({
             shortDetail: z.string().optional(),
             detail: z.string().optional(),
           }),
+          /** Quarter, 5 and up for overtimes; 0 before tip-off. */
+          period: z.number().optional(),
+          /** Game clock in the period, e.g. "5:21" or "0.0". */
+          displayClock: z.string().optional(),
         }),
       }),
     )

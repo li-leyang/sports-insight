@@ -537,9 +537,13 @@ test.describe("transactions", () => {
       "/zh/players/3945274",
     );
 
+    // Today: only the last two weeks (14 days counting today).
     await page.goto("/zh");
-    const latest = page.getByRole("region", { name: "最新交易动态" });
-    await expect(latest.getByRole("listitem").first()).toBeVisible();
+    const recent = page.getByRole("region", { name: "最近14天交易动态" });
+    await expect(recent).toBeVisible();
+    const since = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+    for (const day of await recent.locator("time").evaluateAll((ts) => ts.map((x) => x.getAttribute("datetime")!)))
+      expect(day >= since, day).toBe(true);
 
     await page.goto("/zh/teams/13");
     await page.getByRole("link", { name: "全部动态" }).click();
@@ -651,6 +655,30 @@ test.describe("salaries everywhere", () => {
   });
 });
 
+test.describe("today", () => {
+  test("the league's games are the reader's day, away and home marked, with how they stand", async ({ page }) => {
+    await page.goto("/zh");
+    const board = page.getByRole("region", { name: "今日联盟赛况" });
+    await expect(board).toBeVisible();
+    const games = board.getByRole("listitem");
+    if ((await games.count()) === 0) {
+      await expect(board).toContainText("今天没有 NBA 比赛");
+      return;
+    }
+    // Each game: the away team (客) above the home team (主).
+    for (const game of await games.all()) {
+      const links = game.getByRole("link");
+      await expect(links.nth(0)).toContainText("客");
+      await expect(links.nth(1)).toContainText("主");
+    }
+    // Over, on, or a tip-off time in the reader's zone ("19:30"), never ESPN's Eastern "7:30 PM EST".
+    const statuses = await games.evaluateAll((items) => items.map((li) => li.lastElementChild!.textContent!));
+    for (const status of statuses) expect(status).toMatch(/^(已结束|第\d节|中场休息|加时|第\d个加时|\d{1,2}:\d{2})/);
+    const allOver = statuses.every((s) => s.startsWith("已结束"));
+    await expect(board.getByText("今日比赛已全部结束")).toHaveCount(allOver ? 1 : 0);
+  });
+});
+
 test.describe("trending", () => {
   test("shows each platform's NBA entries tagged with teams and players, and the top bar alerts to new ones", async ({
     page,
@@ -727,6 +755,35 @@ test.describe("calendar", () => {
     const user = data.users.find((u) => u.email === E2E_EMAIL);
     if (user) await admin.from("my_games").delete().eq("user_id", user.id);
   }
+
+  test("adds an interview from the button beside Add games, and it shows on its day", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "one writer for the shared test account");
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL)!;
+    const clear = () => admin.from("events").delete().eq("user_id", user.id).like("title", "E2E %");
+    await clear();
+
+    await page.goto("/zh/calendar");
+    // Side by side in the header: 添加日程 and 添加比赛.
+    const header = page
+      .locator("header, div")
+      .filter({ has: page.getByRole("button", { name: "添加比赛" }) })
+      .last();
+    await header.getByRole("button", { name: "添加日程" }).click();
+    const dialog = page.getByRole("dialog", { name: "添加日程" });
+    await expect(dialog.getByRole("button", { name: "采访", pressed: true })).toBeVisible();
+    await dialog.getByLabel("标题").fill("E2E 采访詹姆斯");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await expect(dialog).toBeHidden();
+    // On today, in the month and in the day's list.
+    await expect(page.getByText("E2E 采访詹姆斯").first()).toBeVisible();
+    await expect(page.locator("[aria-pressed=true]").filter({ hasText: "E2E 采访詹姆斯" })).toHaveCount(1);
+
+    await page.goto("/zh");
+    await expect(page.getByRole("button", { name: "添加日程" })).toBeVisible();
+    await clear();
+  });
 
   test("picks a game team first, shows it with its trip and weather, and removes it", async ({ page }, testInfo) => {
     // Phone and desktop share the test account; writing from one project keeps them from racing.

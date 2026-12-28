@@ -1,0 +1,63 @@
+import "server-only";
+
+import { gamesOnDay, liveStatus, scoreboardDays } from "@/features/games/status";
+import { dayIn } from "@/features/calendar/model";
+import { intlLocale, type Locale } from "@/i18n/config";
+import { cityName, teamName } from "@/i18n/names";
+import { localePath } from "@/i18n/paths";
+import type { Translate } from "@/i18n/translator";
+import { getLiveScoreboard } from "@/lib/espn/client";
+import type { Game, GameState } from "@/lib/nba/types";
+
+/** One game on the Today page's scoreboard, ready to show: names, times and status in the reader's words. */
+export interface ScoreRow {
+  id: string;
+  state: GameState;
+  /** ISO tip-off, so the page knows when to start checking for a score. */
+  start: string;
+  /** Tip-off in the reader's time zone before, the quarter and clock during, "已结束" after. */
+  status: string;
+  /** Away first, then home. */
+  sides: {
+    role: "away" | "home";
+    id: string;
+    name: string;
+    logo?: string;
+    href: string;
+    score?: number;
+    winner?: boolean;
+  }[];
+  /** For a game away from both arenas: where. */
+  neutralCity?: string;
+}
+
+/** The games that tip off on the reader's day, in their time zone. */
+export async function leagueToday(timeZone: string, now = new Date()): Promise<Game[]> {
+  const day = dayIn(now.toISOString(), timeZone);
+  const boards = await Promise.all(scoreboardDays(day, timeZone).map((d) => getLiveScoreboard(d)));
+  return gamesOnDay(boards.flat(), day, timeZone);
+}
+
+export function scoreRows(games: Game[], timeZone: string, locale: Locale, t: Translate): ScoreRow[] {
+  const time = new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone });
+  return games.map((g) => ({
+    id: g.id,
+    state: g.state,
+    start: g.date,
+    status:
+      g.state === "pre" ? time.format(new Date(g.date)) : g.state === "in" ? liveStatus(g, locale) : t("today.final"),
+    sides: (["away", "home"] as const).map((role) => {
+      const s = g[role];
+      return {
+        role,
+        id: s.team.id,
+        name: teamName(s.team, locale, true),
+        logo: s.team.logo,
+        href: localePath(locale, `/teams/${s.team.id}`),
+        score: g.state === "pre" ? undefined : s.score,
+        winner: g.state === "post" ? s.winner : undefined,
+      };
+    }),
+    neutralCity: g.neutralSite && g.venue?.city ? cityName(g.venue.city, locale) : undefined,
+  }));
+}

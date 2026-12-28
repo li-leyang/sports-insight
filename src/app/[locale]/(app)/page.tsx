@@ -1,11 +1,11 @@
 import { CalendarClock, Luggage, Trophy } from "lucide-react";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar } from "@/features/calendar/api";
+import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
@@ -14,6 +14,7 @@ import { buildSearchIndex } from "@/features/players/search-index";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { NextGameCard } from "@/features/today/components/next-game-card";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
+import { leagueToday, scoreRows } from "@/features/today/scoreboard";
 import { TravelToday } from "@/features/today/components/travel-today";
 import { UpcomingList } from "@/features/today/components/upcoming-list";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
@@ -21,7 +22,7 @@ import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
 import { intlLocale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
-import { getAllPlayers, getScoreboard, getTeams } from "@/lib/espn/client";
+import { getAllPlayers, getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
 export default function TodayPage() {
@@ -40,7 +41,7 @@ export default function TodayPage() {
         <AroundTheLeague />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-96" />}>
-        <TransactionsCard />
+        <TransactionsCard days={14} />
       </Suspense>
     </div>
   );
@@ -92,7 +93,12 @@ async function MyDay({ userId }: { userId: string }) {
     home: profile.home,
     holidays: (["us", "cn"] as const).filter((r) => profile.holidays[r]),
   });
-  const picker = <GamePicker teams={teams} myGames={games} />;
+  const picker = (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <AddEventButton defaultDay={today} />
+      <GamePicker teams={teams} myGames={games} />
+    </div>
+  );
   const nextGame = splitGames(games, now).upcoming[0];
   const travelToday = upcoming.filter((i) => i.travel && i.day === today);
   const forecast = nextGame ? await getGameForecast(nextGame) : undefined;
@@ -136,20 +142,15 @@ async function MyDay({ userId }: { userId: string }) {
   );
 }
 
+/** The league's games on the reader's day, in their time zone; live scores keep moving on the page. */
 async function AroundTheLeague() {
-  await connection(); // depends on the current date
+  const tz = await getTimeZone(); // request time, so the clock can be read
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  // ESPN's scoreboard day follows US Eastern time.
-  const day = dayIn(new Date().toISOString(), "America/New_York").replaceAll("-", "");
-  const games = await getScoreboard(day);
+  const rows = scoreRows(await leagueToday(tz), tz, locale, t);
   return (
-    <Card>
+    <Card role="region" aria-label={t("today.aroundLeague")}>
       <CardHeader title={t("today.aroundLeague")} icon={<Trophy className="size-4" />} />
-      {games.length ? (
-        <ScoreboardList games={games} locale={locale} t={t} />
-      ) : (
-        <p className="py-6 text-center text-white/45">{t("today.noGamesToday")}</p>
-      )}
+      <ScoreboardList initial={rows} />
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 
 /**
@@ -20,6 +20,7 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const { t } = useI18n();
 
   useEffect(() => {
@@ -32,12 +33,16 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      // Named by its title, so screen readers announce what it is for.
+      aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[2rem] border border-white/10 bg-ink-900 p-0 text-white shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:rounded-[2rem]"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/5 bg-ink-900/95 px-6 py-4 backdrop-blur">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 id={titleId} className="text-lg font-semibold">
+          {title}
+        </h2>
         <button
           type="button"
           onClick={onClose}

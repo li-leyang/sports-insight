@@ -7,17 +7,28 @@ import { getLocale, getT } from "@/i18n/server";
 import { localePath } from "@/i18n/paths";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
-import { latestTransactions, transactionItems } from "../api";
+import { latestTransactions, recentTransactions, transactionItems } from "../api";
 import { TransactionList } from "./transaction-list";
 
-/** The newest few transactions, league-wide or for one team, with a link to the whole feed. */
-export async function TransactionsCard({ team, count = 6 }: { team?: string; count?: number }) {
+/** Entries shown before "show all" when the card lists a stretch of days. */
+const SHOWN = 6;
+
+/**
+ * Transactions, league-wide or for one team, with a link to the whole feed: the newest `count`, or with
+ * `days`, everything from the last that many days (the first few shown, the rest behind "show all").
+ */
+export async function TransactionsCard({ team, count = 6, days }: { team?: string; count?: number; days?: number }) {
   await connection(); // "latest" depends on the current date
   const [tz, teams, locale, t] = await Promise.all([getTimeZone(), getTeams(), getLocale(), getT()]);
-  const today = dayIn(new Date().toISOString(), tz);
-  const items = await transactionItems(await latestTransactions(today, count, team), locale);
+  const now = new Date();
+  const today = dayIn(now.toISOString(), tz);
+  const since = days ? dayIn(new Date(now.getTime() - (days - 1) * 86_400_000).toISOString(), tz) : undefined;
+  const entries = since ? await recentTransactions(today, since, team) : await latestTransactions(today, count, team);
+  const items = await transactionItems(entries, locale);
   const year = today.slice(0, 4);
-  const title = t(team ? "transactions.teamTitle" : "transactions.latest");
+  const title = since
+    ? t("transactions.recent", { n: days! })
+    : t(team ? "transactions.teamTitle" : "transactions.latest");
   return (
     <Card role="region" aria-label={title}>
       <CardHeader
@@ -34,17 +45,37 @@ export async function TransactionsCard({ team, count = 6 }: { team?: string; cou
         }
       />
       {items.length ? (
-        <TransactionList
-          items={items}
-          teams={new Map(teams.map((x) => [x.id, x]))}
-          team={team}
-          // Early in January the newest can be last year's.
-          withYear={items.some((i) => !i.date.startsWith(year))}
-          locale={locale}
-          t={t}
-        />
+        (() => {
+          const list = (shown: typeof items) => (
+            <TransactionList
+              items={shown}
+              teams={new Map(teams.map((x) => [x.id, x]))}
+              team={team}
+              // Early in January the newest can be last year's.
+              withYear={items.some((i) => !i.date.startsWith(year))}
+              locale={locale}
+              t={t}
+            />
+          );
+          if (!since || items.length <= SHOWN) return list(items);
+          // The rest behind a toggle that works without JavaScript; a day split across the two keeps one heading.
+          const cut = items.findIndex((item, i) => i >= SHOWN && item.date !== items[SHOWN - 1].date);
+          if (cut === -1) return list(items);
+          return (
+            <div className="group grid gap-5">
+              {list(items.slice(0, cut))}
+              <div className="hidden group-has-[:checked]:block">{list(items.slice(cut))}</div>
+              <label className="flex h-10 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 select-none group-has-[:checked]:hidden hover:bg-white/10 hover:text-white">
+                <input type="checkbox" className="sr-only" />
+                {t("transactions.showAll", { n: items.length })}
+              </label>
+            </div>
+          );
+        })()
       ) : (
-        <p className="py-6 text-center text-white/45">{t("transactions.none")}</p>
+        <p className="py-6 text-center text-white/45">
+          {t(since ? "transactions.noneRecent" : "transactions.none", { n: days ?? 0 })}
+        </p>
       )}
     </Card>
   );
