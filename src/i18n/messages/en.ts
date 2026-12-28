@@ -628,6 +628,7 @@ export const en = {
     title: "Trending",
     subtitle: "NBA stories on the hot lists of Chinese and US platforms, refreshed every few minutes.",
     nbaOf: "{n} of {total} on the list",
+    hot: "Hot posts",
     board: "Most discussed threads",
     none: "No NBA stories on this list right now",
     noneBody: "Checked all {total} entries.",
@@ -636,6 +637,7 @@ export const en = {
     open: "Open list",
     new: "New",
     heat: {
+      comments: "{n} comments",
       replies: "{n} replies",
       posts: "{n} posts",
       searches: "{n} searches",

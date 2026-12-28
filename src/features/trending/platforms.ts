@@ -1,6 +1,6 @@
 /** The hot lists the Trending page reads, in the order Chinese and English readers see them. */
 
-export type PlatformId = "hupu" | "douyin" | "baidu" | "toutiao" | "bilibili" | "x" | "google" | "bluesky";
+export type PlatformId = "hupu" | "douyin" | "baidu" | "toutiao" | "bilibili" | "reddit" | "x" | "google" | "bluesky";
 
 export interface Platform {
   id: PlatformId;
@@ -10,12 +10,12 @@ export interface Platform {
   /** Brand color of the badge. */
   color: string;
   /**
-   * An NBA board, so every entry is about the NBA; the other lists are about everything, and only their NBA
+   * An NBA board (Hupu's, r/nba), so every entry is about the NBA; the other lists are about everything, and only their NBA
    * entries show (and raise an alert).
    */
   nbaBoard?: boolean;
   /** What a list's heat counts. */
-  heat?: "replies" | "posts" | "searches" | "score";
+  heat?: "replies" | "comments" | "posts" | "searches" | "score";
 }
 
 export const PLATFORMS: Record<PlatformId, Platform> = {
@@ -54,6 +54,14 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     color: "#fb7299",
     heat: "score",
   },
+  reddit: {
+    id: "reddit",
+    name: { en: "Reddit r/nba", zh: "Reddit r/nba" },
+    home: "https://www.reddit.com/r/nba/",
+    color: "#ff4500",
+    nbaBoard: true,
+    heat: "comments",
+  },
   x: {
     id: "x",
     name: { en: "X trends (US)", zh: "X 美国趋势" },
@@ -78,7 +86,7 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
 };
 
 const CHINESE: PlatformId[] = ["hupu", "douyin", "baidu", "toutiao", "bilibili"];
-const ENGLISH: PlatformId[] = ["x", "google", "bluesky"];
+const ENGLISH: PlatformId[] = ["reddit", "x", "google", "bluesky"];
 
 /** Chinese readers see the Chinese lists first, English readers the English ones. */
 export function platformOrder(locale: "en" | "zh"): PlatformId[] {
@@ -86,8 +94,8 @@ export function platformOrder(locale: "en" | "zh"): PlatformId[] {
 }
 
 /**
- * The lists an alert watches: an NBA story reaching a general hot list is news. Hupu's NBA board always is
- * about the NBA, so it has no alerts.
+ * The lists an alert watches: an NBA story reaching a general hot list is news. NBA boards (Hupu, r/nba) are
+ * always about the NBA, so they have no alerts.
  */
 export const ALERT_PLATFORMS: PlatformId[] = (Object.keys(PLATFORMS) as PlatformId[]).filter(
   (p) => !PLATFORMS[p].nbaBoard,

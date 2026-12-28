@@ -75,7 +75,9 @@ async function terms(): Promise<Term[]> {
  */
 async function nbaEntries(platform: PlatformId): Promise<Required<PlatformTrends>> {
   "use cache";
-  cacheLife("minutes");
+  // Reddit's public feed is rate-limited hard: every five minutes.
+  if (platform === "reddit") cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  else cacheLife("minutes");
   cacheTag("trending", `trending-${platform}`);
   const [list, names] = await Promise.all([readHotList(platform), terms()]);
   const lex = lexicon(names);

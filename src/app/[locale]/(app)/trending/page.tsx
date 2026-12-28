@@ -81,7 +81,7 @@ async function Trending() {
             t={t}
           />
         ))}
-        <Missing t={t} />
+        <Missing t={t} reddit={lists.some((l) => l.platform === "reddit")} />
       </div>
     </TrendingSeen>
   );
@@ -126,7 +126,9 @@ function PlatformCard({
       {list.fetchedAt && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-white/45">
           <span>
-            {platform.nbaBoard ? t("trending.board") : t("trending.nbaOf", { n: rows.length, total: list.total })}
+            {platform.nbaBoard
+              ? t(list.platform === "reddit" ? "trending.hot" : "trending.board")
+              : t("trending.nbaOf", { n: rows.length, total: list.total })}
           </span>
           <UpdatedAgo at={list.fetchedAt} />
         </div>
@@ -154,8 +156,10 @@ function Quiet({ icon, title, body }: { icon: ReactNode; title: string; body: st
   );
 }
 
-function Missing({ t }: { t: Translate }) {
-  const lines = (["weibo", "reddit", "x", "others"] as const).map((k) => t(`trending.missing.${k}`));
+/** The platforms not on the page, and why. `reddit`: its list is on the page. */
+function Missing({ t, reddit }: { t: Translate; reddit: boolean }) {
+  const keys = (["weibo", "reddit", "x", "others"] as const).filter((k) => !(reddit && k === "reddit"));
+  const lines = keys.map((k) => t(`trending.missing.${k}`));
   return (
     <Card>
       <h2 className="mb-3 flex items-center gap-2.5 text-lg font-semibold">

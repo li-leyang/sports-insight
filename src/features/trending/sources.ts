@@ -256,12 +256,111 @@ async function bluesky(): Promise<HotList> {
   );
 }
 
+/** Reddit's own threads, pinned at the top: the game threads and daily discussions, not stories. */
+const REDDIT_HOUSEKEEPING = /^(\[?(post )?game thread|daily (discussion|local)|index thread|free talk)/i;
+
+/**
+ * r/nba's hot posts. With a Reddit app's credentials (REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), through
+ * the Data API, with comment counts; without, from r/nba's public RSS feed, titles only.
+ */
+function reddit(): Promise<HotList> {
+  return process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET ? redditApi() : redditFeed();
+}
+
+/** The public feed, in hot order. Reddit allows feed readers without an app; read it gently (see api.ts). */
+async function redditFeed(): Promise<HotList> {
+  // The feed's 25 posts; a `limit` makes it answer 404.
+  const res = await fetch("https://www.reddit.com/r/nba/hot/.rss", {
+    headers: { "user-agent": REDDIT_AGENT, accept: "application/atom+xml" },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Reddit feed request failed (${res.status})`);
+  return list(redditFeedEntries(await res.text()));
+}
+
+/** The stories in r/nba's Atom feed, in its order, without Reddit's own threads. */
+export function redditFeedEntries(xml: string): HotEntry[] {
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)]
+    .map((m) => ({
+      title: unescape(/<title>([^<]*)<\/title>/.exec(m[1])?.[1] ?? ""),
+      url: /<link href="([^"]+)"/.exec(m[1])?.[1] ?? "",
+    }))
+    .filter((e) => e.title && e.url.startsWith("https://www.reddit.com/") && !REDDIT_HOUSEKEEPING.test(e.title))
+    .slice(0, 20)
+    .map((e, i) => ({ rank: i + 1, ...e }));
+}
+
+/**
+ * The Data API with the app's own credentials (application-only OAuth: it reads public posts and acts for no
+ * user). Pinned posts are left out.
+ */
+async function redditApi(): Promise<HotList> {
+  const id = process.env.REDDIT_CLIENT_ID!;
+  const secret = process.env.REDDIT_CLIENT_SECRET!;
+  const tokenRes = await fetch("https://www.reddit.com/api/v1/access_token", {
+    method: "POST",
+    headers: {
+      authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": REDDIT_AGENT,
+    },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!tokenRes.ok) throw new Error(`Reddit sign-in failed (${tokenRes.status})`);
+  const { access_token } = z.object({ access_token: z.string() }).parse(await tokenRes.json());
+  const res = await fetch("https://oauth.reddit.com/r/nba/hot?limit=40&raw_json=1", {
+    headers: { authorization: `Bearer ${access_token}`, "user-agent": REDDIT_AGENT },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Reddit request failed (${res.status})`);
+  const data = z
+    .object({
+      data: z.object({
+        children: z.array(
+          z.object({
+            data: z
+              .object({
+                title: z.string(),
+                permalink: z.string(),
+                num_comments: z.number(),
+                stickied: z.boolean(),
+                link_flair_text: z.string().nullish(),
+              })
+              .loose(),
+          }),
+        ),
+      }),
+    })
+    .parse(await res.json());
+  return list(
+    data.data.children
+      .map((c) => c.data)
+      .filter((p) => !p.stickied && !REDDIT_HOUSEKEEPING.test(p.title))
+      .slice(0, 20)
+      .map((p, i) => ({
+        rank: i + 1,
+        title: p.title,
+        url: `https://www.reddit.com${p.permalink}`,
+        heat: p.num_comments,
+        detail: p.link_flair_text ?? undefined,
+      })),
+  );
+}
+
+/** Reddit asks for a User-Agent naming the platform, app and version. */
+const REDDIT_AGENT = "web:sports-insight-trending:1.0";
+
 const readers: Record<PlatformId, () => Promise<HotList>> = {
   hupu,
   douyin,
   baidu,
   toutiao,
   bilibili,
+  reddit,
   x,
   google,
   bluesky,

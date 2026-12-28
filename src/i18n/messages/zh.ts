@@ -615,6 +615,7 @@ export const zh: Messages = {
     title: "热搜",
     subtitle: "中美各大平台热榜上的 NBA 话题，每几分钟刷新。",
     nbaOf: "榜单 {total} 条中 {n} 条",
+    hot: "热门帖子",
     board: "讨论最多的帖子",
     none: "此刻榜单上没有 NBA 话题",
     noneBody: "已查看全部 {total} 条。",
@@ -623,6 +624,7 @@ export const zh: Messages = {
     open: "查看榜单",
     new: "新",
     heat: {
+      comments: "{n} 评论",
       replies: "{n} 回复",
       posts: "{n} 帖",
       searches: "{n} 次搜索",
