@@ -69,7 +69,7 @@ function TeamGrid({ teams, myGames, onPick }: { teams: Team[]; myGames: Game[]; 
                 onClick={() => onPick(team)}
                 className="relative flex w-full flex-col items-center gap-1.5 rounded-2xl bg-white/[0.04] p-3 text-center transition hover:bg-white/10"
               >
-                <Image src={team.logo} alt="" width={40} height={40} unoptimized />
+                <Image src={team.logo} alt="" width={40} height={40} />
                 <span className="w-full truncate text-xs font-medium">{teamName(team, locale, true)}</span>
                 {n > 0 && (
                   <span
@@ -168,7 +168,7 @@ function TeamGames({
                   )}
                 >
                   <span className="w-14 shrink-0 text-xs leading-tight font-medium text-white/55">{when.date}</span>
-                  <Image src={opponent.logo} alt="" width={28} height={28} unoptimized className="shrink-0" />
+                  <Image src={opponent.logo} alt="" width={28} height={28} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate font-semibold">

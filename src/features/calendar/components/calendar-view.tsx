@@ -412,9 +412,9 @@ function GameCard({
       className="flex min-w-0 flex-col gap-1 rounded-lg bg-[color-mix(in_oklab,var(--color-court-500)_24%,var(--color-ink-900))] p-1 shadow-sm ring-1 ring-court-400/55 sm:rounded-xl sm:p-1.5 lg:p-2"
     >
       <span className="flex items-center justify-center gap-0.5 sm:justify-start sm:gap-1">
-        <Image src={away.team.logo} alt="" width={28} height={28} unoptimized className="size-4 sm:size-6 lg:size-7" />
+        <Image src={away.team.logo} alt="" width={28} height={28} className="size-4 sm:size-6 lg:size-7" />
         <span className="hidden text-[11px] text-white/50 sm:inline">@</span>
-        <Image src={home.team.logo} alt="" width={28} height={28} unoptimized className="size-4 sm:size-6 lg:size-7" />
+        <Image src={home.team.logo} alt="" width={28} height={28} className="size-4 sm:size-6 lg:size-7" />
         <span className="ml-0.5 hidden min-w-0 truncate text-xs font-bold lg:inline">
           {locale === "zh" ? teamName(home.team, locale, true) : home.team.abbreviation}
         </span>

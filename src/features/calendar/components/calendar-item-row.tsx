@@ -109,7 +109,7 @@ export function CalendarItemRow({
         {logos.length ? (
           <span className="flex -space-x-2">
             {logos.map((src) => (
-              <Image key={src} src={src} alt="" width={22} height={22} unoptimized />
+              <Image key={src} src={src} alt="" width={22} height={22} />
             ))}
           </span>
         ) : (

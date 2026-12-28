@@ -16,14 +16,5 @@ export function TeamLogo({
     return (
       <span className={cn("inline-block rounded-full bg-white/10", className)} style={{ width: size, height: size }} />
     );
-  return (
-    <Image
-      src={src}
-      alt={name}
-      width={size}
-      height={size}
-      className={cn("object-contain", className)}
-      unoptimized={size <= 48}
-    />
-  );
+  return <Image src={src} alt={name} width={size} height={size} className={cn("object-contain", className)} />;
 }
