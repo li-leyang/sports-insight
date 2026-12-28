@@ -33,6 +33,30 @@ test.describe("signed-in app", () => {
     await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
   });
 
+  test("finds players and teams by what fans call them, and shows those nicknames", async ({ page }) => {
+    await page.goto("/zh/explore");
+    await page.getByRole("searchbox").fill("字母哥");
+    await page.getByRole("link", { name: /扬尼斯·阿德托昆博/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "扬尼斯·阿德托昆博" })).toBeVisible();
+    await expect(page.getByText(/^外号\s*字母哥$/)).toBeVisible();
+
+    // Former players too, and in English the US fans' nicknames.
+    await page.goto("/en/explore");
+    await page.getByRole("searchbox").fill("black mamba");
+    await page
+      .getByRole("link", { name: /Kobe Bryant/ })
+      .first()
+      .click();
+    await expect(page.getByText(/^Nicknames\s*Black Mamba$/)).toBeVisible();
+
+    await page.goto("/zh/teams/2");
+    await expect(page.getByText(/^外号\s*绿军 · 绿衫军$/)).toBeVisible();
+    // A team without a nickname in the language has no line.
+    await page.goto("/zh/teams/9");
+    await expect(page.getByRole("heading", { level: 1, name: "金州勇士" })).toBeVisible();
+    await expect(page.getByText(/^外号/)).toHaveCount(0);
+  });
+
   test("finds former players, most famous first, and shows their careers", async ({ page }) => {
     await page.goto("/en/explore");
     const search = page.getByRole("searchbox");

@@ -110,6 +110,7 @@ export const zh: Messages = {
     addMyTeam: "加入我的球队",
     removeMyTeam: "从我的球队移除",
     conferenceRank: "{conference}第{rank}",
+    nicknames: "外号",
     divisionRank: "{division}赛区第{rank}",
   },
   coaches: {
@@ -182,6 +183,7 @@ export const zh: Messages = {
     thisSeason: "本赛季",
     career: "生涯",
     formerPlayer: "前NBA球员",
+    nicknames: "外号",
     died: "逝世",
     perGame: "场均",
     noCareerStats: "暂无该球员的生涯数据。",

@@ -7,6 +7,7 @@ import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
+import { nicknames } from "@/features/nicknames";
 import { countryName, flagEmoji, playerCountry } from "../country";
 
 /** What the hero shows for a former player: their NBA years and the teams they played for. */
@@ -31,6 +32,7 @@ export function PlayerHero({
   const primary = locale === "zh" && zh ? zh : player.name;
   const secondary = locale === "zh" && zh ? player.name : zh;
   const country = playerCountry(player.id, player.citizenship);
+  const nicks = nicknames("player", player.id, locale);
   return (
     <section
       className="relative overflow-hidden rounded-[2rem]"
@@ -79,6 +81,12 @@ export function PlayerHero({
           </div>
           <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{primary}</h1>
           {secondary && <p className="mt-1 text-lg text-white/65">{secondary}</p>}
+          {nicks.length > 0 && (
+            <p className="mt-2 text-sm text-white/80">
+              <span className="mr-2 text-white/50">{t("player.nicknames")}</span>
+              {nicks.join(" · ")}
+            </p>
+          )}
           {player.team && (
             <Link
               href={localePath(locale, `/teams/${player.team.id}`)}

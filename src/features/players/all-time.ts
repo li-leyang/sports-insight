@@ -8,6 +8,7 @@ import "server-only";
 import allTimeData from "../../../data/players-all-time.json";
 import wikiData from "../../../data/players-former-wiki.json";
 import type { Locale } from "@/i18n/config";
+import { searchNicknames } from "@/features/nicknames";
 import { normalizeName } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { searchEntries, type SearchEntry } from "./search";
@@ -82,7 +83,7 @@ function index(locale: Locale, t: Translate): SearchEntry[] {
       detail: [t("player.formerPlayer"), careerYears(p)].filter(Boolean).join(" · "),
       image: p.photo ? headshotUrl(p.id) : undefined,
       fame: p.fame,
-      keys: [p.en, p.zh]
+      keys: [p.en, p.zh, ...searchNicknames("player", p.id)]
         .filter(Boolean)
         .map((k) => normalizeName(k!))
         .join(" | "),
