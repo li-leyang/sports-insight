@@ -614,25 +614,19 @@ test.describe("trending", () => {
 
     await button.click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
-    // Chinese lists first for Chinese readers; every list reads, has nothing on the NBA, or says it can't be read.
+    // Chinese lists first for Chinese readers; a list with no NBA story right now, or that can't be read, has no card.
     const cards = page.getByRole("heading", { level: 2 });
     await expect(cards.first()).toHaveText("虎扑 NBA");
-    for (const name of [
-      "抖音热榜",
-      "百度热搜",
-      "今日头条热榜",
-      "B站热搜",
-      "X 美国趋势",
-      "Google 美国热搜",
-      "Bluesky 趋势",
-    ])
-      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    await expect(page.getByText("此刻榜单上没有 NBA 话题")).toHaveCount(0);
+    await expect(page.getByText("暂时读不到这个榜单")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 2, name: "未收录" })).toBeVisible();
 
     // Hupu's NBA board: its most discussed threads, linking out, tagged with our team and player pages.
     const hupu = page.locator("li").filter({ has: page.locator('a[href^="https://bbs.hupu.com/"]') });
     await expect(hupu).toHaveCount(20);
     await expect(page.locator('ol a[href*="/zh/teams/"], ol a[href*="/zh/players/"]').first()).toBeVisible();
+    // Who, and for a game story when, where and how.
+    await expect(page.locator("dt").filter({ hasText: /^谁$/ }).first()).toBeVisible();
 
     // Seeing the page clears the alert.
     await expect(page.getByRole("link", { name: /条新/ })).toHaveCount(0);

@@ -3,10 +3,9 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { useI18n } from "@/i18n/client";
-import { cn } from "@/lib/cn";
 import { hasStore, remember, unseen } from "../seen";
 
 /** A hot-list entry, written on the server in the reader's language. */
@@ -18,7 +17,10 @@ export interface TrendRow {
   /** "1169万", "352 replies". */
   heat?: string;
   detail?: string;
+  /** Who: the teams and players it names. */
   tags: { href: string; label: string; logo?: string }[];
+  /** When, where and how, from the game behind it. */
+  story?: { when: string; where?: string; how?: string; lines: string[] };
 }
 
 const REFRESH_MS = 3 * 60 * 1000;
@@ -75,22 +77,7 @@ export function TrendRows({ rows }: { rows: TrendRow[] }) {
               <ArrowUpRight className="ml-1 inline size-3.5 align-[-2px] text-white/30 group-hover:text-court-300" />
             </a>
             {r.detail && <p className="line-clamp-1 text-xs text-white/45">{r.detail}</p>}
-            {/* Phones show the heat with the tags, so the title has the width. */}
-            {(r.tags.length > 0 || r.heat) && (
-              <div className={cn("flex flex-wrap items-center gap-1.5", r.tags.length === 0 && "sm:hidden")}>
-                {r.tags.map((tag) => (
-                  <Link
-                    key={tag.href}
-                    href={tag.href}
-                    className="inline-flex h-6 items-center gap-1 rounded-full bg-white/[0.06] px-2 text-xs text-white/70 hover:bg-white/10 hover:text-white"
-                  >
-                    {tag.logo && <TeamLogo src={tag.logo} name="" size={14} />}
-                    {tag.label}
-                  </Link>
-                ))}
-                {r.heat && <span className="text-xs text-white/45 tabular-nums sm:hidden">{r.heat}</span>}
-              </div>
-            )}
+            <Facts row={r} />
           </div>
           <span className="hidden pt-px text-right text-xs whitespace-nowrap text-white/45 tabular-nums sm:block">
             {r.heat}
@@ -98,5 +85,57 @@ export function TrendRows({ rows }: { rows: TrendRow[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * Who, when, where and how, under the headline (the what). Rows without facts are left out; phones show the
+ * heat after the facts, so the headline has the width.
+ */
+function Facts({ row: r }: { row: TrendRow }) {
+  const { t } = useI18n();
+  const facts: [string, ReactNode][] = [];
+  if (r.tags.length > 0)
+    facts.push([
+      t("trending.story.who"),
+      <span key="who" className="flex flex-wrap gap-1.5">
+        {r.tags.map((tag) => (
+          <Link
+            key={tag.href}
+            href={tag.href}
+            className="inline-flex h-6 items-center gap-1 rounded-full bg-white/[0.06] px-2 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            {tag.logo && <TeamLogo src={tag.logo} name="" size={14} />}
+            {tag.label}
+          </Link>
+        ))}
+      </span>,
+    ]);
+  if (r.story) {
+    facts.push([t("trending.story.when"), r.story.when]);
+    if (r.story.where) facts.push([t("trending.story.where"), r.story.where]);
+    if (r.story.how)
+      facts.push([
+        t("trending.story.how"),
+        <span key="how" className="grid gap-0.5">
+          <span className="text-white/80">{r.story.how}</span>
+          {r.story.lines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </span>,
+      ]);
+  }
+  if (facts.length === 0)
+    return r.heat ? <p className="text-xs text-white/45 tabular-nums sm:hidden">{r.heat}</p> : null;
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs text-white/55">
+      {facts.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-white/35">{label}</dt>
+          <dd className="min-w-0">{value}</dd>
+        </Fragment>
+      ))}
+      {r.heat && <dd className="col-span-2 text-white/45 tabular-nums sm:hidden">{r.heat}</dd>}
+    </dl>
   );
 }
