@@ -8,7 +8,8 @@ import type { Holiday } from "./holidays";
 import type { KeyDate } from "./key-dates";
 import type { TravelDay } from "./stays";
 
-export type CalendarKind = "game" | EventType | "season" | "holiday";
+/** "game": one she covers; "teamGame": on the schedule of a team she follows on the calendar. */
+export type CalendarKind = "game" | "teamGame" | EventType | "season" | "holiday";
 
 export interface UserEvent {
   id: string;
@@ -68,6 +69,8 @@ export function eachDay(start: string, end: string): string[] {
 
 export function buildCalendar(input: {
   games: Game[];
+  /** Games of the teams she follows on the calendar; those she covers show as hers instead. */
+  teamGames?: Game[];
   /** Resolves the arena time zone for a game. */
   gameTimeZone: (game: Game) => string;
   events: UserEvent[];
@@ -83,6 +86,18 @@ export function buildCalendar(input: {
     seen.add(game.id);
     const tz = input.gameTimeZone(game);
     items.push({ key: `game-${game.id}`, kind: "game", day: dayIn(game.date, tz), time: timeIn(game.date, tz), game });
+  }
+  for (const game of input.teamGames ?? []) {
+    if (seen.has(game.id)) continue;
+    seen.add(game.id);
+    const tz = input.gameTimeZone(game);
+    items.push({
+      key: `team-game-${game.id}`,
+      kind: "teamGame",
+      day: dayIn(game.date, tz),
+      time: timeIn(game.date, tz),
+      game,
+    });
   }
   for (const event of input.events) {
     for (const day of eachDay(event.startsOn, event.endsOn ?? event.startsOn)) {

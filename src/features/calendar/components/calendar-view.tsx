@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { gameTimeZone } from "@/features/games/time";
-import { setHolidays } from "@/features/profile/actions";
+import { setCalendarTeams, setHolidays } from "@/features/profile/actions";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { useI18n } from "@/i18n/client";
@@ -18,9 +18,9 @@ import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { formatBeijingTime, formatDay, formatGameTime } from "@/lib/format";
-import type { Game } from "@/lib/nba/types";
+import type { Game, Team } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
-import { removeMyGame } from "../actions";
+import { addMyGame, removeMyGame } from "../actions";
 import type { StayWeather } from "../api";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
@@ -29,6 +29,7 @@ import { workDays, type Stay } from "../stays";
 import { CalendarItemRow } from "./calendar-item-row";
 import { EventForm } from "./event-form";
 import { StayCard } from "./stay-card";
+import { TeamSchedulePicker } from "./team-schedule-picker";
 
 type AlertLevel = "severe" | "warning";
 
@@ -55,17 +56,22 @@ function alertsByDay(stays: Stay[], weather: Record<string, StayWeather>): Map<s
 
 const blockOrder: Record<CalendarItem["kind"], number> = {
   game: 0,
-  travel: 1,
-  season: 2,
-  key: 2,
-  holiday: 3,
-  interview: 4,
-  personal: 5,
+  teamGame: 1,
+  travel: 2,
+  season: 3,
+  key: 3,
+  holiday: 4,
+  interview: 5,
+  personal: 6,
 };
 
+/** How long the day card takes to fade in and out, in ms; in step with its `duration-*` class. */
+const FADE_MS = 200;
+
 /**
- * Full-size month calendar with big game cards. A day's details show in a card beside it on hover (a click
- * holds it open), and in a sheet on touch screens.
+ * Full-size month calendar with big game cards, and smaller ones for the games of the teams she follows. A
+ * day's details show in a card beside it on hover (a click holds it open), fading in and out, and in a sheet
+ * on touch screens.
  */
 export function CalendarView({
   items,
@@ -75,6 +81,8 @@ export function CalendarView({
   weather,
   unit,
   holidays,
+  teams,
+  followed,
 }: {
   items: CalendarItem[];
   month: string;
@@ -84,6 +92,9 @@ export function CalendarView({
   unit: TempUnit;
   /** Which countries' holidays she shows. Both are always loaded, so toggling is instant. */
   holidays: Record<HolidayRegion, boolean>;
+  teams: Team[];
+  /** Teams whose whole schedules she shows, by ESPN id. */
+  followed: string[];
 }) {
   const { locale, t } = useI18n();
   const [removed, remove] = useOptimistic(new Set<string>(), (current, id: string) => new Set(current).add(id));
@@ -91,10 +102,20 @@ export function CalendarView({
     ...current,
     [region]: on,
   }));
+  const [following, setFollowing] = useOptimistic(followed, (_, next: string[]) => next);
+  const [adding, add] = useOptimistic(new Set<string>(), (current, id: string) => new Set(current).add(id));
   const [, startTransition] = useTransition();
   const visible = useMemo(
-    () => items.filter((i) => (!i.game || !removed.has(i.game.id)) && (!i.holiday || shown[i.holiday.region])),
-    [items, removed, shown],
+    () =>
+      items.filter(
+        (i) =>
+          (i.kind !== "game" || !removed.has(i.game!.id)) &&
+          (i.kind !== "teamGame" ||
+            following.includes(i.game!.home.team.id) ||
+            following.includes(i.game!.away.team.id)) &&
+          (!i.holiday || shown[i.holiday.region]),
+      ),
+    [items, removed, shown, following],
   );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
@@ -155,6 +176,14 @@ export function CalendarView({
   const keepOpen = () => clearTimeout(hoverTimer.current);
   const hide = useCallback(() => setShownDay(undefined), []);
   const cardOpen = Boolean(shownDay && !shownDay.sheet);
+  // The card stays on screen while it fades out, showing the day it last showed.
+  const [card, setCard] = useState(shownDay);
+  if (cardOpen && card !== shownDay) setCard(shownDay);
+  useEffect(() => {
+    if (cardOpen) return;
+    const timer = setTimeout(() => setCard(undefined), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [cardOpen]);
 
   // A held card closes on a click elsewhere or Escape.
   useEffect(() => {
@@ -203,6 +232,19 @@ export function CalendarView({
       remove(item.game!.id);
       await removeMyGame(item.game!.id);
     });
+  const onAdd = (item: CalendarItem) =>
+    startTransition(async () => {
+      add(item.game!.id);
+      const game = item.game!;
+      await addMyGame(game.id, following.includes(game.home.team.id) ? game.home.team.id : game.away.team.id);
+    });
+  const saveTeams = (next: string[]) =>
+    startTransition(async () => {
+      setFollowing(next);
+      await setCalendarTeams(next);
+    });
+  const onToggleTeam = (teamId: string) =>
+    saveTeams(following.includes(teamId) ? following.filter((id) => id !== teamId) : [...following, teamId]);
   const onToggleHolidays = (region: HolidayRegion) =>
     startTransition(async () => {
       const on = !shown[region];
@@ -249,6 +291,7 @@ export function CalendarView({
                   unit={unit}
                   onEdit={setEditing}
                   onRemove={onRemove}
+                  onAdd={adding.has(item.game?.id ?? "") ? undefined : onAdd}
                 />
               </li>
             ))}
@@ -293,34 +336,42 @@ export function CalendarView({
               </Link>
             )}
           </div>
-          <fieldset className="flex flex-wrap items-center gap-2">
-            <legend className="sr-only">{t("calendar.holidays")}</legend>
-            {(["cn", "us"] as const).map((region) => (
-              <label
-                key={region}
-                className={cn(
-                  "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium transition select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-court-400",
-                  shown[region] ? holidayStyle[region].chip : "bg-white/[0.05] text-white/55 hover:text-white",
-                )}
-              >
-                {/* The real checkbox is the visible box, so clicks and focus land on it directly. */}
-                <span className="relative grid size-4 shrink-0 place-items-center">
-                  <input
-                    type="checkbox"
-                    className="peer size-4 cursor-pointer appearance-none rounded border border-white/30 outline-none checked:border-current checked:bg-current"
-                    checked={shown[region]}
-                    onChange={() => onToggleHolidays(region)}
-                  />
-                  <Check
-                    aria-hidden
-                    strokeWidth={3}
-                    className="pointer-events-none absolute hidden size-3 text-night peer-checked:block"
-                  />
-                </span>
-                {t(`calendar.holidayRegions.${region}`)}
-              </label>
-            ))}
-          </fieldset>
+          <div className="flex flex-wrap items-center gap-2">
+            <TeamSchedulePicker
+              teams={teams}
+              followed={following}
+              onToggle={onToggleTeam}
+              onClear={() => saveTeams([])}
+            />
+            <fieldset className="contents">
+              <legend className="sr-only">{t("calendar.holidays")}</legend>
+              {(["cn", "us"] as const).map((region) => (
+                <label
+                  key={region}
+                  className={cn(
+                    "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium transition select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-court-400",
+                    shown[region] ? holidayStyle[region].chip : "bg-white/[0.05] text-white/55 hover:text-white",
+                  )}
+                >
+                  {/* The real checkbox is the visible box, so clicks and focus land on it directly. */}
+                  <span className="relative grid size-4 shrink-0 place-items-center">
+                    <input
+                      type="checkbox"
+                      className="peer size-4 cursor-pointer appearance-none rounded border border-white/30 outline-none checked:border-current checked:bg-current"
+                      checked={shown[region]}
+                      onChange={() => onToggleHolidays(region)}
+                    />
+                    <Check
+                      aria-hidden
+                      strokeWidth={3}
+                      className="pointer-events-none absolute hidden size-3 text-night peer-checked:block"
+                    />
+                  </span>
+                  {t(`calendar.holidayRegions.${region}`)}
+                </label>
+              ))}
+            </fieldset>
+          </div>
         </div>
 
         <div className="grid grid-cols-7 text-center text-xs font-medium text-white/40 sm:text-sm">
@@ -336,8 +387,8 @@ export function CalendarView({
               {week.map((day, di) => {
                 if (!day) return <div key={di} />;
                 const list = [...(byDay.get(day) ?? [])].sort((a, b) => blockOrder[a.kind] - blockOrder[b.kind]);
-                const games = list.filter((i) => i.game);
-                const others = list.filter((i) => !i.game);
+                const games = list.filter((i) => i.kind === "game");
+                const others = list.filter((i) => i.kind !== "game");
                 const room = Math.max(0, 3 - games.length);
                 const isSelected = day === shownDay?.day;
                 const isToday = day === today;
@@ -396,16 +447,22 @@ export function CalendarView({
                         locale={locale}
                       />
                     ))}
-                    {others.slice(0, room).map((item) => (
-                      <Block
-                        key={item.key}
-                        item={item}
-                        forecast={forecastFor(item)}
-                        unit={unit}
-                        locale={locale}
-                        t={t}
-                      />
-                    ))}
+                    {others
+                      .slice(0, room)
+                      .map((item) =>
+                        item.kind === "teamGame" ? (
+                          <TeamGameChip key={item.key} game={item.game!} locale={locale} />
+                        ) : (
+                          <Block
+                            key={item.key}
+                            item={item}
+                            forecast={forecastFor(item)}
+                            unit={unit}
+                            locale={locale}
+                            t={t}
+                          />
+                        ),
+                      )}
                     {others.length > room && (
                       <span className="px-1 text-[10px] leading-none text-white/50 sm:text-xs">
                         +{others.length - room}
@@ -419,7 +476,16 @@ export function CalendarView({
         </div>
 
         <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs text-white/50">
-          {(["game", "travel", "key", "interview", "personal"] as const).map((k) => (
+          {(
+            [
+              "game",
+              ...(following.length ? (["teamGame"] as const) : []),
+              "travel",
+              "key",
+              "interview",
+              "personal",
+            ] as const
+          ).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
               <span className={cn("size-2 rounded-full", kindStyle[k].dot)} />
               {t(`calendar.types.${k}`)}
@@ -447,17 +513,30 @@ export function CalendarView({
         {!hasGames && <p className="mt-3 px-1 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
       </Card>
 
-      {shownDay && !shownDay.sheet && (
+      {card && !card.sheet && (
         <div
           ref={popover}
           role="dialog"
-          aria-label={formatDay(shownDay.day, locale, { weekday: "long" })}
+          aria-label={formatDay(card.day, locale, { weekday: "long" })}
+          aria-hidden={!cardOpen || undefined}
+          inert={!cardOpen}
           onPointerEnter={keepOpen}
           onPointerLeave={hoverOut}
-          style={popoverPlace(shownDay.anchor)}
-          className="fixed z-40 w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl bg-ink-900 p-4 shadow-[var(--shadow-glow)] ring-1 ring-white/15"
+          style={popoverPlace(card.anchor)}
+          className={cn(
+            // Fades and rises in, glides from day to day, and fades out.
+            "fixed z-40 w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl bg-ink-900 p-4 shadow-[var(--shadow-glow)] ring-1 ring-white/15",
+            "transition-[opacity,translate,left,top,bottom] duration-200 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0",
+            cardOpen ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0",
+          )}
         >
-          {dayDetails(shownDay.day)}
+          {/* A new day's details fade in over the last one's. */}
+          <div
+            key={card.day}
+            className="transition-opacity duration-200 ease-out motion-reduce:transition-none starting:opacity-0"
+          >
+            {dayDetails(card.day)}
+          </div>
         </div>
       )}
       <Dialog
@@ -553,6 +632,30 @@ function GameCard({
 }
 
 /**
+ * A game of a team she follows: smaller and quieter than her own, both logos and, with room, the tip-off time
+ * or the score.
+ */
+function TeamGameChip({ game, locale }: { game: Game; locale: Locale }) {
+  const when =
+    game.state === "post"
+      ? `${game.away.score}-${game.home.score}`
+      : formatGameTime(game.date, locale, gameTimeZone(game)).time;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-4 min-w-0 items-center justify-center gap-0.5 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:gap-1 sm:text-[11px] lg:text-xs",
+        kindStyle.teamGame.chip,
+      )}
+    >
+      <Image src={game.away.team.logo} alt="" width={16} height={16} className="size-3 shrink-0 sm:size-3.5" />
+      <Image src={game.home.team.logo} alt="" width={16} height={16} className="size-3 shrink-0 sm:size-3.5" />
+      <span className="hidden min-w-0 flex-1 truncate tabular sm:inline">{when}</span>
+    </span>
+  );
+}
+
+/**
  * Anything else in a day cell: travel days, key dates, holidays and her events. Phone cells are too narrow for
  * words, so phones show only an icon.
  */
@@ -606,8 +709,11 @@ function dayLabel(
   t: Translate,
 ): string {
   const parts = [formatDay(day, locale, { year: "numeric" })];
-  const games = items.filter((i) => i.game).length;
+  const games = items.filter((i) => i.kind === "game").length;
   if (games) parts.push(games === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: games }));
+  const teamGames = items.filter((i) => i.kind === "teamGame").length;
+  if (teamGames)
+    parts.push(teamGames === 1 ? t("calendar.oneTeamGame") : t("calendar.teamGamesCount", { n: teamGames }));
   if (items.some((i) => i.travel)) parts.push(t("calendar.types.travel"));
   if (items.some((i) => i.keyDate || i.season)) parts.push(t("calendar.types.key"));
   for (const h of items.filter((i) => i.holiday)) parts.push(h.holiday![locale]);

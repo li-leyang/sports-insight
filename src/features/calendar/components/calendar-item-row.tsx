@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, X } from "lucide-react";
+import { MapPin, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -24,7 +24,7 @@ function formatClock(hhmm: string, locale: "en" | "zh"): string {
 
 /**
  * One line in a day's agenda. Tapping an editable event calls `onEdit`; games she covers get a remove
- * button when `onRemove` is given.
+ * button when `onRemove` is given, and games of a team she follows an add button when `onAdd` is.
  */
 export function CalendarItemRow({
   item,
@@ -32,6 +32,7 @@ export function CalendarItemRow({
   unit = "F",
   onEdit,
   onRemove,
+  onAdd,
 }: {
   item: CalendarItem;
   /** That day's weather where the game is, or where a travel day takes her. */
@@ -39,6 +40,7 @@ export function CalendarItemRow({
   unit?: TempUnit;
   onEdit?: (item: CalendarItem) => void;
   onRemove?: (item: CalendarItem) => void;
+  onAdd?: (item: CalendarItem) => void;
 }) {
   const { locale, t } = useI18n();
   const style = item.holiday ? { ...kindStyle.holiday, ...holidayStyle[item.holiday.region] } : kindStyle[item.kind];
@@ -158,18 +160,24 @@ export function CalendarItemRow({
   );
 
   const className = "flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition";
-  if (item.game && onRemove) {
+  const action =
+    item.kind === "game" && onRemove
+      ? { run: onRemove, label: t("calendar.removeGame"), Icon: X }
+      : item.kind === "teamGame" && onAdd
+        ? { run: onAdd, label: t("calendar.addToMyGames"), Icon: Plus }
+        : undefined;
+  if (action) {
     return (
       <div className="flex items-center gap-1">
         <div className={cn(className, "min-w-0 flex-1")}>{content}</div>
         <button
           type="button"
-          onClick={() => onRemove(item)}
-          aria-label={t("calendar.removeGame")}
-          title={t("calendar.removeGame")}
+          onClick={() => action.run(item)}
+          aria-label={action.label}
+          title={action.label}
           className="grid size-10 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"
         >
-          <X className="size-[18px]" />
+          <action.Icon className="size-[18px]" />
         </button>
       </div>
     );

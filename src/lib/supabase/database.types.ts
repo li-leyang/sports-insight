@@ -40,6 +40,7 @@ export interface Database {
         home_lon: number;
         show_us_holidays: boolean;
         show_cn_holidays: boolean;
+        calendar_team_ids: string[];
         display_name: string | null;
         phone: string | null;
         united_number: string | null;
