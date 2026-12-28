@@ -37,6 +37,20 @@ describe("calendar model", () => {
     expect(items[0]).toMatchObject({ day: "2026-12-27", time: "18:00", kind: "game" });
   });
 
+  it("adds the games of followed teams, once each, and her own games over them", () => {
+    const mine = game("1", "2026-12-28T02:00Z");
+    const theirs = game("2", "2026-12-30T02:00Z");
+    const items = buildCalendar({
+      games: [mine],
+      // Her game is on a followed team's schedule too, and a game between two followed teams is on both.
+      teamGames: [mine, theirs, theirs],
+      gameTimeZone: () => "America/Los_Angeles",
+      events: [],
+      seasonDates: [],
+    });
+    expect(items.map((i) => `${i.game!.id} ${i.kind}`)).toEqual(["1 game", "2 teamGame"]);
+  });
+
   it("spreads multi-day events over each day and sorts by day then time", () => {
     const items = buildCalendar({
       games: [game("2", "2027-01-02T03:00Z")],

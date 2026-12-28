@@ -65,7 +65,10 @@ async function CalendarContent({
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const { items, stays } = await getCalendar(from, to, { home: profile.home, holidays: ["us", "cn"] });
+  const [{ items, stays }, teams] = await Promise.all([
+    getCalendar(from, to, { home: profile.home, holidays: ["us", "cn"], teams: profile.calendarTeams }),
+    getTeams(),
+  ]);
   const weather: Record<string, StayWeather> = Object.fromEntries(
     await Promise.all(stays.map(async (s) => [s.id, await getStayWeather(s, today)] as const)),
   );
@@ -79,6 +82,8 @@ async function CalendarContent({
       weather={weather}
       unit={temperatureUnitFor(profile, locale)}
       holidays={profile.holidays}
+      teams={teams}
+      followed={profile.calendarTeams}
     />
   );
 }

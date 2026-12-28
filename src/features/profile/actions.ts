@@ -128,3 +128,19 @@ export async function setHolidays(region: "us" | "cn", show: boolean): Promise<v
   if (error) throw new Error(`Could not save setting: ${error.message}`);
   revalidatePath("/[locale]/calendar", "page");
 }
+
+/** The teams whose whole schedules the calendar shows, by ESPN id. */
+export async function setCalendarTeams(teamIds: string[]): Promise<void> {
+  const ids = z
+    .array(z.string().regex(/^\d{1,6}$/))
+    .max(30)
+    .parse(teamIds);
+  const { user, supabase } = await requireClient();
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: user.id,
+    calendar_team_ids: [...new Set(ids)],
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(`Could not save setting: ${error.message}`);
+  revalidatePath("/[locale]/calendar", "page");
+}

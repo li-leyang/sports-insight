@@ -2,7 +2,7 @@ import "server-only";
 
 import { gameTimeZone } from "@/features/games/time";
 import { forecastAlerts, type ForecastAlert } from "@/features/weather/alerts";
-import { getSeasonDates } from "@/lib/espn/client";
+import { getSeasonDates, getTeamSchedule } from "@/lib/espn/client";
 import type { Game, SeasonDate } from "@/lib/nba/types";
 import { getOfficialAlerts, type OfficialAlert } from "@/lib/nws/client";
 import { getForecast } from "@/lib/open-meteo/client";
@@ -66,14 +66,25 @@ export interface CalendarOptions {
   home?: { lat: number; lon: number };
   /** Which countries' holidays to show. */
   holidays?: HolidayRegion[];
+  /** Teams whose whole schedules to show (ESPN ids). */
+  teams?: string[];
 }
 
-/** The games she covers, her travel days, her events, league key dates and holidays between two days. */
+/**
+ * The games she covers, her travel days, her events, league key dates and holidays between two days, and the
+ * games of the teams she follows on the calendar (which plan no travel).
+ */
 export async function getCalendar(from: string, to: string, options: CalendarOptions = {}): Promise<Calendar> {
-  const [games, events, league] = await Promise.all([getMyGames(), getEvents(from, to), getLeagueDates(from, to)]);
+  const [games, events, league, teamGames] = await Promise.all([
+    getMyGames(),
+    getEvents(from, to),
+    getLeagueDates(from, to),
+    Promise.all((options.teams ?? []).map((id) => getTeamSchedule(id).catch(() => [] as Game[]))),
+  ]);
   const stays = buildStays(games, gamePlace, options.home);
   const items = buildCalendar({
     games: stays.flatMap((s) => s.games),
+    teamGames: teamGames.flat(),
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
     travel: travelDays(stays),
