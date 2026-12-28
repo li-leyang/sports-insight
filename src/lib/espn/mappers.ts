@@ -204,9 +204,11 @@ export function toStatLine(names: string[], values: string[]): StatLine {
 }
 
 /** This season's games, newest first. Regular season or playoffs win over preseason. */
-export function mapGameLog(raw: RawAthleteGameLog): PlayerGame[] {
+export function mapGameLog(raw: RawAthleteGameLog, only?: RegExp): PlayerGame[] {
   const withGames = raw.seasonTypes.filter((t) => t.categories.some((c) => c.events.length > 0));
-  const seasonType = withGames.find((t) => !/preseason/i.test(t.displayName)) ?? withGames[0];
+  const seasonType = only
+    ? withGames.find((t) => only.test(t.displayName))
+    : (withGames.find((t) => !/preseason/i.test(t.displayName)) ?? withGames[0]);
   if (!seasonType) return [];
   return seasonType.categories
     .flatMap((c) => c.events)

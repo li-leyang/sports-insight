@@ -11,7 +11,8 @@ import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { formatDay, seasonLabel } from "@/lib/format";
 import type { SingleGame } from "../api";
-import type { Board, CareerKey, Climb, Milestone } from "../model";
+import type { Board, CareerKey, Milestone, Pass } from "../model";
+import { type MilestoneRow, MilestoneList } from "./milestone-list";
 
 /** A player as the page shows them: localized name and headshot, resolved on the server. */
 export interface ShownPlayer {
@@ -48,86 +49,75 @@ function Avatar({ photo, big }: { photo?: string; big?: boolean }) {
   );
 }
 
-const SHOWN_MILESTONES = 8;
+/** A team as a pass's game shows it. */
+export type TeamOf = (id: string) => { name: string; logo?: string } | undefined;
 
-/** A list that shows its first few items and the rest behind a "show all" toggle (works without JavaScript). */
-function Collapsible({ items, label }: { items: ReactNode[]; label: string }) {
-  return (
-    <div className="group">
-      <ul className="divide-y divide-white/5">
-        {items.map((item, i) => (
-          <li
-            key={i}
-            className={cn("flex items-center gap-3 py-2", i >= SHOWN_MILESTONES && "hidden group-has-[:checked]:flex")}
-          >
-            {item}
-          </li>
-        ))}
-      </ul>
-      {items.length > SHOWN_MILESTONES && (
-        <label className="mt-3 flex h-10 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 select-none group-has-[:checked]:hidden hover:bg-white/10 hover:text-white">
-          <input type="checkbox" className="sr-only" />
-          {label}
-        </label>
-      )}
-    </div>
-  );
-}
-
-/** Whom active players have passed on the all-time lists this season, and whom they're about to pass. */
+/**
+ * Whom active players have passed on the all-time lists this season, one row per pass with the game it
+ * happened in, and whom they're about to pass. Each card filters by player.
+ */
 export function Milestones({
-  climbs,
+  passes,
   next,
   season,
   who,
+  team,
   locale,
   t,
 }: {
-  climbs: Climb[];
+  passes: Pass[];
   next: Milestone[];
   season: number;
   who: Who;
+  team: TeamOf;
   locale: Locale;
   t: Translate;
 }) {
   const number = (n: number) => new Intl.NumberFormat(intlLocale[locale]).format(n);
-  const list = new Intl.ListFormat(intlLocale[locale], { type: "conjunction" });
-  const row = (player: ShownPlayer, text: string, total: number) => (
-    <>
-      <Avatar photo={player.photo} />
-      <p className="min-w-0 flex-1 leading-snug">{text}</p>
-      <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-1 text-xs font-semibold text-white/70 tabular">
-        {number(total)}
-      </span>
-    </>
-  );
-  const climbed = climbs.map((c) => {
-    const player = who(c.player);
-    return row(
-      player,
-      t("records.passed", {
-        player: player.name,
-        other: list.format(c.passed.map((o) => who(o).name)),
-        rank: c.rank,
-        stat: t(`records.boards.${c.key}`),
-      }),
-      c.player.total,
-    );
+  // Games are dated where the league dates them, US Eastern.
+  const day = new Intl.DateTimeFormat(intlLocale[locale], {
+    month: "short",
+    day: "numeric",
+    timeZone: "America/New_York",
   });
-  const upcoming = next.map((m) => {
+  const base = (m: Milestone) => {
     const player = who(m.player);
-    return row(
-      player,
-      t("records.next", {
-        player: player.name,
+    return { player: m.player.espnId ?? m.player.name, playerName: player.name, photo: player.photo };
+  };
+  const passed: MilestoneRow[] = passes.map((m) => {
+    const opponent = m.at && team(m.at.opponentId);
+    return {
+      ...base(m),
+      text: t("records.passed", {
+        player: who(m.player).name,
         other: who(m.other).name,
         rank: m.rank,
         stat: t(`records.boards.${m.key}`),
-        n: number(m.needed ?? 0),
       }),
-      m.player.total,
-    );
+      total: number(m.player.total),
+      game:
+        m.at && opponent
+          ? {
+              date: day.format(new Date(m.at.date)),
+              atVs: m.at.atVs === "@" ? "@" : "vs",
+              opponent: opponent.name,
+              logo: opponent.logo,
+              href: localePath(locale, `/teams/${m.at.opponentId}`),
+            }
+          : undefined,
+    };
   });
+  const upcoming: MilestoneRow[] = next.map((m) => ({
+    ...base(m),
+    text: t("records.next", {
+      player: who(m.player).name,
+      other: who(m.other).name,
+      rank: m.rank,
+      stat: t(`records.boards.${m.key}`),
+      n: number(m.needed ?? 0),
+    }),
+    total: number(m.player.total),
+  }));
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card>
@@ -135,19 +125,11 @@ export function Milestones({
           title={t("records.passedTitle", { season: seasonLabel(season) })}
           icon={<ArrowUpRight className="size-4 text-mint-400" />}
         />
-        {climbed.length ? (
-          <Collapsible items={climbed} label={t("records.showAll", { n: climbed.length })} />
-        ) : (
-          <p className="text-white/50">{t("records.nothingYet")}</p>
-        )}
+        <MilestoneList rows={passed} empty={t("records.nothingYet")} />
       </Card>
       <Card>
         <CardHeader title={t("records.nextTitle")} icon={<Flag className="size-4 text-gold-400" />} />
-        {upcoming.length ? (
-          <Collapsible items={upcoming} label={t("records.showAll", { n: upcoming.length })} />
-        ) : (
-          <p className="text-white/50">{t("records.noneClose")}</p>
-        )}
+        <MilestoneList rows={upcoming} empty={t("records.noneClose")} />
       </Card>
     </div>
   );

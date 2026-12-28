@@ -54,22 +54,57 @@ describe("live record boards", () => {
   });
 });
 
-describe("this season's climbs", () => {
-  it("groups everyone a player passed on a board, main boards and higher ranks first", async () => {
-    const { climbs } = await import("@/features/records/model");
-    const p = (name: string, total: number) => ({ espnId: name, name, total, active: false });
-    const curry = { ...p("Stephen Curry", 27045), active: true };
-    const found = climbs(
+describe("this season's passes", () => {
+  const game = (date: string, points: string, extra: Record<string, string> = {}) => ({
+    gameId: date,
+    date: `${date}T00:00Z`,
+    atVs: "vs" as const,
+    opponent: { id: "13" },
+    stats: { points, ...extra },
+  });
+
+  it("counts what a game adds to each board", async () => {
+    const { gameValue } = await import("@/features/records/model");
+    const line = { points: "31", rebounds: "12", assists: "10", steals: "1", blocks: "0", threePointers: "6-13" };
+    expect(gameValue("points", line)).toBe(31);
+    expect(gameValue("threePointers", line)).toBe(6);
+    expect(gameValue("doubleDoubles", line)).toBe(1);
+    expect(gameValue("tripleDoubles", line)).toBe(1);
+    expect(gameValue("tripleDoubles", { ...line, assists: "9" })).toBe(0);
+    expect(gameValue("technicalFouls", line)).toBeUndefined();
+  });
+
+  it("finds the game a player went past someone", async () => {
+    const { passedIn } = await import("@/features/records/model");
+    // Started the season at 100; 30, 20 and 25 since. The other retired at 145.
+    const games = [game("2026-11-01", "30"), game("2026-11-05", "20"), game("2026-11-03", "25")];
+    expect(passedIn("points", { total: 175, games }, { total: 145 })?.gameId).toBe("2026-11-03");
+    // Exactly level isn't past.
+    expect(passedIn("points", { total: 175, games }, { total: 155 })?.gameId).toBe("2026-11-05");
+    // The other is still playing: 150 before Nov 5, 160 from then on.
+    const theirs = [game("2026-11-02", "10")];
+    expect(passedIn("points", { total: 175, games }, { total: 160, games: theirs })?.gameId).toBe("2026-11-05");
+    expect(passedIn("technicalFouls", { total: 175, games }, { total: 145 })).toBeUndefined();
+  });
+
+  it("lists passes newest first, each with its game, undated ones last", async () => {
+    const { datedPasses } = await import("@/features/records/model");
+    const p = (name: string, total: number, active = false) => ({ espnId: name, name, total, active });
+    const curry = p("curry", 175, true);
+    const logs = new Map([["curry", [game("2026-11-01", "30"), game("2026-11-03", "25"), game("2026-11-05", "20")]]]);
+    const found = datedPasses(
       [
-        { key: "threePointers", player: curry, other: p("Ray Allen", 2973), rank: 1 },
-        { key: "points", player: curry, other: p("Oscar Robertson", 26710), rank: 15 },
-        { key: "points", player: curry, other: p("Hakeem Olajuwon", 26946), rank: 15 },
+        { key: "points", player: curry, other: p("a", 125), rank: 16 },
+        { key: "points", player: curry, other: p("b", 160), rank: 15 },
+        { key: "points", player: p("nolog", 10, true), other: p("c", 9), rank: 30 },
       ],
-      ["points", "threePointers"],
+      logs,
+      ["points"],
     );
-    expect(found.map((c) => [c.key, c.rank, c.passed.map((o) => o.name)])).toEqual([
-      ["points", 15, ["Hakeem Olajuwon", "Oscar Robertson"]],
-      ["threePointers", 1, ["Ray Allen"]],
+    expect(found.map((m) => [m.other.name, m.at?.gameId])).toEqual([
+      ["b", "2026-11-05"],
+      ["a", "2026-11-01"],
+      ["c", undefined],
     ]);
   });
 });

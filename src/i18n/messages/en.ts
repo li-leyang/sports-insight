@@ -471,6 +471,9 @@ export const en = {
     espnSince: "Regular season since {season}, added up from ESPN; earlier seasons weren't fully recorded.",
     withPlayoffs: "Technical fouls count the playoffs too.",
     hint: "Active players are highlighted, with their totals kept current from ESPN.",
+    filterPlayer: "Filter by player",
+    allPlayers: "All players ({n})",
+    showAllRows: "Show all {n}",
     showAll: "Show all {n}",
     mostInGame: "Most {stat} in a game",
     boards: {

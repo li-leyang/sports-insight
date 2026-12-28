@@ -2,17 +2,18 @@ import "server-only";
 
 import recordsData from "../../../data/nba-records.json";
 import { seasonEndYear } from "@/features/calendar/model";
-import { getAllPlayers, getCareerTotals } from "@/lib/espn/client";
+import { getAllPlayers, getCareerTotals, getSeasonGameLog } from "@/lib/espn/client";
 import type { StatLine } from "@/lib/nba/types";
 import {
-  climbs,
+  datedPasses,
   milestones,
   withLiveTotals,
   type Board,
   type CareerKey,
-  type Climb,
   type Leader,
+  type LoggedGame,
   type Milestone,
+  type Pass,
 } from "./model";
 
 export type SingleGameKey = "points" | "rebounds" | "assists" | "steals" | "blocks" | "threePointers";
@@ -75,8 +76,8 @@ export interface Records {
   /** When the snapshot was last synced, `YYYY-MM-DD`. */
   updated: string;
   career: Board[];
-  /** Whom active players have passed this season, grouped by player and board. */
-  climbs: Climb[];
+  /** Whom active players have passed this season, newest first, each with the game it happened in. */
+  passes: Pass[];
   /** Whom they are close to passing next. */
   next: Milestone[];
   /** The season those are about, by end year, e.g. 2027 for 2026-27. */
@@ -126,14 +127,19 @@ export async function getRecords(today: string): Promise<Records> {
     const now = withLiveTotals(board, live);
     return { board: now, ...milestones(atStart, now) };
   });
+  const passed = found.flatMap((f) => f.passed);
+  // Game logs of everyone in a pass who is still playing: the passer's, and the other's when they score too.
+  const logged = [
+    ...new Set(passed.flatMap((m) => [m.player, m.other]).flatMap((l) => (l.active && l.espnId ? [l.espnId] : []))),
+  ];
+  const logs = new Map<string, LoggedGame[]>(
+    await Promise.all(logged.map(async (id) => [id, await getSeasonGameLog(id).catch(() => [])] as const)),
+  );
   return {
     updated: records.updated,
     season,
     career: found.map((f) => f.board),
-    climbs: climbs(
-      found.flatMap((f) => f.passed),
-      CAREER_KEYS,
-    ),
+    passes: datedPasses(passed, logs, CAREER_KEYS),
     next: found
       .flatMap((f) => f.next)
       .sort((a, b) => CAREER_KEYS.indexOf(a.key) - CAREER_KEYS.indexOf(b.key) || a.rank - b.rank),

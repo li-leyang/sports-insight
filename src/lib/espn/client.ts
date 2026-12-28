@@ -12,6 +12,7 @@ import type {
   Game,
   HeadCoach,
   PlayerDetail,
+  PlayerGame,
   PlayerSummary,
   SeasonDate,
   StatLine,
@@ -26,6 +27,7 @@ import {
   mapCareer,
   mapHeadCoach,
   seasonTotals,
+  mapGameLog,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -251,6 +253,19 @@ export async function getCareerTotals(
   if (!/^\d+$/.test(playerId)) return undefined;
   const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
   return stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) };
+}
+
+/**
+ * A player's regular-season games this season, newest first, for dating record passes (career totals are
+ * regular season only). Empty when ESPN has none.
+ */
+export async function getSeasonGameLog(playerId: string): Promise<PlayerGame[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return [];
+  const raw = await optional(getJson(`${ATHLETES}/${playerId}/gamelog`, rawAthleteGameLog));
+  return raw ? mapGameLog(raw, /regular season/i) : [];
 }
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */
