@@ -115,6 +115,26 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
   });
 
+  test("player page shows the six-axis profile and the type of player", async ({ page }, testInfo) => {
+    await page.goto("/en/players/3112335");
+    const card = page.locator(".glass").filter({ has: page.getByRole("heading", { name: "Player profile" }) });
+    // Built from the season's box scores, which a fresh database loads in the background.
+    await expect(async () => {
+      await page.reload();
+      await expect(card).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 90_000 });
+    await expect(card.getByRole("img", { name: /^Nikola Joki.'s six percentiles this season$/ })).toBeVisible();
+    const corners = card.getByRole("button", { name: /: \d+th percentile, / });
+    await expect(corners).toHaveCount(6);
+    await expect(card.getByText(/Playmaking big|Primary creator|Complete player|Interior scorer/)).toBeVisible();
+    await expect(card.getByText("League median", { exact: true })).toBeVisible();
+    // The numbers behind a corner, on hover with a mouse.
+    if (testInfo.project.name === "desktop") {
+      await corners.first().locator("circle").first().hover();
+      await expect(page.getByRole("tooltip")).toContainText(/Scoring · \d+th percentile.*points a game/);
+    }
+  });
+
   test("player stats switch between the season, the last few games and the playoffs", async ({ page }) => {
     await page.goto("/en/players/3112335");
     // The country he plays for, with its flag.
