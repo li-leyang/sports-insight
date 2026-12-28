@@ -5,15 +5,19 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { allTimePlayers } from "@/features/players/all-time";
 import { nicknamedPlayers, nicknames, regionalNames } from "@/features/nicknames";
 import { coachingStaff } from "@/features/teams/coaches";
 import { teamExtra } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
-import { getAllPlayers, getTeams } from "@/lib/espn/client";
+import { getAllPlayers, getBoxScore, getScoreboard, getTeams } from "@/lib/espn/client";
+import { dayInZone } from "@/lib/format";
+import type { Game } from "@/lib/nba/types";
 import { lexicon, matchNba, type Term } from "./match";
 import { PLATFORMS, type PlatformId } from "./platforms";
-import { readHotList, type HotEntry } from "./sources";
+import { readable, readHotList, type HotEntry } from "./sources";
+import { aboutAGame, type StoryLine, storyGame, storyLines } from "./story";
 import { nbaTerms, type PlayerNames } from "./terms";
 
 export interface TrendItem extends HotEntry {
@@ -75,9 +79,7 @@ async function terms(): Promise<Term[]> {
  */
 async function nbaEntries(platform: PlatformId): Promise<Required<PlatformTrends>> {
   "use cache";
-  // Reddit's public feed is rate-limited hard: every five minutes.
-  if (platform === "reddit") cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
-  else cacheLife("minutes");
+  cacheLife("minutes");
   cacheTag("trending", `trending-${platform}`);
   const [list, names] = await Promise.all([readHotList(platform), terms()]);
   const lex = lexicon(names);
@@ -90,7 +92,9 @@ async function nbaEntries(platform: PlatformId): Promise<Required<PlatformTrends
 }
 
 /** Every platform's NBA entries; a platform that can't be read right now comes back empty, not as an error. */
-export async function getTrending(platforms: PlatformId[]): Promise<PlatformTrends[]> {
+export async function getTrending(wanted: PlatformId[]): Promise<PlatformTrends[]> {
+  // Lists that need credentials (Reddit) aren't asked for until they are set.
+  const platforms = wanted.filter(readable);
   const lists = await Promise.allSettled(platforms.map(nbaEntries));
   return platforms.map((platform, i) => {
     const result = lists[i];
@@ -98,4 +102,54 @@ export async function getTrending(platforms: PlatformId[]): Promise<PlatformTren
     console.error(`Trending: ${platform} unavailable`, result.reason);
     return { platform, total: 0, items: [] };
   });
+}
+
+/** When, where and how: the game behind a story, and the named players' lines once it is over. */
+export interface Story {
+  game: Game;
+  lines: StoryLine[];
+}
+
+/** Yesterday's, today's and tomorrow's games (US Eastern days, ESPN's), with live scores. */
+async function gamesAround(now: number): Promise<Game[]> {
+  const days = [-1, 0, 1].map((d) => dayInZone(new Date(now + d * 24 * 60 * 60 * 1000), "America/New_York"));
+  const boards = await Promise.allSettled(days.map((day) => getScoreboard(day.replaceAll("-", ""))));
+  return boards.flatMap((b) => (b.status === "fulfilled" ? b.value : []));
+}
+
+/**
+ * The story behind each entry, by its key: the game of the teams it names (or the teams of the players it
+ * names), around now. Entries with no such game have none.
+ */
+export async function getStories(lists: PlatformTrends[]): Promise<Map<string, Story>> {
+  await connection(); // "around now" depends on the current time
+  const now = Date.now();
+  const [rostered, games] = await Promise.all([getAllPlayers(), gamesAround(now)]);
+  const teamOf = new Map(rostered.map((p) => [p.id, p.teamId]));
+  const boxes = new Map<string, ReturnType<typeof getBoxScore>>();
+  // Only finished games have box scores, and only stories naming players need them.
+  const box = (game: Game, players: string[]) => {
+    if (game.state !== "post" || players.length === 0) return Promise.resolve(undefined);
+    if (!boxes.has(game.id))
+      boxes.set(
+        game.id,
+        getBoxScore(game.id).catch(() => undefined),
+      );
+    return boxes.get(game.id)!;
+  };
+  const stories = await Promise.all(
+    lists
+      .flatMap((l) => l.items.map((item) => ({ item, platform: l.platform })))
+      .map(async ({ item, platform }) => {
+        // X's trends are names alone, and a name trends because of a game; elsewhere the headline says so.
+        const context = [item.detail, item.context].filter(Boolean).join(" ");
+        if (platform !== "x" && !aboutAGame(item.title, context)) return undefined;
+        const teams = [...item.teams, ...item.players.flatMap((id) => teamOf.get(id) ?? [])];
+        const game = storyGame(teams, games, now);
+        return game
+          ? ([item.key, { game, lines: storyLines(item.players, await box(game, item.players)) }] as const)
+          : undefined;
+      }),
+  );
+  return new Map(stories.filter((s) => s !== undefined));
 }

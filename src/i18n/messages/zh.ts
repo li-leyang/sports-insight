@@ -623,6 +623,16 @@ export const zh: Messages = {
     unavailableBody: "一分钟后会再试。",
     open: "查看榜单",
     new: "新",
+    story: {
+      who: "谁",
+      when: "何时",
+      where: "何地",
+      how: "怎么样",
+      upcoming: "未开赛",
+      line: "{pts}分 {reb}篮板 {ast}助攻",
+      stl: "{n}抢断",
+      blk: "{n}盖帽",
+    },
     heat: {
       comments: "{n} 评论",
       replies: "{n} 回复",
@@ -632,7 +642,7 @@ export const zh: Messages = {
     missing: {
       title: "未收录",
       weibo: "微博、知乎：热榜需登录才能读取。",
-      reddit: "Reddit：需要一个 Reddit 开发者应用（免费），有了就能加上 r/nba。",
+      reddit: "Reddit：需要 Reddit 开发者应用，申请批准后就能加上 r/nba。",
       x: "X：官方趋势需付费接口，这里的 X 榜单来自 trends24.in。",
       others: "快手、小红书、Threads：没有公开热榜。",
     },

@@ -636,6 +636,16 @@ export const en = {
     unavailableBody: "It will be tried again in a minute.",
     open: "Open list",
     new: "New",
+    story: {
+      who: "Who",
+      when: "When",
+      where: "Where",
+      how: "Result",
+      upcoming: "Not started",
+      line: "{pts} pts, {reb} reb, {ast} ast",
+      stl: "{n} stl",
+      blk: "{n} blk",
+    },
     heat: {
       comments: "{n} comments",
       replies: "{n} replies",
@@ -645,7 +655,7 @@ export const en = {
     missing: {
       title: "Not included",
       weibo: "Weibo and Zhihu: their hot lists can only be read signed in.",
-      reddit: "Reddit: needs a Reddit developer app (free); r/nba can be added once there is one.",
+      reddit: "Reddit: needs a Reddit developer app; r/nba shows up once the request is approved.",
       x: "X: its own trends need the paid API; the X list here comes from trends24.in.",
       others: "Kuaishou, Xiaohongshu and Threads: no public hot list.",
     },

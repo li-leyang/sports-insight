@@ -6,17 +6,19 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UpdatedAgo } from "@/components/ui/updated-ago";
 import { allTimePlayer } from "@/features/players/all-time";
-import { getTrending, type PlatformTrends, type TrendItem } from "@/features/trending/api";
+import { getStories, getTrending, type PlatformTrends, type Story, type TrendItem } from "@/features/trending/api";
 import { type TrendRow, TrendRows, TrendingSeen } from "@/features/trending/components/trend-rows";
 import { PLATFORMS, platformOrder } from "@/features/trending/platforms";
 import type { Locale } from "@/i18n/config";
-import { teamName } from "@/i18n/names";
+import { teamName, venueLine } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translator";
 import { getAllPlayers, getTeams } from "@/lib/espn/client";
-import { formatCompact } from "@/lib/format";
+import { gameTimeZone } from "@/features/games/time";
+import { formatCompact, formatGameTime } from "@/lib/format";
+import type { Game } from "@/lib/nba/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("trending.title") };
@@ -44,7 +46,9 @@ export default async function TrendingPage() {
 
 async function Trending() {
   const [locale, t, teams, rostered] = await Promise.all([getLocale(), getT(), getTeams(), getAllPlayers()]);
-  const lists = await getTrending(platformOrder(locale));
+  // Platforms with no NBA story right now, or that can't be read, have no card.
+  const lists = (await getTrending(platformOrder(locale))).filter((l) => l.items.length > 0);
+  const stories = await getStories(lists);
   const teamById = new Map(teams.map((x) => [x.id, x]));
   const names = new Map(rostered.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? allTimePlayer(id)?.en;
@@ -54,6 +58,7 @@ async function Trending() {
     title: item.title,
     url: item.url,
     heat: heat(list, item, locale, t),
+    story: story(stories.get(item.key), nameOf, locale, t),
     detail: item.detail,
     tags: [
       ...item.teams.flatMap((id) => {
@@ -85,6 +90,45 @@ async function Trending() {
       </div>
     </TrendingSeen>
   );
+}
+
+/**
+ * When, where and how, in the reader's language: "12月27日周六 · 当地 19:00", the arena and city, and the
+ * score ("雷霆 119-102 火箭 · 已结束") with the named players' lines.
+ */
+function story(
+  s: Story | undefined,
+  nameOf: (id: string) => string | undefined,
+  locale: Locale,
+  t: Translate,
+): TrendRow["story"] {
+  if (!s) return undefined;
+  const g = s.game;
+  const { date, time } = formatGameTime(g.date, locale, gameTimeZone(g));
+  const team = (side: Game["home"]) => teamName(side.team, locale, true);
+  // The winner first once it's over; before and during, away at home.
+  const [first, second] = g.state === "post" && g.home.winner ? [g.home, g.away] : [g.away, g.home];
+  const how =
+    g.state === "pre"
+      ? `${team(g.away)} @ ${team(g.home)} · ${t("trending.story.upcoming")}`
+      : `${team(first)} ${first.score ?? 0}-${second.score ?? 0} ${team(second)} · ${t(g.state === "in" ? "today.live" : "today.final")}`;
+  const joiner = locale === "zh" ? " " : ", ";
+  return {
+    when: `${date} · ${time}`,
+    where: g.venue ? venueLine(g.venue, locale) : undefined,
+    how,
+    lines: s.lines.map((l) => {
+      const name = nameOf(l.playerId);
+      const stats = [
+        t("trending.story.line", { pts: l.pts, reb: l.reb, ast: l.ast }),
+        l.stl >= 3 ? t("trending.story.stl", { n: l.stl }) : undefined,
+        l.blk >= 3 ? t("trending.story.blk", { n: l.blk }) : undefined,
+      ];
+      return [name && playerName({ id: l.playerId, name }, locale), stats.filter(Boolean).join(joiner)]
+        .filter(Boolean)
+        .join(" ");
+    }),
+  };
 }
 
 function heat(list: PlatformTrends, item: TrendItem, locale: Locale, t: Translate): string | undefined {

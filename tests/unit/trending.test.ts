@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { Game } from "@/lib/nba/types";
 import { lexicon, matchNba, words } from "@/features/trending/match";
+import { aboutAGame, storyGame } from "@/features/trending/story";
 import { nbaTerms, type PlayerNames, type TeamNames } from "@/features/trending/terms";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -124,30 +126,60 @@ describe("NBA hot-list entries", () => {
   });
 });
 
-describe("r/nba's feed", () => {
-  const entry = (title: string, id: string) =>
-    `<entry><author><name>/u/someone</name></author><category term="nba" label="r/nba"/><content type="html">&lt;p&gt;text&lt;/p&gt;</content><id>t3_${id}</id><link href="https://www.reddit.com/r/nba/comments/${id}/a_post/" /><updated>2026-12-28T04:00:00+00:00</updated><title>${title}</title></entry>`;
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>hot</title>${[
-    entry("Daily Discussion Thread + Game Thread Index", "a1"),
-    entry("GAME THREAD: Houston Rockets @ Oklahoma City Thunder", "a2"),
-    entry("[Charania] The Cavaliers are trading Donovan Mitchell to the Nets", "a3"),
-    entry("Post Game Thread: The Thunder defeat the Rockets, 119-102", "a4"),
-    entry("Cooper Flagg drops 41 &amp; leads the comeback", "a5"),
-  ].join("")}</feed>`;
+describe("the game behind a story", () => {
+  const now = Date.parse("2026-12-28T04:00:00Z");
+  const game = (id: string, home: string, away: string, date: string, state: "pre" | "in" | "post") =>
+    ({
+      id,
+      date,
+      state,
+      name: id,
+      statusDetail: "",
+      neutralSite: false,
+      broadcasts: [],
+      home: { team: { id: home, abbreviation: home, name: home, shortName: home, logo: "" }, score: 100 },
+      away: { team: { id: away, abbreviation: away, name: away, shortName: away, logo: "" }, score: 90 },
+    }) as unknown as Game;
+  const games = [
+    game("last-week", "25", "10", "2026-12-20T01:00:00Z", "post"),
+    game("rockets-thunder", "25", "10", "2026-12-27T01:00:00Z", "post"),
+    game("rockets-tonight", "10", "6", "2026-12-28T01:00:00Z", "in"),
+    game("thunder-tomorrow", "25", "5", "2026-12-29T01:00:00Z", "pre"),
+    game("next-week", "12", "13", "2027-01-04T01:00:00Z", "pre"),
+  ];
 
-  it("keeps the stories, in order, without Reddit's game threads and daily discussions", async () => {
-    const { redditFeedEntries } = await import("@/features/trending/sources");
-    expect(redditFeedEntries(xml)).toEqual([
-      {
-        rank: 1,
-        title: "[Charania] The Cavaliers are trading Donovan Mitchell to the Nets",
-        url: "https://www.reddit.com/r/nba/comments/a3/a_post/",
-      },
-      {
-        rank: 2,
-        title: "Cooper Flagg drops 41 & leads the comeback",
-        url: "https://www.reddit.com/r/nba/comments/a5/a_post/",
-      },
-    ]);
+  it("is between two teams it names first, then one going on, then the nearest", () => {
+    expect(storyGame(["10", "25"], games, now)?.id).toBe("rockets-thunder");
+    expect(storyGame(["10"], games, now)?.id).toBe("rockets-tonight");
+    expect(storyGame(["25"], games, now)?.id).toBe("thunder-tomorrow");
+  });
+
+  it("is none when the team plays neither in the last day and a half nor the next day", () => {
+    expect(storyGame(["13"], games, now)).toBeUndefined();
+    expect(storyGame([], games, now)).toBeUndefined();
+  });
+});
+
+describe("a story about a game", () => {
+  it.each([
+    "杨瀚森全场1投1中，得到2分1篮板1盖帽",
+    "火箭今日全员健康出战，但以17分分差输给9人伤缺的雷霆",
+    "詹姆斯因背部伤势，缺席今日对阵快船的比赛",
+    "杨瀚森登场即送大帽",
+    "Steph Curry drops 40 in the win",
+  ])("%s is", (title) => expect(aboutAGame(title)).toBe(true));
+
+  it.each([
+    "卢谈16年总决赛：1-3落后时詹姆斯扛起全队",
+    "第一次见:老詹发布父子同台的广告短片，外网评论区吵翻天",
+    "美媒晒本赛季一阵、二阵预测：弗拉格跻身一阵",
+    "BR晒三方交易方案：将米切尔送往篮网",
+    "哈登生涯面对特雷-杨13胜0负",
+    "Lakers trade for a center before the deadline",
+    "keaton wagler",
+  ])("%s isn't", (title) => expect(aboutAGame(title)).toBe(false));
+
+  it("can be told by Google's news headlines", () => {
+    expect(aboutAGame("stephen curry", "Warriors survive Curry injury scare in victory over Wolves")).toBe(true);
   });
 });
