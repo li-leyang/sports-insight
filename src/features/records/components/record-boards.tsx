@@ -152,7 +152,7 @@ export function BoardPicker({ keys, current, t }: { keys: CareerKey[]; current: 
           aria-current={key === current ? "page" : undefined}
           className={cn(
             "rounded-full px-3.5 py-1.5 text-sm font-medium capitalize transition",
-            key === current ? "bg-court-400 text-ink-950" : "bg-white/[0.06] text-white/70 hover:text-white",
+            key === current ? "bg-court-400 text-night" : "bg-white/[0.06] text-white/70 hover:text-white",
           )}
         >
           {t(`records.boards.${key}`)}

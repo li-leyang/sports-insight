@@ -32,6 +32,8 @@ export function SocialView({ accounts }: { accounts: SocialAccount[] }) {
           return (
             <li
               key={p.id}
+              // White on the platform's colors in either theme.
+              data-theme="dark"
               className="relative overflow-hidden rounded-[var(--radius-card)] p-6 shadow-xl"
               style={{ background: p.gradient }}
             >

@@ -18,7 +18,7 @@ import { Countdown } from "./countdown";
 function Side({ team, locale }: { team: Game["home"]["team"]; locale: Locale }) {
   return (
     <Link href={localePath(locale, `/teams/${team.id}`)} className="group flex flex-col items-center gap-2 text-center">
-      <span className="grid size-20 place-items-center rounded-3xl bg-white/90 p-2.5 shadow-xl transition group-hover:scale-105 sm:size-24">
+      <span className="grid size-20 place-items-center rounded-3xl bg-snow/90 p-2.5 shadow-xl transition group-hover:scale-105 sm:size-24">
         <TeamLogo src={team.logo} name={team.name} size={72} />
       </span>
       <span className="font-semibold">{teamName(team, locale, true)}</span>

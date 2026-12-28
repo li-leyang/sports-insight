@@ -121,8 +121,8 @@ export function RosterList({
   // The scroller runs into the card's padding, where numbers would show to the left of the pinned names, so
   // while scrolled the background reaches out over it (`before`), with a soft edge on the right (`after`).
   const pinned = cn(
-    "sticky left-0 z-10 group-data-scrolled/scroll:bg-[#0f121b]",
-    "before:absolute before:inset-y-0 before:right-full before:hidden before:w-5 before:bg-[#0f121b] sm:before:w-6",
+    "sticky left-0 z-10 group-data-scrolled/scroll:bg-card",
+    "before:absolute before:inset-y-0 before:right-full before:hidden before:w-5 before:bg-card sm:before:w-6",
     "after:absolute after:inset-y-0 after:left-full after:hidden after:w-3 after:bg-linear-to-r after:from-black/35",
     "group-data-scrolled/scroll:before:block group-data-scrolled/scroll:after:block",
   );

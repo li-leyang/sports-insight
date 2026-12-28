@@ -22,6 +22,10 @@ export const zh: Messages = {
     glossaryShort: "术语",
     social: "社交",
     language: "语言",
+    toLightTheme: "切换到浅色主题",
+    toDarkTheme: "切换到深色主题",
+    lightTheme: "浅色主题",
+    darkTheme: "深色主题",
   },
   common: {
     justNow: "刚刚",

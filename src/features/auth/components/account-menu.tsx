@@ -1,5 +1,6 @@
 import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getProfile } from "@/features/profile/api";
 import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
@@ -16,11 +17,12 @@ export async function AccountMenu() {
     <details className="group relative">
       <summary
         aria-label={user.email}
-        className="grid size-10 cursor-pointer list-none place-items-center rounded-full bg-gradient-to-br from-sky-400 to-violet-400 font-bold text-ink-950 [&::-webkit-details-marker]:hidden"
+        className="grid size-10 cursor-pointer list-none place-items-center rounded-full bg-gradient-to-br from-[#5ab8ff] to-[#a78bfa] font-bold text-night [&::-webkit-details-marker]:hidden"
       >
         {initial}
       </summary>
-      <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-ink-900/95 glass p-2">
+      {/* Opaque, so the page doesn't show through; across the screen on phones, where the avatar sits mid-bar. */}
+      <div className="fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl bg-ink-900 p-2 shadow-[var(--shadow-glow)] ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-64">
         <div className="px-3 py-2">
           {displayName && <p className="truncate font-semibold">{displayName}</p>}
           <p className="truncate text-sm text-white/55">{user.email}</p>
@@ -31,6 +33,8 @@ export async function AccountMenu() {
         >
           <UserRound className="size-4" /> {t("profile.menu")}
         </Link>
+        {/* The top bar has the switch from tablets up; on phones it is here. */}
+        <ThemeToggle row className="sm:hidden" />
         <form action={signOut.bind(null, locale)}>
           <button
             type="submit"

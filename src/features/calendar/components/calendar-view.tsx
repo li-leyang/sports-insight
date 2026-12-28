@@ -314,7 +314,7 @@ export function CalendarView({
                   <Check
                     aria-hidden
                     strokeWidth={3}
-                    className="pointer-events-none absolute hidden size-3 text-ink-950 peer-checked:block"
+                    className="pointer-events-none absolute hidden size-3 text-night peer-checked:block"
                   />
                 </span>
                 {t(`calendar.holidayRegions.${region}`)}
@@ -374,7 +374,7 @@ export function CalendarView({
                       <span
                         className={cn(
                           "grid size-6 place-items-center rounded-full text-xs font-semibold tabular sm:size-7 sm:text-sm",
-                          isToday && "bg-court-400 text-ink-950",
+                          isToday && "bg-court-400 text-night",
                         )}
                       >
                         {Number(day.slice(8))}

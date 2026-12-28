@@ -3,6 +3,7 @@ import { NotificationBell, TrendingToast } from "@/features/trending/components/
 import { Brand } from "./brand";
 import { LocaleToggle } from "./locale-toggle";
 import { SidebarNav, TabBar } from "./nav-links";
+import { ThemeToggle } from "./theme-toggle";
 
 export function AppShell({ children, account }: { children: ReactNode; account?: ReactNode }) {
   return (
@@ -17,12 +18,14 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
           <Brand compact />
           <div className="flex shrink-0 items-center gap-2">
             <Alert />
+            <ThemeToggle className="max-sm:hidden" />
             {account}
             <LocaleToggle />
           </div>
         </header>
         <div className="hidden items-center justify-end gap-3 px-10 pt-6 lg:flex">
           <Alert />
+          <ThemeToggle />
           {account}
           <LocaleToggle />
         </div>

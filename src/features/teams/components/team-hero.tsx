@@ -28,17 +28,19 @@ export function TeamHero({
     { label: t("team.regionalName"), list: locale === "zh" ? regionalNames(team.id) : [] },
   ].filter((n) => n.list.length > 0);
   return (
+    // Team colors behind white text: dark in either theme.
     <section
+      data-theme="dark"
       className="relative overflow-hidden rounded-[2rem] p-6 sm:p-8"
       style={{
-        background: `linear-gradient(135deg, #${team.color}cc, #${team.color}33 55%, transparent), rgb(255 255 255 / 0.03)`,
+        background: `linear-gradient(135deg, #${team.color}cc, #${team.color}33 55%, transparent), color-mix(in oklab, var(--color-white) 3%, var(--color-ink-900))`,
       }}
     >
       <div className="pointer-events-none absolute -top-10 -right-10 opacity-15 sm:opacity-25">
         <TeamLogo src={team.logo} name="" size={260} />
       </div>
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-        <div className="grid size-24 shrink-0 place-items-center rounded-3xl bg-white/90 p-3 shadow-xl">
+        <div className="grid size-24 shrink-0 place-items-center rounded-3xl bg-snow/90 p-3 shadow-xl">
           <TeamLogo src={team.logo} name={team.name} size={72} />
         </div>
         <div className="min-w-0 flex-1">

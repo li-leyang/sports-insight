@@ -24,6 +24,10 @@ export const en = {
     glossaryShort: "Terms",
     social: "Social",
     language: "Language",
+    toLightTheme: "Switch to the light theme",
+    toDarkTheme: "Switch to the dark theme",
+    lightTheme: "Light theme",
+    darkTheme: "Dark theme",
   },
   common: {
     justNow: "just now",

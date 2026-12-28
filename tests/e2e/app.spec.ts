@@ -994,6 +994,41 @@ test.describe("home city and holidays", () => {
   });
 });
 
+test.describe("theme", () => {
+  test("is dark by default, switches to light and back, and remembers the choice", async ({ page }, testInfo) => {
+    const html = page.locator("html");
+    await page.goto("/en");
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    // In the top bar from tablets up; in the account menu on phones.
+    const toLight =
+      testInfo.project.name === "phone"
+        ? async () => {
+            await page.locator("summary").filter({ hasText: /^\w$/ }).first().click();
+            await page.getByRole("button", { name: "Light theme" }).click();
+          }
+        : () => page.getByRole("button", { name: "Switch to the light theme" }).first().click();
+    await toLight();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    // Kept across pages and reloads, and set before the page paints (the server sends dark).
+    await page.goto("/zh/calendar");
+    await expect(html).toHaveAttribute("data-theme", "light");
+    const surface = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--color-ink-950").trim(),
+    );
+    expect(surface).toBe("#f3f5fa");
+    await page.goto("/en");
+    if (testInfo.project.name === "phone") {
+      await page.locator("summary").filter({ hasText: /^\w$/ }).first().click();
+      await page.getByRole("button", { name: "Dark theme" }).click();
+    } else {
+      await page.getByRole("button", { name: "Switch to the dark theme" }).first().click();
+    }
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+  });
+});
+
 test.describe("glossary", () => {
   test("searches terms in both languages, filters by category and shows both explanations", async ({ page }) => {
     await page.goto("/zh/glossary");

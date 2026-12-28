@@ -9,7 +9,7 @@ export const buttonStyles = cva(
     variants: {
       variant: {
         primary:
-          "bg-gradient-to-r from-court-500 to-gold-400 text-ink-950 shadow-[0_10px_30px_-10px_rgb(255_107_44/0.8)] hover:brightness-110",
+          "bg-gradient-to-r from-court-500 to-sun text-night shadow-[0_10px_30px_-10px_rgb(255_107_44/0.8)] hover:brightness-110",
         secondary: "bg-white/10 text-white hover:bg-white/15",
         ghost: "text-white/70 hover:bg-white/10 hover:text-white",
         danger: "bg-rose-400/15 text-rose-400 hover:bg-rose-400/25",
