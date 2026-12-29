@@ -8,6 +8,15 @@ export const en = {
     name: "NBA Journalist Insight",
     tagline: "Your NBA desk, on the road",
   },
+  version: {
+    aria: "App version {version}. Details",
+    title: "App version",
+    commit: "Commit",
+    built: "Deployed",
+    viewCommit: "View the commit on GitHub",
+    viewRelease: "Release notes",
+    updatedAria: "The app was updated to {version}. Reload to use it",
+  },
   nav: {
     today: "Today",
     calendar: "Calendar",

@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { resolveBuild } from "./scripts/lib/version.mjs";
 
-const nextConfig: NextConfig = {
+/**
+ * The version this build shows (see scripts/lib/version.mjs), worked out once: the config is loaded again by
+ * build workers, which inherit these and so all agree, build time included.
+ */
+function pinBuildInfo(dev: boolean) {
+  if (!process.env.NEXT_PUBLIC_APP_VERSION) {
+    const { version, sha } = resolveBuild({ dev });
+    process.env.NEXT_PUBLIC_APP_VERSION = version;
+    process.env.NEXT_PUBLIC_APP_COMMIT = sha ?? "";
+    process.env.NEXT_PUBLIC_APP_BUILT_AT = new Date().toISOString();
+  }
+  return {
+    NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION,
+    NEXT_PUBLIC_APP_COMMIT: process.env.NEXT_PUBLIC_APP_COMMIT ?? "",
+    NEXT_PUBLIC_APP_BUILT_AT: process.env.NEXT_PUBLIC_APP_BUILT_AT ?? "",
+  };
+}
+
+const nextConfig = (phase: string): NextConfig => ({
+  env: pinBuildInfo(phase === PHASE_DEVELOPMENT_SERVER),
   cacheComponents: true,
   partialPrefetching: true,
   // The floating dev badge covers the phone tab bar; errors still show as an overlay.
@@ -19,6 +40,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-};
+});
 
 export default nextConfig;

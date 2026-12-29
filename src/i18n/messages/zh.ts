@@ -6,6 +6,15 @@ export const zh: Messages = {
     name: "NBA Journalist Insight",
     tagline: "随身的 NBA 工作台",
   },
+  version: {
+    aria: "应用版本 {version}，查看详情",
+    title: "应用版本",
+    commit: "提交",
+    built: "部署时间",
+    viewCommit: "在 GitHub 上查看此提交",
+    viewRelease: "更新说明",
+    updatedAria: "应用已更新至 {version}，重新加载即可使用",
+  },
   nav: {
     today: "今天",
     calendar: "日程",
