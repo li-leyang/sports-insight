@@ -1,33 +1,42 @@
 import { redirect } from "next/navigation";
-import { type ReactNode, Suspense } from "react";
+import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
-import { Skeleton } from "@/components/ui/skeleton";
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import { localePath } from "@/i18n/paths";
 import { getLocale } from "@/i18n/server";
 import { getAllowedUser, getCurrentUser } from "@/lib/auth";
 
-/** Everything behind sign-in. The proxy redirects signed-out visitors first; this is the server-side check. */
+/**
+ * Everything behind sign-in. The proxy redirects signed-out visitors first; `SignedIn` is the server-side check.
+ *
+ * The check sits beside the page, not around it, so the page's own frame (its title, tabs and skeletons) is
+ * part of the prerendered shell and its data is read while the allowlist is checked, not after.
+ * Nothing private depends on it: the proxy only lets a signed-in session through, and every personal or brief
+ * table only answers a signed-in email on the allowlist (row-level security, supabase/migrations/0002 and
+ * 0015). A signed-in email taken off the list may see the public NBA numbers stream in before it is signed out.
+ */
 export default function AppLayout({ children }: LayoutProps<"/[locale]">) {
   return (
     <AppShell
       account={
-        <Suspense>
+        // As big as the avatar, so the buttons beside it don't move when it arrives.
+        <Suspense fallback={<span aria-hidden className="size-10 shrink-0" />}>
           <AccountMenu />
         </Suspense>
       }
     >
-      <Suspense fallback={<Skeleton className="h-72 rounded-[2rem]" />}>
-        <SignedIn>{children}</SignedIn>
+      {children}
+      <Suspense>
+        <SignedIn />
       </Suspense>
     </AppShell>
   );
 }
 
-async function SignedIn({ children }: { children: ReactNode }) {
+async function SignedIn() {
   const [user, allowed, locale] = await Promise.all([getCurrentUser(), getAllowedUser(), getLocale()]);
   if (!user) redirect(localePath(locale, "/login"));
   // Signed in, but the email was taken off the list: sign out first so the sign-in page doesn't bounce back.
   if (!allowed) redirect(localePath(locale, "/auth/signout?reason=notAllowed"));
-  return children;
+  return null;
 }
