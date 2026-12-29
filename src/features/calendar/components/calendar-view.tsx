@@ -23,11 +23,11 @@ import type { Game, Team } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { addMyGame, removeMyGame } from "../actions";
 import type { StayWeather } from "../api";
-import { dayTile, destinationOf, gameView, tripDays, type GameView } from "../day-tile";
+import { dayMarks, dayTile, destinationOf, gameView, type GameView, type TripSpan } from "../day-tile";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem } from "../model";
-import { workDays, type Stay } from "../stays";
+import type { Stay } from "../stays";
 import { CalendarItemRow } from "./calendar-item-row";
 import { EventForm } from "./event-form";
 import { StayCard } from "./stay-card";
@@ -86,7 +86,6 @@ export function CalendarView({
   homeCity,
   scores = [],
   myTeams = {},
-  timeZone,
   unit,
   holidays,
   teams,
@@ -99,16 +98,14 @@ export function CalendarView({
   weather: Record<string, StayWeather>;
   /** That day's weather where a travel day takes her, by item key, where her stays' weather doesn't say. */
   travelWeather?: Record<string, DayForecast>;
-  /** Her trips' days, which take the trip color like the days on the road for her games. */
-  trips?: { startsOn: string; endsOn: string }[];
+  /** Her trips, from the day she leaves to the day she is back: trip days, like the days on the road for her games. */
+  trips?: TripSpan[];
   /** Her home city's English name, where the last travel day of a trip takes her. */
   homeCity: string;
   /** Today's games on the league scoreboard, kept live while one of the month's games is on. */
   scores?: ScoreRow[];
   /** The team she picked each of her games from, by game id. */
   myTeams?: Record<string, string>;
-  /** The reader's time zone, for tip-off times. */
-  timeZone: string;
   unit: TempUnit;
   /** Which countries' holidays she shows. Both are always loaded, so toggling is instant. */
   holidays: Record<HolidayRegion, boolean>;
@@ -139,15 +136,10 @@ export function CalendarView({
   );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
-  const working = useMemo(() => {
-    const days = workDays(
-      stays,
-      visible.flatMap((i) => (i.travel ? [i.travel] : [])),
-    );
-    for (const day of tripDays(trips)) days.add(day);
-    for (const item of visible) if (item.kind === "travel") days.add(item.day);
-    return days;
-  }, [stays, visible, trips]);
+  const { working, away } = useMemo(
+    () => dayMarks({ stays, travel: visible.flatMap((i) => (i.travel ? [i.travel] : [])), trips, items: visible }),
+    [stays, visible, trips],
+  );
   // Today's scores, checked again every 20 seconds while one of this month's games on the calendar is on.
   const shownGameIds = useMemo(() => new Set(visible.flatMap((i) => (i.game ? [i.game.id] : []))), [visible]);
   const liveRows = useLiveScores(scores, locale, (row) => shownGameIds.has(row.id));
@@ -292,10 +284,12 @@ export function CalendarView({
 
   /**
    * A day's games, events and stays, with "Add" for a new event on it: beside the title in the card, at the
-   * bottom of the sheet (which has the title in its own header).
+   * bottom of the sheet (which has the title in its own header). A day she is away offers nothing to add, not
+   * an event and not a game: her trip already fills it.
    */
   const dayDetails = (day: string, inSheet = false) => {
     const list = byDay.get(day) ?? [];
+    const canAdd = !away.has(day);
     const dayStays = stays.filter(
       (st) => st.weatherFrom <= day && st.weatherTo >= day && !st.games.every((g) => removed.has(g.id)),
     );
@@ -316,7 +310,7 @@ export function CalendarView({
         {!inSheet && (
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{formatDay(day, locale, { weekday: "long" })}</h2>
-            {add("sm")}
+            {canAdd && add("sm")}
           </div>
         )}
         {list.length ? (
@@ -329,7 +323,7 @@ export function CalendarView({
                   unit={unit}
                   onEdit={setEditing}
                   onRemove={onRemove}
-                  onAdd={adding.has(item.game?.id ?? "") ? undefined : onAdd}
+                  onAdd={!canAdd || adding.has(item.game?.id ?? "") ? undefined : onAdd}
                 />
               </li>
             ))}
@@ -340,7 +334,7 @@ export function CalendarView({
         {dayStays.map((stay) => (
           <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={day} />
         ))}
-        {inSheet && add("md")}
+        {inSheet && canAdd && add("md")}
       </div>
     );
   };
@@ -428,7 +422,7 @@ export function CalendarView({
                 const tile = dayTile(list);
                 const isSelected = day === shownDay?.day;
                 const isToday = day === today;
-                const isWorkDay = tile.games.some((i) => i.kind === "game") || working.has(day);
+                const isWorkDay = working.has(day);
                 const alert = alerts.get(day);
                 // Two games share the block; more than that are counted, like what doesn't fit beside a game.
                 const shownGames = tile.games.slice(0, 2);
@@ -445,8 +439,7 @@ export function CalendarView({
                     : tile.others.length + tile.games.length - shownGames.length;
                 // Phones count the event beside a game with the rest.
                 const hiddenOnPhone = tile.layout === "plain" ? hidden : hidden + chips.length;
-                const view = (item: CalendarItem) =>
-                  gameView(item.game!, scoreById.get(item.game!.id), { locale, timeZone, day });
+                const view = (item: CalendarItem) => gameView(item.game!, scoreById.get(item.game!.id), locale);
                 return (
                   <button
                     key={day}
@@ -462,6 +455,7 @@ export function CalendarView({
                     aria-expanded={shownDay?.day === day}
                     aria-pressed={isSelected}
                     data-work-day={isWorkDay || undefined}
+                    data-away={away.has(day) || undefined}
                     data-layout={tile.layout}
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
@@ -530,7 +524,6 @@ export function CalendarView({
                       <GameTile
                         key={item.key}
                         size={shownGames.length > 1 ? "two" : "one"}
-                        compact={tile.layout === "gameTravel" || own !== undefined}
                         game={item.game!}
                         covered={item.kind === "game"}
                         side={sideOf(item)}
@@ -575,7 +568,12 @@ export function CalendarView({
             ] as const
           ).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
-              <span className={cn("size-2 rounded-full", kindStyle[k].dot)} />
+              {/* In the grid a travel day is a plane on the trip color, not a colored item. */}
+              {k === "travel" ? (
+                <Plane aria-hidden strokeWidth={2.5} className="size-3.5" />
+              ) : (
+                <span className={cn("size-2 rounded-full", kindStyle[k].dot)} />
+              )}
               {t(`calendar.types.${k}`)}
             </li>
           ))}
@@ -658,31 +656,33 @@ function Logo({ src, className }: { src: string; className: string }) {
       alt=""
       width={64}
       height={64}
-      className={cn("pointer-events-none absolute shrink-0 object-contain", className)}
+      data-logo
+      className={cn("pointer-events-none object-contain", className)}
     />
   );
 }
 
-const tileSurface = (covered: boolean) =>
-  covered
-    ? // A game she covers: warm, ringed in the court orange.
-      "bg-[color-mix(in_oklab,var(--color-court-500)_24%,var(--color-ink-900))] ring-1 ring-court-400/55"
-    : // A game on a team schedule she follows: the theme's own surface, quieter.
-      "bg-ink-800 ring-1 ring-white/10";
-
-/** Which side her team is on: "Away" / "客场", or "A" / "客" in a phone's narrow tile. */
-function SideTag({ side, size, t }: { side: "home" | "away"; size: "one" | "two"; t: Translate }) {
+/** Which side her team is on: "Away" / "客场", or "A" / "客" where a tile is narrow (a phone's, or a half tile). */
+function SideTag({
+  side,
+  size,
+  className,
+  t,
+}: {
+  side: "home" | "away";
+  size: "one" | "two";
+  className?: string;
+  t: Translate;
+}) {
   return (
     <span
       data-side={side}
       className={cn(
-        "absolute top-0.5 right-0.5 z-10 rounded-full px-1 text-[8px] leading-[11px] font-bold sm:top-1 sm:right-1 sm:px-1.5 sm:text-[10px] sm:leading-[14px] lg:text-[11px] lg:leading-4",
+        "z-10 shrink-0 rounded-full px-1 text-[8px] leading-[11px] font-bold sm:px-1.5 sm:text-[10px] sm:leading-[14px] lg:text-[11px] lg:leading-4",
         side === "home" ? "bg-court-400 text-night" : "bg-white/85 text-ink-900",
-        // A half tile below desktop width has its logos side by side on top, and no room for it.
-        size === "two" && "hidden lg:top-0.5 lg:right-0.5 lg:block",
+        className,
       )}
     >
-      {/* A half tile, or a phone's, has room for "H" or "主" only. */}
       <span className={cn(size === "one" && "sm:hidden")}>
         {t(side === "home" ? "calendar.homeTag" : "calendar.awayTag")}
       </span>
@@ -691,126 +691,52 @@ function SideTag({ side, size, t }: { side: "home" | "away"; size: "one" | "two"
   );
 }
 
-/**
- * The middle of a game tile, over the logos on a scrim so it reads: the tip-off time (with "+1" when that is the
- * reader's next day), the score while it's on with the quarter and clock under it, or the final score with the
- * winner's in full strength. A phone's single tile stacks the two scores (and the time over AM/PM) to fit.
- */
-function TileCenter({
-  view,
-  size,
-  covered,
-  locale,
-}: {
-  view: GameView;
-  size: "one" | "two";
-  covered: boolean;
-  locale: Locale;
-}) {
-  const one = size === "one";
-  const status = view.state === "in" ? "live" : view.state === "post" ? "final" : "pre";
-  const shift = view.dayShift ? (
-    <sup className="ml-px text-[0.6em] font-bold">
-      {view.dayShift > 0 ? "+" : ""}
-      {view.dayShift}
-    </sup>
-  ) : null;
-  let main: React.ReactNode;
-  if (view.state === "pre") {
-    // "7:30 PM" as "7:30" over "PM" in a phone's single tile.
-    const [clock, ...period] = (view.time ?? "").split(/\s/);
-    main = (
-      <span className={cn("font-bold whitespace-nowrap", covered ? "text-court-300" : "text-white")}>
-        {one ? (
-          <>
-            <span className="sm:hidden">
-              <span className="block">
-                {clock}
-                {shift}
-              </span>
-              {period.length > 0 && <span className="block text-[8px]">{period.join(" ")}</span>}
-            </span>
-            <span className="hidden sm:inline">
-              {view.time}
-              {shift}
-            </span>
-          </>
-        ) : (
-          <>
-            {view.time}
-            {shift}
-          </>
-        )}
-      </span>
-    );
-  } else {
-    const score = (s: GameView["away"], className?: string) => (
-      <span className={cn(view.state === "post" && !s.winner && "text-white/60", className)}>{s.score ?? "-"}</span>
-    );
-    main = (
-      <span className="font-extrabold whitespace-nowrap text-white tabular">
-        {one && (
-          <span className="sm:hidden">
-            {score(view.away, "block")}
-            {score(view.home, "block")}
-          </span>
-        )}
-        <span className={cn(one && "hidden sm:inline")}>
-          {score(view.away)}
-          <span className="px-px font-semibold text-white/50">-</span>
-          {score(view.home)}
-        </span>
-      </span>
-    );
-  }
+/** A team's score in a tile: the winner's at full strength once it's over, the loser's dimmed. */
+function Score({ view, role, className }: { view: GameView; role: "away" | "home"; className?: string }) {
+  const s = view[role];
   return (
     <span
-      lang={locale}
+      data-score={role}
       className={cn(
-        "pointer-events-none absolute inset-0 z-10 flex justify-center",
-        // A phone's half tile has its logos side by side on top and the words under them.
-        one ? "items-center" : "items-end pb-px lg:items-center lg:pb-0",
+        "shrink-0 font-extrabold whitespace-nowrap text-white tabular",
+        view.state === "post" && !s.winner && "text-white/55",
+        className,
+        // Last, so a size in `className` doesn't drop it (tailwind-merge lets a later size replace it).
+        "leading-none",
       )}
     >
-      <span
-        data-status={status}
-        className={cn(
-          "flex min-w-0 flex-col items-center",
-          one
-            ? "rounded-md bg-ink-900/90 px-0.5 text-[11px] leading-[1.1] shadow-sm sm:px-1.5 sm:text-base sm:leading-tight lg:text-xl"
-            : "text-[9px] leading-none tracking-tight sm:text-xs sm:tracking-normal lg:rounded-md lg:bg-ink-900/90 lg:px-1.5 lg:text-sm lg:leading-tight lg:shadow-sm",
-        )}
-      >
-        {main}
-        {view.state === "in" && (
-          <span
-            data-clock
-            className={cn(
-              "flex items-center gap-0.5 font-bold text-rose-400 tabular sm:gap-1",
-              one ? "text-[8px] sm:text-[11px] lg:text-xs" : "hidden text-[10px] lg:flex",
-            )}
-          >
-            <span aria-hidden className="size-1 shrink-0 animate-pulse rounded-full bg-rose-400 sm:size-1.5" />
-            {/* Phones have room for one part: the running clock, else the quarter or the break. */}
-            <span className={cn("truncate", view.clock && "hidden sm:inline")}>{view.period}</span>
-            {view.clock && <span>{view.clock}</span>}
-          </span>
-        )}
-      </span>
+      {s.score ?? "-"}
+    </span>
+  );
+}
+
+/** While a game is on: the quarter ("Q3", or the break) and the clock, in the live red. */
+function LiveClock({ view, className }: { view: GameView; className?: string }) {
+  return (
+    <span
+      data-clock
+      className={cn("flex min-w-0 items-center gap-0.5 font-bold text-rose-400 tabular", className, "leading-none")}
+    >
+      <span aria-hidden className="size-1 shrink-0 animate-pulse rounded-full bg-rose-400 sm:size-1.5" />
+      {/* Narrow tiles have room for one part: the running clock, else the quarter or the break. */}
+      <span className={cn("truncate", view.clock && "hidden @[4.5rem]/tile:inline")}>{view.period}</span>
+      {view.clock && <span>{view.clock}</span>}
     </span>
   );
 }
 
 /**
- * A game filling its day: the away team's logo big at the top-left, the home team's at the bottom-right, which
- * side her team is on in the top-right corner, and in the middle the time, the live score, or the result.
- * With a second game the day splits in two such tiles (on a phone, logos side by side over the words).
+ * A game filling its day (or half of it, with a second game). Before tip-off: the away team's logo at the
+ * top-left, the home team's at the bottom-right, and which side her team is on; nothing else. Once it's on, each
+ * team gets a row, its logo and its score beside it (away above, home below, still corner to corner), with the
+ * quarter and clock between them while it's on. Logos, score and tag each have their own room, so nothing covers a
+ * logo. A game she covers is ringed in the court orange; the tile itself keeps the theme's surface, so a trip day
+ * stays one color.
  */
 function GameTile({
   game,
   covered,
   size = "one",
-  compact = false,
   side,
   view,
   locale,
@@ -819,8 +745,6 @@ function GameTile({
   game: Game;
   covered: boolean;
   size?: "one" | "two";
-  /** Sharing the day with a travel line: a little less tall. */
-  compact?: boolean;
   /** Her team's side, when she picked one of the two. */
   side?: "home" | "away";
   view: GameView;
@@ -828,40 +752,132 @@ function GameTile({
   t: Translate;
 }) {
   const two = size === "two";
-  const logo = two
-    ? "size-3.5 sm:size-5 lg:size-8"
-    : compact
-      ? "size-6 sm:size-9 lg:size-11"
-      : "size-7 sm:size-11 lg:size-14";
+  const status = view.state === "in" ? "live" : view.state === "post" ? "final" : "pre";
+  const away = game.away.team.logo;
+  const home = game.home.team.logo;
+  let body: React.ReactNode;
+  if (status === "pre") {
+    body = two ? (
+      <span className="absolute inset-0 flex items-center justify-between px-0.5">
+        <Logo src={away} className="tile-logo-pre-two shrink-0" />
+        {/* A half tile has room for the tag on a desktop only. */}
+        {side && <SideTag side={side} size={size} t={t} className="hidden lg:block" />}
+        <Logo src={home} className="tile-logo-pre-two shrink-0" />
+      </span>
+    ) : (
+      <>
+        <Logo src={away} className="absolute top-0.5 left-0.5 tile-logo-pre" />
+        <Logo src={home} className="absolute right-0.5 bottom-0.5 tile-logo-pre" />
+        {side && (
+          <SideTag
+            side={side}
+            size={size}
+            t={t}
+            // Tall: between the logos. At least as wide as tall: in the top-right corner.
+            className="absolute top-1/2 left-1/2 -translate-1/2 tile-wide:top-1 tile-wide:right-1 tile-wide:left-auto tile-wide:translate-0"
+          />
+        )}
+      </>
+    );
+  } else {
+    const scoreText = two
+      ? "text-[8px] tracking-tighter @[2.5rem]/tile:text-[9px] @[2.5rem]/tile:tracking-tight @[4.5rem]/tile:text-xs @[4.5rem]/tile:tracking-normal"
+      : "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px] @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
+    // A tile too narrow for a logo and a score side by side (a small phone's) puts the score under the logo. A
+    // wide half tile (a desktop's) is too short for two rows: the teams sit side by side, scores in the middle.
+    const row = cn(
+      "flex min-h-0 flex-1 items-center gap-px @[2.5rem]/tile:gap-0.5 @[4.5rem]/tile:gap-1",
+      two
+        ? "@[6rem]/tile:h-full @[6rem]/tile:w-[min(100cqh_-_2px,(100cqw_-_3.5rem_-_8px)/2)] @[6rem]/tile:flex-none"
+        : "@max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px",
+    );
+    // A logo takes the row's height and gives way in width to the score beside it.
+    const logo = cn(
+      "h-full min-h-0 w-auto min-w-0 shrink",
+      // Stacked over its score, it takes the width and what's left of the height.
+      !two && "@max-[2.5rem]/tile:h-auto @max-[2.5rem]/tile:w-full @max-[2.5rem]/tile:flex-1",
+    );
+    // Between the rows, when there is room: the tag and, while it's on, the quarter and clock. A wide half tile
+    // has its logos at the ends and all the words between them: the tag or the clock over the score.
+    const middle = two ? (
+      <span className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-0.5 @[6rem]/tile:flex">
+        {status === "live" ? (
+          <LiveClock view={view} className="text-[10px]" />
+        ) : (
+          side && <SideTag side={side} size={size} t={t} />
+        )}
+        {/* The logos leave it 3.5rem, room for "129-123". */}
+        <span data-score-line className="flex items-baseline text-xs tracking-tight">
+          <Score view={view} role="away" />
+          <span className="px-px leading-none font-semibold text-white/50">-</span>
+          <Score view={view} role="home" />
+        </span>
+      </span>
+    ) : (
+      (side || status === "live") && (
+        <span className="flex shrink-0 items-center justify-center gap-0.5 sm:gap-1">
+          {/*
+           * A phone's tile keeps the clock when the game is on, and the tag when it's over; a small phone's has
+           * room for the scores and the logos only.
+           */}
+          {side && (
+            <SideTag
+              side={side}
+              size={size}
+              t={t}
+              className={cn(status === "live" ? "hidden @[4.5rem]/tile:block" : "@max-[2.5rem]/tile:hidden")}
+            />
+          )}
+          {status === "live" && <LiveClock view={view} className="text-[8px] sm:text-[11px] lg:text-xs" />}
+        </span>
+      )
+    );
+    // In a wide half tile the scores are between the logos, not beside them.
+    const rowScore = two && "@[6rem]/tile:hidden";
+    body = (
+      <span
+        className={cn(
+          // A half tile is short: its rows take all of it.
+          "absolute inset-0.5 flex flex-col gap-px",
+          !two && "sm:inset-1",
+          two && "@[6rem]/tile:flex-row @[6rem]/tile:items-center @[6rem]/tile:gap-1",
+        )}
+      >
+        <span className={row}>
+          <Logo src={away} className={cn(logo, "object-left")} />
+          <Score view={view} role="away" className={cn("ml-auto", scoreText, rowScore)} />
+        </span>
+        {middle}
+        <span className={cn(row, "flex-row-reverse", !two && "@max-[2.5rem]/tile:flex-col-reverse")}>
+          <Logo src={home} className={cn(logo, "object-right")} />
+          <Score view={view} role="home" className={cn("mr-auto", scoreText, rowScore)} />
+        </span>
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
+      lang={locale}
       data-tile="game"
       data-game={game.id}
+      data-status={status}
+      data-covered={covered || undefined}
       className={cn(
-        "relative block min-h-0 flex-1 overflow-hidden tile-diagonal",
+        "relative block min-h-0 flex-1 overflow-hidden bg-ink-800 game-tile",
+        status === "pre" && "tile-diagonal",
         two ? "rounded-md sm:rounded-lg" : "rounded-lg sm:rounded-xl",
-        tileSurface(covered),
+        // A game she covers: ringed in the court orange. One on a team schedule she follows: a hairline.
+        covered ? "ring-2 ring-court-400" : "ring-1 ring-white/10",
+        // The tag's size, for the logos to keep clear of it (see the tile utilities in globals.css).
+        side
+          ? two
+            ? "[--tag-h:0px] [--tag-w:0px] lg:[--tag-w:18px]"
+            : "[--tag-h:11px] [--tag-w:14px] sm:[--tag-h:14px] sm:[--tag-w:46px] lg:[--tag-h:16px] lg:[--tag-w:50px]"
+          : "[--tag-h:0px] [--tag-w:0px]",
       )}
     >
-      <Logo
-        src={game.away.team.logo}
-        className={cn(
-          logo,
-          two ? "top-px left-px sm:top-0.5 sm:left-0.5 lg:top-1 lg:left-1" : "top-px left-px sm:top-1 sm:left-1",
-        )}
-      />
-      <Logo
-        src={game.home.team.logo}
-        className={cn(
-          logo,
-          two
-            ? "top-px right-px sm:top-0.5 sm:right-0.5 lg:top-auto lg:right-1 lg:bottom-1"
-            : "right-px bottom-px sm:right-1 sm:bottom-1",
-        )}
-      />
-      {side && <SideTag side={side} size={size} t={t} />}
-      <TileCenter view={view} size={size} covered={covered} locale={locale} />
+      {body}
     </span>
   );
 }

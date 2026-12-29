@@ -9,7 +9,7 @@ import {
   daysBetween,
   distanceKm,
   travelDays,
-  workDays,
+  roadDays,
   type GamePlace,
 } from "@/features/calendar/stays";
 import type { Game } from "@/lib/nba/types";
@@ -156,11 +156,11 @@ describe("home city", () => {
   });
 });
 
-describe("work days", () => {
+describe("road days", () => {
   const SF_HOME = { lat: 37.775, lon: -122.419 };
   const work = (games: Game[]) => {
     const stays = buildStays(games, placeOf, SF_HOME);
-    return [...workDays(stays, travelDays(stays))].sort();
+    return [...roadDays(stays, travelDays(stays))].sort();
   };
 
   it("covers the whole trip, from the day she leaves to the day she is back", () => {
@@ -176,7 +176,7 @@ describe("work days", () => {
 
   it("runs straight through a trip from one city to the next", () => {
     const stays = buildStays([game("1", "2027-01-05"), game("2", "2027-01-07", "9")], placeOf);
-    expect([...workDays(stays, travelDays(stays))].sort()).toEqual([
+    expect([...roadDays(stays, travelDays(stays))].sort()).toEqual([
       "2027-01-04",
       "2027-01-05",
       "2027-01-06",
@@ -185,8 +185,8 @@ describe("work days", () => {
     ]);
   });
 
-  it("is only game day for a home game", () => {
-    expect(work([game("1", "2027-01-05", "9"), game("2", "2027-01-08", "9")])).toEqual(["2027-01-05", "2027-01-08"]);
+  it("leaves out home games", () => {
+    expect(work([game("1", "2027-01-05", "9"), game("2", "2027-01-08", "9")])).toEqual([]);
   });
 });
 

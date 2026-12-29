@@ -7,6 +7,7 @@ import { getCalendar, getStayWeather, getTravelWeather, type StayWeather } from 
 import { CalendarView } from "@/features/calendar/components/calendar-view";
 import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
+import { tripSpan } from "@/features/calendar/day-tile";
 import { dayIn, monthRange } from "@/features/calendar/model";
 import { getMyGameRefs, getMyGames } from "@/features/calendar/my-games";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
@@ -95,11 +96,10 @@ async function CalendarContent({
       stays={stays}
       weather={weather}
       travelWeather={travelWeather}
-      trips={trips.map((t) => ({ startsOn: t.startsOn, endsOn: t.endsOn }))}
+      trips={trips.map(tripSpan)}
       homeCity={profile.home.name}
       scores={scores}
       myTeams={myTeams}
-      timeZone={tz}
       unit={temperatureUnitFor(profile, locale)}
       holidays={profile.holidays}
       teams={teams}
