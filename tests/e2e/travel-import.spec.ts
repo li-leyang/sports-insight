@@ -145,18 +145,20 @@ test.describe("travel from email", () => {
 
   test("the scheduled sync needs Vercel's secret; unlinking revokes the grant at Google", async ({ page, request }) => {
     expect((await request.post("/api/travel/gmail/sync")).status()).toBe(401);
-    // A new booking arrives; the scheduled run must bring it in. The shared Supabase project may hold other
+    // The booking is cancelled; the scheduled run must bring that in. The shared Supabase project may hold other
     // linked accounts (sealed with another site's key, so they fail here): only this account's outcome counts.
-    await mock("/_test/mail", { files: ["hilton-booking.eml"] });
+    // (A cancellation, not a new booking: a new city would make the page look up its weather.)
+    await mock("/_test/mail", { files: ["united-cancel.eml"] });
     const run = await request.post("/api/travel/gmail/sync", { headers: { authorization: `Bearer ${CRON_SECRET}` } });
     expect(run.status()).toBe(200);
     expect((await run.json()).accounts).toBeGreaterThanOrEqual(1);
     await page.goto("/en/trips");
-    await expect(hotel(page, "Hilton Chicago")).toContainText("From email");
+    await expect(flight(page, "UA1144")).toContainText("Cancelled");
 
     page.once("dialog", (d) => d.accept());
     await imports(page).getByRole("button", { name: "Disconnect" }).click();
-    await expect(imports(page).getByRole("link", { name: "Connect Gmail" })).toBeVisible();
+    // Unlinking re-renders all of Trips (with each trip's weather), which can take a few seconds on CI.
+    await expect(imports(page).getByRole("link", { name: "Connect Gmail" })).toBeVisible({ timeout: 15_000 });
     const state = await fetch(`${GOOGLE_MOCK_URL}/_test/state`).then((r) => r.json());
     expect(state.revoked).toEqual(["mock-refresh-token"]);
     // Imported trips stay.
