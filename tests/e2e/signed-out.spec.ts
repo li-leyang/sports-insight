@@ -63,7 +63,11 @@ test.describe("privacy policy and terms", () => {
     await expect(page.getByText(/read-only access \(the gmail\.readonly scope\)/)).toBeVisible();
     await expect(page.getByText(/The HTML and text are kept for 90 days/)).toBeVisible();
     await expect(page.getByText(/contact the person who invited you/)).toBeVisible();
-    await expect(page.getByText(/never sold, never used for advertising/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Google's terms for the free tier" })).toHaveAttribute(
+      "href",
+      "https://aistudio.google.com/docs/terms#data-use-unpaid",
+    );
+    await expect(page.getByText(/never sells it, never uses it for advertising/)).toBeVisible();
 
     await page.goto("/terms");
     await expect(page).toHaveURL(/\/en\/terms$/);

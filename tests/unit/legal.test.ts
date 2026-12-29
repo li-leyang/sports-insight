@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as OpenCC from "opencc-js";
 import { describe, expect, it } from "vitest";
 import { privacyPolicy } from "@/features/legal/privacy";
@@ -41,6 +42,17 @@ describe("legal pages", () => {
       "[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), " +
       "including the Limited Use requirements.";
     for (const locale of ["en", "zh"] as const) expect(allText(privacyPolicy[locale])).toContain(sentence);
+  });
+
+  it("names the AI providers pregame prep can use, and links Gemini's free-tier data use terms", () => {
+    const geminiTerms = "https://aistudio.google.com/docs/terms#data-use-unpaid";
+    expect(readFileSync("src/features/prep/components/prep-workbench.tsx", "utf8")).toContain(geminiTerms);
+    for (const locale of ["en", "zh"] as const) {
+      const text = allText(privacyPolicy[locale]);
+      expect(text).toContain(geminiTerms);
+      expect(text).toContain("Gemini");
+      expect(text).toContain("Claude");
+    }
   });
 
   it("matches the code: the Gmail scope, every sender read and how long email bodies are kept", () => {

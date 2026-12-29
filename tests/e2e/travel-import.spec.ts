@@ -71,12 +71,8 @@ test.describe("travel from email", () => {
     await expect(imports(page)).toContainText("Connected to e2e.traveler@gmail.test");
 
     // The first sync reads the three emails one by one: wait for the last, not just the first booking.
-    await reloadUntil(
-      page,
-      async () =>
-        (await flight(page, "UA2280").count()) > 0 &&
-        (await hotel(page, "Boston Marriott Copley Place").count()) > 0 &&
-        (await imports(page).getByText("Emails that weren't bookings: 1").count()) > 0,
+    await reloadUntil(page, async () =>
+      ((await imports(page).textContent()) ?? "").includes("Emails that weren't bookings: 1"),
     );
     await expect(flight(page, "UA1757")).toContainText("SFO");
     await expect(flight(page, "UA1757")).toContainText("EWR");
@@ -149,11 +145,15 @@ test.describe("travel from email", () => {
 
   test("the scheduled sync needs Vercel's secret; unlinking revokes the grant at Google", async ({ page, request }) => {
     expect((await request.post("/api/travel/gmail/sync")).status()).toBe(401);
+    // A new booking arrives; the scheduled run must bring it in. The shared Supabase project may hold other
+    // linked accounts (sealed with another site's key, so they fail here): only this account's outcome counts.
+    await mock("/_test/mail", { files: ["hilton-booking.eml"] });
     const run = await request.post("/api/travel/gmail/sync", { headers: { authorization: `Bearer ${CRON_SECRET}` } });
     expect(run.status()).toBe(200);
-    expect(await run.json()).toMatchObject({ accounts: 1, failed: 0 });
-
+    expect((await run.json()).accounts).toBeGreaterThanOrEqual(1);
     await page.goto("/en/trips");
+    await expect(hotel(page, "Hilton Chicago")).toContainText("From email");
+
     page.once("dialog", (d) => d.accept());
     await imports(page).getByRole("button", { name: "Disconnect" }).click();
     await expect(imports(page).getByRole("link", { name: "Connect Gmail" })).toBeVisible();
