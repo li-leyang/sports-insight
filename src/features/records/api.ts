@@ -110,10 +110,12 @@ export interface Records {
 export async function getRecords(today: string): Promise<Records> {
   const season = seasonEndYear(today);
   // Outside the cache (it saves new box scores after the response); its stamp keys the cached records.
-  const games = await syncSeason(season, 2, true).catch((error: unknown) => {
-    console.error("Records: checking this season's box scores failed", error);
-    return undefined;
-  });
+  const games = await syncSeason(season, 2, true, { name: `records:${season}`, run: () => getRecords(today) }).catch(
+    (error: unknown) => {
+      console.error("Records: checking this season's box scores failed", error);
+      return undefined;
+    },
+  );
   const records = await seasonRecords(season, games?.stamp ?? "none");
   return { ...records, sources: { ...records.sources, gamesCheckedAt: games?.checkedAt } };
 }

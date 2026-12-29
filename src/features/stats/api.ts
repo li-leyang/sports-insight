@@ -45,13 +45,18 @@ interface Part {
 /**
  * Brings the box scores behind a part of the season up to date, and says which they are: this season's,
  * or for playoffs before they start, last season's playoffs. "all" is this season's regular season and
- * playoffs together. `today` is `YYYY-MM-DD`.
+ * playoffs together. `today` is `YYYY-MM-DD`. `redo` runs again once newly fetched games are saved (see
+ * `syncSeason`).
  */
-async function syncPart(part: SeasonPart, today: string): Promise<Part> {
+async function syncPart(
+  part: SeasonPart,
+  today: string,
+  redo?: { name: string; run: () => Promise<unknown> },
+): Promise<Part> {
   const season = seasonEndYear(today);
   const sync = async (year: number, types: (2 | 3)[]): Promise<Part> => {
     const current = year === season;
-    const states = await Promise.all(types.map((type) => syncSeason(year, type, current)));
+    const states = await Promise.all(types.map((type) => syncSeason(year, type, current, redo)));
     return {
       season: year,
       types,
@@ -136,9 +141,15 @@ async function computeLeague(season: number, types: (2 | 3)[], window: StatWindo
   };
 }
 
+type LeagueStats = Awaited<ReturnType<typeof computeLeague>> & { source: StatsSource };
+type ProfileStats = { source: StatsSource; players: Awaited<ReturnType<typeof computeProfiles>> };
+
 /** Every player's and team's numbers in a window, plus the same a week earlier for rank changes. */
-export async function leagueStats(part: SeasonPart, window: StatWindow, today: string) {
-  const { season, types, source, stamp } = await syncPart(part, today);
+export async function leagueStats(part: SeasonPart, window: StatWindow, today: string): Promise<LeagueStats> {
+  const { season, types, source, stamp } = await syncPart(part, today, {
+    name: `league:${part}:${window}:${today}`,
+    run: () => leagueStats(part, window, today),
+  });
   return { source, ...(await computeLeague(season, types, window, today, stamp)) };
 }
 
@@ -164,8 +175,11 @@ async function computeProfiles(season: number, stamp: string) {
 }
 
 /** Every player's numbers this regular season for the player profile (see computeProfiles). */
-export async function profileStats(today: string) {
-  const { season, source, stamp } = await syncPart("regular", today);
+export async function profileStats(today: string): Promise<ProfileStats> {
+  const { season, source, stamp } = await syncPart("regular", today, {
+    name: `profiles:${today}`,
+    run: () => profileStats(today),
+  });
   return { source, players: await computeProfiles(season, stamp) };
 }
 
