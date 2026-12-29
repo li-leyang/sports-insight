@@ -28,6 +28,7 @@ export const zh: Messages = {
     darkTheme: "深色主题",
   },
   common: {
+    officialInstagram: "官方 Instagram",
     justNow: "刚刚",
     updated: "{time}更新",
     loading: "加载中…",

@@ -30,6 +30,7 @@ export const en = {
     darkTheme: "Dark theme",
   },
   common: {
+    officialInstagram: "Official Instagram",
     justNow: "just now",
     updated: "Updated {time}",
     loading: "Loading…",

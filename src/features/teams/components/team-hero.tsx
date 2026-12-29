@@ -9,6 +9,8 @@ import { NicknameList } from "@/features/nickname-list";
 import { nicknames, regionalNames } from "@/features/nicknames";
 import type { TeamOwnership } from "../owners";
 import { OwnerLine } from "./ownership";
+import { InstagramLink } from "@/components/ui/instagram-link";
+import { teamInstagram } from "@/lib/instagram";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
@@ -26,6 +28,7 @@ export function TeamHero({
   t: Translate;
   action?: ReactNode;
 }) {
+  const instagram = teamInstagram(team.id);
   // What fans call the team, and (in Chinese) its Hong Kong and Taiwan name.
   const names = [
     { label: t("team.nicknames"), list: nicknames("team", team.id, locale) },
@@ -60,20 +63,27 @@ export function TeamHero({
               ))}
             </p>
           )}
-          {rank && (
+          {(rank || instagram) && (
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
-              <span className="rounded-full bg-black/30 px-3 py-1">
-                {t("team.conferenceRank", {
-                  rank: ordinal(rank.conferenceRank, locale),
-                  conference: t(`explore.${rank.conference}`),
-                })}
-              </span>
-              <span className="rounded-full bg-black/30 px-3 py-1">
-                {t("team.divisionRank", {
-                  rank: ordinal(rank.divisionRank, locale),
-                  division: divisionName(rank.division, locale),
-                })}
-              </span>
+              {rank && (
+                <>
+                  <span className="rounded-full bg-black/30 px-3 py-1">
+                    {t("team.conferenceRank", {
+                      rank: ordinal(rank.conferenceRank, locale),
+                      conference: t(`explore.${rank.conference}`),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-black/30 px-3 py-1">
+                    {t("team.divisionRank", {
+                      rank: ordinal(rank.divisionRank, locale),
+                      division: divisionName(rank.division, locale),
+                    })}
+                  </span>
+                </>
+              )}
+              {instagram && (
+                <InstagramLink handle={instagram} label={t("common.officialInstagram")} className="font-normal" />
+              )}
             </p>
           )}
           {team.venue && (

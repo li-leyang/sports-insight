@@ -236,6 +236,18 @@ test.describe("signed-in app", () => {
     await expect(mavs.getByText("(69%)")).toBeVisible();
   });
 
+  test("team and player pages link to the official Instagram account, in both languages", async ({ page }) => {
+    await page.goto("/en/teams/13");
+    const team = page.getByRole("link", { name: /Official Instagram: @lakers/ });
+    await expect(team).toBeVisible();
+    await expect(team).toHaveAttribute("href", "https://www.instagram.com/lakers/");
+
+    await page.goto("/zh/players/3975");
+    const player = page.getByRole("link", { name: /官方 Instagram: @stephencurry30/ });
+    await expect(player).toBeVisible();
+    await expect(player).toHaveAttribute("href", "https://www.instagram.com/stephencurry30/");
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();
