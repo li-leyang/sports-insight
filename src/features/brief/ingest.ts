@@ -30,6 +30,7 @@ import type { Heat, MediaEpisode, NewsItem, Performance } from "./model";
 import { type RankContext, storyScore } from "./rank";
 import { MEDIA_SOURCES, NEWS_SOURCES, RSS_SOURCES, sourceOf } from "./sources";
 import { performancesOf, recapCareerHigh } from "./standouts";
+import { deliverPushes } from "@/features/push/deliver";
 import {
   briefWriter,
   claimRun,
@@ -348,6 +349,19 @@ async function news(
     await savePerformances(w, list);
     return { value: undefined, count: list.length };
   });
+
+  // Notifications: every run, so the morning brief goes at her time and breaking news within minutes.
+  await step(
+    "push",
+    last,
+    sources,
+    now,
+    async () => {
+      const r = await deliverPushes(w, now);
+      return { value: r, count: r.sent };
+    },
+    true,
+  );
   return stories.length;
 }
 

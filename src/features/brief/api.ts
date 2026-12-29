@@ -13,7 +13,7 @@ import type { Piece } from "@/features/transactions/render";
 import type { Locale } from "@/i18n/config";
 import { injuryPartName, injuryStatusName, teamExtra, teamName } from "@/i18n/names";
 import { playerName, playerZhName } from "@/i18n/player-names";
-import type { Transaction } from "@/lib/nba/types";
+import type { Game, Transaction } from "@/lib/nba/types";
 import {
   MOVES,
   type InjuryChange,
@@ -23,7 +23,7 @@ import {
   type Performance,
   type Story,
 } from "./model";
-import { liveScore } from "./rank";
+import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
 import { STATUS_ORDER } from "./injuries";
 import { standouts } from "./standouts";
@@ -52,8 +52,11 @@ export const storedBrief = cache(async (): Promise<StoredBrief & { failed?: bool
 /** Teams in the games she covers in the next three days: their stories go up. */
 export const myTeamsSoon = cache(async (): Promise<Set<string>> => {
   await connection();
-  const now = Date.now();
-  const games = await getMyGames().catch(() => []);
+  return teamsPlayingSoon(await getMyGames().catch(() => []), Date.now());
+});
+
+/** The teams in `games` that tipped off in the last three hours or tip off in the next three days. */
+export function teamsPlayingSoon(games: Pick<Game, "date" | "home" | "away">[], now: number): Set<string> {
   return new Set(
     games
       .filter((g) => {
@@ -62,7 +65,7 @@ export const myTeamsSoon = cache(async (): Promise<Set<string>> => {
       })
       .flatMap((g) => [g.home.team.id, g.away.team.id]),
   );
-});
+}
 
 export interface SourceChip {
   name: string;
@@ -141,18 +144,12 @@ function injuryLine(
 /** The top `n` stories for her, highest first. */
 export async function topStories(locale: Locale, n: number): Promise<StoryView[]> {
   const [brief, mine] = await Promise.all([storedBrief(), myTeamsSoon()]);
-  const now = Date.now();
-  const ranked = brief.stories
-    // A lone roundup or a game preview isn't news of the day.
-    .filter((s) => !(s.topic === "other" && s.outlets < 2))
-    .map((s) => ({ s, rank: liveScore(s, now, mine) }))
-    .sort((a, b) => b.rank - a.rank)
-    .slice(0, n)
-    .map((x) => x.s);
+  const ranked = rankForReader(brief.stories, Date.now(), mine).slice(0, n);
   return Promise.all(ranked.map((s) => storyView(s, locale, mine, brief)));
 }
 
-async function storyView(
+/** A story as the brief shows it (and its notifications say it), in her language. */
+export async function storyView(
   s: StoredBrief["stories"][number],
   locale: Locale,
   mine: Set<string>,

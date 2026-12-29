@@ -412,6 +412,19 @@ export async function readBrief(since: {
       media_since: since.media,
     }),
   );
+  return parseBrief(raw);
+}
+
+/** The stories and injury changes since then, as Today shows them, for the news job's notifications (push_brief). */
+export async function readBriefAsWriter(w: Writer, since: { stories: string; changes: string }): Promise<StoredBrief> {
+  const raw = await call(
+    "push_brief",
+    w.db.rpc("push_brief", { token: w.token, stories_since: since.stories, changes_since: since.changes }),
+  );
+  return parseBrief(raw);
+}
+
+function parseBrief(raw: unknown): StoredBrief {
   const parsed = view.safeParse(raw);
   if (!parsed.success) throw new Error(`Brief: brief_view changed shape\n${parsed.error.message}`);
   const v = parsed.data;

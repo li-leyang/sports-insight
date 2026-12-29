@@ -2,6 +2,9 @@ import { defineConfig, devices, type Project } from "@playwright/test";
 import { canSignIn, mockAiPort, STORAGE_STATE } from "./tests/e2e/auth";
 import { GOOGLE_MOCK_PORT, GOOGLE_MOCK_URL, googleEnv } from "./tests/e2e/google";
 
+/** A made-up VAPID public key; its private half was thrown away. */
+const E2E_VAPID_PUBLIC_KEY = "BMpLF0Ahgu4Y0j7-Trrd9hM6mWIOBaSNQ23IrfY6d-gFIql_vmlGH6Dl0tYVaA3rRwii4W0gu-Bfuw0568SOQfk";
+
 const port = Number(process.env.E2E_PORT ?? 3200);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
 // Route the browser through an HTTP proxy when the machine requires one (for example a sandbox).
@@ -26,6 +29,8 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         },
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
         { name: `${name} prep`, use, testMatch: /prep\.spec\.ts/ },
+        // Its own account per device, like prep: its devices and settings are its own.
+        { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
       ]
     : []),
 ]);
@@ -74,6 +79,10 @@ export default defineConfig({
               PREP_GEMINI_MODEL: "",
               PREP_GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite",
               PREP_CLAUDE_MODEL: "",
+              // A public key for the notification controls (tests/e2e/push.spec.ts fakes the push service); no
+              // private key, so nothing is ever sent.
+              NEXT_PUBLIC_VAPID_PUBLIC_KEY: E2E_VAPID_PUBLIC_KEY,
+              VAPID_PRIVATE_KEY: "",
             },
           },
         ]),

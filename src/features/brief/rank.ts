@@ -75,3 +75,19 @@ export function liveScore(
   const age = Math.max(0, now - new Date(story.lastAt).getTime());
   return (story.score + boost) * 0.5 ** (age / HALF_LIFE);
 }
+
+/**
+ * The stories in the order Today shows them to her, highest first: the stored rank with her boost, decayed with
+ * age. A lone roundup or column (an "other" story only one outlet has) isn't news of the day.
+ */
+export function rankForReader<T extends Pick<Story, "score" | "teams" | "lastAt" | "topic" | "outlets">>(
+  stories: T[],
+  now: number,
+  myTeams: ReadonlySet<string>,
+): T[] {
+  return stories
+    .filter((s) => !(s.topic === "other" && s.outlets < 2))
+    .map((s) => ({ s, rank: liveScore(s, now, myTeams) }))
+    .sort((a, b) => b.rank - a.rank)
+    .map((x) => x.s);
+}
