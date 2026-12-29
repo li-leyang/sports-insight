@@ -173,7 +173,8 @@ function compare(beforeFile, afterFile) {
     );
     console.log("| --- | --- | --- | --- | --- | --- | --- |");
     const pages = before.pages.filter(
-      (p, i, all) => p.viewport === viewport && all.findIndex((q) => q.path === p.path) === i,
+      (p, i, all) =>
+        p.viewport === viewport && all.findIndex((q) => q.path === p.path && q.viewport === viewport) === i,
     );
     for (const { name, path } of pages) {
       const [bc, ac] = [find(before, path, viewport, "cold"), find(after, path, viewport, "cold")];
