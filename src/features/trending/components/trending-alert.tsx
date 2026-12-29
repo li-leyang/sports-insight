@@ -120,7 +120,7 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label={t("notifications.title")}
-          className="fixed inset-x-3 top-[4.5rem] z-50 grid max-h-[70dvh] grid-rows-[auto_1fr] overflow-hidden rounded-2xl bg-ink-900 shadow-[var(--shadow-glow)] ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96"
+          className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-[calc(0.75rem+env(safe-area-inset-right))] left-[calc(0.75rem+env(safe-area-inset-left))] z-50 grid max-h-[70dvh] grid-rows-[auto_1fr] overflow-hidden rounded-2xl bg-ink-900 shadow-[var(--shadow-glow)] ring-1 ring-white/10 sm:absolute sm:top-12 sm:right-0 sm:left-auto sm:w-96"
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-3">
             <h2 className="font-semibold">{t("notifications.title")}</h2>
@@ -233,7 +233,7 @@ export function TrendingToast() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 top-[4.5rem] z-50 flex items-start gap-3 rounded-2xl bg-ink-900 p-4 shadow-[var(--shadow-glow)] ring-1 ring-white/10 lg:inset-x-auto lg:top-20 lg:right-10 lg:w-96"
+      className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-[calc(0.75rem+env(safe-area-inset-right))] left-[calc(0.75rem+env(safe-area-inset-left))] z-50 flex items-start gap-3 rounded-2xl bg-ink-900 p-4 shadow-[var(--shadow-glow)] ring-1 ring-white/10 lg:top-20 lg:right-10 lg:left-auto lg:w-96"
     >
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-court-500/15 text-court-300">
         <Bell className="size-4" />

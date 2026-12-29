@@ -85,6 +85,29 @@ You can also sign in without a password: **Email me a sign-in link** sends a lin
 You stay signed in on each device until you sign out.
 Everything you add syncs between your phone and laptop.
 
+### Install the app
+
+The site installs as an app on your phone's home screen, for free, with no App Store or Play Store.
+It opens full screen with its own icon, like any other app.
+
+On iPhone or iPad:
+
+1. Open [the site](https://sports-insight-delta.vercel.app) in Safari.
+2. Tap the **Share** button (the square with an arrow), then **Add to Home Screen**, then **Add**.
+3. Open **NBA Insight** from the home screen and sign in with your email and **password**.
+   The installed app keeps its own sign-in, and email links open in Safari instead, so use the password here.
+
+On Android:
+
+1. Open [the site](https://sports-insight-delta.vercel.app) in Chrome.
+2. Tap **Install** on the "Install the app" card on Today, or **Install app** in the account menu (your initial, top right).
+   You can also use Chrome's menu (⋮), then **Install app** or **Add to Home screen**.
+3. Long-press the icon for shortcuts to Today, Calendar and Salaries.
+
+Updates arrive by themselves: the app always loads the live site, so every change that is deployed shows the next time you open it.
+If the app was left open in the background, it notices the new version when you come back, offers **Reload**, and reloads into it on the next page you open.
+Without a connection it shows a short "You're offline" page, and opens the page by itself once you are back online.
+
 ## How it works
 
 | Part                      | Choice                                                                                                           |
@@ -125,6 +148,13 @@ tests/e2e/             Playwright tests on phone and desktop
 
 To add or change text, edit `src/i18n/messages/en.ts` and `zh.ts`.
 TypeScript fails the build if a Chinese string is missing.
+
+### The installed app
+
+The app is a Progressive Web App: `src/features/pwa` has the manifest (served in each language at `/en/manifest.webmanifest` and `/zh/manifest.webmanifest`), the install card and menu item, and the service worker.
+The service worker (`service-worker.js`, served at `/sw.js` with the deploy's version) never stores pages, data or anything about sign-in.
+It caches only the hashed build files under `/_next/static`, and keeps a copy of the offline page to show when there is no connection.
+Icons and iPhone launch screens are drawn from `src/app/icon.svg` by `npm run icons`; rerun it after changing the logo or adding an iPhone size in `src/features/pwa/splash-screens.ts`.
 
 ### Data that is refreshed by script
 

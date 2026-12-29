@@ -7,6 +7,8 @@ export const en = {
   app: {
     name: "NBA Journalist Insight",
     tagline: "Your NBA desk, on the road",
+    /** Under the icon on the home screen, where about 12 characters fit. */
+    shortName: "NBA Insight",
   },
   nav: {
     today: "Today",
@@ -1142,6 +1144,19 @@ export const en = {
   },
   settings: {
     temperature: "Temperature",
+  },
+  pwa: {
+    offlineTitle: "You're offline",
+    offlineBody: "This page needs a connection. It opens by itself as soon as you're back online.",
+    update: "A new version is ready",
+    reload: "Reload",
+    dismiss: "Dismiss",
+    installMenu: "Install app",
+    installTitle: "Install the app",
+    installBody: "Opens from your home screen, full screen, and stays up to date by itself.",
+    install: "Install",
+    iosSteps: "Tap {share} Share, then “Add to Home Screen”.",
+    share: "the Share button",
   },
 };
 

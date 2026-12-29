@@ -241,7 +241,7 @@ function ColumnPicker({
           id={id}
           role="group"
           aria-label={t("statsView.columnsLabel")}
-          className="fixed inset-x-4 top-20 bottom-28 z-30 flex flex-col rounded-2xl bg-ink-800 p-3 shadow-2xl ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-11 sm:bottom-auto sm:left-0 sm:max-h-[min(34rem,70dvh)] sm:w-[34rem]"
+          className="fixed inset-x-4 top-[calc(5rem+env(safe-area-inset-top))] bottom-28 z-30 flex flex-col rounded-2xl bg-ink-800 p-3 shadow-2xl ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-11 sm:bottom-auto sm:left-0 sm:max-h-[min(34rem,70dvh)] sm:w-[34rem]"
         >
           <div className="mb-2 flex gap-1.5">
             <button

@@ -1338,3 +1338,67 @@ test.describe("layout", () => {
     }
   });
 });
+
+test.describe("install the app", () => {
+  test("on iPhone, Today explains Add to Home Screen until closed; the menu keeps the steps", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "the phone project is Safari on an iPhone");
+    await page.goto("/en");
+    const card = page.getByRole("complementary", { name: "Install the app" });
+    await expect(card).toContainText("Tap Share, then “Add to Home Screen”.");
+    await card.getByRole("button", { name: "Dismiss" }).click();
+    await expect(card).toHaveCount(0);
+
+    // Remembered: it doesn't come back.
+    await page.goto("/zh");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "安装应用" })).toHaveCount(0);
+
+    await page.getByRole("banner").locator("summary").click();
+    await page.getByRole("button", { name: "安装应用" }).click();
+    await expect(page.getByText("然后选择“添加到主屏幕”")).toBeVisible();
+  });
+
+  test("with Chrome's install offer, a button opens it, and the card stays away after", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Chrome on a desktop");
+    await page.goto("/en");
+    const card = page.getByRole("complementary", { name: "Install the app" });
+    // Not offered: nothing to show.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(card).toHaveCount(0);
+
+    // What Chrome sends once the site can be installed.
+    await page.evaluate(() => {
+      const offer = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+        prompt: async () => void ((window as unknown as { prompted: boolean }).prompted = true),
+        userChoice: Promise.resolve({ outcome: "dismissed" }),
+      });
+      window.dispatchEvent(offer);
+    });
+    await card.getByRole("button", { name: "Install" }).click();
+    await expect(card).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(card).toHaveCount(0);
+  });
+
+  test("never offers to install inside the installed app", async ({ page }) => {
+    // As if opened from the home screen.
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const list = real(query);
+        if (query === "(display-mode: standalone)") Object.defineProperty(list, "matches", { value: true });
+        return list;
+      };
+    });
+    await page.goto("/en");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Install the app" })).toHaveCount(0);
+    await page.getByLabel("e2e@example.test").filter({ visible: true }).click();
+    await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  });
+});

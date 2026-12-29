@@ -2,6 +2,7 @@ import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getProfile } from "@/features/profile/api";
+import { InstallMenuItem } from "@/features/pwa/components/install-app";
 import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -22,7 +23,7 @@ export async function AccountMenu() {
         {initial}
       </summary>
       {/* Opaque, so the page doesn't show through; across the screen on phones, where the avatar sits mid-bar. */}
-      <div className="fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl bg-ink-900 p-2 shadow-[var(--shadow-glow)] ring-1 ring-white/10 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-64">
+      <div className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-[calc(0.75rem+env(safe-area-inset-right))] left-[calc(0.75rem+env(safe-area-inset-left))] z-50 rounded-2xl bg-ink-900 p-2 shadow-[var(--shadow-glow)] ring-1 ring-white/10 sm:absolute sm:top-auto sm:right-0 sm:left-auto sm:mt-2 sm:w-64">
         <div className="px-3 py-2">
           {displayName && <p className="truncate font-semibold">{displayName}</p>}
           <p className="truncate text-sm text-white/55">{user.email}</p>
@@ -35,6 +36,7 @@ export async function AccountMenu() {
         </Link>
         {/* The top bar has the switch from tablets up; on phones it is here. */}
         <ThemeToggle row className="sm:hidden" />
+        <InstallMenuItem />
         <form action={signOut.bind(null, locale)}>
           <button
             type="submit"

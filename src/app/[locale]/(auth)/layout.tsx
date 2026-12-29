@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 /** Public pages (sign-in): no navigation, just the theme and language switches. The page itself carries the brand. */
 export default function AuthLayout({ children }: LayoutProps<"/[locale]">) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-4 pb-12 sm:px-8 sm:pt-6">
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))] sm:px-[max(2rem,env(safe-area-inset-left),env(safe-area-inset-right))] sm:pt-[max(1.5rem,env(safe-area-inset-top))]">
       <header className="flex justify-end gap-2">
         <ThemeToggle />
         <LocaleToggle />

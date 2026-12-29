@@ -13,7 +13,7 @@ const devicesUnderTest = {
 
 /** Signed-out tests always run; signed-in ones need a Supabase project to sign in to (see tests/e2e/auth.ts). */
 const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use]) => [
-  { name: `${name} signed out`, use, testMatch: /signed-out\.spec\.ts/ },
+  { name: `${name} signed out`, use, testMatch: /(signed-out|pwa)\.spec\.ts/ },
   ...(canSignIn
     ? [
         { name, use: { ...use, storageState: STORAGE_STATE }, testMatch: /app\.spec\.ts/, dependencies: ["sign in"] },
