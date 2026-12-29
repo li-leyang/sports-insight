@@ -2,6 +2,7 @@
  * What the prep route streams to the page, one JSON object per line (NDJSON), and how the page reads it.
  * Shared by the server and the browser.
  */
+import type { Provider } from "./provider";
 
 export interface Source {
   url: string;
@@ -18,6 +19,10 @@ export type FailureCode =
   | "rate_limited"
   | "refused"
   | "api"
+  /** The model provider's shared free quota is used up (Gemini's free tier): not counted against hers. */
+  | "provider_quota"
+  /** Every model the provider offers was too busy to take the run. */
+  | "provider_busy"
   | "storage";
 
 /** Why a finished run is only partly written: out of time, out of length, the API failed or declined midway. */
@@ -26,10 +31,12 @@ export type PartialReason = "time" | "length" | "api" | "refused";
 export type PrepEvent =
   | { type: "started"; id: string; createdAt: string }
   | { type: "phase"; phase: "grounding" | "researching" | "writing" }
+  /** Which model writes it, and whether it can search the web; sent again if another model takes over. */
+  | { type: "model"; provider: Provider; model: string; webSearch: boolean }
   | { type: "search"; query: string }
   | { type: "fetch"; url: string }
   | { type: "text"; text: string }
-  /** A declined run starts again on a fallback model: the text so far is dropped. */
+  /** The run starts again on another model: the text so far is dropped. */
   | { type: "reset" }
   | { type: "sources"; sources: Source[]; knownUrls: string[] }
   | { type: "done"; status: "done" | "partial"; reason?: PartialReason }

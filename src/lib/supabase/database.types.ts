@@ -86,13 +86,17 @@ export interface Database {
         known_urls: string[];
         searches: string[];
         error: string | null;
+        provider: "gemini" | "claude" | null;
         model: string | null;
+        web_search: boolean | null;
         usage: Json | null;
         created_at: string;
         finished_at: string | null;
       }>;
       pregame_prep_runs: Row<{
+        id: string;
         user_id: string;
+        prep_id: string | null;
         started_at: string;
       }>;
       profiles: Row<{
@@ -209,8 +213,12 @@ export interface Database {
         Returns: { hour_left: number; day_left: number; retry_at: string | null }[];
       };
       start_pregame_prep: {
-        Args: { game: string; form: Json; model_id: string };
+        Args: { game: string; form: Json; provider_id: string; model_id: string };
         Returns: { prep_id: string | null; retry_at: string | null }[];
+      };
+      refund_pregame_prep_run: {
+        Args: { prep: string };
+        Returns: boolean;
       };
       add_box_scores: {
         Args: {

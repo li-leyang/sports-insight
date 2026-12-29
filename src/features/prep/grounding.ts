@@ -1,5 +1,5 @@
 /**
- * The site's own data on a game, written out for Claude as grounding: the facts it can take as one reliable
+ * The site's own data on a game, written out for the model as grounding: the facts it can take as one reliable
  * source (ESPN, read by this app) and check against what it finds on the web. Pure, unit tested in
  * tests/unit/prep-grounding.test.ts; src/features/prep/grounding-data.ts gathers the facts.
  */

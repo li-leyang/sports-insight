@@ -2,8 +2,8 @@ import { after } from "next/server";
 import { encodeEvent, type FailureCode, type PrepEvent } from "@/features/prep/events";
 import { runPrep } from "@/features/prep/generate";
 import { prepInputSchema } from "@/features/prep/inputs";
+import { chooseModel } from "@/features/prep/provider";
 import { startPrep } from "@/features/prep/store";
-import { isClaudeConfigured, PREP_MODEL } from "@/lib/anthropic/client";
 import { getAllowedUser } from "@/lib/auth";
 import { getGame } from "@/lib/espn/client";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import { getTimeZone } from "@/lib/time-zone";
 export const maxDuration = 300;
 
 /**
- * How long Claude may write, from the request's start: the rest of the 300 seconds saves what it wrote and
+ * How long the model may write, from the request's start: the rest of the 300 seconds saves what it wrote and
  * closes the stream, so a long research run ends as a clearly marked partial prep instead of being cut off.
  */
 const WRITING_BUDGET_MS = 270_000;
@@ -28,7 +28,8 @@ const failure = (code: FailureCode, status: number, extra: { retryAt?: string } 
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/games/[id]/prep">) {
   const started = Date.now();
-  if (!isClaudeConfigured()) return failure("not_configured", 503);
+  const choice = chooseModel(process.env);
+  if (!choice) return failure("not_configured", 503);
   const [{ id }, user, supabase] = await Promise.all([params, getAllowedUser(), createClient()]);
   if (!user || !supabase) return failure("not_signed_in", 401);
 
@@ -37,7 +38,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/game
   const [game, timeZone] = await Promise.all([getGame(id).catch(() => null), getTimeZone()]);
   if (!game) return failure("not_found", 404);
 
-  const start = await startPrep(supabase, game.id, input.data, PREP_MODEL);
+  const start = await startPrep(supabase, game.id, input.data, choice.provider, choice.models[0]);
   if (start === "not_set_up") return failure("not_set_up", 503);
   if (!("id" in start)) return failure("rate_limited", 429, { retryAt: start.retryAt });
 
@@ -77,6 +78,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/game
     prepId: start.id,
     game,
     input: input.data,
+    choice,
     timeZone,
     deadline: started + WRITING_BUDGET_MS,
     emit,

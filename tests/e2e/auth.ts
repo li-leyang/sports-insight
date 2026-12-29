@@ -7,8 +7,8 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export const E2E_EMAIL = "e2e@example.test";
 export const STORAGE_STATE = "playwright/.auth/user.json";
-/** The stand-in for the Claude API the app talks to in the tests (tests/e2e/mock-claude.mjs). */
-export const mockClaudePort = Number(process.env.MOCK_CLAUDE_PORT ?? 3299);
+/** The stand-in for the model APIs the app talks to in the tests (tests/e2e/mock-ai.mjs). */
+export const mockAiPort = Number(process.env.MOCK_AI_PORT ?? 3299);
 /** Signed-in tests run only when a Supabase project (local in CI, or your own) and its secret key are set. */
 export const canSignIn = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 

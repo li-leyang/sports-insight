@@ -6,6 +6,7 @@ import type { Database, Tables } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { PartialReason, Source } from "./events";
 import { readSavedInput, type PrepInput } from "./inputs";
+import { PROVIDERS, type Provider } from "./provider";
 import type { Quota } from "./quota";
 
 type Client = SupabaseClient<Database>;
@@ -21,6 +22,9 @@ export interface PrepSummary {
   createdAt: string;
   status: PrepStatus;
   input: PrepInput;
+  /** Who wrote it; unset for a run that never reached a model. */
+  provider?: Provider;
+  model?: string;
 }
 
 export interface SavedPrep extends PrepSummary {
@@ -30,11 +34,20 @@ export interface SavedPrep extends PrepSummary {
   searches: string[];
   /** For a partial or failed run: why. */
   error?: string;
+  /** False when it was written without web search (only the site's data and her notes). */
+  webSearch?: boolean;
 }
 
 /** Postgres and PostgREST codes for a table or function that isn't there: the migration hasn't been run. */
 export function isMissingSchema(error: { code?: string } | null | undefined): boolean {
   return ["42P01", "42883", "PGRST202", "PGRST205"].includes(error?.code ?? "");
+}
+
+function modelOf(row: Pick<Row, "provider" | "model">): { provider?: Provider; model?: string } {
+  return {
+    provider: PROVIDERS.find((p) => p === row.provider),
+    model: row.model ?? undefined,
+  };
 }
 
 function statusOf(row: Pick<Row, "status" | "created_at">, now = Date.now()): PrepStatus {
@@ -72,7 +85,7 @@ export async function loadGamePreps(
   const [list, quota] = await Promise.all([
     supabase
       .from("pregame_preps")
-      .select("id, created_at, status, inputs")
+      .select("id, created_at, status, inputs, provider, model")
       .eq("game_id", gameId)
       .order("created_at", { ascending: false })
       .limit(50),
@@ -85,6 +98,7 @@ export async function loadGamePreps(
     createdAt: row.created_at,
     status: statusOf(row),
     input: readSavedInput(row.inputs),
+    ...modelOf(row),
   }));
   const pick = summaries.find((s) => s.id === openId) ?? summaries[0];
   return { list: summaries, open: pick && (await readPrep(supabase, pick.id)), quota };
@@ -93,7 +107,9 @@ export async function loadGamePreps(
 async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undefined> {
   const { data, error } = await supabase
     .from("pregame_preps")
-    .select("id, created_at, status, inputs, content, sources, known_urls, searches, error")
+    .select(
+      "id, created_at, status, inputs, provider, model, content, sources, known_urls, searches, error, web_search",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Reading a prep failed: ${error.message}`);
@@ -104,11 +120,13 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
     createdAt: data.created_at,
     status,
     input: readSavedInput(data.inputs),
+    ...modelOf(data),
     content: data.content,
     sources: sources(data.sources),
     knownUrls: strings(data.known_urls),
     searches: strings(data.searches),
     error: data.error ?? (status === "partial" && data.status === "running" ? "interrupted" : undefined),
+    webSearch: data.web_search ?? undefined,
   };
 }
 
@@ -124,10 +142,11 @@ export async function startPrep(
   supabase: Client,
   gameId: string,
   input: PrepInput,
+  provider: Provider,
   model: string,
 ): Promise<{ id: string; createdAt: string } | { retryAt?: string } | "not_set_up"> {
   const { data, error } = await supabase
-    .rpc("start_pregame_prep", { game: gameId, form: input, model_id: model })
+    .rpc("start_pregame_prep", { game: gameId, form: input, provider_id: provider, model_id: model })
     .single();
   if (isMissingSchema(error)) return "not_set_up";
   if (error || !data) throw new Error(`Starting a prep failed: ${error?.message}`);
@@ -161,7 +180,13 @@ export async function finishPrep(
   supabase: Client,
   id: string,
   progress: PrepProgress,
-  end: { status: "done" | "partial" | "failed"; error?: PartialReason | string; model?: string; usage?: unknown },
+  end: {
+    status: "done" | "partial" | "failed";
+    error?: PartialReason | string;
+    model?: string;
+    webSearch?: boolean;
+    usage?: unknown;
+  },
 ): Promise<boolean> {
   const { error } = await supabase
     .from("pregame_preps")
@@ -173,12 +198,22 @@ export async function finishPrep(
       status: end.status,
       error: end.error ?? null,
       ...(end.model ? { model: end.model } : {}),
+      web_search: end.webSearch ?? null,
       usage: (end.usage ?? null) as Row["usage"],
       finished_at: new Date().toISOString(),
     })
     .eq("id", id);
   if (error) console.error(`Finishing prep ${id} failed`, error.message);
   return !error;
+}
+
+/**
+ * Gives back the run a prep took, when the provider turned it away before it wrote anything (the database
+ * checks that it is hers, recent and empty).
+ */
+export async function refundRun(supabase: Client, prepId: string): Promise<void> {
+  const { error } = await supabase.rpc("refund_pregame_prep_run", { prep: prepId });
+  if (error) console.error(`Refunding prep ${prepId} failed`, error.message);
 }
 
 /** Deletes one of her preps. Her quota stays as it was (runs are counted apart from preps). */

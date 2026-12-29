@@ -1,6 +1,6 @@
 "use client";
 
-import { History, PlugZap, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { History, PlugZap, ShieldAlert, Sparkles, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
@@ -21,14 +21,15 @@ import {
   TONES,
   type PrepInput,
 } from "../inputs";
+import { modelName, type Provider } from "../provider";
 import { PREPS_PER_HOUR, type Quota } from "../quota";
 import type { PrepSummary, SavedPrep } from "../store";
 import { PrepResult, type ResultView } from "./prep-result";
 
 export interface WorkbenchProps {
   gameId: string;
-  /** Whether a Claude API key is set on the server. */
-  configured: boolean;
+  /** The provider the server writes with, or undefined when no model's key is set. */
+  provider?: Provider;
   /** Prefilled from the game, shown in the form. */
   matchup: string;
   tipOff: string;
@@ -46,7 +47,15 @@ const savedView = (prep: SavedPrep): ResultView => ({
   phase: prep.status === "running" ? "writing" : prep.status,
   reason: prep.error,
   createdAt: prep.createdAt,
+  model: prep.model,
+  webSearch: prep.webSearch,
 });
+
+/** Google's terms for the Gemini API's free ("unpaid") tier: how it uses what is sent. */
+const GEMINI_TERMS_URL = "https://aistudio.google.com/docs/terms#data-use-unpaid";
+
+/** Failures where the provider turned the run away before writing: nothing is saved and the run is given back. */
+const TURNED_AWAY: FailureCode[] = ["provider_quota", "provider_busy"];
 
 function Chip({
   type,
@@ -76,7 +85,8 @@ function Chip({
 
 /** The form, the prep being written or opened, and her earlier preps for this game. */
 export function PrepWorkbench(props: WorkbenchProps) {
-  const { gameId, configured, matchup, tipOff, list, open, timeZone } = props;
+  const { gameId, provider, matchup, tipOff, list, open, timeZone } = props;
+  const configured = provider !== undefined;
   const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
@@ -147,6 +157,14 @@ export function PrepWorkbench(props: WorkbenchProps) {
         setStarted((n) => n + 1);
       }
       if (event.type === "done" || event.type === "error") ended = true;
+      if (event.type === "error" && TURNED_AWAY.includes(event.code)) {
+        // Nothing was written and the server gave the run back: say why, and leave the page as it was.
+        id = undefined;
+        setStarted((n) => n - 1);
+        setProblem({ code: event.code, retryAt: event.retryAt });
+        setLive(undefined);
+        return;
+      }
       setLive((v) => {
         if (!v) return v;
         switch (event.type) {
@@ -154,6 +172,14 @@ export function PrepWorkbench(props: WorkbenchProps) {
             return { ...v, createdAt: event.createdAt };
           case "phase":
             return { ...v, phase: event.phase };
+          case "model":
+            // Without web search there is no research step: it goes straight to writing.
+            return {
+              ...v,
+              model: event.model,
+              webSearch: event.webSearch,
+              phase: !event.webSearch && v.phase === "researching" ? "writing" : v.phase,
+            };
           case "search":
             return { ...v, searches: [...v.searches, event.query] };
           case "reset":
@@ -304,6 +330,23 @@ export function PrepWorkbench(props: WorkbenchProps) {
           </span>
         </Field>
 
+        {provider === "gemini" && (
+          <p role="note" className="-mt-2 flex gap-2.5 rounded-2xl bg-white/[0.04] px-3.5 py-3 text-xs/5 text-white/60">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-gold-400" aria-hidden />
+            <span>
+              {t("prep.freeTierNotice")}{" "}
+              <a
+                href={GEMINI_TERMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sky-400 underline-offset-2 hover:underline"
+              >
+                {t("prep.freeTierTerms")}
+              </a>
+            </span>
+          </p>
+        )}
+
         <div className="grid gap-2">
           <Button type="submit" size="lg" disabled={!configured || !valid || running || outOfRuns}>
             <Wand2 className="size-5" />
@@ -353,8 +396,13 @@ export function PrepWorkbench(props: WorkbenchProps) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{when}</span>
                   <span className="block truncate text-xs text-white/50">
-                    {item.input.length === "all" ? t("prep.lengthAll") : item.input.length} ·{" "}
-                    {t(`prep.tones.${item.input.tone}`)}
+                    {[
+                      item.input.length === "all" ? t("prep.lengthAll") : item.input.length,
+                      t(`prep.tones.${item.input.tone}`),
+                      item.model && modelName(item.model),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </span>
                 <span

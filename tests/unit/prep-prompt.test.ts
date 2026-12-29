@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_INPUT, type PrepInput } from "@/features/prep/inputs";
-import { buildUserMessage, HEADINGS, monologueInstruction, SYSTEM_PROMPT } from "@/features/prep/prompt";
+import { buildUserMessage, HEADINGS, monologueInstruction, systemPrompt, type Research } from "@/features/prep/prompt";
+
+const MODES: Research[] = ["claude", "google", "none"];
+const SYSTEM_PROMPT = systemPrompt("claude");
 
 const game = {
   home: { name: "Los Angeles Lakers", zh: "洛杉矶湖人" },
@@ -30,16 +33,42 @@ describe("prep system prompt", () => {
     }
   });
 
-  it("fixes the three headings the page splits by", () => {
-    for (const heading of Object.values(HEADINGS)) expect(SYSTEM_PROMPT).toContain(`# ${heading}`);
+  it("fixes the three headings the page splits by, in every research mode", () => {
+    for (const mode of MODES)
+      for (const heading of Object.values(HEADINGS)) expect(systemPrompt(mode)).toContain(`# ${heading}`);
   });
 
   it("is the same on every run, so it is cached", () => {
-    expect(SYSTEM_PROMPT).not.toMatch(/\d{4}年|美东时间 \d/);
+    for (const mode of MODES) expect(systemPrompt(mode)).not.toMatch(/\d{4}年|美东时间 \d/);
   });
 
   it("has no em dash", () => {
-    expect(SYSTEM_PROMPT).not.toContain("\u2014");
+    for (const mode of MODES) expect(systemPrompt(mode)).not.toContain("\u2014");
+  });
+
+  it("keeps the writing rules whatever the model can research with", () => {
+    for (const mode of MODES) {
+      const prompt = systemPrompt(mode);
+      for (const rule of ["最高优先级信源", "严禁编造数据、引语或链接", "值得注意的是", "200 到 240 个中文字"])
+        expect(prompt).toContain(rule);
+    }
+  });
+
+  it("names the tools it has: Claude's web search and fetch, or Google Search", () => {
+    expect(systemPrompt("claude")).toContain("web_search 或 web_fetch");
+    expect(systemPrompt("google")).toContain("Google 搜索");
+    expect(systemPrompt("google")).not.toContain("web_fetch");
+  });
+
+  it("without web search, keeps to the site's data and her notes, and not the model's memory", () => {
+    const prompt = systemPrompt("none");
+    expect(prompt).toContain("这次没有联网检索");
+    expect(prompt).toContain("不要使用你记忆里的球员名单");
+    expect(prompt).toContain("只能使用 <site_data> 里给出的网址");
+    expect(prompt).not.toContain("检索要求");
+    const text = buildUserMessage(game, DEFAULT_INPUT, "- 数据", now, "none");
+    expect(text).not.toContain("检索核实");
+    expect(text).toContain("完全依靠本站数据");
   });
 });
 

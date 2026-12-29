@@ -1,13 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, mockClaudePort, signInPath } from "./auth";
+import { adminClient, ensureAccount, mockAiPort, signInPath } from "./auth";
 
 /**
- * Pregame broadcast prep, against the stand-in Claude API (tests/e2e/mock-claude.mjs): the form, the prep
- * streaming in, its sections and copy buttons, the saved history, and the rate limit. Each device has its own
+ * Pregame broadcast prep, against the stand-in model APIs (tests/e2e/mock-ai.mjs), written with the default
+ * provider, Gemini, on what acts like its free tier: the form, the prep streaming in, its sections and copy
+ * buttons, the saved history, the rate limit, and the shared free quota running out. Each device has its own
  * account, so its history and quota are its own; the tests in this file run in order.
  */
 test.describe.configure({ mode: "serial" });
-test.skip(Boolean(process.env.E2E_BASE_URL), "needs the stand-in Claude API, which only runs with the local app");
+test.skip(Boolean(process.env.E2E_BASE_URL), "needs the stand-in model APIs, which only run with the local app");
 
 let email = "";
 let userId = "";
@@ -54,6 +55,12 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await expect(page.getByRole("definition").first()).toContainText("Los Angeles Lakers");
   await expect(page.getByRole("definition").nth(1)).toHaveText(/ · \d{1,2}:\d\d [AP]M ([A-Z]{2,5}|UTC[+-][\d:]+)$/);
   await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
+  // On Gemini's free tier, what she writes may be read by Google's reviewers: the form says so, with the terms.
+  await expect(page.getByRole("note").filter({ hasText: "human reviewers may read it" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Gemini API terms" })).toHaveAttribute(
+    "href",
+    "https://aistudio.google.com/docs/terms#data-use-unpaid",
+  );
 
   await page.getByText("1:30", { exact: true }).click();
   await page.getByText("Courtside warm-up").click();
@@ -63,18 +70,21 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await page.getByPlaceholder(/What you saw or heard/).fill(marker);
   await page.getByRole("button", { name: "Write the prep" }).click();
 
-  // It streams: the searches show while it works, then the sections.
-  await expect(page.getByText("Web searches · 1")).toBeVisible();
+  // It streams in, written by Gemini without web search (the free tier has none), and says so.
   await expect(page.getByRole("status").getByText("Done")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("status").getByText("Written by Gemini Helium")).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: "No web search on the free tier" })).toBeVisible();
   await expect(page).toHaveURL(/\?prep=[0-9a-f-]{36}$/);
 
   const brief = page.getByRole("region", { name: "Research brief" });
   await expect(brief.getByText(marker)).toBeVisible();
-  // A link the research found reads as a source; one it didn't is marked.
-  await expect(brief.getByRole("link", { name: "ESPN", exact: true }).first()).toHaveAttribute("target", "_blank");
+  // A link to the site's own source reads as a source; one from nowhere is marked.
+  const espn = brief.getByRole("link", { name: "ESPN", exact: true }).first();
+  await expect(espn).toHaveAttribute("target", "_blank");
+  await expect(espn).toHaveAttribute("href", `https://www.espn.com/nba/game/_/gameId/${gameId}`);
+  await expect(espn).not.toContainText("unverified");
   await expect(brief.getByRole("link", { name: /一个没检索到的链接/ })).toContainText("unverified");
-  await expect(page.getByRole("heading", { name: "Sources · 2" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /E2E injury report/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sources · 1" })).toBeVisible();
 
   await expect(page.getByText("1:30 版本")).toBeVisible();
   await expect(page.getByText("开场钩子 · 约 20 秒")).toBeVisible();
@@ -87,34 +97,31 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await expect(page.getByRole("button", { name: "Copy the Research brief" })).toContainText("Copied");
   const copied = await clipboard(page);
   expect(copied).toContain("伤病报告与出战状态");
-  expect(copied).toContain("ESPN (https://www.espn.com/");
+  expect(copied).toContain(`ESPN (https://www.espn.com/nba/game/_/gameId/${gameId})`);
   expect(copied).not.toMatch(/\*\*|^#/m);
   await page.getByRole("button", { name: "Copy the Monologue" }).click();
   expect(await clipboard(page)).toMatch(/^开场钩子 · 约 20 秒\n今晚这场球/);
   await page.getByRole("button", { name: "Copy the Interview questions" }).click();
   expect(await clipboard(page)).toMatch(/^主队跟队记者\n\n1\. What's the mood/);
 
-  // What the app sent Claude: the template as the system prompt, the choices, her notes and the site's data,
-  // with web search and fetch kept off the sites that forbid it.
-  const sent = await request.get(`http://127.0.0.1:${mockClaudePort}/requests`, { params: { contains: marker } });
+  // What the app sent Gemini: the template as the system prompt (for writing without the web), the choices,
+  // her notes and the site's data.
+  const sent = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, { params: { contains: marker } });
   expect(sent.ok()).toBeTruthy();
-  const { body, headers } = (await sent.json()) as {
-    body: {
-      model: string;
-      system: string;
-      tools: { name: string; blocked_domains?: string[] }[];
-      messages: { content: string }[];
-      fallbacks: string;
-    };
-    headers: Record<string, string | null>;
+  const {
+    url,
+    body,
+    prompt: user,
+  } = (await sent.json()) as {
+    url: string;
+    body: { systemInstruction: { parts: { text: string }[] }; tools?: unknown };
+    prompt: string;
   };
-  expect(body.model).toBe("claude-opus-5-5");
-  expect(body.fallbacks).toBe("default");
-  expect(headers["anthropic-beta"]).toContain("server-side-fallback-2026-07-01");
-  expect(body.system).toContain("资深篮球赛事直播制作人");
-  expect(body.tools.map((t) => t.name)).toEqual(["web_search", "web_fetch"]);
-  expect(body.tools[0].blocked_domains).toEqual(["stats.nba.com", "spotrac.com"]);
-  const user = body.messages[0].content;
+  expect(url).toContain("/models/gemini-helium:streamGenerateContent");
+  const system = body.systemInstruction.parts.map((p) => p.text).join("");
+  expect(system).toContain("资深篮球赛事直播制作人");
+  expect(system).toContain("这次没有联网检索");
+  expect(body.tools).toBeUndefined();
   expect(user).toContain("独白目标时长：1:30");
   expect(user).toContain("场边轻松预热");
   expect(user).toContain(`<first_hand_notes>\n${marker}\n</first_hand_notes>`);
@@ -126,6 +133,7 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await expect(page.getByText(marker).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Earlier preps · 1" })).toBeVisible();
   await expect(page.getByLabel("Courtside warm-up")).toBeChecked();
+  await expect(page.getByText("1:30 · Courtside warm-up · Gemini Helium").first()).toBeVisible();
   await expect(page.getByText("4 of 5 left this hour · 19 today")).toBeVisible();
 
   // Write it again with every length: five versions, each with its own copy button.
@@ -157,6 +165,8 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await page.goto(`/zh/games/${gameId}`);
   await expect(page.getByRole("heading", { name: "赛前直播稿" })).toBeVisible();
   await expect(page.getByText("一手补充信息")).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: "可能由人工审核员阅读" })).toBeVisible();
+  await expect(page.getByRole("status").getByText("由 Gemini Helium 生成")).toBeVisible();
   await expect(page.getByRole("button", { name: "重新生成" })).toBeVisible();
 });
 
@@ -198,6 +208,24 @@ test("stops at the hourly limit, on the page and on the server", async ({ page }
   expect(wait).toBeGreaterThan(9 * 60_000);
   expect(wait).toBeLessThan(11 * 60_000);
   await resetPreps();
+});
+
+test("when the shared free quota runs out, says when to come back and doesn't count the run", async ({ page }) => {
+  await resetPreps();
+  await openGame(page);
+  await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
+  // The stand-in answers this note the way Gemini answers when the day's free quota is used up.
+  await page.getByPlaceholder(/What you saw or heard/).fill(`E2E_FREE_QUOTA ${device}`);
+  await page.getByRole("button", { name: "Write the prep" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("The free Gemini quota, shared by everyone on this site, has run out.");
+  await expect(alert).toContainText(/Try again at \d{1,2}:\d\d [AP]M\. This didn't count against your runs\./);
+  await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
+  await expect(page).not.toHaveURL(/\?prep=/);
+  // Nothing is kept: no prep, and no run on her quota.
+  await page.reload();
+  await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Earlier preps/ })).toHaveCount(0);
 });
 
 test("the server checks the form and the game", async ({ page }) => {

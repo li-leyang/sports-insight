@@ -7,10 +7,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameHero, readerTipOff } from "@/features/games/components/game-hero";
 import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
+import { chooseModel } from "@/features/prep/provider";
 import { loadGamePreps } from "@/features/prep/store";
 import { teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { isClaudeConfigured } from "@/lib/anthropic/client";
 import { getGame } from "@/lib/espn/client";
 import type { Game } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/games/[i
   };
 }
 
-/** One game: who, when and where, and the pregame broadcast prep Claude writes for it. */
+/** One game: who, when and where, and the pregame broadcast prep a model writes for it. */
 export default function GamePage({ params, searchParams }: PageProps<"/[locale]/games/[id]">) {
   return (
     <Suspense fallback={<GameSkeleton />}>
@@ -85,7 +85,7 @@ async function Prep({
     <PrepWorkbench
       key={data.open?.id ?? "new"}
       gameId={game.id}
-      configured={isClaudeConfigured()}
+      provider={chooseModel(process.env)?.provider}
       matchup={matchup}
       tipOff={readerTipOff(game.date, timeZone, locale)}
       list={data.list}

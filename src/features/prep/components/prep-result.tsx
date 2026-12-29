@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, Link2, Loader2, Mic, MessageCircleQuestion, Search, TriangleAlert } from "lucide-react";
+import { BookOpenText, Globe, Link2, Loader2, Mic, MessageCircleQuestion, Search, TriangleAlert } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/i18n/client";
@@ -8,6 +8,7 @@ import { intlLocale, type Locale } from "@/i18n/config";
 import { timeZoneName } from "@/lib/time-zone-name";
 import { cn } from "@/lib/cn";
 import type { PartialReason, Source } from "../events";
+import { modelName } from "../provider";
 import { chineseCharacters, normalizeUrl, splitPrep } from "../sections";
 import { CopyButton } from "./copy-button";
 import { PrepMarkdown } from "./prep-markdown";
@@ -24,6 +25,10 @@ export interface ResultView {
   reason?: PartialReason | string;
   /** When the run started: the brief's information cutoff (ISO). */
   createdAt?: string;
+  /** The model writing it, once known. */
+  model?: string;
+  /** False when it is written without web search. */
+  webSearch?: boolean;
 }
 
 function Section({
@@ -100,8 +105,20 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
         {(view.phase === "partial" || view.phase === "failed") && view.reason && (
           <span className="text-white/65">{t(`prep.reason.${reasonKey(view.reason)}`)}</span>
         )}
-        {cutoff && <span className="text-white/50 sm:ml-auto">{t("prep.cutoff", { time: cutoff })}</span>}
+        {(cutoff || view.model) && (
+          <span className="flex flex-wrap gap-x-3 text-white/50 sm:ml-auto">
+            {view.model && <span>{t("prep.writtenBy", { model: modelName(view.model) })}</span>}
+            {cutoff && <span>{t("prep.cutoff", { time: cutoff })}</span>}
+          </span>
+        )}
       </div>
+
+      {view.webSearch === false && (
+        <p role="note" className="flex gap-2.5 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-white/65">
+          <Globe className="mt-0.5 size-4 shrink-0 text-gold-400" aria-hidden />
+          {t("prep.noWebSearch")}
+        </p>
+      )}
 
       {view.searches.length > 0 && (
         <details className="group rounded-2xl bg-white/[0.04] px-4 py-3 text-sm" open={busy}>
@@ -122,7 +139,15 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
       {nothingYet && busy && (
         <Card className="grid place-items-center gap-2 py-12 text-center text-white/55">
           <Loader2 className="size-6 animate-spin text-court-400" aria-hidden />
-          <p>{t(view.phase === "grounding" ? "prep.waitGrounding" : "prep.waitResearch")}</p>
+          <p>
+            {t(
+              view.phase === "grounding"
+                ? "prep.waitGrounding"
+                : view.webSearch === false
+                  ? "prep.waitWriting"
+                  : "prep.waitResearch",
+            )}
+          </p>
         </Card>
       )}
 
@@ -231,7 +256,17 @@ function hostOf(url: string): string {
   }
 }
 
-const REASONS = ["time", "length", "api", "refused", "interrupted", "not_configured", "storage"] as const;
+const REASONS = [
+  "time",
+  "length",
+  "api",
+  "refused",
+  "interrupted",
+  "not_configured",
+  "provider_quota",
+  "provider_busy",
+  "storage",
+] as const;
 function reasonKey(reason: string): (typeof REASONS)[number] {
   return (REASONS as readonly string[]).includes(reason) ? (reason as (typeof REASONS)[number]) : "api";
 }

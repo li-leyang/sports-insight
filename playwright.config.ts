@@ -1,5 +1,5 @@
 import { defineConfig, devices, type Project } from "@playwright/test";
-import { canSignIn, mockClaudePort, STORAGE_STATE } from "./tests/e2e/auth";
+import { canSignIn, mockAiPort, STORAGE_STATE } from "./tests/e2e/auth";
 import { GOOGLE_MOCK_PORT, GOOGLE_MOCK_URL, googleEnv } from "./tests/e2e/google";
 
 const port = Number(process.env.E2E_PORT ?? 3200);
@@ -49,10 +49,11 @@ export default defineConfig({
     ...(process.env.E2E_BASE_URL
       ? []
       : [
+          // The model APIs pregame prep uses, faked.
           {
-            command: "node tests/e2e/mock-claude.mjs",
-            url: `http://127.0.0.1:${mockClaudePort}/health`,
-            env: { MOCK_CLAUDE_PORT: String(mockClaudePort) },
+            command: "node tests/e2e/mock-ai.mjs",
+            url: `http://127.0.0.1:${mockAiPort}/health`,
+            env: { MOCK_AI_PORT: String(mockAiPort) },
             reuseExistingServer: !process.env.CI,
           },
           {
@@ -63,9 +64,16 @@ export default defineConfig({
             env: {
               ...(process.env as Record<string, string>),
               ...googleEnv,
-              // Pregame prep talks to the stand-in, never to the real Claude API.
+              // Pregame prep talks to the stand-in, never to the real model APIs (whatever keys .env.local
+              // has). Both keys are set, so it writes with the default provider, Gemini.
+              GEMINI_API_KEY: "e2e-mock-key",
+              GEMINI_BASE_URL: `http://127.0.0.1:${mockAiPort}`,
               ANTHROPIC_API_KEY: "e2e-mock-key",
-              ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockClaudePort}`,
+              ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockAiPort}`,
+              PREP_MODEL_PROVIDER: "gemini",
+              PREP_GEMINI_MODEL: "",
+              PREP_GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite",
+              PREP_CLAUDE_MODEL: "",
             },
           },
         ]),

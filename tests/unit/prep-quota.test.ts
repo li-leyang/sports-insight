@@ -14,8 +14,16 @@ describe("prep rate limit", () => {
   });
 
   it("counts runs apart from preps, so deleting a prep gives no run back", () => {
-    expect(sql).toMatch(/insert into public\.pregame_prep_runs \(user_id\) values \(uid\);/);
+    expect(sql).toMatch(/insert into public\.pregame_prep_runs \(user_id, prep_id\) values \(uid, prep_id\);/);
     expect(sql).toMatch(/from public\.pregame_prep_runs r\s+where r\.user_id = uid/);
+    // The run outlives its prep.
+    expect(sql).toContain("prep_id uuid references public.pregame_preps (id) on delete set null");
+  });
+
+  it("gives a run back only when the provider turned it away: hers, just started, nothing written", () => {
+    const refund = sql.slice(sql.indexOf("function public.refund_pregame_prep_run"));
+    expect(refund).toContain("r.user_id = uid and p.user_id = uid");
+    expect(refund).toContain("r.started_at > now() - interval '2 minutes' and p.content = ''");
   });
 
   it("lets no one write runs or preps directly, or under another's name", () => {
