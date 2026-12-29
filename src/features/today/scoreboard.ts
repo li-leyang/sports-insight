@@ -1,6 +1,6 @@
 import "server-only";
 
-import { gamesOnDay, liveStatus, scoreboardDays } from "@/features/games/status";
+import { gamesOnDay, liveParts, scoreboardDays } from "@/features/games/status";
 import { dayIn } from "@/features/calendar/model";
 import { intlLocale, type Locale } from "@/i18n/config";
 import { cityName, teamName } from "@/i18n/names";
@@ -15,8 +15,10 @@ export interface ScoreRow {
   state: GameState;
   /** ISO tip-off, so the page knows when to start checking for a score. */
   start: string;
-  /** Tip-off in the reader's time zone before, the quarter and clock during, "已结束" after. */
+  /** Tip-off in the reader's time zone before, the quarter during (or "中场休息"), "已结束" after. */
   status: string;
+  /** While the game clock runs: its time left in the quarter ("10:49", "24.3"). */
+  clock?: string;
   /** Away first, then home. */
   sides: {
     role: "away" | "home";
@@ -40,12 +42,17 @@ export async function leagueToday(timeZone: string, now = new Date()): Promise<G
 
 export function scoreRows(games: Game[], timeZone: string, locale: Locale, t: Translate): ScoreRow[] {
   const time = new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone });
+  const live = (g: Game): Pick<ScoreRow, "status" | "clock"> => {
+    if (g.state === "pre") return { status: time.format(new Date(g.date)) };
+    if (g.state === "post") return { status: t("today.final") };
+    const { period, clock } = liveParts(g, locale);
+    return clock ? { status: period, clock } : { status: period };
+  };
   return games.map((g) => ({
     id: g.id,
     state: g.state,
     start: g.date,
-    status:
-      g.state === "pre" ? time.format(new Date(g.date)) : g.state === "in" ? liveStatus(g, locale) : t("today.final"),
+    ...live(g),
     sides: (["away", "home"] as const).map((role) => {
       const s = g[role];
       return {

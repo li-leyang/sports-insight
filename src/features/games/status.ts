@@ -11,9 +11,21 @@ import type { Game } from "@/lib/nba/types";
  * own words when it gives no period.
  */
 export function liveStatus(game: Pick<Game, "period" | "clock" | "statusDetail">, locale: Locale): string {
+  const { period, clock } = liveParts(game, locale);
+  return clock ? `${period} ${clock}` : period;
+}
+
+/**
+ * `liveStatus` in its two parts, for a scoreboard that sets the clock under the quarter: `period` is the
+ * quarter ("第3节", "Q3") or, between quarters, the whole status; `clock` is set only while the clock runs.
+ */
+export function liveParts(
+  game: Pick<Game, "period" | "clock" | "statusDetail">,
+  locale: Locale,
+): { period: string; clock?: string } {
   const { period, clock, statusDetail } = game;
-  if (/halftime/i.test(statusDetail)) return locale === "zh" ? "中场休息" : "Halftime";
-  if (!period) return statusDetail;
+  if (/halftime/i.test(statusDetail)) return { period: locale === "zh" ? "中场休息" : "Halftime" };
+  if (!period) return { period: statusDetail };
   const overtime = period - 4;
   const name =
     overtime <= 0
@@ -28,8 +40,8 @@ export function liveStatus(game: Pick<Game, "period" | "clock" | "statusDetail">
           ? "OT"
           : `${overtime}OT`;
   const between = !clock || /^0(:00|\.0)?$/.test(clock) || /^end of/i.test(statusDetail);
-  if (between) return locale === "zh" ? `${name}结束` : `End of ${name}`;
-  return `${name} ${clock}`;
+  if (between) return { period: locale === "zh" ? `${name}结束` : `End of ${name}` };
+  return { period: name, clock };
 }
 
 /** The `YYYY-MM-DD` a moment falls on in a time zone. */
