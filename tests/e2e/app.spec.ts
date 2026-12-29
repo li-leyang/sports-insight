@@ -376,11 +376,15 @@ test.describe("signed-in account", () => {
 
 test.describe("rankings, honors and profile", () => {
   test("rankings tables filter by teams and numbers, and show the columns you pick", async ({ page }) => {
-    await page.goto("/en/rankings");
-    await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
+    // On a fresh database (CI's, or after a reset) the box score store starts empty: the first visit has the
+    // games fetched and saved in the background, and a later visit counts them. Visit until it does.
+    test.setTimeout(240_000);
     const table = page.getByRole("table");
-    // Teams fill in from box scores as games load; every team appears once the store has a few days.
-    await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
+    await expect(async () => {
+      await page.goto("/en/rankings");
+      await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
+      await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 5_000 });
+    }).toPass({ intervals: [5_000], timeout: 180_000 });
     await expect(page.getByText(/^Updated /)).toBeVisible();
     // The box score columns show at first, paint points included; advanced ones are opt-in.
     await expect(page.getByRole("columnheader", { name: "PITP" })).toBeVisible();
@@ -980,7 +984,8 @@ test.describe("trending", () => {
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
     // Chinese lists first for Chinese readers; a list with no NBA story right now, or that can't be read, has no card.
     const cards = page.getByRole("heading", { level: 2 });
-    await expect(cards.first()).toHaveText("虎扑 NBA");
+    // The lists are read live from each site; Hupu's, served from China, takes about 5 seconds.
+    await expect(cards.first()).toHaveText("虎扑 NBA", { timeout: 30_000 });
     await expect(page.getByText("此刻榜单上没有 NBA 话题")).toHaveCount(0);
     await expect(page.getByText("暂时读不到这个榜单")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 2, name: "未收录" })).toBeVisible();

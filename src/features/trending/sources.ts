@@ -28,15 +28,35 @@ export interface HotList {
 /** A plain name: no browser disguise, nothing about the reader. */
 const USER_AGENT = "sports-insight-trending/1.0";
 
+/** Lists served from far away (Hupu, from China) take about 5 seconds on a good day. */
+const TIMEOUT_MS = 10_000;
+
+/**
+ * A list's page or JSON. A dropped connection, a timeout or a server error is tried once more: those pass in
+ * seconds, and without the retry the list would be missing until the next reader asks.
+ */
 async function get(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { "user-agent": USER_AGENT, accept: "application/json, text/html, application/xml;q=0.9" },
-    signal: AbortSignal.timeout(8000),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Hot list request failed (${res.status}): ${url}`);
-  return res.text();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "user-agent": USER_AGENT, accept: "application/json, text/html, application/xml;q=0.9" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        cache: "no-store",
+      });
+      if (res.status >= 500 && attempt < 2) {
+        void res.body?.cancel();
+        continue;
+      }
+      if (!res.ok) throw new HttpError(`Hot list request failed (${res.status}): ${url}`);
+      return await res.text();
+    } catch (error) {
+      if (error instanceof HttpError || attempt >= 2) throw error;
+    }
+  }
 }
+
+/** A list answered, but not with what we asked for: trying again won't help. */
+class HttpError extends Error {}
 
 async function getJson<S extends z.ZodType>(url: string, schema: S): Promise<z.infer<S>> {
   const parsed = schema.safeParse(JSON.parse(await get(url)));

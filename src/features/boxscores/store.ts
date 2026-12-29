@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { getBoxScore, getFinishedGames, getTeams } from "@/lib/espn/client";
 import type { BoxScore, Stint } from "@/lib/nba/types";
@@ -241,6 +241,9 @@ async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<B
     )
   ).filter((g): g is BoxScore => g !== undefined && g.season === season && g.seasonType === seasonType);
   await save(fetched);
+  // The season's status is cached for minutes: mark it stale, so the next page counts these games instead of
+  // showing the numbers without them until it expires (on a fresh store, an empty table).
+  if (fetched.length) revalidateTag(`box-scores:${season}:${seasonType}`, { expire: 0 });
   return fetched;
 }
 
@@ -262,8 +265,8 @@ const filling = new Set<string>();
 /**
  * Brings a season's saved box scores up to date: missing games (newest first) and older-shape ones are
  * fetched from ESPN and saved after the response is sent, so a page never waits on ESPN for them. The
- * numbers shown are the saved ones; a game saved here counts from the next status check (within minutes,
- * see seasonStatus), when the stamp changes. Call it outside any cache.
+ * numbers shown are the saved ones; games saved here count from the next request after they are saved,
+ * when the stamp changes. Call it outside any cache.
  */
 export async function syncSeason(season: number, seasonType: 2 | 3, current: boolean): Promise<SeasonSync> {
   const status = await seasonStatus(season, seasonType, current);
