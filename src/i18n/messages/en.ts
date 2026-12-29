@@ -154,6 +154,21 @@ export const en = {
     none: "No notifications right now",
     unread: "Unread",
   },
+  owners: {
+    label: "Owners",
+    moreMinority: "+{n} minority owners",
+    salePending: "Sale pending",
+    note: {
+      majority: "majority owner",
+      minority: "minority owner",
+      coOwner: "co-owner",
+      governor: "governor",
+      suspended: "suspended by the NBA",
+      chairman: "chairman",
+      executiveChairman: "executive chairman",
+      chairmanCeo: "chairman and CEO",
+    },
+  },
   coaches: {
     title: "Coaching staff",
     headCoach: "Head coach",

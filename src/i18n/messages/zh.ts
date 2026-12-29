@@ -152,6 +152,21 @@ export const zh: Messages = {
     none: "暂无通知",
     unread: "未读",
   },
+  owners: {
+    label: "球队老板",
+    moreMinority: "另有{n}位小股东",
+    salePending: "出售中",
+    note: {
+      majority: "控股",
+      minority: "小股东",
+      coOwner: "共同老板",
+      governor: "理事",
+      suspended: "被联盟禁赛",
+      chairman: "董事长",
+      executiveChairman: "执行董事长",
+      chairmanCeo: "董事长兼首席执行官",
+    },
+  },
   coaches: {
     title: "教练组",
     headCoach: "主教练",

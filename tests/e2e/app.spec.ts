@@ -216,6 +216,26 @@ test.describe("signed-in app", () => {
     await expect(staff.getByText("副主教练")).toBeVisible();
   });
 
+  test("team page shows the owners under the arena, with stakes, in both languages", async ({ page }) => {
+    await page.goto("/zh/teams/13");
+    const hero = page.locator("section[data-theme=dark]").first();
+    await expect(hero.getByText("马克·沃尔特")).toBeVisible();
+    await expect(hero.getByText("(控股)")).toBeVisible();
+    await expect(hero.getByText("珍妮·巴斯")).toBeVisible();
+    // Small minority partners are counted, not listed.
+    await expect(hero.getByText("另有4位小股东")).toBeVisible();
+    await expect(hero.getByText("托德·伯利")).toHaveCount(0);
+    await expect(hero.getByText("出售中")).toBeVisible();
+    // The owners come right after the arena line (the one with the map pin).
+    const owners = hero.locator("p").filter({ hasText: "马克·沃尔特" });
+    await expect(owners.locator("xpath=preceding-sibling::p[1]").locator("svg.lucide-map-pin")).toBeVisible();
+
+    await page.goto("/en/teams/6");
+    const mavs = page.locator("section[data-theme=dark]").first();
+    await expect(mavs.getByText("Patrick Dumont")).toBeVisible();
+    await expect(mavs.getByText("(69%)")).toBeVisible();
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();

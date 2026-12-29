@@ -11,6 +11,7 @@ import { recentForm } from "@/features/games/form";
 import { splitGames } from "@/features/games/time";
 import { coachingStaff } from "@/features/teams/coaches";
 import { CoachingStaffView } from "@/features/teams/components/coaching-staff";
+import { teamOwnership } from "@/features/teams/owners";
 import { RosterList } from "@/features/teams/components/roster-list";
 import { dayIn } from "@/features/calendar/model";
 import { getTimeZone } from "@/lib/time-zone";
@@ -64,11 +65,18 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   // This season's payroll as the salary rankings have it (ESPN's salary list and rosters together).
   const payroll = payrolls[0]?.end === currentSeasonEnd(today) ? payrolls[0].payroll : undefined;
   const staff = coachingStaff(id, headCoach);
+  const ownership = teamOwnership(id);
 
   return (
     // One explicit column: an implicit one grows to fit long unbroken content (a truncated name) on phones.
     <div className="grid grid-cols-1 gap-6">
-      <TeamHero team={{ ...team, venue: homeVenue ?? team.venue }} rank={ranks[team.id]} locale={locale} t={t} />
+      <TeamHero
+        team={{ ...team, venue: homeVenue ?? team.venue }}
+        rank={ranks[team.id]}
+        ownership={ownership}
+        locale={locale}
+        t={t}
+      />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Suspense
           fallback={
