@@ -6,6 +6,16 @@
       "schedule": "*/15 * * * *",
       "path": "/api/travel/gmail/sync",
       "requestMethod": "POST"
+    },
+    "brief-news": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/brief/news",
+      "requestMethod": "POST"
+    },
+    "brief-media": {
+      "schedule": "5 * * * *",
+      "path": "/api/brief/media",
+      "requestMethod": "POST"
     }
   }
 }

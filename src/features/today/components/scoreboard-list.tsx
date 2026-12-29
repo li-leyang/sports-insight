@@ -11,7 +11,7 @@ import type { ScoreRow } from "../scoreboard";
  * The league's games on the reader's day, away above home, tip-off in their own time. While a game is on or
  * due, scores are checked every 20 seconds (when the page is in view), so they move without a reload.
  */
-export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
+export function ScoreboardList({ initial, compact = false }: { initial: ScoreRow[]; compact?: boolean }) {
   const { locale, t } = useI18n();
   const rows = useLiveScores(initial, locale);
 
@@ -20,9 +20,13 @@ export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
   return (
     <div className="grid gap-3">
       {allOver && <p className="text-sm text-white/55">{t("today.allFinal")}</p>}
-      <ul className="grid gap-2 sm:grid-cols-2">
+      {/* Compact: one column, for a narrow rail; it still splits in two on tablets, where the rail is wide. */}
+      <ul className={cn("grid gap-2", compact ? "sm:max-lg:grid-cols-2" : "sm:grid-cols-2")}>
         {rows.map((g) => (
-          <li key={g.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3">
+          <li
+            key={g.id}
+            className={cn("flex items-center rounded-2xl bg-white/[0.04] p-3", compact ? "gap-2" : "gap-3")}
+          >
             <div className="grid min-w-0 flex-1 gap-2">
               {g.sides.map((s) => (
                 <Link key={s.id} href={s.href} className="flex items-center gap-2 hover:text-court-300">
@@ -46,7 +50,13 @@ export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
                 </Link>
               ))}
             </div>
-            <div className="grid w-22 shrink-0 justify-items-end gap-1 text-right text-sm">
+            <div
+              className={cn(
+                "grid shrink-0 justify-items-end gap-1 text-right",
+                // One width in every game, so the scores line up; in the rail a narrower one, so the names have room.
+                compact ? "w-18 text-xs" : "w-22 text-sm",
+              )}
+            >
               <span
                 className={cn(
                   "whitespace-nowrap",

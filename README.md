@@ -6,8 +6,23 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 
 ## Using it (for the journalist)
 
-- **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
-- **Pregame prep** (赛前直播稿): every game has a page (the microphone button beside an upcoming game on a team page, or **Pregame broadcast prep** under the next game on Today).
+- **Today** is a daily brief.
+  At the top, **My day** has your next game with a countdown, the time in Beijing, the arena and its weather, today's flight and hotel, and what's coming up.
+  Then the brief: **Top stories** (今日要点), **Injuries** (伤病: status changes first, then tonight's games), **Trades & signings** (交易与签约), **Last night's best** (昨晚最佳表现, by Game Score, with 40-point nights, triple-doubles and season highs marked), **Worth a listen** (值得一听/一看: new podcast episodes and videos, as links) and **NBA on X trends** (X 热搜里的 NBA).
+  A story is one headline however many outlets have it, with the others beside it and who reported it first.
+  A trade or signing that is only reported says **Report** (传闻) until ESPN's transactions list it, then **Official**.
+  Headlines stay in their original English with the outlet's name; ESPN's transactions and injury list read in Chinese with Chinese names.
+  Stories about teams in the games you cover in the next three days go up and say **Your game**.
+  Tonight's games around the league sit in the right-hand column on a laptop; on a phone they come after the brief, and move to the top while games are on.
+  Each section says when it was last brought up to date and links to the fuller page (**All stories** opens **News**).
+  The brief is kept up to date every 15 minutes; opening Today when it is more than five minutes old brings it up to date in the background ("Updating…", then the new time), and the ↻ button does it on demand (once a minute).
+- **Notifications** (推送): turn them on from the card on Today or in **Profile → Notification settings**, per device.
+  You get a morning brief at the time you pick (08:00 by default) with the top stories, and breaking news as it happens: official trades and signings, injuries to stars and to teams in your games in the next three days, and scoops from Shams Charania, Marc Stein, Jake Fischer and Chris Haynes (via Hoops Rumors).
+  Each says who has it, reads in Chinese where the brief has it in Chinese (ESPN's transactions and injury list), and opens the story when tapped.
+  Each kind can be turned off; during quiet hours (00:00 to 07:00 by default) breaking news waits for the morning brief, except trades.
+  A story is pushed once, and at most three breaking pushes go out in an hour.
+  On iPhone and iPad they work in the installed app only (iOS 16.4 or later; see [Install the app](#install-the-app)).
+- **Pregame prep** (赛前直播稿): every game has a page (the microphone button beside an upcoming game on a team page, or **Pregame broadcast prep** beside the next game in My day on Today).
   Pick the monologue length (1:00 to 5:00 in 30-second steps, or all of 1:00, 2:00, 3:00, 4:00 and 5:00 with 30-second modules marked), the scene and tone, whom the interview questions are for, and add your first-hand notes.
   An AI model (Gemini on its free tier by default, or Claude) writes a Chinese research brief with its sources, the monologue with each segment's seconds, and five English questions per interviewee with a line in Chinese on what each is after.
   It works from this site's numbers on the game and your notes, and checks the latest reports on the web when the model can search (Claude can; Gemini's free tier can't, and the prep says so).
@@ -372,10 +387,62 @@ To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-
 - **Keys**: `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com/apikey)) and `ANTHROPIC_API_KEY`, read only from the environment.
   Set them in `.env.local` and in Vercel (**Settings → Environment Variables**, Production); without either the page says no model is set up.
 
+### Daily brief
+
+Today's brief is read from free public sources on a schedule and kept in Supabase (migration `0015_daily_brief.sql`); the page reads only the stored rows, so it never waits on a feed.
+No API keys, no AI, no paid services.
+
+| Source                                         | Weight | What is read                                                                                             |
+| ---------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| ESPN news, articles, injuries and transactions | 5      | The news JSON, the full text of free (non-premium) stories, the injury list and the transactions page    |
+| The Athletic (RSS)                             | 5      | Titles and summaries only; articles are never fetched                                                    |
+| Hoops Rumors (RSS)                             | 4      | Posts, with the insider each credits (Shams Charania, Marc Stein, Jake Fischer, Chris Haynes and others) |
+| RealGM Wiretap (RSS)                           | 3      | NBA items only                                                                                           |
+| CBS Sports (RSS)                               | 3      | Posts                                                                                                    |
+| Yahoo Sports (RSS)                             | 1      | NBA items only                                                                                           |
+| Podcasts (RSS) and YouTube channels (Atom)     | 2 to 5 | New episodes, as links                                                                                   |
+| X trends (from Trending)                       | -      | A ranking signal and the X block                                                                         |
+
+The sources and their weights are in `src/features/brief/sources.ts`.
+Every request has a plain `sports-insight-brief/1.0` User-Agent, a timeout, and `If-None-Match`/`If-Modified-Since` so an unchanged feed isn't downloaded again; a source is read at most once every four minutes, however often the job runs.
+Every answer is validated (zod for JSON, a shape check for feeds), and a source that fails is recorded with its error, so the run reports it.
+
+The `news` job (`src/features/brief/ingest.ts`) reads the sources, tags each item with its players and teams (the Trending matcher's names plus ESPN's tags), groups items into stories (`cluster.ts`: an ESPN transaction, injury change or game anchors a story; otherwise the same main player or two teams within 36 hours and similar titles) and ranks them (`rank.ts`: the kind of news, how famous the player is, how many outlets have it, the sources' weight and the Chinese and X hot lists).
+The page adds a boost for teams in the reader's games in the next three days and halves a story's rank every 12 hours.
+The `media` job reads the podcasts and channels and prunes old rows.
+
+The jobs run from [Vercel Schedules](https://vercel.com/docs/schedules) (`schedules` in `vercel.json`: news every 15 minutes, media hourly) as `POST /api/brief/news` and `/api/brief/media`, with `Authorization: Bearer <CRON_SECRET>`.
+If Schedules isn't available, `.github/workflows/brief-schedule.yml` calls the same routes every 15 minutes: set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true`, and the secrets `BRIEF_SITE_URL` (the site address) and `CRON_SECRET`.
+Opening Today when the brief is older than five minutes asks `POST /api/brief/refresh`, which runs the news job once however many readers ask (the run is claimed in the database first).
+
+Only the app can write the brief: the write functions accept a token whose SHA-256 hash is in `private.brief_writers`, and signed-in readers can only read.
+To set it up, pick a long random token (for example `openssl rand -hex 32`), put it in `.env.local` and in Vercel as `BRIEF_WRITE_TOKEN`, and store its hash in **SQL Editor**:
+
+```sql
+insert into private.brief_writers (token_sha256)
+values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
+```
+
+The schedules use the same `CRON_SECRET` as the Gmail sync (see [Travel from email](#travel-from-email)).
+Without `BRIEF_WRITE_TOKEN` the brief is not refreshed and Today shows what is stored.
+
+### Notifications
+
+Web Push, with no paid service: `src/features/push` and migration `0016_web_push.sql`.
+
+- **Keys**: generate a VAPID key pair once with `npx web-push generate-vapid-keys` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in `.env.local` and in Vercel (`VAPID_SUBJECT`, a `mailto:` or `https:` address push services can contact, is optional and defaults to the site address).
+  Without them the controls are hidden and nothing is sent.
+  Changing the keys means every device has to turn notifications on again.
+- **Storage**: `push_subscriptions` holds one row per device (its push address and keys, language and name), `push_settings` what each person wants and when (in her time zone), and `push_log` what was sent, so each story goes to a person once.
+  Each person reads and changes only her own rows; the news job reads them through token-checked functions (`push_targets`, `push_claim`, `push_sent`), with the brief's `BRIEF_WRITE_TOKEN`.
+- **Sending**: at the end of each news run (every 15 minutes), `deliver.ts` works out what is due (`select.ts`: the morning brief within 90 minutes of her time, once a day; breaking news from the last three hours, trades first, at most three an hour, held in quiet hours except trades), claims each push in `push_log` and sends it with `web-push`.
+  A device whose push service answers 404 or 410 is removed.
+- **The service worker** (`src/features/pwa/service-worker.js`) shows each push and opens its page when tapped, in the app's window if one is open; its caching is unchanged.
+
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
-Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables (plus the [travel from email](#travel-from-email) ones), and deploy as below.
+Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address), `BOX_SCORE_TOKEN` and `BRIEF_WRITE_TOKEN` (see [Daily brief](#daily-brief)) as environment variables (plus the [travel from email](#travel-from-email) ones, among them `CRON_SECRET`, which the brief's schedules use too), and deploy as below.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 `vercel.json` runs the server code in Portland (`pdx1`), next to the Supabase project (AWS `us-west-2`, Oregon): every page asks Supabase a few things in turn, so a function on the other coast would add a cross-country round trip to each.
 If the Supabase project moves, move the region with it.

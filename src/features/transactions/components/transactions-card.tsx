@@ -2,6 +2,7 @@ import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Card, CardHeader } from "@/components/ui/card";
+import { UpdatedAgo } from "@/components/ui/updated-ago";
 import { dayIn } from "@/features/calendar/model";
 import { getLocale, getT } from "@/i18n/server";
 import { localePath } from "@/i18n/paths";
@@ -17,7 +18,24 @@ const SHOWN = 6;
  * Transactions, league-wide or for one team, with a link to the whole feed: the newest `count`, or with
  * `days`, everything from the last that many days (the first few shown, the rest behind "show all").
  */
-export async function TransactionsCard({ team, count = 6, days }: { team?: string; count?: number; days?: number }) {
+export async function TransactionsCard({
+  team,
+  count = 6,
+  days,
+  title: heading,
+  shown: firstShown = SHOWN,
+  updatedAt,
+}: {
+  team?: string;
+  count?: number;
+  days?: number;
+  /** Instead of "Last 14 days" or "Latest moves". */
+  title?: string;
+  /** Entries shown before "show all", for a stretch of days. */
+  shown?: number;
+  /** When the list was last read, for an "Updated" line. */
+  updatedAt?: string;
+}) {
   await connection(); // "latest" depends on the current date
   const [tz, teams, locale, t] = await Promise.all([getTimeZone(), getTeams(), getLocale(), getT()]);
   const now = new Date();
@@ -26,29 +44,32 @@ export async function TransactionsCard({ team, count = 6, days }: { team?: strin
   const entries = since ? await recentTransactions(today, since, team) : await latestTransactions(today, count, team);
   const items = await transactionItems(entries, locale);
   const year = today.slice(0, 4);
-  const title = since
-    ? t("transactions.recent", { n: days! })
-    : t(team ? "transactions.teamTitle" : "transactions.latest");
+  const title =
+    heading ??
+    (since ? t("transactions.recent", { n: days! }) : t(team ? "transactions.teamTitle" : "transactions.latest"));
   return (
     <Card role="region" aria-label={title}>
       <CardHeader
         title={title}
         icon={<ArrowLeftRight className="size-4" />}
         action={
-          <Link
-            href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
-            className="flex items-center gap-0.5 text-sm font-medium text-court-300 hover:text-court-400"
-          >
-            {t("transactions.all")}
-            <ChevronRight className="size-4" />
-          </Link>
+          <div className="flex items-center gap-3">
+            {updatedAt && <UpdatedAgo at={updatedAt} className="max-sm:hidden" />}
+            <Link
+              href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
+              className="flex items-center gap-0.5 text-sm font-medium text-court-300 hover:text-court-400"
+            >
+              {t("transactions.all")}
+              <ChevronRight className="size-4" />
+            </Link>
+          </div>
         }
       />
       {items.length ? (
         (() => {
-          const list = (shown: typeof items) => (
+          const list = (part: typeof items) => (
             <TransactionList
-              items={shown}
+              items={part}
               teams={new Map(teams.map((x) => [x.id, x]))}
               team={team}
               // Early in January the newest can be last year's.
@@ -57,9 +78,9 @@ export async function TransactionsCard({ team, count = 6, days }: { team?: strin
               t={t}
             />
           );
-          if (!since || items.length <= SHOWN) return list(items);
+          if (!since || items.length <= firstShown) return list(items);
           // The rest behind a toggle that works without JavaScript; a day split across the two keeps one heading.
-          const cut = items.findIndex((item, i) => i >= SHOWN && item.date !== items[SHOWN - 1].date);
+          const cut = items.findIndex((item, i) => i >= firstShown && item.date !== items[firstShown - 1].date);
           if (cut === -1) return list(items);
           return (
             <div className="group grid gap-5">
@@ -77,6 +98,8 @@ export async function TransactionsCard({ team, count = 6, days }: { team?: strin
           {t(since ? "transactions.noneRecent" : "transactions.none", { n: days ?? 0 })}
         </p>
       )}
+      {/* On phones the header has no room for it: under the list, as the brief's sections have it. */}
+      {updatedAt && <UpdatedAgo at={updatedAt} className="mt-4 sm:hidden" />}
     </Card>
   );
 }

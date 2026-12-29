@@ -141,7 +141,57 @@ const injuryStatusZh: Record<string, string> = {
   Doubtful: "大概率缺阵",
   Probable: "大概率出战",
   Suspension: "禁赛",
+  "Out For Season": "赛季报销",
 };
+
+/** ESPN's injury body parts, as Chinese sports news names them. */
+const injuryPartZh: Record<string, string> = {
+  Abdomen: "腹部",
+  Achilles: "跟腱",
+  Adductor: "内收肌",
+  Ankle: "脚踝",
+  Arm: "手臂",
+  Back: "背部",
+  Calf: "小腿",
+  Chest: "胸部",
+  Concussion: "脑震荡",
+  Elbow: "肘部",
+  Eye: "眼部",
+  Face: "面部",
+  Finger: "手指",
+  Foot: "脚部",
+  Forearm: "前臂",
+  Groin: "腹股沟",
+  Hamstring: "腿筋",
+  Hand: "手部",
+  Head: "头部",
+  Heel: "脚跟",
+  Hip: "髋部",
+  Illness: "生病",
+  Jaw: "下颌",
+  Knee: "膝盖",
+  Leg: "腿部",
+  "Lower Leg": "小腿",
+  Neck: "颈部",
+  Nose: "鼻部",
+  Oblique: "腹斜肌",
+  Pectoral: "胸肌",
+  Personal: "个人原因",
+  Quadriceps: "股四头肌",
+  Rest: "轮休",
+  Rib: "肋骨",
+  Shin: "胫骨",
+  Shoulder: "肩部",
+  Thigh: "大腿",
+  Thumb: "拇指",
+  Toe: "脚趾",
+  Wrist: "手腕",
+};
+
+/** ESPN's injury body part, e.g. "Knee" or "膝盖". Unknown parts stay in English. */
+export function injuryPartName(part: string, locale: Locale): string {
+  return locale === "zh" ? (injuryPartZh[part] ?? part) : part;
+}
 
 /** ESPN injury status, e.g. "Out" or "缺阵". Unknown statuses stay in English. */
 export function injuryStatusName(status: string, locale: Locale): string {

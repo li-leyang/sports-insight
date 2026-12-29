@@ -12,8 +12,8 @@ import { playerZhName } from "@/i18n/player-names";
 import { getAllPlayers, getTeams, getTransactions } from "@/lib/espn/client";
 import type { Transaction } from "@/lib/nba/types";
 import { dealOf, type Entry, entries, forNote } from "./feed";
-import { KINDS, type Kind, type Resolvers, teamsIn } from "./parse";
-import { type AssetView, assetView, type Block, noteBlocks, type Piece } from "./render";
+import { KINDS, type Kind, parseSentence, type Resolvers, sentences, teamsIn } from "./parse";
+import { type AssetView, assetView, type Block, noteBlocks, type Piece, renderNote } from "./render";
 import { playerResolver, teamResolver } from "./resolve";
 
 /** How many calendar years the feed covers: this one and the four before (scripts/sync-transactions.mjs keeps those). */
@@ -169,4 +169,72 @@ export async function transactionItems(list: Entry[], locale: Locale): Promise<T
       sources: entry.notes,
     };
   });
+}
+
+/** An entry for the Today brief: ESPN's notes, what kinds of move, and who and which teams. */
+export interface BriefTransaction {
+  /** Stable while the entry's notes stay the same. */
+  key: string;
+  date: string;
+  kinds: Kind[];
+  notes: Transaction[];
+  players: string[];
+  teams: string[];
+}
+
+/** People named in a parsed sentence (players and staff), not the teams ("from", "to", "team", "by"). */
+function peopleIn(node: unknown, out: Set<string>): void {
+  if (Array.isArray(node)) for (const x of node) peopleIn(x, out);
+  else if (node && typeof node === "object")
+    for (const [k, v] of Object.entries(node)) {
+      if (["from", "to", "team", "by"].includes(k)) continue;
+      if ((k === "person" || k === "people") && v) {
+        for (const p of Array.isArray(v) ? v : [v]) if ((p as { id?: string }).id) out.add((p as { id: string }).id);
+      } else peopleIn(v, out);
+    }
+}
+
+/** A short, stable key from the notes' text (FNV-1a). */
+function hashOf(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
+
+/**
+ * The league's moves from `since` to `today` (`YYYY-MM-DD`), for the brief: trades with every team's notes
+ * together, signings, releases and the like; G League assignments and recalls are left out.
+ */
+export async function briefTransactions(today: string, since: string): Promise<BriefTransaction[]> {
+  const [list, resolve] = await Promise.all([recentTransactions(today, since), resolvers()]);
+  return list
+    .filter((e) => e.kinds.some((k) => k !== "gLeague"))
+    .map((e) => {
+      const people = new Set<string>();
+      const teams = new Set<string>();
+      for (const n of e.notes) {
+        const at = forNote(resolve, n);
+        if (n.teamId) teams.add(n.teamId);
+        for (const id of teamsIn(n.note, at)) teams.add(id);
+        for (const s of sentences(n.note)) peopleIn(parseSentence(s, at), people);
+      }
+      return {
+        key: `${e.date}:${hashOf(e.notes.map((n) => `${n.teamId}|${n.note}`).join("\n"))}`,
+        date: e.date,
+        kinds: e.kinds,
+        notes: e.notes,
+        players: [...people],
+        teams: [...teams],
+      };
+    });
+}
+
+/** ESPN's notes as sentences to show in a language, with players' photos (see renderNote). */
+export async function notePieces(notes: Transaction[], locale: Locale): Promise<Piece[]> {
+  const [resolve, photo] = await Promise.all([resolvers(), photos()]);
+  const names = { playerZh: playerZhName, teamZh: (id: string) => teamName({ id, name: id }, "zh", true) };
+  return notes.flatMap((n, i) => [
+    ...(i && locale === "en" ? [{ text: " " }] : []),
+    ...withPhotos(renderNote(n.note, locale, forNote(resolve, n), names).pieces, photo),
+  ]);
 }

@@ -28,6 +28,9 @@ import type {
   TeamDetail,
   TeamRank,
   Transaction,
+  NewsArticle,
+  ArticleText,
+  InjuryReport,
 } from "@/lib/nba/types";
 import {
   mapBoxScore,
@@ -63,18 +66,30 @@ import {
   rawTeamResponse,
   rawTeamsResponse,
   rawTransactionsResponse,
+  rawNewsResponse,
+  rawArticleResponse,
+  rawInjuriesResponse,
 } from "./schemas";
+import { mapArticle, mapInjuries, mapNews } from "./news-mappers";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
 const CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba";
 const SEASONS = `${CORE}/seasons`;
 const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
+const STORIES = "https://content.core.api.espn.com/v1/sports/news";
 
 class NotFound extends Error {}
 
-async function getJson<S extends z.ZodType>(url: string, schema: S): Promise<z.infer<S>> {
-  const res = await fetch(url, { headers: { accept: "application/json" } });
+/** Long enough for a year of transactions on a slow day; a stuck request fails instead of holding a page or a run. */
+const TIMEOUT = 20_000;
+
+async function getJson<S extends z.ZodType>(url: string, schema: S, init: RequestInit = {}): Promise<z.infer<S>> {
+  const res = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT),
+    ...init,
+  });
   if (res.status === 404) throw new NotFound(url);
   if (!res.ok) throw new Error(`ESPN request failed (${res.status}): ${url}`);
   const parsed = schema.safeParse(await res.json());
@@ -342,4 +357,25 @@ export async function getSeasonDates(endYear: number): Promise<SeasonDate[]> {
   cacheLife("days");
   cacheTag(`espn:season:${endYear}`);
   return mapSeasonDates(await getJson(`${SEASONS}/${endYear}`, rawSeasonResponse));
+}
+
+/*
+ * The Today brief's sources (src/features/brief/ingest.ts), read on its schedule, never by a page: not cached, so each
+ * run sees ESPN as it is now.
+ */
+
+/** ESPN's newest NBA news: stories, recaps, previews and videos. */
+export async function getNews(limit = 50): Promise<NewsArticle[]> {
+  return mapNews(await getJson(`${SITE}/news?limit=${limit}`, rawNewsResponse, { cache: "no-store" }));
+}
+
+/** The text of one story. Only call it for free (non-premium) stories. */
+export async function getArticle(id: string): Promise<ArticleText> {
+  if (!/^\d+$/.test(id)) throw new Error(`Not an ESPN story id: ${id}`);
+  return mapArticle(await getJson(`${STORIES}/${id}`, rawArticleResponse, { cache: "no-store" }));
+}
+
+/** ESPN's league-wide injury list, every listed player. */
+export async function getInjuries(): Promise<InjuryReport[]> {
+  return mapInjuries(await getJson(`${SITE}/injuries`, rawInjuriesResponse, { cache: "no-store" }));
 }

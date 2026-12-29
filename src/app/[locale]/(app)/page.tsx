@@ -1,9 +1,18 @@
-import { CalendarClock, Luggage, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
+import { injuries, lastNight, newEpisodes, topStories, updatedTimes, xTrends } from "@/features/brief/api";
+import {
+  InjuriesCard,
+  LastNightCard,
+  ListenCard,
+  TopStoriesCard,
+  XTrendsCard,
+} from "@/features/brief/components/brief-cards";
+import { BriefFreshness } from "@/features/brief/components/brief-freshness";
 import { getCalendar } from "@/features/calendar/api";
 import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
@@ -12,11 +21,11 @@ import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
-import { NextGameCard } from "@/features/today/components/next-game-card";
+import { getPushState } from "@/features/push/api";
+import { PushCard } from "@/features/push/components/push-controls";
+import { MyDayStrip } from "@/features/today/components/my-day-strip";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { leagueToday, scoreRows } from "@/features/today/scoreboard";
-import { TravelToday } from "@/features/today/components/travel-today";
-import { UpcomingList } from "@/features/today/components/upcoming-list";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
@@ -25,23 +34,62 @@ import { getLocale, getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
+/**
+ * Today, a daily brief: greeting, her day in a strip, then the brief (top stories, injuries, moves, last night's
+ * best, new episodes) beside a rail with the league's games and X's NBA trends. On phones it is one column, top
+ * stories right under her day; the scoreboard moves up there while games are on. Everything in the brief is read
+ * from Supabase, where a schedule keeps it (src/features/brief/ingest.ts).
+ */
 export default function TodayPage() {
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5 sm:gap-6">
       <Suspense fallback={<Skeleton className="h-20 w-72" />}>
         <Greeting />
       </Suspense>
       <InstallCard />
-      <SearchBox />
-      <Suspense fallback={<Skeleton className="h-96 rounded-[2rem]" />}>
+      <Suspense fallback={<Skeleton className="h-40 rounded-[var(--radius-card)] sm:h-52" />}>
         <RequireUser>{(user) => <MyDay userId={user.id} />}</RequireUser>
       </Suspense>
-      <Suspense fallback={<Skeleton className="h-64" />}>
-        <AroundTheLeague />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <TransactionsCard days={14} />
-      </Suspense>
+      <div className="flex flex-col gap-5 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+        <div className="order-2 grid min-w-0 gap-5 sm:gap-6 lg:order-none lg:col-span-8">
+          <Suspense fallback={<Skeleton className="h-[28rem]" />}>
+            <TopStories />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-72" />}>
+            <Injuries />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <Moves />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64" />}>
+            <LastNight />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64" />}>
+            <Listen />
+          </Suspense>
+        </div>
+        {/* A rail beside the brief from laptops up; on phones its cards take their own places in the column. */}
+        <aside className="contents lg:sticky lg:top-6 lg:order-last lg:col-span-4 lg:grid lg:max-h-[calc(100dvh-3rem)] lg:min-w-0 lg:[scrollbar-width:thin] lg:grid-cols-[minmax(0,1fr)] lg:gap-6 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)]">
+          <Suspense fallback={<Skeleton className="order-3 h-64" />}>
+            <AroundTheLeague />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="order-4 h-48" />}>
+            <XTrends />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RequireUser>
+              {() => (
+                <div className="order-5 empty:hidden">
+                  <Notifications />
+                </div>
+              )}
+            </RequireUser>
+          </Suspense>
+          <div className="order-6">
+            <SearchBox />
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -61,14 +109,25 @@ async function Greeting() {
     timeZone: tz,
   }).format(now);
   return (
-    <header>
-      <p className="text-white/55">{date}</p>
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-        {greeting}
-        <span className="text-gradient">.</span>
-      </h1>
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <div>
+        <p className="text-white/55">{date}</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          {greeting}
+          <span className="text-gradient">.</span>
+        </h1>
+      </div>
+      <Suspense fallback={<span className="h-8" />}>
+        <RequireUser>{() => <Freshness />}</RequireUser>
+      </Suspense>
     </header>
   );
+}
+
+/** When the brief was read, and the refresh it starts on open when that was more than five minutes ago. */
+async function Freshness() {
+  const times = await updatedTimes();
+  return <BriefFreshness updatedAt={times.news} />;
 }
 
 async function MyDay({ userId }: { userId: string }) {
@@ -87,51 +146,98 @@ async function MyDay({ userId }: { userId: string }) {
     home: profile.home,
     holidays: (["us", "cn"] as const).filter((r) => profile.holidays[r]),
   });
-  const picker = (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <AddEventButton defaultDay={today} />
-      <GamePicker teams={teams} myGames={games} />
-    </div>
-  );
   const nextGame = splitGames(games, now).upcoming[0];
   const travelToday = upcoming.filter((i) => i.travel && i.day === today);
   const forecast = nextGame ? await getGameForecast(nextGame) : undefined;
   const gameDay =
     nextGame && forecast ? forecast.days.find((d) => d.date === dayIn(nextGame.date, forecast.timezone)) : undefined;
-
   return (
-    <div className="grid gap-6">
-      {nextGame ? (
-        <NextGameCard
-          game={nextGame}
-          weather={gameDay}
-          unit={temperatureUnitFor(profile, locale)}
-          locale={locale}
-          t={t}
-          action={picker}
-        />
-      ) : (
-        <Card>
-          <EmptyState
-            icon={<Trophy />}
-            title={t("today.noNextGame")}
-            body={t("today.noNextGameBody")}
-            action={picker}
-          />
-        </Card>
-      )}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={t("today.travelToday")} icon={<Luggage className="size-4" />} />
-          <TravelToday travel={travelToday} trips={trips} today={today} locale={locale} t={t} />
-        </Card>
-        <Card>
-          <CardHeader title={t("today.upcoming")} icon={<CalendarClock className="size-4" />} />
-          <UpcomingList
-            items={upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 6)}
-          />
-        </Card>
-      </div>
+    <MyDayStrip
+      game={nextGame}
+      weather={gameDay}
+      unit={temperatureUnitFor(profile, locale)}
+      travel={travelToday}
+      trips={trips}
+      upcoming={upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 3)}
+      today={today}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <AddEventButton defaultDay={today} />
+          <GamePicker teams={teams} myGames={games} />
+        </div>
+      }
+      locale={locale}
+      t={t}
+    />
+  );
+}
+
+async function TopStories() {
+  await connection(); // ranks decay with the time
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const [stories, times] = await Promise.all([topStories(locale, 6), updatedTimes()]);
+  return <TopStoriesCard stories={stories} updatedAt={times.news} locale={locale} t={t} />;
+}
+
+async function Injuries() {
+  const tz = await getTimeZone();
+  const [t, locale, teams, games, times] = await Promise.all([
+    getT(),
+    getLocale(),
+    getTeams(),
+    leagueToday(tz),
+    updatedTimes(),
+  ]);
+  const tonight = games
+    .filter((g) => g.state !== "post")
+    .map((g) => ({ id: g.id, teams: [g.away.team.id, g.home.team.id] as [string, string] }));
+  const view = await injuries(locale, tonight);
+  return (
+    <InjuriesCard
+      view={view}
+      slateOver={games.length > 0 && tonight.length === 0}
+      teams={new Map(teams.map((x) => [x.id, x]))}
+      updatedAt={times.news}
+      locale={locale}
+      t={t}
+    />
+  );
+}
+
+async function Moves() {
+  const [t, times] = await Promise.all([getT(), updatedTimes()]);
+  return <TransactionsCard days={14} shown={5} title={t("brief.moves")} updatedAt={times.news} />;
+}
+
+async function LastNight() {
+  const [t, locale, teams, times] = await Promise.all([getT(), getLocale(), getTeams(), updatedTimes()]);
+  const list = await lastNight(locale, 6);
+  return (
+    <LastNightCard
+      list={list}
+      teams={new Map(teams.map((x) => [x.id, x]))}
+      updatedAt={times.news}
+      locale={locale}
+      t={t}
+    />
+  );
+}
+
+async function Listen() {
+  const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
+  return <ListenCard episodes={await newEpisodes(6)} updatedAt={times.media} locale={locale} t={t} />;
+}
+
+/** Notifications on or off for this device (the settings are on the profile). */
+async function Notifications() {
+  return <PushCard state={await getPushState()} />;
+}
+
+async function XTrends() {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  return (
+    <div className="order-4">
+      <XTrendsCard view={await xTrends(locale)} locale={locale} t={t} />
     </div>
   );
 }
@@ -141,10 +247,12 @@ async function AroundTheLeague() {
   const tz = await getTimeZone(); // request time, so the clock can be read
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const rows = scoreRows(await leagueToday(tz), tz, locale, t);
+  // While games are on, the scoreboard comes first on phones.
+  const live = rows.some((r) => r.state === "in");
   return (
-    <Card role="region" aria-label={t("today.aroundLeague")}>
+    <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
       <CardHeader title={t("today.aroundLeague")} icon={<Trophy className="size-4" />} />
-      <ScoreboardList initial={rows} />
+      <ScoreboardList initial={rows} compact />
     </Card>
   );
 }

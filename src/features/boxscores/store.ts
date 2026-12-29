@@ -282,3 +282,24 @@ export async function syncSeason(season: number, seasonType: 2 | 3, current: boo
     stamp: `${status.saved}:${status.stale.length}`,
   };
 }
+
+/**
+ * Finished games' box scores by id: the saved ones, and the rest fetched from ESPN and saved now (for the
+ * Today brief's standouts, which run on a schedule, not on a page). Games still on are left out.
+ */
+export async function boxScoresFor(gameIds: string[]): Promise<BoxScore[]> {
+  if (!gameIds.length) return [];
+  const db = database();
+  const saved = db
+    ? await db.from("box_scores").select(COLUMNS).in("game_id", gameIds).limit(gameIds.length)
+    : { data: [], error: null };
+  if (saved.error) throw new Error("Reading box scores failed", { cause: saved.error });
+  const have = (saved.data ?? []).map(toBoxScore);
+  const known = new Set(have.map((b) => b.gameId));
+  const missing = gameIds.filter((id) => !known.has(id));
+  const fetched = (await inBatches(missing, CONCURRENCY, (id) => getBoxScore(id))).filter(
+    (g): g is BoxScore => g !== undefined,
+  );
+  await save(fetched);
+  return [...have, ...fetched];
+}

@@ -370,3 +370,54 @@ export interface Transaction {
   teamId?: TeamId;
   note: string;
 }
+
+/** An item of ESPN's NBA news feed: a story, a game recap or preview, a video. */
+export interface NewsArticle {
+  /** ESPN's content id. */
+  id: string;
+  /** ESPN's type: "HeadlineNews", "Story", "Recap", "Preview", "Media". */
+  type: string;
+  headline: string;
+  description?: string;
+  /** ISO. */
+  published: string;
+  /** ESPN+ only: its text is never read. */
+  premium: boolean;
+  byline?: string;
+  url?: string;
+  /** NBA athletes and teams ESPN tagged it with (ESPN ids). */
+  athletes: string[];
+  teams: string[];
+  /** The game it recaps or previews. */
+  gameId?: string;
+  /** ESPN's topic tags, e.g. "nba free agency". */
+  topics: string[];
+}
+
+/** The text of a free ESPN story. */
+export interface ArticleText {
+  id: string;
+  byline?: string;
+  premium: boolean;
+  /** Plain text, paragraphs joined by blank lines. */
+  text: string;
+}
+
+/** One player on ESPN's league-wide injury list. */
+export interface InjuryReport {
+  playerId: PlayerId;
+  teamId: TeamId;
+  name: string;
+  /** ESPN's status: "Out", "Day-To-Day", "Questionable", "Doubtful", "Probable", "Out For Season", "Suspension". */
+  status: string;
+  /** Body part ("Knee"), detail ("Sprain"), side ("Left"). */
+  injury?: string;
+  detail?: string;
+  side?: string;
+  /** `YYYY-MM-DD`, ESPN's estimate. */
+  returnDate?: string;
+  /** ESPN's short note, which names who reported it. */
+  comment?: string;
+  /** ISO, when ESPN last updated the entry. */
+  date?: string;
+}

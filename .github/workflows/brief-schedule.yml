@@ -1,0 +1,54 @@
+# A fallback for Vercel Schedules (vercel.json): runs Today's brief jobs from GitHub Actions instead.
+# Off unless the repository variable BRIEF_SCHEDULE_FALLBACK is "true"; needs the secrets BRIEF_SITE_URL (the
+# site address, https://...) and CRON_SECRET (the same as on Vercel). See README, Daily brief.
+name: Brief schedule
+
+on:
+  schedule:
+    # News every 15 minutes; the media job with the run on the hour.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Which job to run
+        type: choice
+        options: [news, media]
+        default: news
+
+concurrency:
+  group: brief-schedule
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name == 'workflow_dispatch' || vars.BRIEF_SCHEDULE_FALLBACK == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the brief's jobs
+        env:
+          SITE: ${{ secrets.BRIEF_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PICKED: ${{ inputs.job }}
+        run: |
+          if [ -z "$SITE" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Set the BRIEF_SITE_URL and CRON_SECRET secrets"
+            exit 1
+          fi
+          jobs="${PICKED:-news}"
+          # Scheduled runs: the media job too, once an hour (GitHub may start a run a few minutes late).
+          if [ -z "$PICKED" ] && [ "$(date -u +%M)" -lt 15 ]; then jobs="news media"; fi
+          status=0
+          for job in $jobs; do
+            echo "::group::$job"
+            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 150 -X POST \
+              -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/brief/$job") || code=000
+            cat response.json || true
+            echo
+            echo "::endgroup::"
+            if [ "$code" != "200" ]; then
+              echo "::error::$job answered $code"
+              status=1
+            fi
+          done
+          exit $status

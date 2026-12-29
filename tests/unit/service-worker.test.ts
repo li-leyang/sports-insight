@@ -5,17 +5,16 @@ import { describe, expect, it } from "vitest";
 /** Loads the worker as browsers do, a plain script, with just enough of a worker's globals to define it. */
 function loadWorker() {
   const source = readFileSync(new URL("../../src/features/pwa/service-worker.js", import.meta.url), "utf8");
-  const listeners: Record<string, unknown> = {};
-  const context = createContext({
-    URL,
-    self: {
-      location: { origin: "https://app.test" },
-      addEventListener: (type: string, listener: unknown) => (listeners[type] = listener),
-    },
-  });
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const self: Record<string, unknown> = {
+    location: { origin: "https://app.test" },
+    addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener),
+  };
+  const context = createContext({ URL, self });
   runInContext(source, context);
   return {
     listeners,
+    self,
     strategyFor: context.strategyFor as (request: unknown, origin: string) => string,
     localeFor: context.localeFor as (pathname: string, saved?: string) => string,
     staticAssetsIn: context.staticAssetsIn as (html: string) => string[],
@@ -68,8 +67,15 @@ describe("service worker routing", () => {
     );
   });
 
-  it("listens for install, activate, fetch and messages", () => {
-    expect(Object.keys(worker.listeners).sort()).toEqual(["activate", "fetch", "install", "message"]);
+  it("listens for install, activate, fetch, messages, pushes and notification taps", () => {
+    expect(Object.keys(worker.listeners).sort()).toEqual([
+      "activate",
+      "fetch",
+      "install",
+      "message",
+      "notificationclick",
+      "push",
+    ]);
   });
 });
 
@@ -96,5 +102,82 @@ describe("offline page build files", () => {
       "/_next/static/media/f.p.woff2",
       "/_next/static/chunks/c3.js",
     ]);
+  });
+});
+
+/** Fires one of the worker's events and waits for what it hands to waitUntil. */
+async function fire(type: string, event: Record<string, unknown>) {
+  let pending: Promise<unknown> = Promise.resolve();
+  worker.listeners[type]({ ...event, waitUntil: (p: Promise<unknown>) => (pending = p) });
+  await pending;
+}
+
+function showsNotifications() {
+  const shown: { title: string; options: Record<string, unknown> }[] = [];
+  worker.self.registration = {
+    showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }),
+  };
+  return shown;
+}
+
+describe("push notifications", () => {
+  const data = (value: unknown) => ({
+    json: () => (typeof value === "string" ? JSON.parse(value) : value),
+    text: () => String(value),
+  });
+
+  it("shows the brief's notification, opening its page", async () => {
+    const shown = showsNotifications();
+    const payload = {
+      title: "Official: trade",
+      body: "Kuminga to the Hawks\nVia ESPN",
+      url: "/en/news#s-1",
+      tag: "story:1",
+    };
+    await fire("push", { data: data(payload) });
+    expect(shown).toHaveLength(1);
+    expect(shown[0].title).toBe("Official: trade");
+    expect(shown[0].options).toMatchObject({ body: payload.body, tag: "story:1", data: { url: "/en/news#s-1" } });
+  });
+
+  it("still shows something for a push that isn't JSON, and never a link off the site", async () => {
+    const shown = showsNotifications();
+    await fire("push", { data: data("not json {") });
+    await fire("push", { data: data({ title: "Hi", url: "https://evil.test/" }) });
+    await fire("push", { data: null });
+    expect(shown.map((n) => n.title)).toEqual(["NBA Journalist Insight", "Hi", "NBA Journalist Insight"]);
+    expect(shown[0].options.body).toBe("not json {");
+    expect(shown.map((n) => (n.options.data as { url: string }).url)).toEqual(["/", "/", "/"]);
+  });
+
+  function tap(url: unknown, windows: { url: string }[]) {
+    const calls: string[] = [];
+    const clients = windows.map((w) => ({
+      url: w.url,
+      focus: async () => void calls.push(`focus ${w.url}`),
+      navigate: async (to: string) => void calls.push(`navigate ${to}`),
+    }));
+    worker.self.clients = {
+      matchAll: async () => clients,
+      openWindow: async (to: string) => void calls.push(`open ${to}`),
+    };
+    let closed = false;
+    const notification = { data: { url }, close: () => (closed = true) };
+    return { calls, done: fire("notificationclick", { notification }).then(() => closed) };
+  }
+
+  it("opens the story in the app's open window", async () => {
+    const { calls, done } = tap("/zh/news#s-9", [{ url: "https://other.test/" }, { url: "https://app.test/zh" }]);
+    expect(await done).toBe(true);
+    expect(calls).toEqual(["focus https://app.test/zh", "navigate https://app.test/zh/news#s-9"]);
+  });
+
+  it("opens a new window when the app isn't open, and Today for a link off the site", async () => {
+    const first = tap("/en/news#s-2", []);
+    await first.done;
+    expect(first.calls).toEqual(["open https://app.test/en/news#s-2"]);
+    const second = tap("//evil.test/x", []);
+    await second.done;
+    expect(second.calls).toEqual(["open https://app.test/"]);
   });
 });
