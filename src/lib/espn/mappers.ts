@@ -60,6 +60,33 @@ function pickLogo(raw: RawTeamBase, dark = false): string | undefined {
   return (wanted ?? logos[0])?.href;
 }
 
+/** Small words that stay lowercase inside a name ("Palace of Auburn Hills"). */
+const NAME_PARTICLES = new Set(["of", "the", "at", "and", "on", "in", "de", "del", "la", "le"]);
+
+/**
+ * A venue's name as it is written: ESPN sends some names that start with a brand in lowercase
+ * ("crypto.com Arena"). Each word that starts with a lowercase letter is capitalized ("Crypto.com Arena"),
+ * except small words inside the name and words with capitals of their own ("iPhone").
+ */
+export function venueName(name: string): string {
+  return name
+    .trim()
+    .split(/(\s+)/)
+    .map((word, i) => {
+      if (!/^[a-z]/.test(word) || /[A-Z]/.test(word)) return word;
+      if (i > 0 && NAME_PARTICLES.has(word)) return word;
+      return word[0].toUpperCase() + word.slice(1);
+    })
+    .join("");
+}
+
+function mapVenue(
+  raw: { fullName?: string; address?: { city?: string; state?: string } } | undefined,
+): { name: string; city: string; region?: string } | undefined {
+  if (!raw?.fullName) return undefined;
+  return { name: venueName(raw.fullName), city: raw.address?.city ?? "", region: raw.address?.state };
+}
+
 export function mapTeam(raw: RawTeamBase): Team {
   return {
     id: raw.id,
@@ -96,9 +123,7 @@ export function mapTeamDetail(raw: z.infer<typeof rawTeamResponse>): TeamDetail 
   const venue = t.franchise?.venue;
   return {
     ...mapTeam(t),
-    venue: venue?.fullName
-      ? { name: venue.fullName, city: venue.address?.city ?? "", region: venue.address?.state }
-      : undefined,
+    venue: mapVenue(venue),
     record: overall ? { overall, home: byType("home"), road: byType("road") } : undefined,
   };
 }
@@ -487,9 +512,7 @@ export function mapEvent(raw: RawEvent): Game | undefined {
     clock: c.status.displayClock,
     home: mapSide(home),
     away: mapSide(away),
-    venue: c.venue?.fullName
-      ? { name: c.venue.fullName, city: c.venue.address?.city ?? "", region: c.venue.address?.state }
-      : undefined,
+    venue: mapVenue(c.venue),
     neutralSite: c.neutralSite,
     note: c.notes.find((n) => n.headline)?.headline,
     broadcasts,
