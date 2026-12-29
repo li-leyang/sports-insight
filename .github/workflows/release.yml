@@ -1,0 +1,79 @@
+name: Release
+
+# Every push to main (a merged pull request) is released and deployed:
+# 1. it becomes the next patch release of the major.minor in package.json: a `vX.Y.Z` tag on that commit and
+#    a GitHub Release with the merged pull requests as notes;
+# 2. that release is deployed to Vercel production, with its version built in, and the live site is checked
+#    to report it. This is the only way production is deployed automatically; Vercel's Git integration stays
+#    off (vercel.json). See "Versions, releases and deploys" in the README.
+
+on:
+  push:
+    branches: [main]
+
+# One release at a time, in push order, so two pushes never claim the same number or deploy out of order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  SITE_URL: https://sports-insight-delta.vercel.app
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # All history and tags, to find the highest release and whether this commit has one already.
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: package.json
+
+      - name: Tag and publish the release
+        id: release
+        run: node scripts/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check for the Vercel secrets
+        id: vercel
+        if: steps.release.outputs.tag != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Not deployed::${{ steps.release.outputs.tag }} is tagged but not deployed: add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (see the README) to deploy every release."
+          fi
+
+      - name: Check the Vercel token
+        if: steps.vercel.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if ! npx --yes vercel whoami --token "$VERCEL_TOKEN"; then
+            echo "::error title=Vercel token rejected::The VERCEL_TOKEN secret doesn't work (expired or revoked?). Create a new one at https://vercel.com/account/tokens and update the secret."
+            exit 1
+          fi
+
+      - name: Deploy the release to Vercel production
+        if: steps.vercel.outputs.ready == 'true'
+        # Same as a deploy by hand: Vercel builds the uploaded release with its version passed in.
+        run: npm run deploy -- --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Check that the live site runs the release
+        if: steps.vercel.outputs.ready == 'true'
+        run: node scripts/check-live-version.mjs "$SITE_URL" "${{ steps.release.outputs.tag }}"
