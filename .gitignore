@@ -49,3 +49,7 @@ playwright-report/
 
 # your own booking emails, to check the travel import parsers locally (never committed)
 /tests/fixtures/travel-emails/private/
+
+# Supabase CLI state from `supabase start`
+/supabase/.branches/
+/supabase/.temp/

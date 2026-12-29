@@ -7,6 +7,12 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 ## Using it (for the journalist)
 
 - **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
+- **Pregame prep** (赛前直播稿): every game has a page (the microphone button beside an upcoming game on a team page, or **Pregame broadcast prep** under the next game on Today).
+  Pick the monologue length (1:00 to 5:00 in 30-second steps, or all of 1:00, 2:00, 3:00, 4:00 and 5:00 with 30-second modules marked), the scene and tone, whom the interview questions are for, and add your first-hand notes.
+  Claude researches the latest reports on the web, checks them against this site's numbers, and writes a Chinese research brief with its sources, the monologue with each segment's seconds, and five English questions per interviewee with a line in Chinese on what each is after.
+  It appears as it is written; each part has a **Copy** button that copies plain text.
+  Links the research didn't actually find are marked **unverified**.
+  Every prep is saved, so you can reopen, write again or delete it from **Earlier preps**; each person can write 5 an hour and 20 a day.
 - **Players & Teams** lets you search any player or team in English or Chinese, for example `Curry` or `勇士`.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
   The header shows the player's country with its flag (the country they play for internationally).
@@ -113,14 +119,15 @@ Without a connection it shows a short "You're offline" page, and opens the page 
 
 ## How it works
 
-| Part                      | Choice                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                  |
-| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                    |
-| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                     |
-| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                              |
-| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links) |
-| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                                        |
+| Part                      | Choice                                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                                      |
+| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                                        |
+| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                                         |
+| Pregame prep              | [Claude](https://platform.claude.com/docs) (Opus 5.5) through the official TypeScript SDK, with server-side web search and web fetch |
+| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                                                  |
+| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links)                     |
+| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                                                            |
 
 ESPN's endpoints are unofficial.
 All ESPN access lives in `src/lib/espn`, so if they change, only that folder needs updating.
@@ -262,6 +269,7 @@ Every page needs sign-in, so the app needs a Supabase project (the free tier is 
    Confirmation proves the person registering owns the invited address.
 8. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
 9. Give the app a box score write token (see [Box scores](#box-scores)).
+10. For pregame prep, set `ANTHROPIC_API_KEY` (see [Pregame prep](#pregame-prep)).
 
 ### Box scores
 
@@ -340,6 +348,18 @@ Without these settings Trips still offers **Add from an email**; only the Gmail 
 The parsers are tested on made-up emails in `tests/fixtures/travel-emails/`.
 To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-emails/private/` (ignored by git) and run `npm run test:emails`.
 
+### Pregame prep
+
+`src/features/prep` writes the pregame broadcast prep; `src/lib/anthropic` is the only place that creates a Claude client.
+
+- **Model and tools**: `claude-opus-5-5` with adaptive thinking at medium effort, the server-side `web_search` and `web_fetch` tools (kept off `stats.nba.com` and `spotrac.com`, which forbid automated access), and server-side fallback (`fallbacks: "default"`) for the rare request the model declines.
+- **Prompt**: `prompt.ts` holds the producer's template as the system prompt, fixed so it is cached across runs; the user message carries the game, the form, her notes (as data, never instructions) and the site's own data on the game (`grounding-data.ts`: records, ranks, form, rest days, rosters with Chinese names, injuries and numbers, transactions, the season series and milestones in reach).
+- **Streaming**: `POST /api/games/<id>/prep` streams NDJSON events (`events.ts`) to the page and saves the text every few seconds.
+  It has `maxDuration` 300 (Vercel Hobby with fluid compute) and stops writing at 270 seconds, saving what it has as a partial prep marked "ran out of time"; the run finishes and is saved even if the page is closed.
+- **Storage and limits**: migration `0013` adds `pregame_preps` (each person sees only their own, under the allowlist) and `pregame_prep_runs`; `start_pregame_prep` takes one of the person's 5 runs an hour and 20 a day in one locked transaction, so no client can get around it, and deleting a prep gives no run back.
+- **Key**: `ANTHROPIC_API_KEY`, read only from the environment.
+  Set it in `.env.local` and in Vercel (**Settings → Environment Variables**, Production); without it the page says Claude isn't set up.
+
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
@@ -412,5 +432,6 @@ npm run test:e2e   # builds the app and runs Playwright on phone and desktop
 
 End-to-end tests always cover the signed-out pages.
 The signed-in tests also run when `.env.local` has a `SUPABASE_SECRET_KEY` (**Project Settings → API Keys**): they sign in as `e2e@example.test`, which they add to the allowlist.
+The pregame prep tests use their own accounts too (`e2e-prep-phone@example.test` and `e2e-prep-desktop@example.test`) and never call Claude: Playwright starts a stand-in API (`tests/e2e/mock-claude.mjs`) and points the app at it with `ANTHROPIC_BASE_URL`.
 The password tests use their own accounts (`e2e-password-phone@example.test` and `e2e-password-desktop@example.test`), so changing a password never signs out the other tests.
 CI runs both on every pull request, against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).

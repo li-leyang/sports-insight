@@ -54,6 +54,7 @@ import {
   rawCoachProfile,
   rawDivisionStandingsResponse,
   rawGameSummary,
+  rawGameTeams,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
@@ -178,6 +179,31 @@ export async function getBoxScore(gameId: string): Promise<BoxScore | undefined>
   if (box) cacheLife("max");
   else cacheLife("minutes");
   return box;
+}
+
+/**
+ * One game, or null for an unknown id: who plays it comes from ESPN's game summary, the rest (time, venue,
+ * status, broadcasts) from the home team's schedule, so it reads exactly as the team pages show it.
+ */
+export async function getGame(gameId: string): Promise<Game | null> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(`espn:game:${gameId}`);
+  if (!/^\d{1,20}$/.test(gameId)) {
+    cacheLife("max");
+    return null;
+  }
+  let raw: z.infer<typeof rawGameTeams>;
+  try {
+    raw = await getJson(`${SITE}/summary?event=${encodeURIComponent(gameId)}`, rawGameTeams);
+  } catch (error) {
+    // Errors lose their class when cached, so translate "not found" into a value here.
+    if (error instanceof NotFound) return null;
+    throw error;
+  }
+  const home = raw.header.competitions[0].competitors.find((c) => c.homeAway === "home");
+  if (!home) return null;
+  return (await getTeamSchedule(home.id)).find((g) => g.id === gameId) ?? null;
 }
 
 /** Games on one day. `day` is `YYYYMMDD` in US Eastern time, ESPN's convention. */

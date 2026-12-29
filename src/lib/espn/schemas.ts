@@ -387,6 +387,15 @@ export const rawGameSummary = z.object({
 });
 export type RawGameSummary = z.infer<typeof rawGameSummary>;
 
+/** Just who plays in a game, from the same `/summary`: enough to find the game in a team's schedule. */
+export const rawGameTeams = z.object({
+  header: z.object({
+    competitions: z
+      .array(z.object({ competitors: z.array(z.object({ id: z.string(), homeAway: z.string() })) }))
+      .min(1),
+  }),
+});
+
 /** `/transactions`: ESPN's one-line notes on signings, waivers and trades. */
 export const rawTransactionsResponse = z.object({
   transactions: z

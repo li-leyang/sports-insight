@@ -1,5 +1,5 @@
 import { defineConfig, devices, type Project } from "@playwright/test";
-import { canSignIn, STORAGE_STATE } from "./tests/e2e/auth";
+import { canSignIn, mockClaudePort, STORAGE_STATE } from "./tests/e2e/auth";
 import { GOOGLE_MOCK_PORT, GOOGLE_MOCK_URL, googleEnv } from "./tests/e2e/google";
 
 const port = Number(process.env.E2E_PORT ?? 3200);
@@ -25,6 +25,7 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
           dependencies: ["sign in"],
         },
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
+        { name: `${name} prep`, use, testMatch: /prep\.spec\.ts/ },
       ]
     : []),
 ]);
@@ -49,11 +50,23 @@ export default defineConfig({
       ? []
       : [
           {
+            command: "node tests/e2e/mock-claude.mjs",
+            url: `http://127.0.0.1:${mockClaudePort}/health`,
+            env: { MOCK_CLAUDE_PORT: String(mockClaudePort) },
+            reuseExistingServer: !process.env.CI,
+          },
+          {
             command: `npm run build && npm run start -- --port ${port}`,
             url: `${baseURL}/en/login`,
             timeout: 300_000,
             reuseExistingServer: !process.env.CI,
-            env: { ...(process.env as Record<string, string>), ...googleEnv },
+            env: {
+              ...(process.env as Record<string, string>),
+              ...googleEnv,
+              // Pregame prep talks to the stand-in, never to the real Claude API.
+              ANTHROPIC_API_KEY: "e2e-mock-key",
+              ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockClaudePort}`,
+            },
           },
         ]),
   ],

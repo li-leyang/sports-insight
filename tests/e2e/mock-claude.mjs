@@ -1,0 +1,226 @@
+// A stand-in for the Claude Messages API, for the end-to-end tests: the app's real SDK code talks to it
+// through ANTHROPIC_BASE_URL, so no test ever calls (or pays for) the real API.
+//
+// POST /v1/messages streams a pregame prep the way the API does (server-sent events, with a web search, its
+// results, citations and text in small pieces). GET /requests?contains=<text> returns the latest request whose
+// first message contains the text, for the tests to check what the app sent (tests run side by side, so each
+// marks its own). Run: node tests/e2e/mock-claude.mjs (port from MOCK_CLAUDE_PORT, default 3299).
+import { createServer } from "node:http";
+
+const port = Number(process.env.MOCK_CLAUDE_PORT ?? 3299);
+const requests = [];
+
+const SEARCH_URL = "https://www.espn.com/nba/story/_/id/1/e2e-pregame-preview";
+const FETCH_URL = "https://www.nba.com/news/e2e-injury-report";
+
+const WHO = {
+  主队跟队记者: "主队跟队记者",
+  客队跟队记者: "客队跟队记者",
+  中立记者: "中立记者",
+  现场球迷: "现场球迷",
+};
+
+function monologue(length) {
+  return [
+    `## ${length} 版本`,
+    "",
+    "**开场钩子 · 约 20 秒**",
+    "今晚这场球，看点就一个字，快。两边都爱跑，谁先掉速谁就输。主队最近五场赢了四场，客队连着两个客场都没守住第四节。",
+    "",
+    "**伤病与首发 · 约 40 秒**",
+    "先说人员。主队首发不变，昨天投篮热身全程参与的主力中锋，今晚确定出战。替补席回来一个老面孔，伤愈复出，教练说会限制在 20 分钟以内。",
+    "客队这边，后场核心还是赛前决定，跟队记者的说法是热身之后再看。",
+    "",
+    "**核心对位 · 约 50 秒**",
+    "真正决定比赛的是内线。主队中锋最近五场场均快 15 个篮板，二次进攻打得特别凶。客队要是守不住篮板，就只能靠三分去追。",
+    "另一组看外线，客队头号射手最近手感发烫，主队大概率会换上最好的外线防守人贴身盯防。",
+    "",
+    "**【+30 秒扩展模块】球迷氛围 · 约 30 秒**",
+    "球馆今晚满座，开场前半小时就已经很吵了。主队这个主场最近八场赢了七场，球迷是真的能把对手的节奏带乱。",
+    "",
+    "**干净收尾 · 约 10 秒**",
+    "好，球员入场，我们马上开球。",
+  ].join("\n");
+}
+
+function prep(user) {
+  const all = user.includes("独白目标时长：全部");
+  const length = all ? null : (user.match(/独白目标时长：(\d:\d\d)/)?.[1] ?? "2:30");
+  const types = Object.keys(WHO).filter((k) => user.split("受访对象类型：")[1]?.split("\n")[0]?.includes(k));
+  const notes = user.match(/<first_hand_notes>\n([\s\S]*?)\n<\/first_hand_notes>/)?.[1];
+  return [
+    "# 赛前深度研究简报",
+    "",
+    "## 近期状态与球员表现",
+    `- 主队近 10 场 7 胜 3 负，进攻效率排进联盟前五；核心后卫最近五场场均 28.6 分，三分命中率四成以上 [ESPN](${SEARCH_URL})。`,
+    "- 客队近期客场 1 胜 4 负，第四节净效率明显下滑，替补得分是联盟后段。",
+    "",
+    "## 伤病报告与出战状态",
+    `- 主队核心赛前投篮热身正常，预计出战 [ESPN](${SEARCH_URL})。`,
+    `- 官方伤病报告暂无新增 [NBA](${FETCH_URL})。`,
+    notes ? `- 现场更新：${notes}` : "- 暂无一手补充信息。",
+    "- 客队后场核心：**赛前决定（GTD）**，待确认。",
+    "",
+    "## 核心看点与关键对位",
+    "1. **外线火力**：两队三分出手都排在联盟前列。",
+    "2. 篮板保护决定转换机会。",
+    "",
+    "| 项目 | 主队 | 客队 |",
+    "| --- | --- | --- |",
+    "| 近 10 场 | 7-3 | 4-6 |",
+    "| 场均得分 | 117.3 | 112.8 |",
+    "",
+    "## 场外信息与氛围",
+    "- 主队替补前锋周四过生日，主场球迷准备了应援。",
+    "",
+    "## 信源与截止时间",
+    `- [ESPN 赛前前瞻](${SEARCH_URL})`,
+    "- [一个没检索到的链接](https://example.com/made-up-link)",
+    "- 信息截止：美东时间 赛前",
+    "",
+    "# 赛前单边独白",
+    "",
+    ...(all ? ["1:00", "2:00", "3:00", "4:00", "5:00"].map(monologue) : [monologue(length)]).flatMap((m) => [m, ""]),
+    "# 赛前采访问题",
+    "",
+    ...types.flatMap((t) => [
+      `## ${WHO[t]}`,
+      "",
+      ...[1, 2, 3, 4, 5].flatMap((n) => [
+        `${n}. What's the mood in the locker room after the last game? (${t} ${n})`,
+        `   意图：了解球队士气 ${n}。`,
+      ]),
+      "",
+    ]),
+  ].join("\n");
+}
+
+const sse = (res, type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function stream(res, body) {
+  const user = typeof body.messages?.[0]?.content === "string" ? body.messages[0].content : "";
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "request-id": "req_e2e" });
+  sse(res, "message_start", {
+    message: {
+      id: "msg_e2e",
+      type: "message",
+      role: "assistant",
+      model: body.model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 1200, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 900 },
+    },
+  });
+  let index = 0;
+  // A web search and its results.
+  sse(res, "content_block_start", {
+    index,
+    content_block: { type: "server_tool_use", id: "srvtoolu_e2e1", name: "web_search", input: {} },
+  });
+  sse(res, "content_block_delta", {
+    index,
+    delta: { type: "input_json_delta", partial_json: JSON.stringify({ query: "e2e injury report tonight" }) },
+  });
+  sse(res, "content_block_stop", { index });
+  index++;
+  sse(res, "content_block_start", {
+    index,
+    content_block: {
+      type: "web_search_tool_result",
+      tool_use_id: "srvtoolu_e2e1",
+      content: [
+        { type: "web_search_result", url: SEARCH_URL, title: "E2E preview", encrypted_content: "e2e", page_age: null },
+      ],
+    },
+  });
+  sse(res, "content_block_stop", { index });
+  index++;
+  // A page read.
+  sse(res, "content_block_start", {
+    index,
+    content_block: { type: "server_tool_use", id: "srvtoolu_e2e2", name: "web_fetch", input: {} },
+  });
+  sse(res, "content_block_delta", {
+    index,
+    delta: { type: "input_json_delta", partial_json: JSON.stringify({ url: FETCH_URL }) },
+  });
+  sse(res, "content_block_stop", { index });
+  index++;
+  sse(res, "content_block_start", {
+    index,
+    content_block: {
+      type: "web_fetch_tool_result",
+      tool_use_id: "srvtoolu_e2e2",
+      content: {
+        type: "web_fetch_result",
+        url: FETCH_URL,
+        retrieved_at: null,
+        content: {
+          type: "document",
+          title: "E2E injury report",
+          citations: null,
+          source: { type: "text", media_type: "text/plain", data: "No new injuries." },
+        },
+      },
+    },
+  });
+  sse(res, "content_block_stop", { index });
+  index++;
+  await sleep(300);
+  // The prep, a few characters at a time, with a citation.
+  sse(res, "content_block_start", { index, content_block: { type: "text", text: "", citations: null } });
+  sse(res, "content_block_delta", {
+    index,
+    delta: {
+      type: "citations_delta",
+      citation: {
+        type: "web_search_result_location",
+        url: SEARCH_URL,
+        title: "E2E preview",
+        cited_text: "expected to play",
+        encrypted_index: "e2e",
+      },
+    },
+  });
+  const text = prep(user);
+  for (let i = 0; i < text.length; i += 24) {
+    sse(res, "content_block_delta", { index, delta: { type: "text_delta", text: text.slice(i, i + 24) } });
+    if (i % 480 === 0) await sleep(25);
+  }
+  sse(res, "content_block_stop", { index });
+  sse(res, "message_delta", {
+    delta: { stop_reason: "end_turn", stop_sequence: null },
+    usage: { output_tokens: Math.ceil(text.length / 2) },
+  });
+  sse(res, "message_stop", {});
+  res.end();
+}
+
+createServer((req, res) => {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  if (req.method === "GET" && url.pathname === "/requests") {
+    const contains = url.searchParams.get("contains") ?? "";
+    const found = requests.findLast((r) => JSON.stringify(r.body.messages?.[0] ?? "").includes(contains));
+    res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
+    res.end(JSON.stringify(found ?? null));
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/health") {
+    res.end("ok");
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/v1/messages") {
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => {
+      const body = JSON.parse(raw);
+      requests.push({ url: req.url, headers: { "anthropic-beta": req.headers["anthropic-beta"] ?? null }, body });
+      if (requests.length > 50) requests.shift();
+      stream(res, body).catch(() => res.end());
+    });
+    return;
+  }
+  res.writeHead(404).end();
+}).listen(port, "127.0.0.1", () => console.log(`Mock Claude API on http://127.0.0.1:${port}`));
