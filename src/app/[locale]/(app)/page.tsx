@@ -10,7 +10,6 @@ import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
-import { buildSearchIndex } from "@/features/players/search-index";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
 import { NextGameCard } from "@/features/today/components/next-game-card";
@@ -23,7 +22,7 @@ import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
 import { intlLocale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
-import { getAllPlayers, getTeams } from "@/lib/espn/client";
+import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
 export default function TodayPage() {
@@ -33,9 +32,7 @@ export default function TodayPage() {
         <Greeting />
       </Suspense>
       <InstallCard />
-      <Suspense fallback={<Skeleton className="h-16 rounded-full" />}>
-        <QuickSearch />
-      </Suspense>
+      <SearchBox />
       <Suspense fallback={<Skeleton className="h-96 rounded-[2rem]" />}>
         <RequireUser>{(user) => <MyDay userId={user.id} />}</RequireUser>
       </Suspense>
@@ -72,11 +69,6 @@ async function Greeting() {
       </h1>
     </header>
   );
-}
-
-async function QuickSearch() {
-  const [players, teams, locale] = await Promise.all([getAllPlayers(), getTeams(), getLocale()]);
-  return <SearchBox entries={buildSearchIndex(players, teams, locale)} />;
 }
 
 async function MyDay({ userId }: { userId: string }) {

@@ -23,6 +23,7 @@ import { TeamHero } from "@/features/teams/components/team-hero";
 import { playoffHistory } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translator";
 import { getBoxScore, getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
 import { leagueStats } from "@/features/stats/api";
 import type { Game, PlayerSummary } from "@/lib/nba/types";
@@ -49,21 +50,17 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   if (!teamExtra(id)) notFound();
   const tz = await getTimeZone(); // request time, so the clock can be read
   const today = dayIn(new Date().toISOString(), tz);
-  const [team, roster, headCoach, ranks, schedule, payrolls, season, locale, t] = await Promise.all([
+  const [team, roster, headCoach, ranks, schedule, locale, t] = await Promise.all([
     getTeam(id),
     getRoster(id),
     getHeadCoach(id),
     getTeamRanks(),
     getTeamSchedule(id),
-    teamPayrolls(id, today),
-    seasonSalaries(currentSeasonEnd(today), today),
     getLocale(),
     getT(),
   ]);
   // ESPN's franchise venue can be years out of date (e.g. a renamed or replaced arena); its home games are not.
   const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
-  // This season's payroll as the salary rankings have it (ESPN's salary list and rosters together).
-  const payroll = payrolls.find((p) => p.end === currentSeasonEnd(today))?.payroll;
   const staff = coachingStaff(id, headCoach);
   const ownership = teamOwnership(id);
 
@@ -100,69 +97,82 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <CardHeader title={t("coaches.title")} icon={<ClipboardList className="size-4" />} />
         <CoachingStaffView staff={staff} locale={locale} t={t} />
       </Card>
-      {payrolls.length > 0 && (
-        <Card>
-          <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
-          <PayrollHistory
-            team={id}
-            seasons={payrolls}
-            now={currentSeasonEnd(today)}
-            levels={seasonCapLevels}
-            locale={locale}
-            t={t}
-          />
-        </Card>
-      )}
+      {/* Ten seasons of salary rankings: streamed, so the rest of the page doesn't wait for them. */}
+      <Suspense fallback={<PayrollHistorySkeleton t={t} />}>
+        <PayrollHistoryCard teamId={id} today={today} />
+      </Suspense>
       <Card role="region" aria-label={t("team.roster")}>
         <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
-        {payroll && (
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
-            <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">
-              <Wallet className="size-4" /> {t("team.payroll")}
-            </span>
-            <span className="text-gradient text-2xl font-bold tabular">{formatMoney(payroll.payroll, locale)}</span>
-            <span className="text-xs text-white/45">
-              {t("team.payrollBody", { rank: payroll.rank, n: payroll.players })}
-            </span>
-          </div>
-        )}
+        <Suspense fallback={<Skeleton className="mb-5 h-[76px] sm:h-14" />}>
+          <PayrollBanner teamId={id} today={today} />
+        </Suspense>
         {/* The numbers come from a season of box scores, so the table streams in after the rest. */}
         <Suspense fallback={<Skeleton className="h-96" />}>
-          <Roster
-            players={roster}
-            salaries={
-              new Map([
-                ...season.twoWay.map((id) => [id, 0] as const),
-                ...season.players.map((p) => [p.id, p.salary] as const),
-              ])
-            }
-            schedule={schedule}
-            today={today}
-          />
+          <Roster players={roster} schedule={schedule} today={today} />
         </Suspense>
       </Card>
     </div>
   );
 }
 
-/** The roster with this regular season's numbers, and who started the team's latest game. */
-async function Roster({
-  players,
-  salaries,
-  schedule,
-  today,
-}: {
-  players: PlayerSummary[];
-  salaries: Map<string, number>;
-  schedule: Game[];
-  today: string;
-}) {
+/** The team's payroll and league rank in each season the Salaries page offers; nothing if it has none. */
+async function PayrollHistoryCard({ teamId, today }: { teamId: string; today: string }) {
+  const [payrolls, locale, t] = await Promise.all([teamPayrolls(teamId, today), getLocale(), getT()]);
+  if (!payrolls.length) return null;
+  return (
+    <Card>
+      <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
+      <PayrollHistory
+        team={teamId}
+        seasons={payrolls}
+        now={currentSeasonEnd(today)}
+        levels={seasonCapLevels}
+        locale={locale}
+        t={t}
+      />
+    </Card>
+  );
+}
+
+/** The payroll card's frame while its seasons load, as tall as ten seasons (phones wrap each row in two). */
+function PayrollHistorySkeleton({ t }: { t: Translate }) {
+  return (
+    <Card>
+      <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
+      <Skeleton className="h-[572px] sm:h-[408px]" />
+    </Card>
+  );
+}
+
+/** This season's payroll as the salary rankings have it (ESPN's salary list and rosters together). */
+async function PayrollBanner({ teamId, today }: { teamId: string; today: string }) {
+  const [season, locale, t] = await Promise.all([seasonSalaries(currentSeasonEnd(today), today), getLocale(), getT()]);
+  const payroll = season.teams.find((p) => p.team === teamId);
+  if (!payroll) return null;
+  return (
+    <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-4 py-3">
+      <span className="flex items-center gap-1.5 text-sm font-medium text-white/60">
+        <Wallet className="size-4" /> {t("team.payroll")}
+      </span>
+      <span className="text-gradient text-2xl font-bold tabular">{formatMoney(payroll.payroll, locale)}</span>
+      <span className="text-xs text-white/45">{t("team.payrollBody", { rank: payroll.rank, n: payroll.players })}</span>
+    </div>
+  );
+}
+
+/** The roster with this regular season's numbers and salaries, and who started the team's latest game. */
+async function Roster({ players, schedule, today }: { players: PlayerSummary[]; schedule: Game[]; today: string }) {
   const latest = schedule.filter((g) => g.state === "post").sort((a, b) => b.date.localeCompare(a.date))[0];
-  const [league, box, locale, t] = await Promise.all([
+  const [season, league, box, locale, t] = await Promise.all([
+    seasonSalaries(currentSeasonEnd(today), today),
     leagueStats("regular", "season", today).catch(() => undefined),
     latest ? getBoxScore(latest.id).catch(() => undefined) : undefined,
     getLocale(),
     getT(),
+  ]);
+  const salaries = new Map([
+    ...season.twoWay.map((id) => [id, 0] as const),
+    ...season.players.map((p) => [p.id, p.salary] as const),
   ]);
   const onRoster = new Set(players.map((p) => p.id));
   const starters = new Set(

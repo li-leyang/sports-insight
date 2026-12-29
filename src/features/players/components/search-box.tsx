@@ -10,9 +10,36 @@ import { cn } from "@/lib/cn";
 import { searchFormer } from "../actions";
 import { searchEntries, type SearchEntry } from "../search";
 
-export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry[]; autoFocus?: boolean }) {
+/** Current players and teams, loaded once per locale after the page shows (see /api/search-index). */
+const indexes = new Map<string, Promise<SearchEntry[]>>();
+function loadIndex(locale: string): Promise<SearchEntry[]> {
+  let index = indexes.get(locale);
+  if (!index) {
+    index = fetch(`/api/search-index?locale=${locale}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ entries: SearchEntry[] }>) : Promise.reject(res.status)))
+      .then((body) => body.entries);
+    // A failed load is tried again by the next search box.
+    index.catch(() => indexes.delete(locale));
+    indexes.set(locale, index);
+  }
+  return index;
+}
+
+export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
   const { locale, t } = useI18n();
   const [query, setQuery] = useState("");
+  // Undefined until the index arrives: until then nothing is "not found".
+  const [entries, setEntries] = useState<SearchEntry[]>();
+  useEffect(() => {
+    let live = true;
+    loadIndex(locale).then(
+      (loaded) => live && setEntries(loaded),
+      () => live && setEntries([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [locale]);
   const deferred = useDeferredValue(query);
   // Former players live on the server; their matches join the current ones as they arrive.
   const [former, setFormer] = useState<{ query: string; entries: SearchEntry[] }>({ query: "", entries: [] });
@@ -32,7 +59,7 @@ export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry
     };
   }, [deferred, locale]);
   const formerMatches = former.query && deferred.trim().startsWith(former.query) ? former.entries : [];
-  const results = searchEntries([...entries, ...formerMatches], deferred);
+  const results = searchEntries([...(entries ?? []), ...formerMatches], deferred);
   const listId = useId();
 
   return (
@@ -61,7 +88,7 @@ export function SearchBox({ entries, autoFocus = false }: { entries: SearchEntry
         )}
       </div>
 
-      {deferred.trim() && (
+      {deferred.trim() && (entries || results.length > 0) && (
         <div
           id={listId}
           className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-20 overflow-hidden rounded-3xl bg-ink-900/90 glass"

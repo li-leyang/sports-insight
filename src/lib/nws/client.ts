@@ -65,6 +65,8 @@ export async function getOfficialAlerts(lat: number, lon: number): Promise<Offic
     const res = await fetch(`${ALERTS}?point=${point}`, {
       // The service asks every client to identify itself; a generic app name, no personal details.
       headers: { "User-Agent": "NBA-Journalist-Insight/1.0", Accept: "application/geo+json" },
+      // Alerts are extra on the calendar, so a slow service gives up rather than hold the page.
+      signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return []; // 400 for points outside the US
     return mapAlerts(rawAlerts.parse(await res.json()));

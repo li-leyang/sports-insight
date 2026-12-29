@@ -8,8 +8,7 @@ import type { BoxScore, Stint } from "@/lib/nba/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-/** Missing games fetched from ESPN while a page waits, and after it is sent. */
-const FILL_NOW = 24;
+/** Missing (and older-shape) games fetched from ESPN after a page is sent, per request. */
 const FILL_LATER = 300;
 const CONCURRENCY = 12;
 /** Games per save: a few hundred at once outlast the database's statement timeout. */
@@ -247,7 +246,7 @@ async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<B
 
 export interface SeasonSync {
   finished: number;
-  /** Saved box scores, after this request's fill. */
+  /** Saved box scores, as of the latest status check. */
   saved: number;
   checkedAt: string;
   /**
@@ -257,21 +256,26 @@ export interface SeasonSync {
   stamp: string;
 }
 
+/** Games this server instance is fetching now, so overlapping requests don't fetch and save them twice. */
+const filling = new Set<string>();
+
 /**
- * Brings a season's saved box scores up to date: the newest missing games are fetched from ESPN while the
- * page waits, the rest (and older-shape ones) after the response is sent. Call it outside any cache.
+ * Brings a season's saved box scores up to date: missing games (newest first) and older-shape ones are
+ * fetched from ESPN and saved after the response is sent, so a page never waits on ESPN for them. The
+ * numbers shown are the saved ones; a game saved here counts from the next status check (within minutes,
+ * see seasonStatus), when the stamp changes. Call it outside any cache.
  */
 export async function syncSeason(season: number, seasonType: 2 | 3, current: boolean): Promise<SeasonSync> {
   const status = await seasonStatus(season, seasonType, current);
-  const now = await fill(status.missing.slice(0, FILL_NOW), season, seasonType);
-  // Older copies are good enough to show, so refreshing them never holds up a page.
-  const later = [...status.missing.slice(FILL_NOW), ...status.stale].slice(0, FILL_LATER);
-  if (later.length) after(() => fill(later, season, seasonType));
-  const saved = status.saved + now.length;
+  const later = [...status.missing, ...status.stale].filter((id) => !filling.has(id)).slice(0, FILL_LATER);
+  if (later.length) {
+    for (const id of later) filling.add(id);
+    after(() => fill(later, season, seasonType).finally(() => later.forEach((id) => filling.delete(id))));
+  }
   return {
     finished: status.finished,
-    saved,
+    saved: status.saved,
     checkedAt: status.checkedAt,
-    stamp: `${saved}:${status.stale.length}`,
+    stamp: `${status.saved}:${status.stale.length}`,
   };
 }
