@@ -308,7 +308,7 @@ It shows when the numbers were read from their source, not when the page was dra
 A card built from several sources shows the oldest of their reads.
 Data older than its refresh schedule allows, or whose latest refresh failed, shows amber; snapshots copied by hand say so ("Basketball-Reference, by hand").
 
-The numbers that take longest to work out from nothing are kept warm in the shared cache by a schedule (`warm-cache` in `vercel.json`, `POST /api/warm` every 30 minutes with `Authorization: Bearer <CRON_SECRET>`): the league's numbers behind Rankings and the team rosters, the player profiles, the Records boards, this season's salaries, the standings and the search index.
+The numbers that take longest to work out from nothing are kept warm in the shared cache by the schedule (every other run of `/api/tick`, see [Schedules](#schedules); `POST /api/warm` with `Authorization: Bearer <CRON_SECRET>` runs it by hand): the league's numbers behind Rankings and the team rosters, the player profiles, the Records boards, this season's salaries, the standings and the search index.
 They are kept for minutes to hours and then expire, so without it the first reader after a quiet night or a deploy waited seconds on ESPN and a season of box scores.
 A warm entry that is only stale is served at once and refreshed in the background, so the stamps still say when each source was read.
 
@@ -374,7 +374,7 @@ The database applies the result (`private.apply_travel_import`, migration `0012`
 
 The Gmail link asks only for `gmail.readonly`.
 The refresh token is encrypted (AES-256-GCM, `GMAIL_TOKEN_KEY`) before it is stored in `private.gmail_connections`, which only the app's token-guarded functions can reach.
-A Vercel Schedule (`vercel.json`) calls `/api/travel/gmail/sync` every 15 minutes; opening Trips or tapping **Check now** syncs too.
+The schedule syncs every 15 minutes (see [Schedules](#schedules); `/api/travel/gmail/sync` runs it by hand); opening Trips or tapping **Check now** syncs too.
 Each sync reads Gmail's history since the last one and fetches only new emails from the brands' senders; the first sync looks back a year (up to 300 emails).
 **Disconnect** revokes the grant at Google and deletes the token.
 An imported email's HTML and text are kept for 90 days, so it can be read again after a parser fix; a daily `pg_cron` job (migration `0014`) then clears them, keeping the flights, hotels and log line it made.
@@ -460,7 +460,8 @@ The credit is read from the item's text ("sources told ESPN's Shams Charania", "
 The `news` job also writes the **Trade take** cards (`trade-card.ts`, `trade-card-job.ts`): on scheduled runs only, one Gemini request (Gemini Helium with a small thinking budget, then Flash-Lite) for each fresh big trade, kept in `brief_state` under `trade-cards`, with `GEMINI_API_KEY`; without it, or out of free quota, the brief simply has none.
 The `media` job reads the podcasts and channels and prunes old rows.
 
-The jobs run from [Vercel Schedules](https://vercel.com/docs/schedules) (`schedules` in `vercel.json`: news every 15 minutes, media hourly) as `POST /api/brief/news` and `/api/brief/media`, with `Authorization: Bearer <CRON_SECRET>`.
+The jobs run from the schedule (see [Schedules](#schedules)): news every 15 minutes, media once its last success is 50 minutes old, so about hourly.
+`POST /api/brief/news` and `/api/brief/media`, with `Authorization: Bearer <CRON_SECRET>`, run them by hand.
 If Schedules isn't available, `.github/workflows/brief-schedule.yml` calls the same routes every 15 minutes: set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true`, and the secrets `BRIEF_SITE_URL` (the site address) and `CRON_SECRET`.
 Opening Today when the brief is older than five minutes asks `POST /api/brief/refresh`, which runs the news job once however many readers ask (the run is claimed in the database first).
 
@@ -513,10 +514,25 @@ Web Push, with no paid service: `src/features/push` and migration `0016_web_push
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
-Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address), `BOX_SCORE_TOKEN` and `BRIEF_WRITE_TOKEN` (see [Daily brief](#daily-brief)) as environment variables (plus the [travel from email](#travel-from-email) ones, among them `CRON_SECRET`, which the brief's schedules use too), and deploy as below.
+Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address), `BOX_SCORE_TOKEN` and `BRIEF_WRITE_TOKEN` (see [Daily brief](#daily-brief)) as environment variables (plus the [travel from email](#travel-from-email) ones, among them `CRON_SECRET`, which the [schedule](#schedules) uses), and deploy as below.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 `vercel.json` runs the server code in Portland (`pdx1`), next to the Supabase project (AWS `us-west-2`, Oregon): every page asks Supabase a few things in turn, so a function on the other coast would add a cross-country round trip to each.
 If the Supabase project moves, move the region with it.
+
+### Schedules
+
+Vercel Hobby allows [5,000 schedule runs per billing period](https://vercel.com/docs/schedules/limits), scheduled and manual runs together; over that, Vercel skips every scheduled run until the next period.
+So `vercel.json` has a single schedule, `tick`: `POST /api/tick` every 15 minutes, about 2,976 runs a month, which leaves room for manual runs.
+Separate schedules for the Gmail sync, the brief's news and media and the cache warming would need about 8,200.
+Each tick (`src/features/schedule`) runs the jobs that are due side by side, each within its own time budget (at most 120 seconds, well under a Hobby function's 300), and one failing or timing out never stops the others:
+
+- every tick: the Gmail sync and the brief's news;
+- the brief's media, once its last success in `brief_runs` is 50 minutes old;
+- the cache warming, on the quarter hours starting at :00 and :30.
+
+Hobby may start a run anywhere in its 15 minutes, so the hourly job is keyed off its last success, not the minute.
+The tick logs each job's outcome and answers 500 when any failed, so the schedule's history shows it.
+The jobs' own routes stay for manual runs and the GitHub Actions fallback; a new scheduled job belongs in the tick, not in a new entry in `vercel.json`.
 
 ### Versions, releases and deploys
 

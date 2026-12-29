@@ -1,5 +1,6 @@
 /**
- * Reads the brief's sources and stores what they say: run on a schedule (src/app/api/brief/[job]/route.ts) and
+ * Reads the brief's sources and stores what they say: run on a schedule (src/features/schedule, or
+ * src/app/api/brief/[job]/route.ts) and
  * when someone opens Today with a stale brief (src/app/api/brief/refresh/route.ts). Never on a page load.
  *
  * - "news" (every 15 minutes): ESPN news (with the text of free stories), ESPN's injury list and its changes,
