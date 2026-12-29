@@ -90,7 +90,7 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
   const listStamp = list && (
     <FreshnessStamp
       at={list.at}
-      cadence={current ? "daily" : "final"}
+      cadence={current ? "manual" : "final"}
       failed={list.failed}
       source={t("sources.espn")}
     />
