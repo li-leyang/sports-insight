@@ -12,7 +12,8 @@ import { TeamLogo } from "@/features/teams/components/team-logo";
 import { Headshot } from "@/features/transactions/components/headshot";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { CONTRACT_TAGS, type ContractCell, type ContractTag, searchText, type YearMark } from "../model";
+import { MARK_SWATCH as SWATCH, MARK_TONE as TONE } from "../marks";
+import { CONTRACT_TAGS, type ContractCell, type ContractTag, searchText } from "../model";
 
 /** One season of a contract in the table, its salary written out. */
 export type SalaryCell = ContractCell<string>;
@@ -38,28 +39,6 @@ export interface SalaryRow {
   /** Names (English and Chinese) and team, lower case without accents (`searchText`), for the search box. */
   search: string;
 }
-
-/** Each mark's colors; the words carry the meaning, the color only groups them. */
-const TONE: Record<YearMark | "ufa" | "rfa", string> = {
-  playerOption: "bg-violet-400/12 text-violet-400",
-  teamOption: "bg-sky-400/12 text-sky-400",
-  mutualOption: "bg-white/[0.08] text-white/75",
-  nonGuaranteed: "bg-gold-400/12 text-gold-400",
-  partiallyGuaranteed: "bg-gold-400/12 text-gold-400",
-  ufa: "bg-mint-400/12 text-mint-400",
-  rfa: "bg-rose-400/12 text-rose-400",
-};
-
-/** The legend's solid swatch for each color. */
-const SWATCH: Record<YearMark | "ufa" | "rfa", string> = {
-  playerOption: "bg-violet-400",
-  teamOption: "bg-sky-400",
-  mutualOption: "bg-white/60",
-  nonGuaranteed: "bg-gold-400",
-  partiallyGuaranteed: "bg-gold-400",
-  ufa: "bg-mint-400",
-  rfa: "bg-rose-400",
-};
 
 /** The contract filter: a tag, or every free agent to be. */
 const FILTERS = ["expiring", ...CONTRACT_TAGS] as const;

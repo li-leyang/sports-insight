@@ -16,8 +16,10 @@ export interface SalaryEntry {
   /** The club abroad, when there is no NBA team ("London Lions"). */
   club?: string;
   salary: number;
-  /** The current season only: what the contract says about next season and beyond. */
+  /** From the contracts (the current season and later): what the contract says about the seasons after. */
   terms?: ContractTerms;
+  /** This season's own option or guarantee, for a season after the current one. */
+  mark?: YearMark;
 }
 
 /** One later season of a contract. */
@@ -37,6 +39,8 @@ export interface Contract {
   /** The ESPN id of the team paying it. */
   team: string;
   salary: number;
+  /** The season's own option or guarantee (set by `contractsIn` for a later season). */
+  mark?: YearMark;
   future?: ContractYear[];
   /** On a rookie scale contract this season. */
   rookieScale?: boolean;
@@ -80,7 +84,7 @@ export interface TeamPayroll {
   deadMoney: number;
   players: number;
   /** The team's highest-paid player. */
-  top: SalaryEntry;
+  top?: SalaryEntry;
   rank: number;
 }
 
@@ -116,19 +120,23 @@ function ranked<T>(list: T[], value: (x: T) => number): (T & { rank: number })[]
 }
 
 /**
- * A season's players and teams, ranked. Players abroad count among players but in no team's payroll;
+ * A season's players and teams, ranked; a team's highest-paid player is absent when it has none. Players abroad
+ * count among players but in no team's payroll;
  * `deadMoney` (team id to what counts for players gone from it) adds to the payrolls.
  */
 export function rankSeason(
   end: number,
   entries: SalaryEntry[],
   deadMoney: ReadonlyMap<string, number> = new Map(),
+  /** Every team to rank, those with nothing signed (a season ahead) and those only paying dead money too. */
+  allTeams: string[] = [],
 ): SeasonSalaries {
   const players = ranked(
     entries.filter((e) => e.salary > 0),
     (e) => e.salary,
   );
   const byTeam = new Map<string, RankedPlayer[]>();
+  for (const team of [...allTeams, ...deadMoney.keys()]) byTeam.set(team, []);
   for (const p of players) if (p.team) byTeam.set(p.team, [...(byTeam.get(p.team) ?? []), p]);
   const teams = ranked(
     [...byTeam].map(([team, list]) => ({
@@ -188,11 +196,16 @@ const yearMark = (y: ContractYear): YearMark | undefined =>
         : undefined;
 
 /**
- * `count` seasons from this one: this season's salary, the later ones with their marks, then the free agency the
+ * `count` seasons from this one: this season's salary (with its `mark`, for a later season), the later ones with their marks, then the free agency the
  * contract ends in, then nothing. Without contract terms, this season only.
  */
-export function contractYears(salary: number, terms: ContractTerms | undefined, count: number): ContractCell[] {
-  const cells: ContractCell[] = [{ salary }];
+export function contractYears(
+  salary: number,
+  terms: ContractTerms | undefined,
+  count: number,
+  mark?: YearMark,
+): ContractCell[] {
+  const cells: ContractCell[] = [{ salary, ...(mark && { mark }) }];
   if (terms) {
     for (const y of terms.later) {
       const mark = yearMark(y);
@@ -248,6 +261,8 @@ export function currentSalaries(
   listed: SalaryEntry[],
   rostered: RosteredPlayer[],
   contracts: Contract[] = [],
+  /** For a later season (see `contractsIn`): how many seasons after the current one, so years in the league add up. */
+  yearsAhead = 0,
 ): SalaryEntry[] {
   const roster = new Map(rostered.map((p) => [p.id, p]));
   const signed = new Map<string, Contract>();
@@ -265,7 +280,8 @@ export function currentSalaries(
       ...base,
       team: p?.teamId ?? c.team,
       salary: c.twoWay ? 0 : c.salary,
-      terms: contractTerms(c, p?.experienceYears),
+      terms: contractTerms(c, p?.experienceYears === undefined ? undefined : p.experienceYears + yearsAhead),
+      ...(c.mark && { mark: c.mark }),
     };
   };
 
@@ -286,6 +302,30 @@ export function currentSalaries(
 }
 
 /** The pay each team (by ESPN id) still counts for players gone from it. */
+/**
+ * The contracts as they stand in a later season `end`: that season's salary and mark, the seasons after it, and a
+ * rookie scale deal still on it only if no extension replaced it. Contracts that end before it drop out.
+ */
+export function contractsIn(contracts: Contract[], end: number): Contract[] {
+  return contracts.flatMap((c) => {
+    const at = c.future?.findIndex((y) => y.end === end) ?? -1;
+    if (at < 0) return [];
+    const year = c.future![at];
+    const mark = yearMark(year);
+    const rookieScale = c.rookieScale && !c.extended;
+    return [
+      {
+        ...c,
+        salary: year.salary,
+        future: c.future!.slice(at + 1),
+        mark,
+        rookieScale: rookieScale || undefined,
+        extended: undefined,
+      },
+    ];
+  });
+}
+
 export function deadMoneyByTeam(contracts: Contract[]): Map<string, number> {
   const dead = new Map<string, number>();
   for (const c of contracts) if (c.former) dead.set(c.team, (dead.get(c.team) ?? 0) + c.salary);
@@ -299,6 +339,8 @@ export interface CapLevels {
   tax: number;
   firstApron: number;
   secondApron: number;
+  /** A projection, not yet announced by the NBA. */
+  projected?: boolean;
 }
 
 /** The lines, lowest first. */
@@ -330,6 +372,8 @@ export interface SeasonSalary {
   salary: number;
   /** League rank, for the seasons the salary rankings cover. */
   rank?: number;
+  /** A later season's option or guarantee. */
+  mark?: YearMark;
 }
 
 /**
@@ -339,12 +383,12 @@ export interface SeasonSalary {
  */
 export function salaryHistory(
   covered: number[],
-  ranked: { end: number; salary: number; rank: number }[],
+  ranked: { end: number; salary: number; rank: number; mark?: YearMark }[],
   contractHistory: { seasonYear: number; salary: number }[] = [],
 ): SeasonSalary[] {
   const oldest = Math.min(...covered);
   return [
-    ...ranked.map((r) => ({ seasonYear: r.end, salary: r.salary, rank: r.rank })),
+    ...ranked.map((r) => ({ seasonYear: r.end, salary: r.salary, rank: r.rank, ...(r.mark && { mark: r.mark }) })),
     ...contractHistory.filter((h) => h.seasonYear < oldest && h.salary > 0),
   ].sort((a, b) => b.seasonYear - a.seasonYear);
 }

@@ -8,12 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ViewTabs } from "@/components/ui/view-tabs";
 import { dayIn } from "@/features/calendar/model";
 import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
-import { seasonCapLevels, seasonContracts, seasonSalaries } from "@/features/salaries/api";
+import { salaryPageSeasons, seasonCapLevels, seasonContracts, seasonSalaries } from "@/features/salaries/api";
+import { SalaryGlossary } from "@/features/salaries/components/salary-glossary";
 import { CapLines } from "@/features/salaries/components/cap-position";
 import { PlayerSalaryTable, type SalaryRow } from "@/features/salaries/components/player-salary-table";
 import { SeasonPicker } from "@/features/salaries/components/season-picker";
 import { TeamPayrollTable } from "@/features/salaries/components/team-payroll-table";
-import { contractTags, contractYears, currentSeasonEnd, salarySeasons, searchText } from "@/features/salaries/model";
+import { contractTags, contractYears, currentSeasonEnd, searchText } from "@/features/salaries/model";
 import { intlLocale } from "@/i18n/config";
 import { positionName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
@@ -53,15 +54,18 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
     getT(),
   ]);
   const today = dayIn(new Date().toISOString(), tz);
-  const seasons = salarySeasons(today);
+  const seasons = salaryPageSeasons(today);
+  const now = currentSeasonEnd(today);
   const asked = Number(one(params.season));
-  const season = seasons.includes(asked) ? asked : seasons[0];
+  const season = seasons.includes(asked) ? asked : now;
   const view: View = VIEWS.find((v) => v === one(params.view)) ?? "teams";
   const [salaries, rostered] = await Promise.all([seasonSalaries(season, today), getAllPlayers()]);
   const byId = new Map(teams.map((x) => [x.id, x]));
-  const current = season >= currentSeasonEnd(today);
-  // Cap lines and contract terms are worked out from Basketball-Reference's contracts, so for its season only.
-  const counted = current && seasonContracts(season) !== undefined;
+  const current = season === now;
+  const later = season > now;
+  // Cap positions and contract terms are worked out from Basketball-Reference's contracts, so for the seasons
+  // they cover: the current one and the five after it.
+  const counted = season >= now && seasonContracts(season) !== undefined;
   const levels = counted ? seasonCapLevels(season) : undefined;
 
   const tabs = VIEWS.map((v) => ({
@@ -73,16 +77,18 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
     ? "https://www.espn.com/nba/salaries"
     : `https://www.espn.com/nba/salaries/_/year/${season}`;
   const sources = [
-    { href: espnSource, label: `${t("salaries.source")} ${seasonLabel(season)}` },
+    ...(later ? [] : [{ href: espnSource, label: `${t("salaries.source")} ${seasonLabel(season)}` }]),
     ...(counted
       ? [{ href: "https://www.basketball-reference.com/contracts/", label: t("salaries.contractsSource") }]
       : []),
     ...(levels
       ? [
-          {
-            href: `https://www.nba.com/news/nba-salary-cap-${seasonLabel(season)}-season`,
-            label: t("salaries.cap.source"),
-          },
+          levels.projected
+            ? { href: "https://www.spotrac.com/nba/cap", label: t("salaries.cap.projectedSource") }
+            : {
+                href: `https://www.nba.com/news/nba-salary-cap-${seasonLabel(season)}-season`,
+                label: t("salaries.cap.source"),
+              },
         ]
       : []),
   ];
@@ -108,8 +114,8 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
     // Photos: today's rosters, then former players ESPN has a photo of.
     const photos = new Map(rostered.flatMap((p) => (p.headshot ? [[p.id, p.headshot] as const] : [])));
     const ages = new Map(rostered.flatMap((p) => (p.age !== undefined ? [[p.id, p.age] as const] : [])));
-    // The current season, with contracts: it and the five after it.
-    const years = counted ? Array.from({ length: 6 }, (_, i) => season + i) : undefined;
+    // With contracts: the season and the ones after it the contracts reach.
+    const years = counted ? Array.from({ length: seasons[0] - season + 1 }, (_, i) => season + i) : undefined;
     const rows: SalaryRow[] = salaries.players.map((p) => {
       const team = p.team ? byId.get(p.team) : undefined;
       const words = [p.name, playerZhName(p.id), team?.name, team && teamName(team, "zh")];
@@ -130,7 +136,7 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
         age: ages.get(p.id),
         salary: formatMoney(p.salary, locale),
         ...(years && {
-          years: contractYears(p.salary, p.terms, years.length).map((c) =>
+          years: contractYears(p.salary, p.terms, years.length, p.mark).map((c) =>
             c && "salary" in c ? { ...c, salary: formatMoney(c.salary, locale) } : c,
           ),
         }),
@@ -151,14 +157,20 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
     <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ViewTabs label={t("salaries.title")} tabs={tabs} />
-        <SeasonPicker seasons={seasons.map((end) => ({ end, label: seasonLabel(end) }))} value={season} />
+        <SeasonPicker
+          groups={[
+            { label: t("salaries.laterSeasons"), seasons: seasons.filter((end) => end > now) },
+            { label: t("salaries.pastSeasons"), seasons: seasons.filter((end) => end <= now) },
+          ].map((g) => ({ ...g, seasons: g.seasons.map((end) => ({ end, label: seasonLabel(end) })) }))}
+          value={season}
+        />
       </div>
       <Card>
         {body}
         <div className="mt-5 grid gap-1 border-t border-white/[0.06] pt-4 text-xs text-white/45">
           {current && <p>{t(counted ? "salaries.currentContracts" : "salaries.current")}</p>}
-          {view === "teams" && <p>{t(counted ? "salaries.cap.note" : "salaries.payrollNote")}</p>}
-          {view === "players" && counted && <p>{t("salaries.tagsNote", { next: seasonLabel(season + 1) })}</p>}
+          {later && <p>{t("salaries.laterNote", { season: seasonLabel(season) })}</p>}
+          {view === "teams" && !counted && <p>{t("salaries.payrollNote")}</p>}
           <p className="flex flex-wrap gap-x-4 gap-y-1">
             {sources.map((s) => (
               <a
@@ -174,6 +186,7 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
           </p>
         </div>
       </Card>
+      {counted && <SalaryGlossary view={view} t={t} />}
     </div>
   );
 }
