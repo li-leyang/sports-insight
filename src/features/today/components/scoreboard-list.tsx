@@ -77,15 +77,17 @@ export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
                 </Link>
               ))}
             </div>
-            <div className="grid w-20 shrink-0 justify-items-end gap-1 text-right text-sm">
+            <div className="grid w-22 shrink-0 justify-items-end gap-1 text-right text-sm">
               <span
                 className={cn(
+                  "whitespace-nowrap",
                   g.state === "in" ? "flex items-center gap-1.5 font-semibold text-rose-400" : "text-white/55",
                 )}
               >
                 {g.state === "in" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-rose-400" />}
                 {g.status}
               </span>
+              {g.clock && <span className="font-semibold text-rose-400 tabular">{g.clock}</span>}
               {g.neutralCity && (
                 <span className="max-w-full truncate text-xs text-gold-400" title={t("games.neutral")}>
                   {g.neutralCity}

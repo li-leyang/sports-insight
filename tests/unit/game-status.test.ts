@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gamesOnDay, liveStatus, scoreboardDays } from "@/features/games/status";
+import { gamesOnDay, liveParts, liveStatus, scoreboardDays } from "@/features/games/status";
 import type { Game } from "@/lib/nba/types";
 
 describe("live status", () => {
@@ -27,6 +27,14 @@ describe("live status", () => {
 
   it("falls back to ESPN's words without a period", () => {
     expect(liveStatus({ statusDetail: "Delayed" }, "en")).toBe("Delayed");
+  });
+
+  it("splits the quarter from the clock, which only a running quarter has", () => {
+    expect(liveParts(at(1, "10:49"), "zh")).toEqual({ period: "第1节", clock: "10:49" });
+    expect(liveParts(at(6, "4:59"), "en")).toEqual({ period: "2OT", clock: "4:59" });
+    expect(liveParts(at(2, "0.0", "Halftime"), "zh")).toEqual({ period: "中场休息" });
+    expect(liveParts(at(3, "0.0"), "zh")).toEqual({ period: "第3节结束" });
+    expect(liveParts({ statusDetail: "Delayed" }, "en")).toEqual({ period: "Delayed" });
   });
 });
 

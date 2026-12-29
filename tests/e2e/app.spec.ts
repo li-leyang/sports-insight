@@ -827,6 +827,46 @@ test.describe("today", () => {
     const allOver = statuses.every((s) => s.startsWith("已结束"));
     await expect(board.getByText("今日比赛已全部结束")).toHaveCount(allOver ? 1 : 0);
   });
+
+  test("live scores update in place, the clock under the quarter, lined up from game to game", async ({ page }) => {
+    // Today's real games, turned live with the widest statuses there are, as the scoreboard's next check returns.
+    const { rows } = (await (await page.request.get("/api/scoreboard?locale=zh")).json()) as {
+      rows: { state: string; start: string; status: string; sides: { score?: string }[] }[];
+    };
+    test.skip(!rows.some((r) => r.state !== "post"), "No game still to come or on today");
+    const statuses = [
+      { status: "第1节", clock: "10:49" },
+      { status: "第2个加时", clock: "4:59" },
+      { status: "中场休息" },
+      { status: "第4节结束" },
+    ];
+    const live = rows.map((r, i) => ({
+      ...r,
+      state: "in",
+      ...statuses[i % statuses.length],
+      sides: r.sides.map((s, j) => ({ ...s, score: String(100 + 10 * i + j) })),
+    }));
+    await page.route("**/api/scoreboard?*", (route) => route.fulfill({ json: { rows: live } }));
+    // Past every tip-off, so a game still listed as to come is due and the scoreboard checks at once.
+    await page.clock.install({ time: Math.max(Date.now(), ...rows.map((r) => Date.parse(r.start))) + 60_000 });
+    await page.goto("/zh");
+    const board = page.getByRole("region", { name: "今日联盟赛况" });
+    await expect(board.getByRole("listitem").first()).toBeVisible();
+    await page.clock.runFor(1_000);
+    const games = board.getByRole("listitem");
+    await expect(games.first().locator("> div:last-child")).toHaveText("第1节10:49");
+    await expect(board.getByText("100", { exact: true })).toBeVisible();
+    // Each part on one line, and the status column the same width in every game, so the scores line up.
+    for (const part of await games.locator("> div:last-child > span").all()) {
+      const { height, line } = await part.evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        line: parseFloat(getComputedStyle(el).lineHeight),
+      }));
+      expect(height, (await part.textContent()) ?? "").toBeLessThan(line * 1.5);
+    }
+    const widths = await games.evaluateAll((items) => items.map((li) => li.lastElementChild!.clientWidth));
+    expect(new Set(widths).size).toBe(1);
+  });
 });
 
 test.describe("trending", () => {
