@@ -29,6 +29,12 @@ export const zh: Messages = {
     darkTheme: "深色主题",
   },
   common: {
+    officialInstagram: "官方 Instagram",
+    officialX: "官方 X（推特）",
+    officialWeibo: "官方微博",
+    weibo: "微博",
+    searchWeibo: "在微博搜索",
+    searchDouyin: "在抖音搜索",
     justNow: "刚刚",
     updated: "{time}更新",
     loading: "加载中…",

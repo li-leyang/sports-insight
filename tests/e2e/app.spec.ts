@@ -236,6 +236,46 @@ test.describe("signed-in app", () => {
     await expect(mavs.getByText("(69%)")).toBeVisible();
   });
 
+  test("team and player pages link to official social accounts, and to Weibo and Douyin search when there is none", async ({
+    page,
+  }) => {
+    await page.goto("/en/teams/13");
+    await expect(page.getByRole("link", { name: /Official Instagram: @lakers/ })).toHaveAttribute(
+      "href",
+      "https://www.instagram.com/lakers/",
+    );
+    await expect(page.getByRole("link", { name: /Official X \(Twitter\): @Lakers/ })).toHaveAttribute(
+      "href",
+      "https://x.com/Lakers",
+    );
+    // The Lakers' Weibo is linked from their NBA.com page; Douyin has no known account, so it searches.
+    await expect(page.getByRole("link", { name: /Official Weibo/ })).toHaveAttribute(
+      "href",
+      "https://weibo.com/la_lakers",
+    );
+    await expect(page.getByRole("link", { name: "Search Weibo" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Search Douyin" })).toHaveAttribute(
+      "href",
+      `https://www.douyin.com/search/${encodeURIComponent("洛杉矶湖人")}?type=user`,
+    );
+
+    await page.goto("/zh/players/3975");
+    await expect(page.getByRole("link", { name: /官方 Instagram: @stephencurry30/ })).toHaveAttribute(
+      "href",
+      "https://www.instagram.com/stephencurry30/",
+    );
+    await expect(page.getByRole("link", { name: /官方 X（推特）: @StephenCurry30/ })).toHaveAttribute(
+      "href",
+      "https://x.com/StephenCurry30",
+    );
+    // No Weibo account on record for Curry: a search by his Chinese name instead.
+    await expect(page.getByRole("link", { name: "在微博搜索" })).toHaveAttribute(
+      "href",
+      `https://s.weibo.com/user?q=${encodeURIComponent("斯蒂芬·库里")}`,
+    );
+    await expect(page.getByRole("link", { name: "在抖音搜索" })).toBeVisible();
+  });
+
   test("team page lists schedule, results and roster salaries", async ({ page }) => {
     await page.goto("/en/teams/13");
     await expect(page.getByRole("heading", { level: 1, name: "Los Angeles Lakers" })).toBeVisible();

@@ -6,6 +6,8 @@ import { playerZhName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
+import { SocialLinks } from "@/components/ui/social-links";
+import { playerAccounts } from "@/lib/social-accounts";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { NicknameList } from "@/features/nickname-list";
 import { nicknames } from "@/features/nicknames";
@@ -34,6 +36,7 @@ export function PlayerHero({
   const secondary = locale === "zh" && zh ? player.name : zh;
   const country = playerCountry(player.id, player.citizenship);
   const nicks = nicknames("player", player.id, locale);
+  const social = playerAccounts(player.id);
   return (
     // Team colors behind white text: dark in either theme.
     <section
@@ -90,6 +93,9 @@ export function PlayerHero({
               <NicknameList list={nicks} locale={locale} />
             </p>
           )}
+          <p className="mt-3 flex flex-wrap gap-2 text-sm">
+            <SocialLinks accounts={social} searchName={zh ?? player.name} t={t} />
+          </p>
           {player.team && (
             <Link
               href={localePath(locale, `/teams/${player.team.id}`)}

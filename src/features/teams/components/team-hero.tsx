@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { divisionName, teamName, venueLine } from "@/i18n/names";
+import { divisionName, teamExtra, teamName, venueLine } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
@@ -9,6 +9,8 @@ import { NicknameList } from "@/features/nickname-list";
 import { nicknames, regionalNames } from "@/features/nicknames";
 import type { TeamOwnership } from "../owners";
 import { OwnerLine } from "./ownership";
+import { SocialLinks } from "@/components/ui/social-links";
+import { teamAccounts } from "@/lib/social-accounts";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
@@ -26,6 +28,7 @@ export function TeamHero({
   t: Translate;
   action?: ReactNode;
 }) {
+  const social = teamAccounts(team.id);
   // What fans call the team, and (in Chinese) its Hong Kong and Taiwan name.
   const names = [
     { label: t("team.nicknames"), list: nicknames("team", team.id, locale) },
@@ -76,6 +79,9 @@ export function TeamHero({
               </span>
             </p>
           )}
+          <p className="mt-2 flex flex-wrap gap-2 text-sm">
+            <SocialLinks accounts={social} searchName={teamExtra(team.id)?.zh ?? team.name} t={t} />
+          </p>
           {team.venue && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-white/60">
               <MapPin className="size-4" /> {venueLine(team.venue, locale)}
