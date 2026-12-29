@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dayTile, destinationOf, gameView, tripDays } from "@/features/calendar/day-tile";
+import { dayMarks, dayTile, destinationOf, gameView, tripSpan } from "@/features/calendar/day-tile";
 import { buildCalendar, type CalendarItem } from "@/features/calendar/model";
-import type { Stay } from "@/features/calendar/stays";
+import { buildStays, travelDays, type GamePlace, type Stay } from "@/features/calendar/stays";
 import type { ScoreRow } from "@/features/today/scoreboard";
 import type { Trip } from "@/features/trips/types";
 import type { Game } from "@/lib/nba/types";
@@ -148,28 +148,83 @@ describe("trips on the calendar", () => {
     expect(destinationOf(holiday)).toBeUndefined();
   });
 
-  it("marks every day of a trip, first to last", () => {
-    expect([...tripDays([trip(), { startsOn: "2027-01-31", endsOn: "2027-02-01" }])]).toEqual([
-      "2027-01-08",
-      "2027-01-09",
-      "2027-01-10",
-      "2027-01-31",
-      "2027-02-01",
-    ]);
+  it("ends a trip on its last flight, not on later days it was booked for", () => {
+    expect(tripSpan(trip())).toEqual({ startsOn: "2027-01-08", endsOn: "2027-01-10" });
+    // Home a day early: the days after the flight home are home days.
+    expect(tripSpan(trip({ endsOn: "2027-01-12" }))).toEqual({ startsOn: "2027-01-08", endsOn: "2027-01-10" });
+    // Booked one way so far: it doesn't run on to its end date.
+    const oneWay = trip({
+      startsOn: "2026-12-30",
+      endsOn: "2027-01-02",
+      flights: [{ id: "out", fromAirport: "SFO", toAirport: "BOS", departsAt: "2026-12-30T08:05" }],
+    });
+    expect(tripSpan(oneWay)).toEqual({
+      startsOn: "2026-12-30",
+      endsOn: "2026-12-30",
+    });
+    // No flights: the trip's own dates.
+    expect(tripSpan(trip({ flights: [] }))).toEqual({ startsOn: "2027-01-08", endsOn: "2027-01-10" });
+  });
+});
+
+describe("trip days", () => {
+  // Her home is San Francisco; her games are in Boston, Phoenix, or at home.
+  const SF = { lat: 37.775, lon: -122.419 };
+  const places: Record<string, GamePlace> = {
+    boston: { city: "Boston", lat: 42.366, lon: -71.062, timeZone: "UTC" },
+    phoenix: { city: "Phoenix", lat: 33.446, lon: -112.071, timeZone: "UTC" },
+    home: { city: "San Francisco", lat: 37.768, lon: -122.388, timeZone: "UTC" },
+  };
+  const at = (id: string, day: string, place: string) => ({ ...game(id, { date: `${day}T19:00:00Z` }), place });
+  const marks = (games: ReturnType<typeof at>[], trips: Parameters<typeof tripSpan>[0][] = []) => {
+    const stays = buildStays(games, (g) => places[(g as ReturnType<typeof at>).place], SF);
+    const travel = travelDays(stays);
+    const items = buildCalendar({ games, gameTimeZone: () => "UTC", events: [], seasonDates: [], travel });
+    const { working, away } = dayMarks({ stays, travel, trips: trips.map(tripSpan), items });
+    return { working: [...working].sort(), away: [...away].sort() };
+  };
+
+  it("runs from the day she leaves to the day she flies home, the days between included", () => {
+    const { working, away } = marks([at("1", "2027-01-05", "boston"), at("2", "2027-01-08", "boston")]);
+    expect(working).toEqual(["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"]);
+    expect(away).toEqual(working);
+  });
+
+  it("ends on the flight home: the home days after it are not trip days", () => {
+    const { working } = marks([at("1", "2027-01-05", "boston"), at("2", "2027-01-20", "phoenix")]);
+    expect(working).toEqual(["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-19", "2027-01-20", "2027-01-21"]);
+  });
+
+  it("makes overlapping trips one span, and a one-way booking no longer than its flight", () => {
+    // Her games Dec 31 to Jan 2 in Boston (home Jan 3), and a trip booked to Boston for Dec 30 to Jan 5 with only
+    // the flight out: one span, Dec 30 to Jan 3, and Jan 4 and 5 are home days.
+    const oneWay = {
+      startsOn: "2026-12-30",
+      endsOn: "2027-01-05",
+      flights: [{ id: "f", departsAt: "2026-12-30T08:05" }],
+    };
+    const { working } = marks([at("1", "2026-12-31", "boston"), at("2", "2027-01-02", "boston")], [oneWay]);
+    expect(working).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
+  });
+
+  it("takes the trip color for a home game, which is not a trip day", () => {
+    const { working, away } = marks([at("1", "2027-01-05", "home")]);
+    expect(working).toEqual(["2027-01-05"]);
+    expect(away).toEqual([]);
+  });
+
+  it("counts a booked trip's days, flights or not, through its flight home", () => {
+    const { working, away } = marks([], [trip({ endsOn: "2027-01-12" })]);
+    expect(working).toEqual(["2027-01-08", "2027-01-09", "2027-01-10"]);
+    expect(away).toEqual(working);
   });
 });
 
 describe("game view", () => {
-  const at = { locale: "en" as const, timeZone: "America/Los_Angeles", day: "2027-01-02" };
+  const at = "en" as const;
 
-  it("gives the tip-off in the reader's time zone before the game", () => {
-    // 00:00 UTC on Jan 3 is 4 PM on Jan 2 in Los Angeles, 8 AM on Jan 3 in Beijing.
-    expect(gameView(game("1"), undefined, at)).toMatchObject({ state: "pre", time: "4:00 PM", dayShift: 0 });
-    expect(gameView(game("1"), undefined, { ...at, locale: "zh", timeZone: "Asia/Shanghai" })).toMatchObject({
-      time: "08:00",
-      dayShift: 1,
-    });
-    expect(gameView(game("1"), undefined, at)).toMatchObject({ away: {}, home: {} });
+  it("shows nothing but the teams before tip-off", () => {
+    expect(gameView(game("1"), undefined, "en")).toEqual({ state: "pre", away: {}, home: {} });
   });
 
   it("gives the score and the quarter and clock while on, from ESPN's status", () => {

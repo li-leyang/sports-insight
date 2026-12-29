@@ -1,17 +1,16 @@
 /**
  * What a day block in the month grid shows: its games as split tiles (away logo top-left, home logo
- * bottom-right) with the time, live score or final score, its travel (a plane, where to, the weather there),
- * and whether it is a trip day, which takes the shared bright trip color.
+ * bottom-right, the live or final score between them), its travel (a plane, where to, the weather there),
+ * and which days take the trip color (the days she travels or works a game) or are inside a trip.
  * Pure functions, unit tested in tests/unit/calendar-day-tile.test.ts.
  */
 import { liveParts } from "@/features/games/status";
 import type { ScoreRow } from "@/features/today/scoreboard";
 import type { Trip } from "@/features/trips/types";
 import type { Locale } from "@/i18n/config";
-import { intlLocale } from "@/i18n/config";
 import type { Game, GameState } from "@/lib/nba/types";
-import { dayIn, eachDay, type CalendarItem } from "./model";
-import { daysBetween } from "./stays";
+import { eachDay, type CalendarItem } from "./model";
+import { roadDays, type Stay, type TravelDay } from "./stays";
 
 /** Where a travel day takes her: a city, home, or an airport when that is all a flight says. */
 export type Destination = { kind: "city"; name: string } | { kind: "home" } | { kind: "airport"; code: string };
@@ -71,9 +70,50 @@ export function destinationOf(item: CalendarItem): Destination | undefined {
   return undefined;
 }
 
-/** Every day of her trips, from the day she leaves to the day she is back. */
-export function tripDays(trips: Pick<Trip, "startsOn" | "endsOn">[]): Set<string> {
-  return new Set(trips.flatMap((t) => eachDay(t.startsOn, t.endsOn)));
+/** A trip's days on the calendar, from the day she leaves to the day she is back, both inclusive. */
+export interface TripSpan {
+  startsOn: string;
+  endsOn: string;
+}
+
+/**
+ * When a trip starts and ends. With flights, it ends on the day of the last one: the flight home, or, for a trip
+ * booked one way so far, the flight out, so a trip without a way back doesn't run on over the days after it.
+ * Without flights, the trip's own dates are all there is.
+ */
+export function tripSpan(trip: Pick<Trip, "startsOn" | "endsOn" | "flights">): TripSpan {
+  const flightDays = trip.flights.map((f) => f.departsAt.slice(0, 10)).sort();
+  if (!flightDays.length) return { startsOn: trip.startsOn, endsOn: trip.endsOn };
+  const first = flightDays[0];
+  return { startsOn: first < trip.startsOn ? first : trip.startsOn, endsOn: flightDays.at(-1)! };
+}
+
+export interface DayMarks {
+  /** Days that take the trip color: every day she is away, and the days of her games at home. */
+  working: Set<string>;
+  /** Every day she is away, from the day she leaves to the day she is back, travel days included. */
+  away: Set<string>;
+}
+
+/**
+ * Which days she is away and which take the trip color, from her stays and their travel days, her trips, and
+ * the day's items (her games, flights and travel events). Trips that overlap, booked ones or planned from her
+ * games, make one span: each day counts once, from the first departure to the last day back.
+ */
+export function dayMarks(input: {
+  stays: Stay[];
+  travel: TravelDay[];
+  trips: TripSpan[];
+  items: CalendarItem[];
+}): DayMarks {
+  const away = roadDays(input.stays, input.travel);
+  for (const t of input.travel) away.add(t.day);
+  for (const item of input.items) if (isTravel(item)) away.add(item.day);
+  for (const trip of input.trips) for (const day of eachDay(trip.startsOn, trip.endsOn)) away.add(day);
+  const working = new Set(away);
+  // A home game is a work day, not a trip.
+  for (const item of input.items) if (item.kind === "game") working.add(item.day);
+  return { working, away };
 }
 
 export interface SideView {
@@ -87,21 +127,14 @@ export interface GameView {
   state: GameState;
   away: SideView;
   home: SideView;
-  /** Before tip-off: the time in the reader's time zone, e.g. "7:30 PM" or "19:30". */
-  time?: string;
-  /** Before tip-off: days from the block's day to the reader's day of tip-off (1 for a morning game in Beijing). */
-  dayShift?: number;
   /** While on: the quarter ("Q3", "第3节") or, between quarters, the whole status ("Halftime"). */
   period?: string;
   /** While the clock runs: the time left in the quarter. */
   clock?: string;
 }
 
-export function gameView(
-  game: Game,
-  row: ScoreRow | undefined,
-  { locale, timeZone, day }: { locale: Locale; timeZone: string; day: string },
-): GameView {
+/** A game as its tile shows it: nothing but the teams before tip-off, the score once it's on. */
+export function gameView(game: Game, row: ScoreRow | undefined, locale: Locale): GameView {
   const state = row?.state ?? game.state;
   const side = (role: "away" | "home"): SideView => {
     if (state === "pre") return {};
@@ -116,16 +149,7 @@ export function gameView(
     return { score, winner };
   };
   const view: GameView = { state, away: side("away"), home: side("home") };
-  if (state === "pre") {
-    view.time = new Intl.DateTimeFormat(intlLocale[locale], {
-      // "7:30 PM", or "19:30" and "08:00" in Chinese, as Beijing times are written elsewhere.
-      hour: locale === "zh" ? "2-digit" : "numeric",
-      minute: "2-digit",
-      hourCycle: locale === "zh" ? "h23" : undefined,
-      timeZone,
-    }).format(new Date(game.date));
-    view.dayShift = daysBetween(day, dayIn(game.date, timeZone));
-  } else if (state === "in") {
+  if (state === "in") {
     if (row) {
       view.period = row.status;
       view.clock = row.clock;
