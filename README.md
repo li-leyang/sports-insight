@@ -252,10 +252,51 @@ Box scores saved in an older shape are fetched again in the background, so a new
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
-Import the GitHub repository in Vercel, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables, and deploy.
+Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables, and deploy as below.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 `vercel.json` runs the server code in Portland (`pdx1`), next to the Supabase project (AWS `us-west-2`, Oregon): every page asks Supabase a few things in turn, so a function on the other coast would add a cross-country round trip to each.
 If the Supabase project moves, move the region with it.
+
+### Versions, releases and deploys
+
+The app shows its version, for example `v0.1.3`, in small text right beside the logo; hovering it shows the commit.
+`/api/version` returns the same as JSON (`version`, `commit`, `builtAt`), never cached; the Release workflow uses it to check the live site.
+
+Versions are `major.minor.patch`:
+
+- Major and minor are the `"version"` in `package.json` (its patch stays `0`).
+  Bump them by hand, in a pull request, when a release deserves it: `0.1.0` to `0.2.0` starts the `0.2.x` releases at `0.2.0`.
+- Patch counts releases.
+  On every push to main, the Release workflow (`.github/workflows/release.yml`, using `scripts/release.mjs`) tags the commit with the next free patch of the current major.minor (the highest `vX.Y.*` tag plus one, or `vX.Y.0` for the first) and publishes a GitHub Release whose notes list the merged pull requests.
+  It never commits to main; the tags and the [Releases page](https://github.com/li-leyang/sports-insight/releases) are the record.
+  Runs go one at a time, and running one again is safe: a commit that has a tag keeps it, and an older commit that a later release already contains is skipped.
+
+A build takes its version from git (`scripts/lib/version.mjs`, read by `next.config.ts`):
+
+- A commit with a release tag shows that release, e.g. `v0.1.3`.
+- Anything else shows as work towards the next one, e.g. `v0.1.4-dev`: untagged commits, uncommitted changes and `next dev`.
+  When the tags aren't there (CI's shallow clone, a copy without `.git`), it shows `v0.1.x-dev`.
+- The Vercel CLI uploads the files without `.git`, so `npm run deploy` works the version out locally and passes it to Vercel's build as `APP_VERSION` and `APP_COMMIT_SHA`.
+
+Deploying:
+
+- Every merge to main is deployed to production by the Release workflow, right after it is tagged, with `npm run deploy`.
+  The workflow then checks that https://sports-insight-delta.vercel.app/api/version reports the new version, and fails if it doesn't within three minutes.
+  The installed app shows the new version once it loads a page from the new deploy.
+- By hand, from a clean checkout of a released commit: `npm run deploy`.
+  It refuses to deploy commits without a release tag, or with uncommitted changes, so production always names exactly what is live.
+  `npm run deploy -- --preview` makes a preview deploy of anything.
+- Keep Vercel's Git integration disconnected (**Project Settings → Git**): connecting it would deploy every push a second time, without the version.
+
+One-time setup for the automatic deploys:
+
+1. Create a token at [vercel.com/account/tokens](https://vercel.com/account/tokens) (scope: your account, no expiry or a long one).
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add three repository secrets:
+   - `VERCEL_TOKEN`: the token.
+   - `VERCEL_ORG_ID`: `orgId` from `.vercel/project.json` (created by `npx vercel link`; it is gitignored).
+   - `VERCEL_PROJECT_ID`: `projectId` from the same file.
+
+Until all three exist, the workflow still tags and publishes each release, and notes in its summary that it didn't deploy.
 
 ## Checks
 

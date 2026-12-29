@@ -293,6 +293,21 @@ test.describe("signed-in app", () => {
     ).toHaveCount(60);
   });
 
+  test("the top bar shows the deployed version beside the logo, in both languages", async ({ page }) => {
+    const server = (await (await page.request.get("/api/version")).json()) as { version: string };
+    for (const locale of ["en", "zh"]) {
+      await page.goto(`/${locale}`);
+      const logo = page.getByRole("link", { name: "NBA Journalist Insight" }).filter({ visible: true });
+      const label = logo.getByTestId("app-version");
+      await expect(label).toHaveText(`v${server.version}`);
+      // On the logo's row, within the screen.
+      const [logoBox, labelBox] = [await logo.boundingBox(), await label.boundingBox()];
+      expect(labelBox!.y).toBeGreaterThanOrEqual(logoBox!.y);
+      expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(logoBox!.y + logoBox!.height);
+      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    }
+  });
+
   test("unknown pages show a friendly not-found screen", async ({ page }) => {
     await page.goto("/zh/does-not-exist");
     await expect(page.getByText("找不到这个页面").filter({ visible: true })).toBeVisible();

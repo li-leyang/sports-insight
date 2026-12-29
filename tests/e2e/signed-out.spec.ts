@@ -45,3 +45,9 @@ test.describe("signed out", () => {
     );
   });
 });
+
+test("/api/version reports the build and is never cached", async ({ request }) => {
+  const res = await request.get("/api/version");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  expect(((await res.json()) as { version: string }).version).toMatch(/^\d+\.\d+\.(\d+|x)(-dev)?$/);
+});
