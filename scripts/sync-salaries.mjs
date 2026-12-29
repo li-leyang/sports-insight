@@ -73,7 +73,12 @@ async function season(end) {
   for (const p of players) if (!best.has(p.id) || best.get(p.id).salary < p.salary) best.set(p.id, p);
   if (best.size !== players.length && end !== currentEnd) throw new Error(`ESPN ${end}: a player is listed twice`);
   players.splice(0, players.length, ...best.values());
-  if (players.length < 400) throw new Error(`ESPN ${end}: only ${players.length} players`);
+  if (players.length < 400) {
+    const title = first.match(/<title>([^<]*)/)?.[1]?.trim();
+    throw new Error(
+      `ESPN ${end}: only ${players.length} players (${pages} pages, first ${first.length} bytes, title "${title}")`,
+    );
+  }
   if (new Set(players.map((p) => p.team).filter(Boolean)).size !== 30) throw new Error(`ESPN ${end}: not all 30 teams`);
   return players.sort((a, b) => b.salary - a.salary || a.name.localeCompare(b.name));
 }
