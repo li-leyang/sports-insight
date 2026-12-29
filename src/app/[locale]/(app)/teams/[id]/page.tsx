@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
 import { recentForm } from "@/features/games/form";
 import { splitGames } from "@/features/games/time";
-import { coachingStaff } from "@/features/teams/coaches";
+import { coachingStaff, coachingStaffs } from "@/features/teams/coaches";
 import { CoachingStaffView } from "@/features/teams/components/coaching-staff";
-import { teamOwnership } from "@/features/teams/owners";
+import { teamOwners, teamOwnership } from "@/features/teams/owners";
 import { RosterList } from "@/features/teams/components/roster-list";
 import { dayIn } from "@/features/calendar/model";
 import { getTimeZone } from "@/lib/time-zone";
@@ -20,11 +21,21 @@ import { seasonCapLevels, seasonSalaries, teamPayrolls } from "@/features/salari
 import { PayrollHistory } from "@/features/salaries/components/payroll-history";
 import { currentSeasonEnd } from "@/features/salaries/model";
 import { TeamHero } from "@/features/teams/components/team-hero";
-import { playoffHistory } from "@/features/teams/history";
+import { playoffHistory, playoffSeasons } from "@/features/teams/history";
 import { teamExtra, teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translator";
-import { getBoxScore, getHeadCoach, getRoster, getTeam, getTeamSchedule, getTeamRanks } from "@/lib/espn/client";
+import {
+  getBoxScore,
+  getHeadCoachFetched,
+  getRosterFetched,
+  getTeam,
+  getTeamFetched,
+  getTeamRanksFetched,
+  getTeamSchedule,
+  getTeamScheduleFetched,
+} from "@/lib/espn/client";
+import { oldest } from "@/lib/freshness";
 import { leagueStats } from "@/features/stats/api";
 import type { Game, PlayerSummary } from "@/lib/nba/types";
 import { cn } from "@/lib/cn";
@@ -50,19 +61,27 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   if (!teamExtra(id)) notFound();
   const tz = await getTimeZone(); // request time, so the clock can be read
   const today = dayIn(new Date().toISOString(), tz);
-  const [team, roster, headCoach, ranks, schedule, locale, t] = await Promise.all([
-    getTeam(id),
-    getRoster(id),
-    getHeadCoach(id),
-    getTeamRanks(),
+  const [teamRead, rosterRead, coachRead, ranksRead, schedule, staffs, owners, history, locale, t] = await Promise.all([
+    getTeamFetched(id),
+    getRosterFetched(id),
+    getHeadCoachFetched(id),
+    getTeamRanksFetched(),
     getTeamSchedule(id),
+    coachingStaffs(),
+    teamOwners(),
+    playoffSeasons(),
     getLocale(),
     getT(),
   ]);
+  const [team, roster, ranks] = [teamRead.data, rosterRead.data, ranksRead.data];
   // ESPN's franchise venue can be years out of date (e.g. a renamed or replaced arena); its home games are not.
   const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
-  const staff = coachingStaff(id, headCoach);
-  const ownership = teamOwnership(id);
+  const staff = coachingStaff(id, coachRead.data, staffs.data);
+  const ownership = teamOwnership(id, owners.data);
+  const espn = t("sources.espn");
+  const wikipedia = t("sources.wikipedia");
+  // Assistants (and the head coach's Chinese name) from Wikipedia, the head coach from ESPN: the older read.
+  const staffAt = oldest(coachRead.fetchedAt, staffs.fetchedAt);
 
   return (
     // One explicit column: an implicit one grows to fit long unbroken content (a truncated name) on phones.
@@ -73,6 +92,26 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         ownership={ownership}
         locale={locale}
         t={t}
+        updated={
+          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+            <FreshnessStamp
+              at={oldest(teamRead.fetchedAt, ranksRead.fetchedAt)!}
+              cadence="hours"
+              source={espn}
+              className="text-white/55"
+            />
+            {ownership && owners.fetchedAt && (
+              <FreshnessStamp
+                at={owners.fetchedAt}
+                cadence="weekly"
+                verb="checked"
+                failed={owners.failed}
+                source={`${t("owners.label")} · ${wikipedia}`}
+                className="text-white/55"
+              />
+            )}
+          </div>
+        }
       />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Suspense
@@ -90,11 +129,39 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <TransactionsCard team={team.id} />
       </Suspense>
       <Card>
-        <CardHeader title={t("history.title")} icon={<Trophy className="size-4" />} />
-        <PlayoffHistoryView history={playoffHistory(team.id)} t={t} />
+        <CardHeader
+          title={t("history.title")}
+          icon={<Trophy className="size-4" />}
+          action={
+            history.fetchedAt && (
+              <FreshnessStamp
+                at={history.fetchedAt}
+                cadence="weekly"
+                verb="checked"
+                failed={history.failed}
+                source={wikipedia}
+              />
+            )
+          }
+        />
+        <PlayoffHistoryView history={playoffHistory(team.id, history.data)} t={t} />
       </Card>
       <Card>
-        <CardHeader title={t("coaches.title")} icon={<ClipboardList className="size-4" />} />
+        <CardHeader
+          title={t("coaches.title")}
+          icon={<ClipboardList className="size-4" />}
+          action={
+            staffAt && (
+              <FreshnessStamp
+                at={staffAt}
+                cadence="weekly"
+                verb="checked"
+                failed={staffs.failed}
+                source={`${espn} · ${wikipedia}`}
+              />
+            )
+          }
+        />
         <CoachingStaffView staff={staff} locale={locale} t={t} />
       </Card>
       {/* Ten seasons of salary rankings: streamed, so the rest of the page doesn't wait for them. */}
@@ -102,7 +169,11 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
         <PayrollHistoryCard teamId={id} today={today} />
       </Suspense>
       <Card role="region" aria-label={t("team.roster")}>
-        <CardHeader title={`${t("team.roster")} · ${roster.length}`} icon={<Users className="size-4" />} />
+        <CardHeader
+          title={`${t("team.roster")} · ${roster.length}`}
+          icon={<Users className="size-4" />}
+          action={<FreshnessStamp at={rosterRead.fetchedAt} cadence="hours" source={espn} />}
+        />
         <Suspense fallback={<Skeleton className="mb-5 h-[76px] sm:h-14" />}>
           <PayrollBanner teamId={id} today={today} />
         </Suspense>
@@ -117,11 +188,28 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
 
 /** The team's payroll and league rank in each season the Salaries page offers; nothing if it has none. */
 async function PayrollHistoryCard({ teamId, today }: { teamId: string; today: string }) {
-  const [payrolls, locale, t] = await Promise.all([teamPayrolls(teamId, today), getLocale(), getT()]);
+  const [{ seasons: payrolls, sources }, locale, t] = await Promise.all([
+    teamPayrolls(teamId, today),
+    getLocale(),
+    getT(),
+  ]);
   if (!payrolls.length) return null;
   return (
     <Card>
-      <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
+      <CardHeader
+        title={t("salaries.payrollHistory")}
+        icon={<Wallet className="size-4" />}
+        action={
+          sources.list && (
+            <FreshnessStamp
+              at={sources.list.at}
+              cadence="daily"
+              failed={sources.list.failed}
+              source={t("sources.espn")}
+            />
+          )
+        }
+      />
       <PayrollHistory
         team={teamId}
         seasons={payrolls}
@@ -183,14 +271,16 @@ async function Roster({ players, schedule, today }: { players: PlayerSummary[]; 
 }
 
 async function Schedule({ teamId }: { teamId: string }) {
-  const [games, locale, t] = await Promise.all([getTeamSchedule(teamId), getLocale(), getT()]);
+  const [read, locale, t] = await Promise.all([getTeamScheduleFetched(teamId), getLocale(), getT()]);
+  const games = read.data;
   await connection(); // "upcoming" depends on the current time
+  const stamp = <FreshnessStamp at={read.fetchedAt} cadence="hours" source={t("sources.espn")} />;
   const { upcoming, past } = splitGames(games, new Date());
   const form = recentForm(past, teamId);
   return (
     <>
       <Card>
-        <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} />
+        <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} action={stamp} />
         <ul>
           {/* As many as the results next to it, so the two cards line up. */}
           {upcoming.slice(0, 10).map((g) => (

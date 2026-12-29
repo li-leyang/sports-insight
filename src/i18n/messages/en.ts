@@ -31,6 +31,24 @@ export const en = {
     lightTheme: "Light theme",
     darkTheme: "Dark theme",
   },
+  sources: {
+    espn: "ESPN",
+    espnBoxScores: "ESPN box scores",
+    wikipedia: "Wikipedia",
+    basketballReference: "Basketball-Reference",
+    nba: "NBA",
+  },
+  freshness: {
+    updated: "Updated {time}",
+    checked: "Checked {time}",
+    justNow: "just now",
+    byHand: "{source}, by hand",
+    exact: "Fetched on {time}.",
+    exactFrom: "Fetched from {source} on {time}.",
+    exactManual: "Copied from {source} by hand on {time}; no source the app may read on its own.",
+    late: "Older than it should be: a refresh may have failed.",
+    failed: "The latest refresh failed, so this is the last good copy.",
+  },
   common: {
     officialInstagram: "Official Instagram",
     officialX: "Official X (Twitter)",
@@ -802,7 +820,12 @@ export const en = {
     hallOfFame: "Hall of Fame",
     games: "{n} games",
     against: "vs {team}",
-    source: "Regular season, from Wikipedia as of {date}; active players' totals are live from ESPN.",
+    source:
+      "Regular season. Active players' totals and games are live from ESPN; everyone else's are from Wikipedia (its list as of {date}).",
+    sourceNoDate:
+      "Regular season. Active players' totals and games are live from ESPN; everyone else's are from Wikipedia.",
+    singleGameSource:
+      "Regular season, from Wikipedia's lists, with this season's games added from ESPN's box scores as they finish.",
     espnSince: "Regular season since {season}, added up from ESPN; earlier seasons weren't fully recorded.",
     withPlayoffs: "Technical fouls count the playoffs too.",
     hint: "Active players are highlighted, with their totals kept current from ESPN.",
@@ -835,7 +858,7 @@ export const en = {
     quarter: "Q{n}",
     overtimes: "{n} OT",
     recent: "Recent",
-    source: "Regular season, from Wikipedia as of {date}. Records set in the last two seasons are highlighted.",
+    source: "Regular season, from Wikipedia. Records set in the last two seasons are highlighted.",
     groups: {
       season: "Season records",
       streaks: "Streaks",
@@ -1033,6 +1056,7 @@ export const en = {
     all: "All salaries",
     currentContracts:
       "This season counts contracts as the cap does, from Basketball-Reference: two-way contracts are left out. Players follow ESPN's team rosters, so trades and signings show within hours.",
+    rosterSource: "ESPN rosters",
     contractsSource: "Contracts: Basketball-Reference",
     laterSeasons: "Later seasons (signed contracts)",
     pastSeasons: "This season and before",

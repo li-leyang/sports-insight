@@ -1,4 +1,5 @@
 import { Clapperboard, Flame, HeartPulse, Headphones, Newspaper, Star } from "lucide-react";
+import type { RunStamp } from "../api";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TeamLogo } from "@/features/teams/components/team-logo";
@@ -25,7 +26,7 @@ export function TopStoriesCard({
   more = true,
 }: {
   stories: StoryView[];
-  updatedAt?: string;
+  updatedAt?: RunStamp;
   locale: Locale;
   t: Translate;
   more?: boolean;
@@ -63,7 +64,7 @@ export function InjuriesCard({
   /** Today had games and they are all over. */
   slateOver: boolean;
   teams: Map<string, Team>;
-  updatedAt?: string;
+  updatedAt?: RunStamp;
   locale: Locale;
   t: Translate;
 }) {
@@ -169,7 +170,7 @@ export function LastNightCard({
 }: {
   list: StandoutView[];
   teams: Map<string, Team>;
-  updatedAt?: string;
+  updatedAt?: RunStamp;
   locale: Locale;
   t: Translate;
 }) {
@@ -246,7 +247,7 @@ export function ListenCard({
   more = true,
 }: {
   episodes: EpisodeView[];
-  updatedAt?: string;
+  updatedAt?: RunStamp;
   locale: Locale;
   t: Translate;
   more?: boolean;
@@ -319,7 +320,7 @@ export function XTrendsCard({ view, locale, t }: { view?: XTrendsView; locale: L
       id="x-trends"
       title={t("brief.xTrends")}
       icon={<Flame className="size-4" />}
-      updatedAt={view?.updatedAt}
+      updatedAt={view && { at: view.updatedAt, failed: false }}
       more={{ href: localePath(locale, "/trending"), label: t("brief.allTrends") }}
     >
       {view?.items.length ? (

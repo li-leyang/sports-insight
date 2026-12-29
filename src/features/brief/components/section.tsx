@@ -2,8 +2,9 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
-import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { cn } from "@/lib/cn";
+import type { RunStamp } from "../api";
 
 /**
  * A section of the brief: a card titled like the others on the site, with when its data was last read and a
@@ -21,7 +22,8 @@ export function BriefSection({
   id?: string;
   title: string;
   icon: ReactNode;
-  updatedAt?: string;
+  /** When the section's sources were last read, for the "Updated" stamp (amber after a failed run). */
+  updatedAt?: RunStamp;
   more?: { href: string; label: string; external?: boolean };
   children: ReactNode;
   className?: string;
@@ -44,14 +46,23 @@ export function BriefSection({
         action={
           (updatedAt || link) && (
             <div className="flex items-center gap-3">
-              {updatedAt && <UpdatedAgo at={updatedAt} className="max-sm:hidden" />}
+              {updatedAt && (
+                <FreshnessStamp
+                  at={updatedAt.at}
+                  cadence="minutes"
+                  failed={updatedAt.failed}
+                  className="max-sm:hidden"
+                />
+              )}
               {link}
             </div>
           )
         }
       />
       {children}
-      {updatedAt && <UpdatedAgo at={updatedAt} className="mt-4 sm:hidden" />}
+      {updatedAt && (
+        <FreshnessStamp at={updatedAt.at} cadence="minutes" failed={updatedAt.failed} className="mt-4 sm:hidden" />
+      )}
     </Card>
   );
 }

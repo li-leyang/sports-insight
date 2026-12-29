@@ -7,7 +7,8 @@ import { cityName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { timeZoneName, utcOffset } from "@/lib/time-zone-name";
-import { getLiveScoreboard } from "@/lib/espn/client";
+import { getLiveScoreboardFetched } from "@/lib/espn/client";
+import { type Fetched, oldest } from "@/lib/freshness";
 import type { Game, GameState } from "@/lib/nba/types";
 
 /** One game on the Today page's scoreboard, ready to show: names, times and status in the reader's words. */
@@ -38,9 +39,21 @@ export interface ScoreRow {
 
 /** The games that tip off on the reader's day, in their time zone. */
 export async function leagueToday(timeZone: string, now = new Date()): Promise<Game[]> {
+  return (await leagueTodayFetched(timeZone, now)).data;
+}
+
+/** The same, with when ESPN's scoreboards were read: the older of the two days' reads. */
+export async function leagueTodayFetched(timeZone: string, now = new Date()): Promise<Fetched<Game[]>> {
   const day = dayIn(now.toISOString(), timeZone);
-  const boards = await Promise.all(scoreboardDays(day, timeZone).map((d) => getLiveScoreboard(d)));
-  return gamesOnDay(boards.flat(), day, timeZone);
+  const boards = await Promise.all(scoreboardDays(day, timeZone).map((d) => getLiveScoreboardFetched(d)));
+  return {
+    data: gamesOnDay(
+      boards.flatMap((b) => b.data),
+      day,
+      timeZone,
+    ),
+    fetchedAt: oldest(...boards.map((b) => b.fetchedAt)) ?? now.toISOString(),
+  };
 }
 
 /** Tip-off times are in the reader's own time zone (the device's, see TimeZoneSync), named under each time. */

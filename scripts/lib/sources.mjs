@@ -12,6 +12,17 @@ const CACHE_ROOT = new URL("../../.cache/", import.meta.url);
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * When the oldest source read this run was fetched (ms). A page served from the disk cache counts at the time
+ * it was cached, so `fetchedAt` in a generated file never claims a fresher read than it had.
+ */
+let oldestRead;
+export function noteRead(ms = Date.now()) {
+  oldestRead = oldestRead === undefined ? ms : Math.min(oldestRead, ms);
+}
+/** ISO time of the oldest source read so far (now when nothing was read from a cache). */
+export const fetchedAt = () => new Date(oldestRead ?? Date.now()).toISOString();
+
+/**
  * Fetches with backoff on rate limits (honoring Retry-After) and server errors.
  * Returns undefined for 404, so callers can treat missing pages as empty.
  */
@@ -36,7 +47,9 @@ export function wikiReader({ lang, dir, maxAgeMs, pauseMs, userAgent }) {
   async function rawPage(title, follow = true) {
     const file = new URL(`${encodeURIComponent(title.replaceAll("/", "∕"))}.wiki`, cache);
     let text = await readFile(file, "utf8").catch(() => undefined);
-    const fresh = text !== undefined && Date.now() - (await stat(file)).mtimeMs < maxAgeMs;
+    const cachedAt = text === undefined ? undefined : (await stat(file)).mtimeMs;
+    const fresh = cachedAt !== undefined && Date.now() - cachedAt < maxAgeMs;
+    noteRead(fresh ? cachedAt : Date.now());
     if (!fresh) {
       const params = new URLSearchParams({ title, action: "raw" });
       const res = await get(`https://${lang}.wikipedia.org/w/index.php?${params}`, { userAgent });
@@ -95,9 +108,15 @@ export async function wikidataByEspnId(ids, { select, where, userAgent, groupBy 
   return sparql(query, userAgent);
 }
 
-/** Writes a generated data file with a "do not edit" note. */
+/**
+ * Writes a generated data file with a "do not edit" note and `fetchedAt`, when its sources were read (ISO), which
+ * the app shows as the data's age (src/lib/datasets.ts).
+ */
 export async function writeData(url, comment, key, value, indent = 2) {
-  await writeFile(url, JSON.stringify({ $comment: comment, [key]: value }, null, indent) + "\n");
+  await writeFile(
+    url,
+    JSON.stringify({ $comment: comment, fetchedAt: fetchedAt(), [key]: value }, null, indent) + "\n",
+  );
 }
 
 /**

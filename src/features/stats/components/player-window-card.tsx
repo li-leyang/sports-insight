@@ -1,6 +1,6 @@
 import { BarChart3, Sparkles } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
-import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { StatTiles } from "@/features/players/components/stat-tiles";
 import type { Translate } from "@/i18n/translator";
 import { seasonLabel } from "@/lib/format";
@@ -100,7 +100,16 @@ export function PlayerWindowCard({
       <CardHeader
         title={title}
         icon={<BarChart3 className="size-4" />}
-        action={source && <UpdatedAgo at={source.checkedAt} />}
+        action={
+          source && (
+            <FreshnessStamp
+              at={source.checkedAt}
+              cadence="minutes"
+              verb="checked"
+              source={t("sources.espnBoxScores")}
+            />
+          )
+        }
       />
       <div className="mb-5">
         <WindowPicker part={part} window={window} params={params} playoffsLabel={lastPlayoffs} t={t} />

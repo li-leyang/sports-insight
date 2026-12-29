@@ -28,10 +28,12 @@ import { RecentGames } from "@/features/players/components/recent-games";
 import { SeasonTable } from "@/features/players/components/season-table";
 import { SplitTables } from "@/features/players/components/split-tables";
 import { StatTiles } from "@/features/players/components/stat-tiles";
-import { playerHonors } from "@/features/players/honors";
+import { playerHonors, wikipediaHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
-import { getPlayer, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import { getPlayer, getPlayerFetched, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import { oldest } from "@/lib/freshness";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import type { PlayerDetail, StatLine } from "@/lib/nba/types";
 import type { Translate } from "@/i18n/translator";
 import { dayIn } from "@/features/calendar/model";
@@ -65,19 +67,24 @@ async function PlayerContent({
   const part = isSeasonPart(query.part) ? query.part : "regular";
   const window = isWindow(query.last) ? query.last : "season";
   // Only the schedule needs the player first (for his team); the rest is read at the same time.
-  const [player, teams, salaries, locale, t] = await Promise.all([
-    getPlayer(id),
+  const [read, teams, salaries, wikiHonors, locale, t] = await Promise.all([
+    getPlayerFetched(id),
     getTeams(),
     getTimeZone().then((tz) => playerSalaries(id, dayIn(new Date().toISOString(), tz))),
+    wikipediaHonors(),
     getLocale(),
     getT(),
   ]);
+  const player = read.data;
   if (!player) notFound();
+  const espn = t("sources.espn");
+  // A former player's page is kept for weeks: his numbers no longer change.
+  const playerCadence = player.active ? "hours" : "final";
   const schedule = player.teamId ? await getTeamSchedule(player.teamId) : [];
   const nextGame = schedule.find((g) => g.state !== "post");
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
   const opponents = new Map(teams.map((team) => [team.id, team]));
-  const honors = playerHonors(player.id, player.awards);
+  const honors = playerHonors(player.id, player.awards, wikiHonors.data);
   const former = !player.active;
   const wiki = former ? formerPlayerWiki(player.id) : undefined;
   const listed = allTimePlayer(player.id);
@@ -120,6 +127,7 @@ async function PlayerContent({
         former={former ? { years, teams: wiki?.teams ?? [] } : undefined}
         locale={locale}
         t={t}
+        updated={<FreshnessStamp at={read.fetchedAt} cadence={playerCadence} source={espn} className="text-white/55" />}
       />
 
       {player.latestNote && (
@@ -174,7 +182,20 @@ async function PlayerContent({
           {former && bio}
           {(!former || salaries.seasons.length > 0) && (
             <Card>
-              <CardHeader title={t("player.contract")} icon={<Wallet className="size-4" />} />
+              <CardHeader
+                title={t("player.contract")}
+                icon={<Wallet className="size-4" />}
+                action={
+                  salaries.sources.list && (
+                    <FreshnessStamp
+                      at={salaries.sources.list.at}
+                      cadence="daily"
+                      failed={salaries.sources.list.failed}
+                      source={espn}
+                    />
+                  )
+                }
+              />
               <ContractDetails contract={player.contract} salaries={salaries} locale={locale} t={t} />
             </Card>
           )}
@@ -205,7 +226,21 @@ async function PlayerContent({
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {honors.length > 0 && (
           <Card>
-            <CardHeader title={t("player.awards")} icon={<Trophy className="size-4" />} />
+            <CardHeader
+              title={t("player.awards")}
+              icon={<Trophy className="size-4" />}
+              action={
+                wikiHonors.fetchedAt && (
+                  <FreshnessStamp
+                    at={oldest(read.fetchedAt, wikiHonors.fetchedAt)!}
+                    cadence="weekly"
+                    verb="checked"
+                    failed={wikiHonors.failed}
+                    source={`${espn} · ${t("sources.wikipedia")}`}
+                  />
+                )
+              }
+            />
             <HonorsList honors={honors} t={t} />
           </Card>
         )}

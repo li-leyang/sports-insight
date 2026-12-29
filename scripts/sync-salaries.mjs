@@ -87,7 +87,7 @@ for (const end of seasons) {
   const lines = players.map((p) => `    ${JSON.stringify(p)}`).join(",\n");
   await writeFile(
     new URL(`${end}.json`, OUT),
-    `{\n  "$comment": ${JSON.stringify(comment)},\n  "season": "${end - 1}-${String(end).slice(2)}",\n  "players": [\n${lines}\n  ]\n}\n`,
+    `{\n  "$comment": ${JSON.stringify(comment)},\n  "fetchedAt": "${new Date().toISOString()}",\n  "season": "${end - 1}-${String(end).slice(2)}",\n  "players": [\n${lines}\n  ]\n}\n`,
   );
   const payroll = players.reduce((sum, p) => sum + (p.team ? p.salary : 0), 0);
   console.log(`${end - 1}-${String(end).slice(2)}: ${players.length} players, $${(payroll / 1e9).toFixed(2)}B`);

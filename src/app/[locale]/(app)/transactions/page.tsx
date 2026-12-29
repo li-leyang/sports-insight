@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dayIn } from "@/features/calendar/model";
 import { pageOf } from "@/features/stats/table";
-import { findTransactions, kindCounts, transactionItems, transactionYears } from "@/features/transactions/api";
+import { findTransactions, kindCounts, transactionItems, transactionYears, yearOf } from "@/features/transactions/api";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { isKind } from "@/features/transactions/parse";
 import { TransactionFilters, type FilterValues } from "@/features/transactions/components/transaction-filters";
 import { TransactionList } from "@/features/transactions/components/transaction-list";
@@ -68,7 +69,7 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
   );
   const found = values.kinds.length ? inScope.filter((x) => x.kinds.some((k) => values.kinds.includes(k))) : inScope;
   const shown = pageOf(found, PAGE_SIZE, Number(one(params.page)) || 1);
-  const items = await transactionItems(shown.rows, locale);
+  const [items, read] = await Promise.all([transactionItems(shown.rows, locale), yearOf(values.year, today)]);
 
   const monthNames = Array.from({ length: 12 }, (_, i) =>
     new Intl.DateTimeFormat(intlLocale[locale], { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, i, 1)),
@@ -98,13 +99,23 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
       <Card>
         {items.length ? (
           <div className="grid gap-5">
-            <p className="text-xs text-white/45 tabular-nums">
-              {t("transactions.range", {
-                first: shown.start + 1,
-                last: shown.start + items.length,
-                total: found.length,
-              })}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <p className="text-xs text-white/45 tabular-nums">
+                {t("transactions.range", {
+                  first: shown.start + 1,
+                  last: shown.start + items.length,
+                  total: found.length,
+                })}
+              </p>
+              {read.fetchedAt && (
+                <FreshnessStamp
+                  at={read.fetchedAt}
+                  cadence={read.cadence}
+                  failed={read.failed}
+                  source={t("sources.espn")}
+                />
+              )}
+            </div>
             <TransactionList
               items={items}
               teams={new Map(teams.map((x) => [x.id, x]))}

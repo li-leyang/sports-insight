@@ -13,7 +13,7 @@
  * totals with ESPN's live ones. Run it every few weeks during the season: `npm run sync:records`.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { get, sleep, wikidataByEnwikiTitle, wikiReader, writeData } from "./lib/sources.mjs";
+import { get, noteRead, sleep, wikidataByEnwikiTitle, wikiReader, writeData } from "./lib/sources.mjs";
 import { dateCell, numberCell, parseTable, playerCell, tablesOf } from "./lib/wikitable.mjs";
 import { plain } from "./lib/infobox.mjs";
 
@@ -127,8 +127,12 @@ async function espnMisc(id) {
   const cached = await readFile(file, "utf8").catch(() => undefined);
   if (cached) {
     const { at, misc } = JSON.parse(cached);
-    if (Date.now() - at < WEEK) return misc;
+    if (Date.now() - at < WEEK) {
+      noteRead(at);
+      return misc;
+    }
   }
+  noteRead();
   const res = await get(`${ATHLETE}/${id}/stats`, { userAgent: USER_AGENT }).catch(() => undefined);
   const category = res && (await res.json()).categories?.find((c) => c.name === "miscellaneous");
   const misc = category

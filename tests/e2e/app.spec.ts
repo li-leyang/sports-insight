@@ -162,7 +162,9 @@ test.describe("signed-in app", () => {
       await expect(page.getByRole("region", { name: "Advanced" })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 90_000 });
     await expect(page.getByRole("region", { name: "Advanced" }).getByText("TS%")).toBeVisible();
-    await expect(page.getByText(/^Updated /)).toBeVisible();
+    await expect(
+      page.locator("[data-freshness]").filter({ hasText: /^Checked [^·]* · ESPN box scores\./ }),
+    ).toBeVisible();
 
     await page
       .getByRole("navigation", { name: "Part of the season" })
@@ -357,6 +359,58 @@ test.describe("signed-in app", () => {
   });
 });
 
+test.describe("freshness", () => {
+  /** The page's visible freshness stamps' texts. */
+  const stamps = (page: Page) => page.locator("[data-freshness]").filter({ visible: true });
+
+  test("every data card says when its numbers were fetched, and from where", async ({ page }) => {
+    const pages: [string, RegExp[]][] = [
+      [
+        "/en/records",
+        [/^Updated [^·]* · ESPN\./, /^Checked [^·]* · Wikipedia\./, /^Checked [^·]* · ESPN box scores\./],
+      ],
+      ["/en/records?view=teams", [/^Checked [^·]* · Wikipedia\./]],
+      ["/en/players/1966", [/^Updated [^·]* · ESPN\./, /^Checked [^·]* · ESPN · Wikipedia\./]],
+      [
+        "/en/teams/9",
+        [/^Updated [^·]* · ESPN\./, /^Checked [^·]* · Wikipedia\./, /^Checked [^·]* · ESPN · Wikipedia\./],
+      ],
+      ["/en/salaries", [/^Updated [^·]* · ESPN\./, /^Updated [^·]* · Basketball-Reference, by hand\./]],
+      ["/en", [/^Updated [^·]* · ESPN\./]],
+      ["/zh/records", [/^[^·]*更新 · ESPN\./, /^[^·]*核对 · 维基百科\./, /^[^·]*核对 · ESPN 技术统计\./]],
+    ];
+    for (const [path, expected] of pages) {
+      await page.goto(path);
+      for (const text of expected) await expect(stamps(page).filter({ hasText: text }).first()).toBeVisible();
+    }
+    // The exact time, with its zone, is in the tooltip and read out to screen readers.
+    await page.goto("/en/records");
+    const stamp = stamps(page).first();
+    await expect(stamp).toHaveAttribute(
+      "title",
+      /^Fetched from ESPN on \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M \S+\.$/,
+    );
+    await expect(stamp.locator(".sr-only")).toHaveText(/Fetched from ESPN on .+\d{4}/);
+    // It counts on while the page is open: "just now" or minutes, never the date of a fresh read.
+    await expect(stamp.locator("time")).toHaveText(/^Updated (just now|\d+ (min|hr) ago)$/);
+  });
+
+  test("data older than its refresh schedule shows amber, not fresh", async ({ page }) => {
+    await page.goto("/en/records");
+    await expect(stamps(page).first()).toHaveAttribute("data-freshness", "ok");
+    // Three days on, with the page still open: hourly ESPN totals and the daily Wikipedia check are both late.
+    await page.clock.install({ time: Date.now() + 3 * 24 * 3_600_000 });
+    await page.reload();
+    for (const text of [/ · ESPN\./, / · Wikipedia\./])
+      await expect(stamps(page).filter({ hasText: text }).first()).toHaveAttribute("data-freshness", "late");
+    await expect(
+      stamps(page)
+        .filter({ hasText: / · Wikipedia\./ })
+        .first(),
+    ).toHaveAttribute("title", /Older than it should be/);
+  });
+});
+
 test.describe("signed-in account", () => {
   test("the sign-in page sends you on to where you were going", async ({ page }) => {
     await page.goto("/en/login?next=%2Fen%2Fcalendar");
@@ -386,7 +440,9 @@ test.describe("rankings, honors and profile", () => {
       await expect(page.getByRole("heading", { level: 1, name: "Rankings" })).toBeVisible();
       await expect(table.getByRole("row").nth(1)).toBeVisible({ timeout: 5_000 });
     }).toPass({ intervals: [5_000], timeout: 180_000 });
-    await expect(page.getByText(/^Updated /)).toBeVisible();
+    await expect(
+      page.locator("[data-freshness]").filter({ hasText: /^Checked [^·]* · ESPN box scores\./ }),
+    ).toBeVisible();
     // The box score columns show at first, paint points included; advanced ones are opt-in.
     await expect(page.getByRole("columnheader", { name: "PITP" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "ORTG" })).toHaveCount(0);
@@ -617,7 +673,8 @@ test.describe("transactions", () => {
     await page.getByRole("combobox", { name: "Month" }).selectOption("2");
     await expect(page).toHaveURL(/year=2025&month=2$/);
     await expect(page.getByText(/^Feb \d+$|, Feb \d+$/).first()).toBeVisible();
-    await expect(page.locator("time").filter({ hasNotText: "Feb" })).toHaveCount(0);
+    // Every entry's date (the freshness stamp's time aside).
+    await expect(page.locator("time:not([data-freshness] time)").filter({ hasNotText: "Feb" })).toHaveCount(0);
 
     await page.getByRole("combobox", { name: "Team" }).selectOption({ label: "Los Angeles Lakers" });
     await expect(page).toHaveURL(/year=2025&month=2&team=13$/);
@@ -940,6 +997,8 @@ test.describe("today", () => {
     ];
     const live = rows.map((r, i) => ({
       ...r,
+      // A game still to come carries its tip-off's time zone; a game on shows none.
+      zone: undefined,
       state: "in",
       ...statuses[i % statuses.length],
       sides: r.sides.map((s, j) => ({ ...s, score: String(100 + 10 * i + j) })),

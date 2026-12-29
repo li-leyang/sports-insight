@@ -5,6 +5,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import coachData from "../../../data/team-coaches.json";
 import type { Locale } from "@/i18n/config";
 import { normalizeName } from "@/i18n/names";
@@ -20,7 +21,13 @@ export const coachFile = z.object({
     }),
   ),
 });
-const teams = coachFile.parse(coachData).teams;
+type Staffs = z.infer<typeof coachFile>["teams"];
+const bundled: Staffs = coachFile.parse(coachData).teams;
+
+/** Every team's staff from Wikipedia, the freshest copy (src/lib/datasets.ts), with when it was read. */
+export async function coachingStaffs(): Promise<Dataset<Staffs>> {
+  return dataset("team-coaches", coachData, (file) => withSchema(coachFile)(file)?.teams);
+}
 
 export type AssistantRole = "associate" | "lead";
 
@@ -43,8 +50,12 @@ const sameName = (a: string, b: string) =>
  * ESPN's head coach wins, since it updates as soon as a coach is hired or fired; the synced file adds the
  * Chinese name and interim flag when it lists the same person.
  */
-export function coachingStaff(teamId: string, espnHead: HeadCoach | undefined): CoachingStaff {
-  const synced = teams[teamId];
+export function coachingStaff(
+  teamId: string,
+  espnHead: HeadCoach | undefined,
+  staffs: Staffs = bundled,
+): CoachingStaff {
+  const synced = staffs[teamId];
   const listed = synced?.headCoach;
   const head = espnHead
     ? {

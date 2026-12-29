@@ -95,6 +95,17 @@ export interface SeasonSalaries {
   teams: TeamPayroll[];
   /** Players on two-way contracts (the current season), which don't count toward the cap, so aren't ranked. */
   twoWay: string[];
+  /** When each source behind the numbers was read (src/features/salaries/api.ts), for the page's stamps. */
+  sources?: SalarySources;
+}
+
+export interface SalarySources {
+  /** ESPN's salary list for the season (ISO), and whether its latest scheduled refresh failed. */
+  list?: { at: string; failed: boolean };
+  /** Basketball-Reference's contracts, synced by hand: ISO, or `YYYY-MM-DD` when only the day is known. */
+  contracts?: string;
+  /** ESPN's rosters, which place players on teams (ISO). */
+  rosters?: string;
 }
 
 /** The season under way, or about to start, from July on: 2027 (2026-27) from July 2026. `today` is `YYYY-MM-DD`. */

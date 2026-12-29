@@ -9,7 +9,9 @@ import { allTimePlayer, allTimePlayers, headshotUrl } from "@/features/players/a
 import type { Locale } from "@/i18n/config";
 import { teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
-import { getAllPlayers, getTeams, getTransactions } from "@/lib/espn/client";
+import { dataset } from "@/lib/datasets";
+import { getAllPlayers, getTeams, getTransactionsFetched } from "@/lib/espn/client";
+import type { Cadence } from "@/lib/freshness";
 import type { Transaction } from "@/lib/nba/types";
 import { dealOf, type Entry, entries, forNote } from "./feed";
 import { KINDS, type Kind, parseSentence, type Resolvers, sentences, teamsIn } from "./parse";
@@ -33,25 +35,48 @@ export interface TransactionQuery {
   team?: string;
 }
 
-/** A finished year, saved in data/transactions by `npm run sync:transactions`; undefined if not saved yet. */
-async function savedYear(year: number): Promise<Transaction[] | undefined> {
-  try {
-    const file = (await import(`../../../data/transactions/${year}.json`)) as {
-      default: { transactions: { date: string; team?: string; note: string }[] };
-    };
-    return file.default.transactions.map((t) => ({ date: t.date, teamId: t.team, note: t.note }));
-  } catch {
-    return undefined;
-  }
+type SavedNote = { date: string; team?: string; note: string };
+
+/**
+ * A finished year, saved by `npm run sync:transactions`: the freshest copy (src/lib/datasets.ts), with when ESPN
+ * was read; undefined if not saved yet.
+ */
+async function savedYear(year: number) {
+  const bundled = await import(`../../../data/transactions/${year}.json`).then(
+    (file: { default: unknown }) => file.default,
+    () => undefined,
+  );
+  return dataset(`transactions-${year}`, bundled, (file) => {
+    const list = (file as { transactions?: SavedNote[] } | undefined)?.transactions;
+    return Array.isArray(list) ? list : undefined;
+  }).catch(() => undefined);
+}
+
+/** A year's notes as read, with when and how often they are refreshed, for the "Updated" stamp. */
+export interface YearRead {
+  notes: Transaction[];
+  fetchedAt?: string;
+  cadence: Cadence;
+  failed: boolean;
 }
 
 /**
- * A year's notes: past years from the repo, so only the current year (and last year in January, until the
+ * A year's notes: past years from the saved copy, so only the current year (and last year in January, until the
  * sync saves it) asks ESPN.
  */
-async function yearOf(year: number, today: string): Promise<Transaction[]> {
+export async function yearOf(year: number, today: string): Promise<YearRead> {
   const current = year >= Number(today.slice(0, 4));
-  return (!current && (await savedYear(year))) || getTransactions(year, current);
+  const saved = current ? undefined : await savedYear(year);
+  if (saved) {
+    return {
+      notes: saved.data.map((t) => ({ date: t.date, teamId: t.team, note: t.note })),
+      fetchedAt: saved.fetchedAt,
+      cadence: "final",
+      failed: saved.failed,
+    };
+  }
+  const read = await getTransactionsFetched(year, current);
+  return { notes: read.data, fetchedAt: read.fetchedAt, cadence: current ? "minutes" : "final", failed: false };
 }
 
 /**
@@ -59,7 +84,7 @@ async function yearOf(year: number, today: string): Promise<Transaction[]> {
  * with each trade's notes together. `today` is `YYYY-MM-DD`.
  */
 export async function findTransactions(query: TransactionQuery, today: string): Promise<Entry[]> {
-  const [all, resolve] = await Promise.all([yearOf(query.year, today), resolvers()]);
+  const [{ notes: all }, resolve] = await Promise.all([yearOf(query.year, today), resolvers()]);
   const month = query.month ? `${query.year}-${String(query.month).padStart(2, "0")}` : undefined;
   const team = query.team;
   const found = entries(month ? all.filter((t) => t.date.startsWith(month)) : all, resolve);

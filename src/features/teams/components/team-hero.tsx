@@ -20,6 +20,7 @@ export function TeamHero({
   locale,
   t,
   action,
+  updated,
 }: {
   team: TeamDetail;
   rank?: TeamRank;
@@ -27,6 +28,8 @@ export function TeamHero({
   locale: Locale;
   t: Translate;
   action?: ReactNode;
+  /** When the record and ranks were read, under them. */
+  updated?: ReactNode;
 }) {
   const social = teamAccounts(team.id);
   // What fans call the team, and (in Chinese) its Hong Kong and Taiwan name.
@@ -105,6 +108,7 @@ export function TeamHero({
           ))}
         </dl>
       )}
+      {updated && <div className="relative mt-3 flex justify-end">{updated}</div>}
     </section>
   );
 }

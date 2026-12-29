@@ -224,7 +224,7 @@ These data files are generated; don't edit them by hand.
   Chinese names of former franchises (Seattle SuperSonics and so on) are in `data/historical-teams-zh.json`, edited by hand.
 - `data/nba-records.json`: all-time career leaders and single-game records, from English Wikipedia's "List of NBA career ___ leaders" and "List of NBA single-game ___ leaders" pages (technical fouls from the "Technical foul" article).
   Double-doubles and flagrant fouls have no such list, so the script adds them up from ESPN since 2000-01, when ESPN's counts become complete.
-  Run `npm run sync:records` every few weeks in the season (after `sync:all-time`); the app keeps active players' totals live in between.
+  The Datasets workflow refreshes it daily (see [Data freshness](#data-freshness)); the app keeps active players' totals and games live from ESPN in between, and adds this season's single-game records from the saved box scores.
 - `data/team-records.json`: the team records the app shows, from English Wikipedia's "List of NBA regular season team records".
   Which records, their groups and Chinese titles are chosen by hand in `data/team-records-chosen.json`.
   Run `npm run sync:team-records` every few weeks in the season; it stops if a chosen record is renamed on Wikipedia or a line can't be read.
@@ -251,6 +251,7 @@ A unit test checks every id names the right team or player.
 Until a season is added there, the calendar shows only ESPN's season phases (regular season, play-in, playoffs).
 
 The scripts share helpers in `scripts/lib/` and cache Wikipedia pages in `.cache/` for a while, so reruns are fast and gentle on Wikipedia.
+Each generated file carries `fetchedAt`, when its sources were read (the oldest read, when a page came from the cache), which the app shows as the data's age.
 
 ## Setup
 
@@ -290,6 +291,28 @@ Every page needs sign-in, so the app needs a Supabase project (the free tier is 
 8. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
 9. Give the app a box score write token (see [Box scores](#box-scores)).
 10. For pregame prep, set `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY`, and run migration `0013_pregame_preps.sql` (see [Pregame prep](#pregame-prep)).
+
+### Data freshness
+
+Every card that shows data or stats has a stamp, "Updated 3 min ago · ESPN" / "3分钟前更新 · ESPN" (`src/components/ui/freshness-stamp.tsx`), with the exact time and time zone in its tooltip and for screen readers.
+It shows when the numbers were read from their source, not when the page was drawn: cached functions return the time of the read with the data (`getXFetched` in `src/lib/espn/client.ts`, `src/lib/freshness.ts`), so a cache hit keeps the original time.
+A card built from several sources shows the oldest of their reads.
+Data older than its refresh schedule allows, or whose latest refresh failed, shows amber; snapshots copied by hand say so ("Basketball-Reference, by hand").
+
+The generated files whose sources the app may read on its own are kept fresh without a deploy: the [Datasets workflow](.github/workflows/datasets.yml) reruns their sync scripts on GitHub Actions (records, team records and salaries daily; honors, playoff history, coaching staffs, owners and past transactions weekly) and stores each file in the `datasets` table (migration `0017`) with `scripts/publish-datasets.mjs`.
+Pages read the newer of the stored and the committed copy (`src/lib/datasets.ts`), so the app works the same before the migration is applied or when the job is down; a failed sync is recorded and its stamp turns amber.
+Basketball-Reference's contracts and the cap lines stay hand-synced: there is no source the app may read on its own.
+
+To set it up, apply `supabase/migrations/0017_datasets.sql`, pick a long random token (`openssl rand -hex 32`), store its hash in **SQL Editor**:
+
+```sql
+insert into private.dataset_writers (token_sha256, note)
+values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'), 'datasets workflow');
+```
+
+and add the repository secrets `DATASET_WRITE_TOKEN` (the token), `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+Run the workflow by hand (**Actions**, **Datasets**, **Run workflow**, `daily` or `weekly`) to fill the table the first time.
+To revoke the token, delete its row from `private.dataset_writers`.
 
 ### Box scores
 

@@ -6,6 +6,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import honorsData from "../../../data/player-honors.json";
 
 /** Every honor we show, in order of importance. */
@@ -72,7 +73,13 @@ const GIVEN_IN_FALL = new Set<HonorKey>(["cupMvp", "cupChampion", "cupAllTournam
 const honorsSchema = z.object({
   players: z.record(z.string(), z.partialRecord(z.enum(HONOR_KEYS), z.array(z.number().int().min(1947)))),
 });
-const wikipedia = honorsSchema.parse(honorsData).players;
+type WikiHonors = z.infer<typeof honorsSchema>["players"];
+const bundled: WikiHonors = honorsSchema.parse(honorsData).players;
+
+/** Every rostered player's honors from Wikipedia, the freshest copy (src/lib/datasets.ts), with when it was read. */
+export async function wikipediaHonors(): Promise<Dataset<WikiHonors>> {
+  return dataset("player-honors", honorsData, (file) => withSchema(honorsSchema)(file)?.players);
+}
 
 export interface Honor {
   /** Absent for an ESPN award we don't know yet; `name` is then shown as is. */
@@ -83,7 +90,7 @@ export interface Honor {
 }
 
 /** Season end years for each honor, from both sources. */
-function seasonsByHonor(playerId: string, espn: { name: string; seasons: number[] }[]) {
+function seasonsByHonor(playerId: string, espn: { name: string; seasons: number[] }[], wikipedia: WikiHonors) {
   const seasons = new Map<HonorKey, Set<number>>();
   const add = (key: HonorKey, list: number[]) => {
     const set = seasons.get(key) ?? new Set<number>();
@@ -98,8 +105,12 @@ function seasonsByHonor(playerId: string, espn: { name: string; seasons: number[
   return seasons;
 }
 
-export function playerHonors(playerId: string, espn: { name: string; seasons: number[] }[]): Honor[] {
-  const seasons = seasonsByHonor(playerId, espn);
+export function playerHonors(
+  playerId: string,
+  espn: { name: string; seasons: number[] }[],
+  wikipedia: WikiHonors = bundled,
+): Honor[] {
+  const seasons = seasonsByHonor(playerId, espn, wikipedia);
   const known: Honor[] = HONOR_KEYS.flatMap((key) => {
     const set = seasons.get(key);
     if (!set?.size) return [];

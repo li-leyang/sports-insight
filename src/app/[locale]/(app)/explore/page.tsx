@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchBox } from "@/features/players/components/search-box";
 import { StandingsTable } from "@/features/teams/components/standings-table";
 import { TeamGrid } from "@/features/teams/components/team-grid";
 import { getLocale, getT } from "@/i18n/server";
-import { getStandings, getTeams } from "@/lib/espn/client";
+import { getStandingsFetched, getTeams } from "@/lib/espn/client";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("explore.title") };
@@ -21,8 +22,14 @@ export default async function ExplorePage() {
         <SearchBox />
       </div>
       <section>
-        <h2 className="mb-4 text-xl font-bold">{t("explore.standings")}</h2>
-        <Suspense fallback={<Skeleton className="h-[640px]" />}>
+        <Suspense
+          fallback={
+            <>
+              <h2 className="mb-4 text-xl font-bold">{t("explore.standings")}</h2>
+              <Skeleton className="h-[640px]" />
+            </>
+          }
+        >
           <StandingsSection />
         </Suspense>
       </section>
@@ -37,8 +44,16 @@ export default async function ExplorePage() {
 }
 
 async function StandingsSection() {
-  const [standings, locale, t] = await Promise.all([getStandings(), getLocale(), getT()]);
-  return <StandingsTable standings={standings} locale={locale} t={t} />;
+  const [read, locale, t] = await Promise.all([getStandingsFetched(), getLocale(), getT()]);
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl font-bold">{t("explore.standings")}</h2>
+        <FreshnessStamp at={read.fetchedAt} cadence="hours" source={t("sources.espn")} />
+      </div>
+      <StandingsTable standings={read.data} locale={locale} t={t} />
+    </>
+  );
 }
 
 async function Teams() {

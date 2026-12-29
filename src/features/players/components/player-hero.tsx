@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { intlLocale, type Locale } from "@/i18n/config";
@@ -24,11 +25,14 @@ export function PlayerHero({
   former,
   locale,
   t,
+  updated,
 }: {
   player: PlayerDetail;
   former?: FormerInfo;
   locale: Locale;
   t: Translate;
+  /** When ESPN's player page was read, under the details. */
+  updated?: ReactNode;
 }) {
   const color = player.team?.color ?? "2a3563";
   const zh = playerZhName(player.id);
@@ -113,6 +117,7 @@ export function PlayerHero({
               {former.teams.map((team) => franchiseName(team, locale)).join(" · ")}
             </p>
           )}
+          {updated && <div className="mt-4">{updated}</div>}
         </div>
       </div>
     </section>
