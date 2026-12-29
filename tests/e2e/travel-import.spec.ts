@@ -100,6 +100,8 @@ test.describe("travel from email", () => {
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
 
+    // Gmail's history also lists a draft it has since replaced: reading it is a 404, which must not stop the sync.
+    await mock("/_test/gone", {});
     await mock("/_test/mail", { files: ["united-change.eml", "marriott-cancel.eml"] });
     await imports(page).getByRole("button", { name: "Check now" }).click();
     await expect(flight(page, "UA1144")).toBeVisible();

@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   HistoryExpiredError,
+  MessageGoneError,
   messageSender,
   messagesAddedSince,
   profile,
@@ -96,9 +97,14 @@ export async function syncAccount(setup: GmailSetup, account: Account): Promise<
     if (historyId) {
       try {
         const added = await messagesAddedSince(access, historyId);
-        const senders = await inBatches(added.ids, 10, async (id) => ({ id, ...(await messageSender(access, id)) }));
+        const senders = await inBatches(added.ids, 10, async (id) => {
+          const sender = await messageSender(access, id);
+          return sender && { id, ...sender };
+        });
         candidates.push(
-          ...senders.filter((m) => fromBrand(m.from) && !m.labels.some((l) => SKIP_LABELS.has(l))).map((m) => m.id),
+          ...senders
+            .filter((m) => m && fromBrand(m.from) && !m.labels.some((l) => SKIP_LABELS.has(l)))
+            .map((m) => m!.id),
         );
         historyId = added.historyId;
       } catch (e) {
@@ -128,6 +134,7 @@ export async function syncAccount(setup: GmailSetup, account: Account): Promise<
         imported++;
       } catch (e) {
         if (e instanceof GoogleGrantError) throw e;
+        if (e instanceof MessageGoneError) continue; // deleted since it was listed: nothing to import
         failed++;
         console.error(`Gmail import of a message failed: ${(e as Error).message}`);
       }

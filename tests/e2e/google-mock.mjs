@@ -17,7 +17,7 @@ const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 let state;
 function reset() {
-  state = { history: 1000, messages: [], revoked: [], refreshValid: true };
+  state = { history: 1000, messages: [], gone: [], revoked: [], refreshValid: true };
 }
 reset();
 
@@ -44,6 +44,12 @@ createServer(async (req, res) => {
     if (path === "/_test/reset") return (reset(), json(res, 200, { ok: true }));
     if (path === "/_test/state") return json(res, 200, { revoked: state.revoked, messages: state.messages.length });
     if (path === "/_test/expire") return ((state.refreshValid = false), json(res, 200, { ok: true }));
+    // A message Gmail's history lists but that is gone when read, like a draft it replaced or mail deleted since.
+    if (path === "/_test/gone" && req.method === "POST") {
+      state.history += 1;
+      state.gone.push({ id: `gone${state.history}`, historyId: state.history });
+      return json(res, 200, { ok: true, history: state.history });
+    }
     if (path === "/_test/mail" && req.method === "POST") {
       const { files } = JSON.parse(await body(req));
       for (const file of files) {
@@ -90,7 +96,9 @@ createServer(async (req, res) => {
       if (rest === "profile") return json(res, 200, { emailAddress: EMAIL, historyId: String(state.history) });
       if (rest === "history") {
         const start = Number(url.searchParams.get("startHistoryId"));
-        const added = state.messages.filter((m) => m.historyId > start);
+        const added = [...state.messages, ...state.gone]
+          .filter((m) => m.historyId > start)
+          .sort((a, b) => a.historyId - b.historyId);
         return json(res, 200, {
           history: added.map((m) => ({ id: String(m.historyId), messagesAdded: [{ message: { id: m.id } }] })),
           historyId: String(state.history),
