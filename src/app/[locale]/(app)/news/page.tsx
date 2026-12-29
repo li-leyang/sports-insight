@@ -5,8 +5,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fullInjuryList, newEpisodes, topStories, updatedTimes } from "@/features/brief/api";
+import { commentators, fullInjuryList, newEpisodes, topStories, updatedTimes } from "@/features/brief/api";
 import { ListenCard, TopStoriesCard } from "@/features/brief/components/brief-cards";
+import { CommentatorsCard } from "@/features/brief/components/commentators-card";
 import { BriefSection } from "@/features/brief/components/section";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { localePath } from "@/i18n/paths";
@@ -18,7 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("brief.title") };
 }
 
-/** The whole brief: every story of the last two days, ESPN's whole injury list, and the week's episodes. */
+/**
+ * The whole brief: every story of the last two days, the week's commentators' takes, ESPN's whole injury list,
+ * and the week's episodes.
+ */
 export default async function NewsPage() {
   const t = await getT();
   return (
@@ -26,6 +30,9 @@ export default async function NewsPage() {
       <PageHeader title={t("brief.title")} subtitle={t("brief.description")} className="mb-0" />
       <Suspense fallback={<Skeleton className="h-[40rem]" />}>
         <Stories />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <Commentators />
       </Suspense>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Suspense fallback={<Skeleton className="h-96" />}>
@@ -53,6 +60,13 @@ async function Stories() {
       more={false}
     />
   );
+}
+
+/** Every commentator's takes of the week. */
+async function Commentators() {
+  const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
+  const view = await commentators(locale, { days: 7, people: 20, perPerson: 6 });
+  return <CommentatorsCard view={view} updatedAt={times.takesStamp} locale={locale} t={t} more={false} />;
 }
 
 async function Injuries() {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { cn } from "@/lib/cn";
+import type { Cadence } from "@/lib/freshness";
 import type { RunStamp } from "../api";
 
 /**
@@ -15,6 +16,7 @@ export function BriefSection({
   title,
   icon,
   updatedAt,
+  cadence = "minutes",
   more,
   children,
   className,
@@ -24,6 +26,8 @@ export function BriefSection({
   icon: ReactNode;
   /** When the section's sources were last read, for the "Updated" stamp (amber after a failed run). */
   updatedAt?: RunStamp;
+  /** How often its job runs (the news every 15 minutes, episodes hourly): older than that allows, it shows late. */
+  cadence?: Cadence;
   more?: { href: string; label: string; external?: boolean };
   children: ReactNode;
   className?: string;
@@ -49,7 +53,7 @@ export function BriefSection({
               {updatedAt && (
                 <FreshnessStamp
                   at={updatedAt.at}
-                  cadence="minutes"
+                  cadence={cadence}
                   failed={updatedAt.failed}
                   className="max-sm:hidden"
                 />
@@ -61,7 +65,7 @@ export function BriefSection({
       />
       {children}
       {updatedAt && (
-        <FreshnessStamp at={updatedAt.at} cadence="minutes" failed={updatedAt.failed} className="mt-4 sm:hidden" />
+        <FreshnessStamp at={updatedAt.at} cadence={cadence} failed={updatedAt.failed} className="mt-4 sm:hidden" />
       )}
     </Card>
   );

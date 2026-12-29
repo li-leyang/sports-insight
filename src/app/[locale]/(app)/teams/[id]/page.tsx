@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
+import { TakesAbout } from "@/features/brief/components/takes-about";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameRow } from "@/features/games/components/game-row";
@@ -127,6 +128,9 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
       </div>
       <Suspense fallback={<Skeleton className="h-96" />}>
         <TransactionsCard team={team.id} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <TakesAbout team={team.id} />
       </Suspense>
       <Card>
         <CardHeader

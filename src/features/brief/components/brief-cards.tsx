@@ -259,6 +259,7 @@ export function ListenCard({
       title={t("brief.listen")}
       icon={<Headphones className="size-4" />}
       updatedAt={updatedAt}
+      cadence="hours"
       more={more ? { href: localePath(locale, "/news#listen"), label: t("common.seeAll") } : undefined}
     >
       {episodes.length ? (

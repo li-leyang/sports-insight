@@ -1,0 +1,68 @@
+# Commentators' takes: has Gemini (free tier) listen to the new episodes of the shows with `takes` in
+# src/features/brief/sources.ts and stores a short digest of each in Supabase (scripts/digest-takes.mts,
+# supabase/migrations/0018_commentator_takes.sql). Here and not on Vercel: an episode is 30 to 120 MB to download
+# and upload. A few episodes per run and a cap per day keep it inside the free quota; out of quota, it tries again
+# next run. Needs the secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, BRIEF_WRITE_TOKEN
+# and GEMINI_API_KEY; skipped until they are set. Optional repository variables: TAKES_PER_RUN, TAKES_PER_DAY,
+# TAKES_MAX_MINUTES, TAKES_GEMINI_MODEL, TAKES_GEMINI_FALLBACK_MODEL, TAKES_CHECK_MODEL. See README, Commentators.
+name: Takes
+
+on:
+  schedule:
+    # Hourly, half an hour after the media job (vercel.json, at :05) has listed the new episodes.
+    - cron: "35 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: takes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check the secrets
+        id: secrets
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          BRIEF_WRITE_TOKEN: ${{ secrets.BRIEF_WRITE_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          missing=""
+          for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY BRIEF_WRITE_TOKEN GEMINI_API_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Takes are off until these secrets are set:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        if: steps.secrets.outputs.ready == 'true'
+      - name: Digest new episodes
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          BRIEF_WRITE_TOKEN: ${{ secrets.BRIEF_WRITE_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAKES_PER_RUN: ${{ vars.TAKES_PER_RUN }}
+          TAKES_PER_DAY: ${{ vars.TAKES_PER_DAY }}
+          TAKES_MAX_MINUTES: ${{ vars.TAKES_MAX_MINUTES }}
+          TAKES_GEMINI_MODEL: ${{ vars.TAKES_GEMINI_MODEL }}
+          TAKES_GEMINI_FALLBACK_MODEL: ${{ vars.TAKES_GEMINI_FALLBACK_MODEL }}
+          TAKES_CHECK_MODEL: ${{ vars.TAKES_CHECK_MODEL }}
+        run: npm run -s digest:takes

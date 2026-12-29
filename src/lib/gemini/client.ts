@@ -8,13 +8,15 @@ import { GoogleGenAI } from "@google/genai";
 
 /**
  * A client using the server's key, or undefined without one. `GEMINI_BASE_URL` lets the end-to-end tests point
- * it at a local stand-in for the API.
+ * it at a local stand-in for the API. `apiVersion` picks the API version (the SDK's default is v1; some models,
+ * like Gemini Transcribe, are on v1beta only).
  */
-export function geminiClient(): GoogleGenAI | undefined {
+export function geminiClient({ apiVersion }: { apiVersion?: string } = {}): GoogleGenAI | undefined {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return undefined;
   return new GoogleGenAI({
     apiKey,
+    ...(apiVersion ? { apiVersion } : {}),
     httpOptions: {
       ...(process.env.GEMINI_BASE_URL ? { baseUrl: process.env.GEMINI_BASE_URL } : {}),
       // No automatic retries: a run has a fixed time budget, and the free tier's "busy" and "out of quota"

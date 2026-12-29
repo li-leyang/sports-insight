@@ -12,7 +12,7 @@ import { notePieces } from "@/features/transactions/api";
 import type { Piece } from "@/features/transactions/render";
 import type { Locale } from "@/i18n/config";
 import { injuryPartName, injuryStatusName, teamExtra, teamName } from "@/i18n/names";
-import { playerName, playerZhName } from "@/i18n/player-names";
+import { playerEnName, playerName, playerZhName } from "@/i18n/player-names";
 import type { Game, Transaction } from "@/lib/nba/types";
 import {
   MOVES,
@@ -27,7 +27,9 @@ import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
 import { STATUS_ORDER } from "./injuries";
 import { standouts } from "./standouts";
-import { readBrief, type StoredBrief } from "./store";
+import { readBrief, readTakes, type StoredBrief } from "./store";
+import { groupTakes, linkAt } from "./takes/group";
+import { formatTimestamp } from "./takes/schema";
 
 const HOUR = 3_600_000;
 
@@ -338,6 +340,89 @@ function runStamp(run?: { finishedAt?: string; lastSuccessAt?: string }): RunSta
   return { at, failed };
 }
 
+export interface TakeView {
+  key: string;
+  /** Who said it, or the show when the audio didn't make that clear. */
+  person: string;
+  show: string;
+  showHome?: string;
+  episodeTitle: string;
+  /** The episode at the take's moment. */
+  url: string;
+  /** "12:34". */
+  time: string;
+  publishedAt: string;
+  /** In her language: Chinese (names kept in English) or English. */
+  summary: string;
+  /** The speaker's own words, heard again at that moment. */
+  quote?: string;
+  players: Person[];
+  teams: { id: string; name: string }[];
+}
+
+export interface CommentatorsView {
+  groups: { person: string; featured: boolean; takes: TakeView[] }[];
+  /** The model that wrote the newest digest shown, and when (they are AI-generated). */
+  model?: string;
+  generatedAt?: string;
+}
+
+/**
+ * The commentators' latest takes, grouped by who said them: of episodes from the last `days`, about `player` or
+ * `team` when given. Empty before the takes migration is applied, or when reading fails (logged).
+ */
+export async function commentators(
+  locale: Locale,
+  {
+    days,
+    people,
+    perPerson,
+    player,
+    team,
+  }: { days: number; people: number; perPerson: number; player?: string; team?: string },
+): Promise<CommentatorsView> {
+  await connection();
+  const since = new Date(Date.now() - days * 24 * HOUR).toISOString();
+  const digests = await readTakes({ since, player, team, max: 60 }).catch((error) => {
+    console.error("Brief: reading the takes failed", error);
+    return [];
+  });
+  const showName = (id: string) => mediaSourceOf(id)?.name ?? id;
+  const groups = groupTakes(
+    // On a player's or team's page, only the takes about them.
+    digests.map((d) => ({
+      ...d,
+      takes: d.takes.filter((t) => (!player || t.players.includes(player)) && (!team || t.teams.includes(team))),
+    })),
+    showName,
+    { people, perPerson },
+  );
+  const shown = groups.flatMap((g) => g.takes.map((t) => t.digest));
+  const newest = shown.sort((a, b) => (b.generatedAt ?? "").localeCompare(a.generatedAt ?? ""))[0];
+  return {
+    groups: groups.map((g) => ({
+      person: g.person,
+      featured: g.featured,
+      takes: g.takes.map(({ digest, take }) => ({
+        key: `${digest.episodeId}:${take.at}`,
+        person: g.person,
+        show: showName(digest.source),
+        showHome: mediaSourceOf(digest.source)?.home,
+        episodeTitle: digest.title,
+        url: linkAt(digest.url, take.at),
+        time: formatTimestamp(take.at),
+        publishedAt: digest.publishedAt,
+        summary: locale === "zh" ? take.zh : take.en,
+        quote: take.quote,
+        players: take.players.slice(0, 3).map((id) => person(id, locale, playerEnName(id))),
+        teams: take.teams.slice(0, 2).map((id) => ({ id, name: shortTeam(id, locale) })),
+      })),
+    })),
+    model: newest?.model,
+    generatedAt: newest?.generatedAt,
+  };
+}
+
 /** When each part was last brought up to date. */
 export async function updatedTimes() {
   const brief = await storedBrief();
@@ -346,6 +431,7 @@ export async function updatedTimes() {
     news: brief.runs.news?.finishedAt ?? brief.runs.news?.lastSuccessAt,
     newsStamp: runStamp(brief.runs.news),
     mediaStamp: runStamp(brief.runs.media),
+    takesStamp: runStamp(brief.runs.takes),
     running: Boolean(brief.runs.news?.startedAt && !brief.runs.news?.finishedAt),
     failed: brief.failed,
   };

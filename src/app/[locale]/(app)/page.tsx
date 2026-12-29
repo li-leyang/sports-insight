@@ -4,7 +4,15 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
-import { injuries, lastNight, newEpisodes, topStories, updatedTimes, xTrends } from "@/features/brief/api";
+import {
+  commentators,
+  injuries,
+  lastNight,
+  newEpisodes,
+  topStories,
+  updatedTimes,
+  xTrends,
+} from "@/features/brief/api";
 import {
   InjuriesCard,
   LastNightCard,
@@ -13,6 +21,7 @@ import {
   XTrendsCard,
 } from "@/features/brief/components/brief-cards";
 import { BriefFreshness } from "@/features/brief/components/brief-freshness";
+import { CommentatorsCard } from "@/features/brief/components/commentators-card";
 import { getCalendar } from "@/features/calendar/api";
 import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
@@ -35,8 +44,8 @@ import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
 
 /**
- * Today, a daily brief: greeting, her day in a strip, then the brief (top stories, injuries, moves, last night's
- * best, new episodes) beside a rail with the league's games and X's NBA trends. On phones it is one column, top
+ * Today, a daily brief: greeting, her day in a strip, then the brief (top stories, commentators' takes, injuries,
+ * moves, last night's best, new episodes) beside a rail with the league's games and X's NBA trends. On phones it is one column, top
  * stories right under her day; the scoreboard moves up there while games are on. Everything in the brief is read
  * from Supabase, where a schedule keeps it (src/features/brief/ingest.ts).
  */
@@ -54,6 +63,9 @@ export default function TodayPage() {
         <div className="order-2 grid min-w-0 gap-5 sm:gap-6 lg:order-none lg:col-span-8">
           <Suspense fallback={<Skeleton className="h-[28rem]" />}>
             <TopStories />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <Commentators />
           </Suspense>
           <Suspense fallback={<Skeleton className="h-72" />}>
             <Injuries />
@@ -177,6 +189,14 @@ async function TopStories() {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const [stories, times] = await Promise.all([topStories(locale, 6), updatedTimes()]);
   return <TopStoriesCard stories={stories} updatedAt={times.newsStamp} locale={locale} t={t} />;
+}
+
+/** What the commentators said, once the takes job has run (hidden until it is set up). */
+async function Commentators() {
+  const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
+  const view = await commentators(locale, { days: 4, people: 4, perPerson: 2 });
+  if (!view.groups.length && !times.takesStamp) return null;
+  return <CommentatorsCard view={view} updatedAt={times.takesStamp} locale={locale} t={t} />;
 }
 
 async function Injuries() {

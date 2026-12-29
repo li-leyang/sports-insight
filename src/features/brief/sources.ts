@@ -75,7 +75,13 @@ export const RSS_SOURCES = Object.values(NEWS_SOURCES).filter((s): s is NewsSour
 
 export const sourceOf = (id: string): NewsSource | undefined => NEWS_SOURCES[id as NewsSourceId];
 
-/** Podcasts and YouTube channels for "Worth a listen": new episodes are listed with links, nothing more. */
+/**
+ * Podcasts and YouTube channels for "Worth a listen": new episodes are listed with links. Podcasts with `takes`
+ * also get a digest of what was said (the Commentators section, src/features/brief/takes): an hourly GitHub
+ * Actions job has Gemini listen to each new episode (scripts/digest-takes.mts). Each digest costs one free-tier
+ * request of about 1,900 tokens per minute of audio, so turn it on for shows that fit (README, Commentators).
+ * YouTube is listed only, never digested: its terms don't allow reading the audio.
+ */
 export interface MediaSource {
   id: string;
   kind: "podcast" | "video";
@@ -88,6 +94,10 @@ export interface MediaSource {
   weight: 1 | 2 | 3 | 4 | 5;
   /** The show isn't only about the NBA: keep episodes that name an NBA team or player. */
   nbaOnly?: boolean;
+  /** Digest each new episode's takes (podcasts only). */
+  takes?: boolean;
+  /** Other names the hosts go by on air, for the digest's speakers ("Windy" is Brian Windhorst). */
+  aliases?: Record<string, string>;
 }
 
 const youtube = (channelId: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
@@ -101,6 +111,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.megaphone.fm/zach-lowe",
     home: "https://podcasts.apple.com/us/podcast/the-zach-lowe-show/id1805478723",
     weight: 5,
+    takes: true,
   },
   {
     id: "duncd-on",
@@ -110,6 +121,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.simplecast.com/JGGpY1xu",
     home: "https://podcasts.apple.com/us/podcast/duncd-on-basketball-nba-podcast/id986901174",
     weight: 5,
+    takes: true,
   },
   {
     id: "hollinger-duncan",
@@ -119,6 +131,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.simplecast.com/58vfNLpd",
     home: "https://podcasts.apple.com/us/podcast/hollinger-duncan-nba-show-nba-basketball-podcast/id1483267868",
     weight: 4,
+    takes: true,
   },
   {
     id: "thinking-basketball",
@@ -128,6 +141,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://rss.art19.com/thinking-basketball",
     home: "https://podcasts.apple.com/us/podcast/thinking-basketball/id1428290303",
     weight: 4,
+    takes: true,
   },
   {
     id: "the-mismatch",
@@ -137,6 +151,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.megaphone.fm/the-jj-redick-podcast",
     home: "https://podcasts.apple.com/us/podcast/the-mismatch/id1317853625",
     weight: 4,
+    takes: true,
   },
   {
     id: "hoop-collective",
@@ -146,6 +161,34 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.megaphone.fm/ESP4033296397",
     home: "https://podcasts.apple.com/us/podcast/brian-windhorst-the-hoop-collective/id293376147",
     weight: 4,
+    takes: true,
+    aliases: { Windy: "Brian Windhorst" },
+  },
+  {
+    id: "first-take",
+    kind: "podcast",
+    name: "First Take",
+    hosts: ["Stephen A. Smith"],
+    feed: "https://feeds.megaphone.fm/ESP1539938155",
+    home: "https://podcasts.apple.com/us/podcast/first-take/id428989929",
+    weight: 3,
+    // Daily, mostly football in the fall: only episodes that name an NBA team or player, and only their NBA takes.
+    nbaOnly: true,
+    takes: true,
+    aliases: { "Stephen A.": "Stephen A. Smith", "Stephen A": "Stephen A. Smith" },
+  },
+  {
+    id: "straight-shooter",
+    kind: "podcast",
+    name: "Straight Shooter with Stephen A.",
+    hosts: ["Stephen A. Smith"],
+    feed: "https://feeds.simplecast.com/e9PEEGqn",
+    home: "https://podcasts.apple.com/us/podcast/straight-shooter-with-stephen-a/id1645921498",
+    weight: 2,
+    // Weekly, mostly politics now.
+    nbaOnly: true,
+    takes: true,
+    aliases: { "Stephen A.": "Stephen A. Smith", "Stephen A": "Stephen A. Smith" },
   },
   {
     id: "ringer-nba",
@@ -164,6 +207,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://feeds.simplecast.com/IFzdBR43",
     home: "https://podcasts.apple.com/us/podcast/the-kevin-oconnor-show/id1769225582",
     weight: 3,
+    takes: true,
   },
   {
     id: "mind-the-game",
@@ -173,6 +217,7 @@ export const MEDIA_SOURCES: MediaSource[] = [
     feed: "https://rss.art19.com/mind-the-game",
     home: "https://podcasts.apple.com/us/podcast/mind-the-game/id1736431000",
     weight: 3,
+    takes: true,
   },
   {
     id: "bill-simmons",
@@ -221,6 +266,16 @@ export const MEDIA_SOURCES: MediaSource[] = [
     weight: 4,
   },
   {
+    id: "yt-stephen-a",
+    kind: "video",
+    name: "Stephen A. Smith",
+    hosts: ["Stephen A. Smith"],
+    feed: youtube("UC2OREBiIbDChxvmDeg30Bsg"),
+    home: "https://www.youtube.com/@MrStephenASmith",
+    weight: 2,
+    nbaOnly: true,
+  },
+  {
     id: "yt-nba-on-espn",
     kind: "video",
     name: "NBA on ESPN",
@@ -232,3 +287,6 @@ export const MEDIA_SOURCES: MediaSource[] = [
 ];
 
 export const mediaSourceOf = (id: string) => MEDIA_SOURCES.find((s) => s.id === id);
+
+/** The podcasts whose episodes get a digest of takes. */
+export const TAKES_SOURCES = MEDIA_SOURCES.filter((s) => s.takes && s.kind === "podcast");

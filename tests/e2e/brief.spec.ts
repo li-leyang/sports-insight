@@ -227,6 +227,7 @@ async function seedBrief() {
       },
     ],
   });
+  await seedTakes(call, ago);
   await call("set_brief_state", {
     key: "x-trends",
     value: {
@@ -237,6 +238,106 @@ async function seedBrief() {
   // Just brought up to date, so opening Today doesn't refresh it (tests that want that move the clock).
   await call("claim_brief_run", { job: "news", min_gap_seconds: 0, stale_seconds: 0 });
   await call("finish_brief_run", { job: "news", ok: true, detail: {} });
+}
+
+/**
+ * Two digested episodes, as the takes job writes them (scripts/digest-takes.mts): First Take with Stephen A. Smith
+ * and a guest the audio didn't name, and The Hoop Collective with Brian Windhorst. From real digests, shortened.
+ */
+async function seedTakes(
+  call: (fn: string, args: Record<string, unknown>) => Promise<unknown>,
+  ago: (hours: number) => string,
+) {
+  await call("add_media_episodes", {
+    episodes: [
+      {
+        id: "e2e:first-take:1",
+        source: "first-take",
+        kind: "podcast",
+        title: "E2E: What have you seen from LeBron with the 76ers so far?",
+        url: "https://example.com/e2e/first-take-1.mp3",
+        published_at: ago(6),
+        duration_seconds: 2800,
+        players: ["1966"],
+        teams: ["20"],
+      },
+      {
+        id: "e2e:hoop-collective:1",
+        source: "hoop-collective",
+        kind: "podcast",
+        title: "E2E: KAT Extension Huge For Knicks",
+        url: "https://example.com/e2e/hoop-collective-1.mp3?updated=1",
+        published_at: ago(9),
+        duration_seconds: 3899,
+        players: ["3136195"],
+        teams: ["18"],
+      },
+    ],
+  });
+  const take = (over: Record<string, unknown>) => ({
+    players: [],
+    teams: [],
+    names: [],
+    strong: false,
+    check: "quote",
+    ...over,
+  });
+  await call("save_episode_takes", {
+    episode_id: "e2e:first-take:1",
+    model: "gemini-helium",
+    players: ["1966", "3059318"],
+    teams: ["20"],
+    takes: [
+      take({
+        speaker: "Stephen A. Smith",
+        players: ["1966"],
+        teams: ["20"],
+        names: ["LeBron James", "Philadelphia 76ers"],
+        zh: "Stephen A. Smith 称 LeBron James 为“长青史上最佳”，指出从未有人在如此漫长的职业生涯中保持如此巅峰状态。",
+        en: "Stephen A. Smith calls LeBron James the GOAT of longevity: no one has been this great for this long.",
+        quote: "There is no one who has been this great for this long.",
+        at: 1115,
+      }),
+      take({
+        speaker: "Stephen A. Smith",
+        players: ["3059318"],
+        teams: ["20"],
+        names: ["Joel Embiid", "Philadelphia 76ers"],
+        zh: "Stephen A. Smith 担心 76ers 的阵容深度，但预测只要 Joel Embiid 恢复七成状态，76ers 就能夺冠。",
+        en: "Stephen A. Smith worries about the 76ers' depth but predicts a title if Joel Embiid gets back to 70 percent.",
+        at: 1185,
+        strong: true,
+        check: "subject",
+      }),
+      take({
+        zh: "嘉宾认为 76ers 拥有联盟最佳首发五人组。",
+        en: "A guest says the 76ers have the best starting five in the league.",
+        teams: ["20"],
+        names: ["Philadelphia 76ers"],
+        at: 1076,
+      }),
+    ],
+  });
+  await call("save_episode_takes", {
+    episode_id: "e2e:hoop-collective:1",
+    model: "gemini-helium",
+    players: ["3136195"],
+    teams: ["18"],
+    takes: [
+      take({
+        speaker: "Brian Windhorst",
+        players: ["3136195"],
+        teams: ["18"],
+        names: ["Karl-Anthony Towns", "New York Knicks"],
+        zh: "Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约，因为 Towns 的身价只升不降。",
+        en: "Brian Windhorst argues the Knicks had to accept Karl-Anthony Towns' extension because his value only rose.",
+        quote: "With all due respect, the Knicks had to accept this deal.",
+        at: 218,
+      }),
+    ],
+  });
+  await call("claim_brief_run", { job: "takes", min_gap_seconds: 0, stale_seconds: 0 });
+  await call("finish_brief_run", { job: "takes", ok: true, detail: {} });
 }
 
 /** Stubs the refresh the page asks for, recording what it sent. */
@@ -356,6 +457,84 @@ test.describe("today's brief", () => {
     await button.click();
     await page.waitForTimeout(500);
     expect(calls).toHaveLength(1);
+  });
+
+  test("commentators: takes grouped by person, Stephen A. Smith first, each with its moment and who it is about", async ({
+    page,
+  }) => {
+    await stubRefresh(page);
+    await page.goto("/zh");
+    const section = page.getByRole("region", { name: "评论员观点" });
+    await expect(section).toBeVisible();
+    // By person, the featured voices first; a take the audio didn't attribute is credited to the show.
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText([
+      "Stephen A. Smith",
+      "Brian Windhorst",
+      "First Take",
+    ]);
+    const stephenA = section.getByRole("region", { name: "Stephen A. Smith" });
+    await expect(stephenA.getByRole("listitem")).toHaveCount(2);
+    const first = stephenA.getByRole("listitem").first();
+    await expect(first).toContainText("Stephen A. Smith 称 LeBron James 为“长青史上最佳”");
+    await expect(first.locator("blockquote[lang=en]")).toHaveText(
+      "“There is no one who has been this great for this long.”",
+    );
+    // Who it is about, in Chinese, linking to their pages; the show and the moment to listen from.
+    await expect(first.getByRole("link", { name: "勒布朗·詹姆斯" })).toHaveAttribute("href", "/zh/players/1966");
+    await expect(first.getByRole("link", { name: "76人" })).toHaveAttribute("href", "/zh/teams/20");
+    await expect(first).toContainText("First Take");
+    await expect(first.getByRole("link", { name: "从 18:35 开始听" })).toHaveAttribute(
+      "href",
+      "https://example.com/e2e/first-take-1.mp3#t=1115",
+    );
+    // A take whose quote wasn't heard again has none.
+    await expect(stephenA.getByRole("listitem").nth(1).locator("blockquote")).toHaveCount(0);
+    await expect(
+      section.getByRole("region", { name: "Brian Windhorst" }).getByRole("link", { name: "从 3:38 开始听" }),
+    ).toHaveAttribute("href", "https://example.com/e2e/hoop-collective-1.mp3?updated=1#t=218");
+    // Marked as AI-generated, with the model; when the job last ran.
+    await expect(section).toContainText("Gemini Helium 根据节目音频生成的 AI 摘要");
+    await expect(section.getByText(/更新/).filter({ visible: true })).toBeVisible();
+
+    // In English, the English summaries.
+    await page.goto("/en");
+    const en = page.getByRole("region", { name: "Commentators" });
+    await expect(en.getByRole("region", { name: "Brian Windhorst" })).toContainText(
+      "Brian Windhorst argues the Knicks had to accept Karl-Anthony Towns' extension",
+    );
+    await expect(en.getByRole("link", { name: "Listen from 3:38" })).toBeVisible();
+    await expect(en).toContainText("AI summaries of the audio by Gemini Helium");
+
+    // Every take of the week on News.
+    await en.getByRole("link", { name: "All takes" }).click();
+    await expect(page).toHaveURL(/\/en\/news#commentators$/);
+    await expect(page.getByRole("region", { name: "Commentators" }).getByRole("listitem")).toHaveCount(4);
+  });
+
+  test("a team's page shows what the commentators said about it", async ({ page }) => {
+    await page.goto("/en/teams/18");
+    const takes = page.getByRole("region", { name: "What commentators say" });
+    await expect(takes).toContainText("Brian Windhorst argues the Knicks had to accept");
+    await expect(takes).not.toContainText("LeBron");
+    await page.goto("/zh/players/1966");
+    await expect(page.getByRole("region", { name: "评论员怎么说" })).toContainText("长青史上最佳");
+  });
+
+  test("commentators fit a phone's width, with nothing cut off", async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
+    await stubRefresh(page);
+    await page.goto("/zh");
+    const section = page.getByRole("region", { name: "评论员观点" });
+    await section.scrollIntoViewIfNeeded();
+    const box = (await section.boundingBox())!;
+    const width = page.viewportSize()!.width;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    for (const item of await section.getByRole("listitem").all()) {
+      const b = (await item.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 
   test("lays out as a column on phones and beside a rail on desktops", async ({ page }, testInfo) => {

@@ -8,10 +8,15 @@ import namesData from "../../data/players-zh.json";
 import { allTimePlayer } from "@/features/players/all-time";
 import type { Locale } from "./config";
 
-const names: Record<string, { zh: string }> = namesData.players;
+const names: Record<string, { zh: string; en?: string }> = namesData.players;
 
 export function playerZhName(playerId: string): string | undefined {
   return names[playerId]?.zh ?? allTimePlayer(playerId)?.zh;
+}
+
+/** A player's English name by ESPN id: rostered players (as the name sync read them), then the all-time list. */
+export function playerEnName(playerId: string): string | undefined {
+  return names[playerId]?.en ?? allTimePlayer(playerId)?.en;
 }
 
 /** The player's name in the current language, falling back to English. */

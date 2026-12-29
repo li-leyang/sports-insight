@@ -28,7 +28,8 @@
     "sync:team-records": "node scripts/sync-team-records.mjs",
     "sync:transactions": "node scripts/sync-transactions.mjs",
     "sync:salaries": "node scripts/sync-salaries.mjs",
-    "sync:contracts": "node scripts/sync-contracts.mjs"
+    "sync:contracts": "node scripts/sync-contracts.mjs",
+    "digest:takes": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/ts-paths.mjs scripts/digest-takes.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -71,6 +72,7 @@
     "node": ">=24"
   },
   "allowScripts": {
-    "fsevents": false
+    "fsevents": false,
+    "protobufjs": false
   }
 }
