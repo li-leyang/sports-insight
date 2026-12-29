@@ -14,17 +14,23 @@ import { dismissCard, promptInstall, useInstall } from "../install-store";
  */
 export function InstallCard() {
   const { t } = useI18n();
-  const { mode, card } = useInstall();
-  if (!card) return null;
+  const { known, mode, card } = useInstall();
+  // Before the browser is asked (the server, hydration), Safari's card is there but shows only on the pages
+  // INSTALL_SCRIPT marked for it, so it takes its place with the first paint, not once React is up.
+  if (known && !card) return null;
+  const ios = !known || mode === "ios";
   return (
     <aside
       aria-label={t("pwa.installTitle")}
-      className="flex items-start gap-3 rounded-card glass p-4 transition duration-300 ease-out motion-reduce:transition-none starting:opacity-0"
+      className={cn(
+        "flex items-start gap-3 rounded-card glass p-4 transition duration-300 ease-out motion-reduce:transition-none starting:opacity-0",
+        !known && "hidden [html[data-install-card=ios]_&]:flex",
+      )}
     >
       <BrandMark />
       <div className="grid min-w-0 flex-1 gap-1">
         <p className="font-semibold">{t("pwa.installTitle")}</p>
-        {mode === "ios" ? (
+        {ios ? (
           <IosSteps />
         ) : (
           <>

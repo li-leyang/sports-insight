@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { installMode, isIosBrowser, showInstallCard } from "@/features/pwa/install";
+import { runInNewContext } from "node:vm";
+import {
+  INSTALL_CARD_ATTRIBUTE,
+  INSTALL_DISMISSED_KEY,
+  INSTALL_SCRIPT,
+  installMode,
+  isIosBrowser,
+  showInstallCard,
+} from "@/features/pwa/install";
 
 const UA = {
   iphoneSafari:
@@ -58,5 +66,39 @@ describe("showInstallCard", () => {
 
   it("never shows where there is nothing to install", () => {
     expect(showInstallCard("none", false)).toBe(false);
+  });
+});
+
+describe("INSTALL_SCRIPT", () => {
+  /** Runs the head script in a stand-in page and returns the attribute it left on <html>. */
+  function run({
+    userAgent,
+    standalone = false,
+    dismissed = false,
+  }: {
+    userAgent: string;
+    standalone?: boolean;
+    dismissed?: boolean;
+  }) {
+    const attributes = new Map<string, string>();
+    runInNewContext(INSTALL_SCRIPT, {
+      addEventListener: () => {},
+      matchMedia: () => ({ matches: standalone }),
+      navigator: { userAgent, maxTouchPoints: 5 },
+      localStorage: { getItem: (key: string) => (dismissed && key === INSTALL_DISMISSED_KEY ? "2026-12-01" : null) },
+      document: { documentElement: { setAttribute: (name: string, value: string) => attributes.set(name, value) } },
+    });
+    return attributes.get(INSTALL_CARD_ATTRIBUTE);
+  }
+
+  it("marks Safari on an iPhone for the card, so it is there from the first paint", () => {
+    expect(run({ userAgent: UA.iphoneSafari })).toBe("ios");
+  });
+
+  it("leaves the page alone when the card isn't for it", () => {
+    expect(run({ userAgent: UA.iphoneSafari, standalone: true })).toBeUndefined();
+    expect(run({ userAgent: UA.iphoneSafari, dismissed: true })).toBeUndefined();
+    expect(run({ userAgent: UA.iphoneWeChat })).toBeUndefined();
+    expect(run({ userAgent: UA.android })).toBeUndefined();
   });
 });
