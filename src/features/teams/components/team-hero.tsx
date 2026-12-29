@@ -7,17 +7,21 @@ import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
 import { NicknameList } from "@/features/nickname-list";
 import { nicknames, regionalNames } from "@/features/nicknames";
+import type { TeamOwnership } from "../owners";
+import { OwnerLine } from "./ownership";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
   team,
   rank,
+  ownership,
   locale,
   t,
   action,
 }: {
   team: TeamDetail;
   rank?: TeamRank;
+  ownership?: TeamOwnership;
   locale: Locale;
   t: Translate;
   action?: ReactNode;
@@ -77,6 +81,7 @@ export function TeamHero({
               <MapPin className="size-4" /> {venueLine(team.venue, locale)}
             </p>
           )}
+          {ownership && <OwnerLine ownership={ownership} locale={locale} t={t} />}
         </div>
         {action}
       </div>

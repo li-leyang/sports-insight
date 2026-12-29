@@ -16,7 +16,8 @@
  * It lists coaches with no Chinese name from any source; translate them in data/coaches-zh-ai.json and rerun.
  */
 import { readFile } from "node:fs/promises";
-import { espnTeams, get, wikidataByEnwikiTitle, wikiReader, writeData } from "./lib/sources.mjs";
+import { espnTeams, get, wikiReader, writeData } from "./lib/sources.mjs";
+import { chineseSources } from "./lib/zh-sources.mjs";
 import { zhNamer } from "./lib/zh-names.mjs";
 
 const OUT = new URL("../data/team-coaches.json", import.meta.url);
@@ -87,39 +88,6 @@ async function staff(team) {
   return { head, assistants };
 }
 
-/** English article title (after redirects) to its zhwiki title and Chinese label. */
-async function chineseSources(titles) {
-  const query = (list) =>
-    wikidataByEnwikiTitle(list, {
-      userAgent: USER_AGENT,
-      select: "?title ?cn ?hans ?zh",
-      where: `OPTIONAL { ?article schema:about ?item; schema:isPartOf <https://zh.wikipedia.org/>; schema:name ?title }
-    OPTIONAL { ?item rdfs:label ?cn FILTER(LANG(?cn) = "zh-cn") }
-    OPTIONAL { ?item rdfs:label ?hans FILTER(LANG(?hans) = "zh-hans") }
-    OPTIONAL { ?item rdfs:label ?zh FILTER(LANG(?zh) = "zh") }`,
-    });
-  const found = new Map();
-  const add = (bindings, alias = new Map()) => {
-    for (const b of bindings) {
-      const key = alias.get(b.en.value) ?? b.en.value;
-      const prev = found.get(key) ?? {};
-      found.set(key, {
-        title: prev.title ?? b.title?.value,
-        label: prev.label ?? b.cn?.value ?? b.hans?.value ?? b.zh?.value,
-      });
-    }
-  };
-  add(await query(titles));
-  // Links to redirects (e.g. a shortened name) have no Wikidata sitelink; follow them once.
-  const alias = new Map();
-  for (const title of titles.filter((t) => !found.has(t))) {
-    const target = /^#REDIRECT\s*\[\[([^\]|#]+)/i.exec(await enPage(title, false))?.[1]?.trim();
-    if (target) alias.set(target, title);
-  }
-  if (alias.size) add(await query([...alias.keys()]), alias);
-  return found;
-}
-
 const teams = await espnTeams(USER_AGENT);
 const rosters = new Map(
   await Promise.all(
@@ -136,7 +104,7 @@ for (const t of teams) byTeam.set(t.id, await staff(t));
 
 const people = [...byTeam.values()].flatMap((s) => [s.head, ...s.assistants]);
 const titles = [...new Set(people.flatMap((p) => p.title ?? []))];
-const sources = await chineseSources(titles);
+const sources = await chineseSources(titles, { userAgent: USER_AGENT, enPage });
 const { names: ai, overrides } = JSON.parse(await readFile(AI, "utf8"));
 
 const missing = new Set();

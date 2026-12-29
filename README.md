@@ -145,6 +145,12 @@ These data files are generated; don't edit them by hand.
   The app shows ESPN's head coach live, so a new hire appears right away; the script warns when ESPN and Wikipedia disagree.
   Chinese names come from Chinese Wikipedia, then Wikidata, then `data/coaches-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
   The script lists any coach still missing a Chinese name.
+- `data/team-owners.json`: every team's owners with their stake or role and Chinese names, from the owner field of each team's infobox on English Wikipedia.
+  Run `npm run sync:owners` with `sync:names`, and after an ownership change (a sale, a new partner).
+  A team Wikipedia marks as being sold gets a "Sale pending" badge.
+  The script stops on an owner field it can't read, so a new way of writing it gets handled in `scripts/lib/owners.mjs`.
+  Chinese names come from Chinese Wikipedia, then Wikidata, then `data/owners-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
+  The script lists any owner still missing a Chinese name.
 - `data/players-all-time.json` and `data/players-former-wiki.json`: everyone who has played in the NBA, for search and former players' pages.
   Run `npm run sync:all-time` at the start of a season; the first run takes about an hour, later runs use the cache.
   Players come from Wikidata (everyone with an ESPN id), ranked by how many Wikipedia languages have an article about them, with Chinese names from Chinese Wikipedia.

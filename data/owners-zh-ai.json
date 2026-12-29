@@ -1,0 +1,41 @@
+{
+  "$comment": "Curated Chinese owner names, English name to Simplified Chinese, used by `npm run sync:owners`. `names` (AI translations in the Xinhua transliteration style) fill in owners and companies with no Chinese Wikipedia article or Wikidata label. `overrides` replace a sourced name that is wrong or nonstandard.",
+  "names": {
+    "Aditya Mittal": "阿迪蒂亚·米塔尔",
+    "Buss Family Trusts": "巴斯家族信托",
+    "Dan DeVos": "丹·德沃斯",
+    "Edward P. Roski": "爱德华·罗斯基",
+    "Harris Blitzer Sports & Entertainment": "哈里斯·布利策体育娱乐公司",
+    "Hayden Yii": "海登·伊",
+    "Jamie Dinan": "杰米·迪南",
+    "Justin Ishbia": "贾斯汀·伊什比亚",
+    "Marc Stad": "马克·斯塔德",
+    "Mary Stanton": "玛丽·斯坦顿",
+    "Memphis Basketball, LLC": "孟菲斯篮球有限责任公司",
+    "Mike Fascitelli": "迈克·法西泰利",
+    "Monumental Sports & Entertainment": "纪念碑体育娱乐公司",
+    "Patrick Dumont": "帕特里克·杜蒙特",
+    "Peter John Holt": "彼得·约翰·霍尔特",
+    "Professional Basketball Club LLC": "职业篮球俱乐部有限责任公司",
+    "RDV Sports, Inc.": "RDV体育公司",
+    "Rick Schnall": "里克·施纳尔",
+    "William Chisholm": "威廉·奇泽姆"
+  },
+  "overrides": {
+    "Alex Rodriguez": "亚历克斯·罗德里格斯",
+    "Clay Bennett": "克莱·贝内特",
+    "Dan Gilbert": "丹·吉尔伯特",
+    "David Blitzer": "大卫·布利策",
+    "Gayle Benson": "盖尔·本森",
+    "James L. Dolan": "詹姆斯·多兰",
+    "Josh Harris": "乔什·哈里斯",
+    "Madison Square Garden Sports": "麦迪逊广场花园体育公司",
+    "Peter Guber": "彼得·古伯",
+    "Ryan Smith": "瑞安·史密斯",
+    "Spurs Sports & Entertainment": "马刺体育娱乐公司",
+    "Tilman Fertitta": "蒂尔曼·菲尔蒂塔",
+    "Tom Dundon": "汤姆·邓顿",
+    "Tom Gores": "汤姆·戈尔斯",
+    "Wes Edens": "韦斯·埃登斯"
+  }
+}
