@@ -7,6 +7,8 @@ import { PasswordForm } from "@/features/auth/components/password-form";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getProfile } from "@/features/profile/api";
 import { ProfileForm } from "@/features/profile/components/profile-form";
+import { getPushState } from "@/features/push/api";
+import { PushSettingsCard } from "@/features/push/components/push-controls";
 import { cityName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
 import type { CurrentUser } from "@/lib/auth";
@@ -28,7 +30,7 @@ export default async function ProfilePage() {
 }
 
 async function ProfileContent({ user }: { user: CurrentUser }) {
-  const [profile, t, locale] = await Promise.all([getProfile(user.id), getT(), getLocale()]);
+  const [profile, t, locale, push] = await Promise.all([getProfile(user.id), getT(), getLocale(), getPushState()]);
   return (
     <div className="grid gap-6">
       <ProfileForm
@@ -43,6 +45,7 @@ async function ProfileContent({ user }: { user: CurrentUser }) {
           marriottStatus: profile.marriott?.status,
         }}
       />
+      <PushSettingsCard state={push} />
       {/* Its own form: a browser can't nest it inside the details form. */}
       <Card>
         <CardHeader title={t("auth.changePassword")} />

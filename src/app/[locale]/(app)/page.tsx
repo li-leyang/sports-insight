@@ -21,6 +21,8 @@ import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
+import { getPushState } from "@/features/push/api";
+import { PushCard } from "@/features/push/components/push-controls";
 import { MyDayStrip } from "@/features/today/components/my-day-strip";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { leagueToday, scoreRows } from "@/features/today/scoreboard";
@@ -74,7 +76,16 @@ export default function TodayPage() {
           <Suspense fallback={<Skeleton className="order-4 h-48" />}>
             <XTrends />
           </Suspense>
-          <div className="order-5">
+          <Suspense fallback={null}>
+            <RequireUser>
+              {() => (
+                <div className="order-5 empty:hidden">
+                  <Notifications />
+                </div>
+              )}
+            </RequireUser>
+          </Suspense>
+          <div className="order-6">
             <SearchBox />
           </div>
         </aside>
@@ -215,6 +226,11 @@ async function LastNight() {
 async function Listen() {
   const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
   return <ListenCard episodes={await newEpisodes(6)} updatedAt={times.media} locale={locale} t={t} />;
+}
+
+/** Notifications on or off for this device (the settings are on the profile). */
+async function Notifications() {
+  return <PushCard state={await getPushState()} />;
 }
 
 async function XTrends() {

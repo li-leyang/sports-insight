@@ -35,6 +35,9 @@ export interface NewsItem {
 
 export type StoryStatus = "report" | "official";
 
+/** The element id of a story in a list: a notification about it opens News at it. */
+export const storyAnchor = (id: string) => `story-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+
 export interface Story {
   /** Its first item's id: stays put as later items join. */
   id: string;

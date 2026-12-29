@@ -16,6 +16,12 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Tonight's games around the league sit in the right-hand column on a laptop; on a phone they come after the brief, and move to the top while games are on.
   Each section says when it was last brought up to date and links to the fuller page (**All stories** opens **News**).
   The brief is kept up to date every 15 minutes; opening Today when it is more than five minutes old brings it up to date in the background ("Updating…", then the new time), and the ↻ button does it on demand (once a minute).
+- **Notifications** (推送): turn them on from the card on Today or in **Profile → Notification settings**, per device.
+  You get a morning brief at the time you pick (08:00 by default) with the top stories, and breaking news as it happens: official trades and signings, injuries to stars and to teams in your games in the next three days, and scoops from Shams Charania, Marc Stein, Jake Fischer and Chris Haynes (via Hoops Rumors).
+  Each says who has it, reads in Chinese where the brief has it in Chinese (ESPN's transactions and injury list), and opens the story when tapped.
+  Each kind can be turned off; during quiet hours (00:00 to 07:00 by default) breaking news waits for the morning brief, except trades.
+  A story is pushed once, and at most three breaking pushes go out in an hour.
+  On iPhone and iPad they work in the installed app only (iOS 16.4 or later; see [Install the app](#install-the-app)).
 - **Pregame prep** (赛前直播稿): every game has a page (the microphone button beside an upcoming game on a team page, or **Pregame broadcast prep** beside the next game in My day on Today).
   Pick the monologue length (1:00 to 5:00 in 30-second steps, or all of 1:00, 2:00, 3:00, 4:00 and 5:00 with 30-second modules marked), the scene and tone, whom the interview questions are for, and add your first-hand notes.
   An AI model (Gemini on its free tier by default, or Claude) writes a Chinese research brief with its sources, the monologue with each segment's seconds, and five English questions per interviewee with a line in Chinese on what each is after.
@@ -419,6 +425,19 @@ values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
 
 The schedules use the same `CRON_SECRET` as the Gmail sync (see [Travel from email](#travel-from-email)).
 Without `BRIEF_WRITE_TOKEN` the brief is not refreshed and Today shows what is stored.
+
+### Notifications
+
+Web Push, with no paid service: `src/features/push` and migration `0016_web_push.sql`.
+
+- **Keys**: generate a VAPID key pair once with `npx web-push generate-vapid-keys` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in `.env.local` and in Vercel (`VAPID_SUBJECT`, a `mailto:` or `https:` address push services can contact, is optional and defaults to the site address).
+  Without them the controls are hidden and nothing is sent.
+  Changing the keys means every device has to turn notifications on again.
+- **Storage**: `push_subscriptions` holds one row per device (its push address and keys, language and name), `push_settings` what each person wants and when (in her time zone), and `push_log` what was sent, so each story goes to a person once.
+  Each person reads and changes only her own rows; the news job reads them through token-checked functions (`push_targets`, `push_claim`, `push_sent`), with the brief's `BRIEF_WRITE_TOKEN`.
+- **Sending**: at the end of each news run (every 15 minutes), `deliver.ts` works out what is due (`select.ts`: the morning brief within 90 minutes of her time, once a day; breaking news from the last three hours, trades first, at most three an hour, held in quiet hours except trades), claims each push in `push_log` and sends it with `web-push`.
+  A device whose push service answers 404 or 410 is removed.
+- **The service worker** (`src/features/pwa/service-worker.js`) shows each push and opens its page when tapped, in the app's window if one is open; its caching is unchanged.
 
 ### Deploying
 

@@ -7,6 +7,7 @@ import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import type { InjuryLine, SourceChip, StoryView } from "../api";
+import { storyAnchor } from "../model";
 import { Tag } from "./section";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
@@ -52,7 +53,12 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
         return (
           <li
             key={s.id}
-            className={cn("grid gap-1.5 py-3 first:pt-0 last:pb-0", i > 0 && "border-t border-white/[0.06]")}
+            // A notification about the story opens News at it (src/features/push/payload.ts).
+            id={storyAnchor(s.id)}
+            className={cn(
+              "grid scroll-mt-24 gap-1.5 py-3 first:pt-0 last:pb-0 target:rounded-xl target:bg-court-500/[0.08]",
+              i > 0 && "border-t border-white/[0.06]",
+            )}
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/50">
               {s.report ? (

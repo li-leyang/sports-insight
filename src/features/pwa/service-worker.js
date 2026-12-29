@@ -7,6 +7,8 @@
  *   2. When a page can't be reached at all (no connection), it shows a small offline page in her language,
  *      kept from the last install, instead of the browser's error.
  * Signed-in pages are never stored, so nothing private stays on the phone and nothing can show stale.
+ *   3. Notifications (src/features/push): a push shows the brief's notification, and tapping it opens the story,
+ *      in the app's window if one is open.
  *
  * Each deploy serves a new version of this file, which the page notices (see service-worker-updates.tsx).
  * The new worker waits until the page tells it to take over, then removes the old offline pages.
@@ -130,6 +132,58 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   // The page compares this with its own build to tell a newer deploy from the one it already shows.
   if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage(VERSION);
+});
+
+/**
+ * A push's notification, from the JSON the news job sends ({title, body, url, tag}; src/features/push/payload.ts).
+ * A push that isn't JSON still shows something: browsers expect a notification for every push.
+ */
+function notificationFrom(data) {
+  let payload = {};
+  try {
+    payload = data ? data.json() : {};
+  } catch {
+    payload = { body: data?.text() };
+  }
+  const url = typeof payload.url === "string" && payload.url.startsWith("/") ? payload.url : "/";
+  return {
+    title: typeof payload.title === "string" && payload.title ? payload.title : "NBA Journalist Insight",
+    options: {
+      body: typeof payload.body === "string" ? payload.body : "",
+      tag: typeof payload.tag === "string" ? payload.tag : undefined,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url },
+    },
+  };
+}
+
+/** Where a tapped notification goes: its page on this site, else Today. */
+function urlOfNotification(notification, origin) {
+  const path = notification?.data?.url;
+  const url = new URL(typeof path === "string" && path.startsWith("/") ? path : "/", origin);
+  return url.origin === origin ? url.href : `${origin}/`;
+}
+
+/** Opens `url` in the app's window if one is open (focusing it), else in a new one. */
+async function openUrl(url) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+  if (open) {
+    await open.focus();
+    return open.navigate ? open.navigate(url) : open;
+  }
+  return self.clients.openWindow(url);
+}
+
+self.addEventListener("push", (event) => {
+  const { title, options } = notificationFrom(event.data);
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(openUrl(urlOfNotification(event.notification, self.location.origin)));
 });
 
 self.addEventListener("fetch", (event) => {
