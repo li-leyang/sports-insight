@@ -887,20 +887,22 @@ function HalfTileBody({
   // half its width each, which a wide logo (the Lakers') fills too.
   const column = "flex min-h-0 min-w-0 flex-1 flex-col items-center gap-px";
   const logo = "min-h-0 w-full flex-1";
+  // In the smallest tiles (a 320px phone) a three-digit score is as wide as its column, so each keeps to its
+  // outer edge: if a font renders it wider, it runs into the gap between them, never out of the tile.
   const score =
-    "text-[8px] tracking-tighter @[2.5rem]/tile:text-[9px] @[2.5rem]/tile:tracking-tight @[6rem]/tile:text-[11px]";
+    "text-[7.5px] tracking-tighter @[2.5rem]/tile:self-center @[2.5rem]/tile:text-[9px] @[2.5rem]/tile:tracking-tight @[6rem]/tile:text-[11px]";
   return (
     <span className="absolute inset-px flex gap-px @[2.5rem]/tile:gap-0.5">
       <span className={column}>
         <Logo src={away} className={logo} />
-        <Score view={view} role="away" className={score} />
+        <Score view={view} role="away" className={cn("self-start", score)} />
       </span>
       {status === "live" && (
         <LiveClock view={view} className="hidden shrink-0 self-center text-[10px] @[6rem]/tile:flex" />
       )}
       <span className={column}>
         <Logo src={home} className={logo} />
-        <Score view={view} role="home" className={score} />
+        <Score view={view} role="home" className={cn("self-end", score)} />
       </span>
     </span>
   );
