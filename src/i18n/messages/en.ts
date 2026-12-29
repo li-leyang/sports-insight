@@ -493,6 +493,8 @@ export const en = {
     teamGamesCount: "{n} team games",
     oneTeamGame: "1 team game",
     homeGame: "Home city game",
+    homeTag: "H",
+    awayTag: "A",
     workDay: "Work day: games, travel and on the road",
     homeStay: "{city}, at home",
     noTravel: "No travel needed",

@@ -4,7 +4,7 @@ import { MapPin, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { formatBeijingTime, formatDay, formatGameTime } from "@/lib/format";
+import { formatBeijingTime, formatDay, formatGameTime, formatLocalDateTime } from "@/lib/format";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { WeatherIcon } from "@/features/weather/components/weather-icon";
@@ -68,6 +68,16 @@ export function CalendarItemRow({
     detail = [
       item.event.startTime ? formatClock(item.event.startTime, locale) : t("calendar.allDay"),
       item.event.location,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (item.flight) {
+    const { flight, trip } = item.flight;
+    title = `${flight.fromAirport ?? "?"} → ${flight.toAirport ?? "?"}`;
+    detail = [
+      [flight.airline, flight.flightNumber].filter(Boolean).join(" "),
+      formatLocalDateTime(flight.departsAt, locale).time,
+      trip.name,
     ]
       .filter(Boolean)
       .join(" · ");
