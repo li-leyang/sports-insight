@@ -1,5 +1,5 @@
 {
-  "$comment": "Salary cap lines by the year a season ends, as the NBA announces them each summer: https://www.nba.com/news/nba-salary-cap-2026-27-season and https://www.nba.com/news/nba-salary-cap-2025-26-season. Add the new season when it's announced.",
+  "$comment": "Salary cap lines by the year a season ends. Announced seasons come from the NBA each summer (https://www.nba.com/news/nba-salary-cap-2026-27-season, https://www.nba.com/news/nba-salary-cap-2025-26-season); later ones are Spotrac's projections (https://www.spotrac.com/nba/cap), marked projected, with the minimum team salary at 90% of the cap. Replace a projection with the NBA's figures when they're announced.",
   "seasons": {
     "2026": {
       "minimum": 139182000,
@@ -14,6 +14,38 @@
       "tax": 200428000,
       "firstApron": 209015000,
       "secondApron": 221686000
+    },
+    "2028": {
+      "minimum": 158400000,
+      "cap": 176000000,
+      "tax": 213000000,
+      "firstApron": 223000000,
+      "secondApron": 236000000,
+      "projected": true
+    },
+    "2029": {
+      "minimum": 166320000,
+      "cap": 184800000,
+      "tax": 224500000,
+      "firstApron": 234200000,
+      "secondApron": 248300000,
+      "projected": true
+    },
+    "2030": {
+      "minimum": 174600000,
+      "cap": 194000000,
+      "tax": 235800000,
+      "firstApron": 245900000,
+      "secondApron": 260800000,
+      "projected": true
+    },
+    "2031": {
+      "minimum": 183330000,
+      "cap": 203700000,
+      "tax": 247500000,
+      "firstApron": 258200000,
+      "secondApron": 273800000,
+      "projected": true
     }
   }
 }

@@ -657,6 +657,15 @@ test.describe("salaries", () => {
       await expect(page.getByRole("combobox", { name: "球队" })).not.toHaveValue("");
     }
 
+    // A season ahead: Spotrac's projected lines, marked as such, and every team's position against them.
+    await page.goto("/zh/salaries?season=2028");
+    await expect(page.getByText("预估").first()).toBeVisible();
+    await expect(page.locator("tbody").getByText(tiers).filter({ visible: true })).toHaveCount(30);
+    await expect(page.getByRole("link", { name: /预估工资帽：Spotrac/ })).toHaveAttribute(
+      "href",
+      "https://www.spotrac.com/nba/cap",
+    );
+
     // Choosing a team happens in the browser; the address keeps it.
     await page.goto("/zh/salaries?view=players");
     await expect(page.getByText(/^第1-50名，共\d+人$/)).toBeVisible();
