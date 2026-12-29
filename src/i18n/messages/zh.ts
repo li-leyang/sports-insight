@@ -827,9 +827,15 @@ export const zh: Messages = {
     contractsSource: "合同：Basketball-Reference",
     contract: "合同",
     allContracts: "全部合同",
+    position: "位置",
+    age: "年龄",
+    search: "搜索球员",
+    searchPlaceholder: "搜索球员或球队",
+    noMatch: "没有符合条件的球员",
+    legend: { guarantee: "非保障/部分保障" },
     twoWay: "双向合同",
     tagsNote:
-      "选项和保障指下赛季（{next}）的合同。UFA为不受限自由球员；RFA为受限自由球员，原球队须先发出资格报价，之后可匹配其他球队的报价，适用于新秀合同到期或联盟球龄不超过三年的球员。",
+      "合同筛选里的选项和保障指下赛季（{next}）。表中UFA、RFA标在合同结束后的那个赛季：UFA为不受限自由球员；RFA为受限自由球员，原球队须先发出资格报价，之后可匹配其他球队的报价，适用于新秀合同到期或联盟球龄不超过三年的球员。",
     tags: {
       ufa: "到期·UFA",
       rfa: "到期·RFA",

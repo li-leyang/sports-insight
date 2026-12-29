@@ -13,11 +13,11 @@ import { CapLines } from "@/features/salaries/components/cap-position";
 import { PlayerSalaryTable, type SalaryRow } from "@/features/salaries/components/player-salary-table";
 import { SeasonPicker } from "@/features/salaries/components/season-picker";
 import { TeamPayrollTable } from "@/features/salaries/components/team-payroll-table";
-import { contractTags, currentSeasonEnd, salarySeasons } from "@/features/salaries/model";
+import { contractTags, contractYears, currentSeasonEnd, salarySeasons, searchText } from "@/features/salaries/model";
 import { intlLocale } from "@/i18n/config";
 import { positionName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
-import { playerName } from "@/i18n/player-names";
+import { playerName, playerZhName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
 import { getAllPlayers, getTeams } from "@/lib/espn/client";
 import { formatMoney, seasonLabel } from "@/lib/format";
@@ -107,8 +107,12 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
   } else {
     // Photos: today's rosters, then former players ESPN has a photo of.
     const photos = new Map(rostered.flatMap((p) => (p.headshot ? [[p.id, p.headshot] as const] : [])));
+    const ages = new Map(rostered.flatMap((p) => (p.age !== undefined ? [[p.id, p.age] as const] : [])));
+    // The current season, with contracts: it and the five after it.
+    const years = counted ? Array.from({ length: 6 }, (_, i) => season + i) : undefined;
     const rows: SalaryRow[] = salaries.players.map((p) => {
       const team = p.team ? byId.get(p.team) : undefined;
+      const words = [p.name, playerZhName(p.id), team?.name, team && teamName(team, "zh")];
       return {
         rank: p.rank,
         id: p.id,
@@ -123,15 +127,24 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
             : t("salaries.unrostered"),
         teamLogo: team?.logo,
         position: p.position && positionName(p.position, locale),
+        age: ages.get(p.id),
         salary: formatMoney(p.salary, locale),
+        ...(years && {
+          years: contractYears(p.salary, p.terms, years.length).map((c) =>
+            c && "salary" in c ? { ...c, salary: formatMoney(c.salary, locale) } : c,
+          ),
+        }),
         tags: contractTags(p.terms),
+        search: searchText(words.filter(Boolean).join(" ")),
       };
     });
     const teamOptions = teams
       .map((x) => ({ id: x.id, label: teamName(x, locale) }))
       .sort((a, b) => a.label.localeCompare(b.label, intlLocale[locale]));
     // Keyed by season, so a new season starts from its first page.
-    body = <PlayerSalaryTable key={season} rows={rows} teams={teamOptions} />;
+    body = (
+      <PlayerSalaryTable key={season} rows={rows} teams={teamOptions} seasons={years?.map((end) => seasonLabel(end))} />
+    );
   }
 
   return (

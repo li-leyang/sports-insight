@@ -212,7 +212,14 @@ for (const { team, p, ...row } of rows) {
   const match = row.match ?? (espn && { id: espn, teamId: teamOf.get(espn) });
   // Gone from the team, but its pay still counts there: waived (dead money), bought out, or a contract ended.
   const former = p.notes.some((n) => /\bWaived\b|buyout|stretch|\bEnded\b/i.test(n)) && match?.teamId !== team.id;
-  const rookieScale = p.notes.some((n) => /rookie scale/i.test(n));
+  // The notes keep a rookie scale signing after an extension replaces it. An extension signed since July 1
+  // starts next season, so this season is still on the rookie scale; it no longer ends in restricted free agency.
+  const signed = (pattern) =>
+    p.notes.flatMap((n) => (pattern.test(n) ? [Date.parse(/[A-Z][a-z]+ \d{1,2}, \d{4}/.exec(n)?.[0] ?? "")] : []));
+  const rookie = Math.max(...signed(/rookie scale contract(?! extension)/i));
+  const extension = Math.max(...signed(/extension/i));
+  const extended = extension > rookie;
+  const rookieScale = rookie > -Infinity && (!extended || extension >= Date.UTC(currentEnd - 1, 6, 1));
   const twoWay = p.salary === 0 && p.notes.some((n) => /two-way/i.test(n));
   if (!match) unmatched.push(`${team.abbreviation} ${p.name}${p.salary ? ` $${p.salary}` : ""}`);
   out.push({
@@ -222,6 +229,7 @@ for (const { team, p, ...row } of rows) {
     salary: p.salary,
     ...(p.future.length && { future: p.future }),
     ...(rookieScale && { rookieScale }),
+    ...(rookieScale && extended && { extended }),
     ...(twoWay && { twoWay }),
     ...(former && { former }),
   });
