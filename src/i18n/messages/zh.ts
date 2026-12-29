@@ -813,7 +813,7 @@ export const zh: Messages = {
   },
   salaries: {
     title: "薪资",
-    subtitle: "近五个赛季每名球员的薪资和每支球队的总薪资排名。",
+    subtitle: "每名球员的薪资和每支球队的总薪资排名：本赛季、往四个赛季，以及按已签合同计算的未来五个赛季。",
     season: "赛季",
     teams: "球队薪资",
     players: "球员薪资",
@@ -831,7 +831,8 @@ export const zh: Messages = {
     rankOf: "第{rank}（共{of}人）",
     current: "本赛季数据来自ESPN各队名单，交易和签约几小时内即会更新。",
     source: "来源：ESPN薪资榜",
-    payrollNote: "球队总薪资为其球员薪资之和，不含仍需支付给已裁球员的薪资。",
+    payrollNote:
+      "往季总薪资为ESPN薪资榜上球员薪资之和；本赛季和未来赛季按计入工资帽的已签合同计算，含已离队球员的死薪，不含双向合同。",
     none: "本赛季暂无薪资数据",
     noneBody: "ESPN尚未公布。",
     history: "各赛季薪资",
@@ -840,6 +841,61 @@ export const zh: Messages = {
     currentContracts:
       "本赛季按Basketball-Reference整理的合同计算，计入工资帽的口径：不含双向合同；球员按ESPN各队名单归队，交易和签约几小时内即会更新。",
     contractsSource: "合同：Basketball-Reference",
+    laterSeasons: "未来赛季（已签合同）",
+    pastSeasons: "本赛季及往季",
+    laterNote:
+      "{season}赛季按目前已签的合同计算，含球员选项、球队选项和非保障合同（假定全部执行），不含尚未签约的选秀权、自由球员和续约，所以越往后总额越低。球员按ESPN各队名单归队。",
+    glossary: {
+      title: "术语说明",
+      cap: {
+        term: "工资帽",
+        body: "球队总薪资的软上限。低于工资帽的球队有薪资空间，可以直接签下自由球员；超出后只能靠中产等特例签人。",
+      },
+      minimum: {
+        term: "工资下限",
+        body: "球队总薪资的下限，为工资帽的90%。赛季结束时仍低于下限的球队，要把差额分给本队球员。",
+      },
+      tax: { term: "奢侈税线", body: "总薪资超过这条线的部分要按累进税率缴奢侈税，连续多年超线（重复纳税）税率更高。" },
+      firstApron: {
+        term: "第一土豪线",
+        body: "高于奢侈税线。超出后不能用全额中产签人、不能先签后换得到球员，交易时接收的薪资不能超过送出的薪资。",
+      },
+      secondApron: {
+        term: "第二土豪线",
+        body: "最严格的一条线。超出后不能合并多名球员的薪资做交易、不能用现金交易，未来的首轮签还可能被冻结或后移。",
+      },
+      deadMoney: {
+        term: "死薪（已离队球员）",
+        body: "已被裁掉或被买断的球员仍要支付的薪资，以及已结束的10天合同的薪资，都算在原球队的总薪资里。",
+      },
+      twoWay: { term: "双向合同", body: "球员可在NBA和发展联盟之间往返，薪资不计入工资帽，所以不算进总薪资和排名。" },
+      estimate: {
+        term: "估算口径",
+        body: "这里的总薪资只算已签合同，未计空缺名额占位（cap holds）、未签约选秀权和交易特例，与球队实际的工资帽情况可能略有出入，仅供参考。",
+      },
+      playerOption: {
+        term: "球员选项",
+        body: "由球员决定是否执行这一年合同：执行则留队拿这年薪水，放弃则提前成为自由球员。",
+      },
+      teamOption: {
+        term: "球队选项",
+        body: "由球队决定是否执行这一年合同，常见于新秀合同的第三、四年。不执行则球员成为自由球员。",
+      },
+      mutualOption: { term: "双方选项", body: "球员和球队都同意才会执行，任何一方拒绝，球员就成为自由球员。" },
+      guarantee: {
+        term: "非保障/部分保障",
+        body: "这一年的薪水没有全部保障。球队在保障日之前裁掉球员，只需支付已保障的部分。",
+      },
+      ufa: { term: "不受限自由球员（UFA）", body: "合同结束后可以和任何球队签约，原球队无权匹配。" },
+      rfa: {
+        term: "受限自由球员（RFA）",
+        body: "原球队须先发出资格报价，之后可以匹配其他球队给出的报价把球员留下。新秀合同到期，或合同结束时联盟球龄不超过三年的球员适用。",
+      },
+      rookieScale: {
+        term: "新秀合同",
+        body: "首轮秀按顺位固定薪资的合同，前两年保障，后两年为球队选项。签了续约的球员，续约从新秀合同结束后的那个赛季开始。",
+      },
+    },
     contract: "合同",
     allContracts: "全部合同",
     position: "位置",
@@ -849,8 +905,6 @@ export const zh: Messages = {
     noMatch: "没有符合条件的球员",
     legend: { guarantee: "非保障/部分保障" },
     twoWay: "双向合同",
-    tagsNote:
-      "合同筛选里的选项和保障指下赛季（{next}）。表中UFA、RFA标在合同结束后的那个赛季：UFA为不受限自由球员；RFA为受限自由球员，原球队须先发出资格报价，之后可匹配其他球队的报价，适用于新秀合同到期或联盟球龄不超过三年的球员。",
     tags: {
       ufa: "到期·UFA",
       rfa: "到期·RFA",
@@ -875,10 +929,11 @@ export const zh: Messages = {
     cap: {
       position: "工资位置",
       source: "工资帽：NBA官方",
+      projectedSource: "预估工资帽：Spotrac",
+      projected: "预估",
       deadMoney: "含已离队球员{amount}",
       under: "距{line}{amount}",
       over: "超出{line}{amount}",
-      note: "总薪资为计入工资帽的球员薪资之和，含已离队球员仍计入的薪资（被裁球员的死薪、已结束的短期合同），不含双向合同。工资位置据此对照NBA官方公布的各条线判断，未计空缺名额占位（cap holds）和交易特例，仅供参考。超出奢侈税线须缴奢侈税；超出第一、第二土豪线，交易和签约所受的限制依次加重。",
       lines: {
         minimum: "工资下限",
         cap: "工资帽",

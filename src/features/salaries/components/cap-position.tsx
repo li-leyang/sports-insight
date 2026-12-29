@@ -79,7 +79,14 @@ export function CapLines({ levels, locale, t }: { levels: CapLevels; locale: Loc
             )}
             {t(`salaries.cap.lines.${line}`)}
           </dt>
-          <dd className="pl-2 text-sm font-semibold tabular-nums">{lineAmount(levels[line], locale)}</dd>
+          <dd className="flex items-center gap-1.5 pl-2 text-sm font-semibold tabular-nums">
+            {lineAmount(levels[line], locale)}
+            {levels.projected && (
+              <span className="rounded-full bg-white/[0.07] px-1.5 text-[10px] font-medium text-white/55">
+                {t("salaries.cap.projected")}
+              </span>
+            )}
+          </dd>
         </div>
       ))}
     </dl>

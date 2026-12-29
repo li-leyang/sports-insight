@@ -114,10 +114,16 @@ export function TeamPayrollTable({
                 </Link>
               </td>
               <td className="hidden truncate py-2.5 pl-6 text-white/70 xl:table-cell">
-                <Link href={localePath(locale, `/players/${p.top.id}`)} className="text-white hover:text-court-300">
-                  {playerName({ id: p.top.id, name: p.top.name }, locale)}
-                </Link>{" "}
-                <span className="text-white/45 tabular-nums">{formatMoney(p.top.salary, locale)}</span>
+                {p.top ? (
+                  <>
+                    <Link href={localePath(locale, `/players/${p.top.id}`)} className="text-white hover:text-court-300">
+                      {playerName({ id: p.top.id, name: p.top.name }, locale)}
+                    </Link>{" "}
+                    <span className="text-white/45 tabular-nums">{formatMoney(p.top.salary, locale)}</span>
+                  </>
+                ) : (
+                  <span className="text-white/35">-</span>
+                )}
               </td>
             </tr>
           );

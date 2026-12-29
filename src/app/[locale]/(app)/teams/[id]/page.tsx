@@ -16,7 +16,7 @@ import { RosterList } from "@/features/teams/components/roster-list";
 import { dayIn } from "@/features/calendar/model";
 import { getTimeZone } from "@/lib/time-zone";
 import { PlayoffHistoryView } from "@/features/teams/components/playoff-history";
-import { seasonSalaries, teamPayrolls } from "@/features/salaries/api";
+import { seasonCapLevels, seasonSalaries, teamPayrolls } from "@/features/salaries/api";
 import { PayrollHistory } from "@/features/salaries/components/payroll-history";
 import { currentSeasonEnd } from "@/features/salaries/model";
 import { TeamHero } from "@/features/teams/components/team-hero";
@@ -63,7 +63,7 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
   // ESPN's franchise venue can be years out of date (e.g. a renamed or replaced arena); its home games are not.
   const homeVenue = schedule.find((g) => g.home.team.id === id && !g.neutralSite && g.venue)?.venue;
   // This season's payroll as the salary rankings have it (ESPN's salary list and rosters together).
-  const payroll = payrolls[0]?.end === currentSeasonEnd(today) ? payrolls[0].payroll : undefined;
+  const payroll = payrolls.find((p) => p.end === currentSeasonEnd(today))?.payroll;
   const staff = coachingStaff(id, headCoach);
   const ownership = teamOwnership(id);
 
@@ -103,7 +103,14 @@ async function TeamContent({ params }: { params: PageProps<"/[locale]/teams/[id]
       {payrolls.length > 0 && (
         <Card>
           <CardHeader title={t("salaries.payrollHistory")} icon={<Wallet className="size-4" />} />
-          <PayrollHistory team={id} seasons={payrolls} locale={locale} t={t} />
+          <PayrollHistory
+            team={id}
+            seasons={payrolls}
+            now={currentSeasonEnd(today)}
+            levels={seasonCapLevels}
+            locale={locale}
+            t={t}
+          />
         </Card>
       )}
       <Card role="region" aria-label={t("team.roster")}>

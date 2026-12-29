@@ -827,7 +827,8 @@ export const en = {
   },
   salaries: {
     title: "Salaries",
-    subtitle: "Every player's salary and every team's payroll, ranked, for the last five seasons.",
+    subtitle:
+      "Every player's salary and every team's payroll, ranked: this season, the four before it, and the five ahead from signed contracts.",
     season: "Season",
     teams: "Team payrolls",
     players: "Player salaries",
@@ -845,7 +846,8 @@ export const en = {
     rankOf: "No. {rank} of {of}",
     current: "This season follows ESPN's team rosters, so trades and signings show within hours.",
     source: "Source: ESPN's salary list",
-    payrollNote: "A team's payroll adds up its players' salaries; money still owed to waived players isn't included.",
+    payrollNote:
+      "Past payrolls add up ESPN's salary list. This season and later ones count contracts as the cap does, dead money included and two-way contracts left out.",
     none: "No salaries for this season yet",
     noneBody: "ESPN hasn't published them.",
     history: "Salary by season",
@@ -854,6 +856,73 @@ export const en = {
     currentContracts:
       "This season counts contracts as the cap does, from Basketball-Reference: two-way contracts are left out. Players follow ESPN's team rosters, so trades and signings show within hours.",
     contractsSource: "Contracts: Basketball-Reference",
+    laterSeasons: "Later seasons (signed contracts)",
+    pastSeasons: "This season and before",
+    laterNote:
+      "{season} counts the contracts signed so far, player, team and non-guaranteed years included (as if all are kept), not draft picks, free agents or extensions still to come, so totals fall the further ahead. Players are on the team ESPN's rosters have them on.",
+    glossary: {
+      title: "Terms",
+      cap: {
+        term: "Salary cap",
+        body: "A soft ceiling on payroll. A team under it has cap space to sign free agents outright; over it, a team signs players only with exceptions such as the mid-level.",
+      },
+      minimum: {
+        term: "Minimum team salary",
+        body: "The floor on payroll, 90% of the cap. A team still under it at season's end pays the difference to its players.",
+      },
+      tax: {
+        term: "Luxury tax",
+        body: "Payroll above this line is taxed at rising rates, higher still for teams over it year after year (the repeater tax).",
+      },
+      firstApron: {
+        term: "First apron",
+        body: "Above the tax line. Over it, a team can't use the full mid-level, can't take a player in a sign-and-trade, and can't take back more salary than it sends in a trade.",
+      },
+      secondApron: {
+        term: "Second apron",
+        body: "The strictest line. Over it, a team can't combine salaries or send cash in trades, and its future first-round picks can be frozen or moved back.",
+      },
+      deadMoney: {
+        term: "Dead money (departed players)",
+        body: "What a team still pays players it waived or bought out, and the pay for ended 10-day deals, all count on its payroll.",
+      },
+      twoWay: {
+        term: "Two-way contract",
+        body: "A player who moves between the NBA and the G League. The salary doesn't count toward the cap, so it's left out of payrolls and rankings.",
+      },
+      estimate: {
+        term: "How it's counted",
+        body: "Payrolls count signed contracts only, not cap holds, unsigned draft picks or trade exceptions, so a team's real cap sheet can differ a little. Treat them as a guide.",
+      },
+      playerOption: {
+        term: "Player option",
+        body: "The player decides whether to keep that season: keep it and stay on that salary, or decline it and become a free agent early.",
+      },
+      teamOption: {
+        term: "Team option",
+        body: "The team decides whether to keep that season, as in the third and fourth years of a rookie deal. If it declines, the player becomes a free agent.",
+      },
+      mutualOption: {
+        term: "Mutual option",
+        body: "Kept only if both the player and the team agree; if either declines, the player becomes a free agent.",
+      },
+      guarantee: {
+        term: "Non- or partially guaranteed",
+        body: "That season's salary isn't fully guaranteed. Waived before the guarantee date, the player is owed only the guaranteed part.",
+      },
+      ufa: {
+        term: "Unrestricted free agent (UFA)",
+        body: "When the contract ends, the player can sign with any team, and the old team can't match.",
+      },
+      rfa: {
+        term: "Restricted free agent (RFA)",
+        body: "The old team makes a qualifying offer, then can match any other team's offer to keep the player. It applies after a rookie scale deal, or with three years in the league or fewer when the contract ends.",
+      },
+      rookieScale: {
+        term: "Rookie scale contract",
+        body: "A first-round pick's deal, its salary set by draft slot: two guaranteed years, then two team options. An extension starts the season after the rookie deal ends.",
+      },
+    },
     contract: "Contract",
     allContracts: "All contracts",
     position: "Pos",
@@ -863,8 +932,6 @@ export const en = {
     noMatch: "No players match",
     legend: { guarantee: "Non- or partially guaranteed" },
     twoWay: "Two-way",
-    tagsNote:
-      "The contract filter's options and guarantees are for next season ({next}). In the table, UFA or RFA marks the season after a contract ends. A UFA is an unrestricted free agent. An RFA is a restricted free agent: once the team makes a qualifying offer, it can match any other team's offer. That applies to players finishing a rookie scale contract or with three years in the league or fewer.",
     tags: {
       ufa: "Expiring · UFA",
       rfa: "Expiring · RFA",
@@ -889,10 +956,11 @@ export const en = {
     cap: {
       position: "Cap position",
       source: "Cap figures: NBA.com",
+      projectedSource: "Projected cap: Spotrac",
+      projected: "Projected",
       deadMoney: "Incl. {amount} for departed players",
       under: "{amount} under the {line}",
       over: "{amount} over the {line}",
-      note: "A team's payroll adds up the salaries that count toward the cap, including what still counts for players gone from the team (dead money for waived players, ended 10-day deals), not two-way contracts. Cap positions compare it with the lines the NBA announced, leaving out cap holds and trade exceptions, so treat them as a guide. Teams over the tax pay it; over the first and second aprons, trades and signings are more and more restricted.",
       lines: {
         minimum: "Minimum team salary",
         cap: "Salary cap",
