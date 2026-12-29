@@ -10,6 +10,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { InjuryChange, InjuryRow, MediaEpisode, NewsItem, Performance, Story } from "./model";
+import { storedTakes, type StoredTake } from "./takes/schema";
 
 /** The token that may write the brief; without it the server can read but not ingest. */
 export const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
@@ -488,4 +489,74 @@ function parseBrief(raw: unknown): StoredBrief {
     ),
     xTrends: x?.success ? { ...x.data, updatedAt: trends!.updated_at } : undefined,
   };
+}
+
+/* Commentators' takes (supabase/migrations/0018_commentator_takes.sql), as the signed-in reader may see them. */
+
+const digestRow = z.object({
+  episode_id: z.string(),
+  source: z.string(),
+  takes: z.unknown(),
+  players: z.array(z.string()),
+  teams: z.array(z.string()),
+  model: nullable(z.string()),
+  generated_at: nullable(z.string()),
+  title: z.string(),
+  url: z.string(),
+  published_at: z.string(),
+  duration_seconds: nullable(z.number()),
+});
+
+/** An episode's digest: its takes (AI-generated, by `model` at `generatedAt`) and the episode. */
+export interface StoredDigest {
+  episodeId: string;
+  source: string;
+  takes: StoredTake[];
+  model?: string;
+  generatedAt?: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+}
+
+/** Postgres or PostgREST saying the function isn't there: the migration isn't applied yet. */
+const missing = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  ["PGRST202", "42883", "42P01"].includes(String((error as { code?: unknown }).code));
+
+/**
+ * Digests of episodes published since `since`, newest first, about `player` or `team` when given. Empty when
+ * Supabase isn't set up or the takes migration isn't applied yet.
+ */
+export async function readTakes(filter: {
+  since: string;
+  player?: string;
+  team?: string;
+  max: number;
+}): Promise<StoredDigest[]> {
+  const db = await createClient();
+  if (!db) return [];
+  const { data, error } = await db.rpc("takes_view", {
+    since: filter.since,
+    player: filter.player ?? null,
+    team: filter.team ?? null,
+    max_count: filter.max,
+  });
+  if (error) {
+    if (missing(error)) return [];
+    throw new Error(`Brief: takes_view failed: ${JSON.stringify(error)}`);
+  }
+  const rows = z.array(digestRow).safeParse(data);
+  if (!rows.success) throw new Error(`Brief: takes_view changed shape\n${rows.error.message}`);
+  return rows.data.map((r) => ({
+    episodeId: r.episode_id,
+    source: r.source,
+    takes: storedTakes(r.takes),
+    model: r.model,
+    generatedAt: r.generated_at ? new Date(r.generated_at).toISOString() : undefined,
+    title: r.title,
+    url: r.url,
+    publishedAt: new Date(r.published_at).toISOString(),
+  }));
 }

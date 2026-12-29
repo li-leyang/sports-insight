@@ -346,6 +346,30 @@ export interface Database {
         Args: { stories_since: string; changes_since: string; performances_since: string; media_since: string };
         Returns: Json;
       };
+      /* Commentators' takes (migration 0018): the takes job writes with the brief token; readers read takes_view. */
+      takes_queue: {
+        Args: {
+          token: string;
+          sources: string[];
+          since: string;
+          max_count: number;
+          max_attempts: number;
+          count_since: string;
+        };
+        Returns: Json;
+      };
+      save_episode_takes: {
+        Args: { token: string; episode_id: string; takes: Json; players: string[]; teams: string[]; model: string };
+        Returns: undefined;
+      };
+      episode_takes_failed: {
+        Args: { token: string; episode_id: string; error: string; retry_at: string };
+        Returns: undefined;
+      };
+      takes_view: {
+        Args: { since: string; player: string | null; team: string | null; max_count: number };
+        Returns: Json;
+      };
       /* Web Push (migration 0016). */
       save_push_subscription: {
         Args: {

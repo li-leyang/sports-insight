@@ -8,7 +8,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 
 - **Today** is a daily brief.
   At the top, **My day** has your next game with a countdown, the time in Beijing, the arena and its weather, today's flight and hotel, and what's coming up.
-  Then the brief: **Top stories** (今日要点), **Injuries** (伤病: status changes first, then tonight's games), **Trades & signings** (交易与签约), **Last night's best** (昨晚最佳表现, by Game Score, with 40-point nights, triple-doubles and season highs marked), **Worth a listen** (值得一听/一看: new podcast episodes and videos, as links) and **NBA on X trends** (X 热搜里的 NBA).
+  Then the brief: **Top stories** (今日要点), **Commentators** (评论员观点, see below), **Injuries** (伤病: status changes first, then tonight's games), **Trades & signings** (交易与签约), **Last night's best** (昨晚最佳表现, by Game Score, with 40-point nights, triple-doubles and season highs marked), **Worth a listen** (值得一听/一看: new podcast episodes and videos, as links) and **NBA on X trends** (X 热搜里的 NBA).
   A story is one headline however many outlets have it, with the others beside it and who reported it first.
   A trade or signing that is only reported says **Report** (传闻) until ESPN's transactions list it, then **Official**.
   Headlines stay in their original English with the outlet's name; ESPN's transactions and injury list read in Chinese with Chinese names.
@@ -16,6 +16,10 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Tonight's games around the league sit in the right-hand column on a laptop; on a phone they come after the brief, and move to the top while games are on.
   Each section says when it was last brought up to date and links to the fuller page (**All stories** opens **News**).
   The brief is kept up to date every 15 minutes; opening Today when it is more than five minutes old brings it up to date in the background ("Updating…", then the new time), and the ↻ button does it on demand (once a minute).
+- **Commentators** (评论员观点) on Today: what Stephen A. Smith (First Take, Straight Shooter), Brian Windhorst (The Hoop Collective) and the voices of Zach Lowe's, Dunc'd On and other shows argued in their newest episodes, grouped by person, Stephen A. Smith and Brian Windhorst first.
+  Each take is one or two sentences in Chinese (English in the English site), with names kept in English, the speaker's own words when they were heard again at that moment, chips for the players and teams it is about, and a ▶ button that opens the episode at that minute.
+  The takes are AI summaries of the audio (Gemini), marked as such with the model and time; check the audio before you quote.
+  **All takes** opens the week's takes on **News**, and a player's or team's page shows what was said about them in the last two weeks.
 - **Notifications** (推送): turn them on from the card on Today or in **Profile → Notification settings**, per device.
   You get a morning brief at the time you pick (08:00 by default) with the top stories, and breaking news as it happens: official trades and signings, injuries to stars and to teams in your games in the next three days, and scoops from Shams Charania, Marc Stein, Jake Fischer and Chris Haynes (via Hoops Rumors).
   Each says who has it, reads in Chinese where the brief has it in Chinese (ESPN's transactions and injury list), and opens the story when tapped.
@@ -141,6 +145,7 @@ Without a connection it shows a short "You're offline" page, and opens the page 
 | App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                                                                                                        |
 | Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                                                                                                          |
 | NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                                                                                                           |
+| Commentators' takes       | [Gemini API](https://aistudio.google.com/docs) (free tier): Gemini Helium listens, Gemini Transcribe checks, from a scheduled GitHub Actions job                                                       |
 | Pregame prep              | [Gemini API](https://aistudio.google.com/docs) (free tier) through `@google/genai`, or [Claude](https://platform.claude.com/docs) (Opus 5.5) through `@anthropic-ai/sdk` with web search and web fetch |
 | Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                                                                                                                    |
 | Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links)                                                                                       |
@@ -454,6 +459,28 @@ values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
 
 The schedules use the same `CRON_SECRET` as the Gmail sync (see [Travel from email](#travel-from-email)).
 Without `BRIEF_WRITE_TOKEN` the brief is not refreshed and Today shows what is stored.
+
+### Commentators
+
+The takes in new podcast episodes, digested by Gemini on its free tier: `src/features/brief/takes`, `scripts/digest-takes.mts`, `.github/workflows/takes.yml` and migration `0018_commentator_takes.sql`.
+
+- **Which shows**: the podcasts with `takes: true` in `src/features/brief/sources.ts` (First Take, Straight Shooter with Stephen A., The Hoop Collective, The Zach Lowe Show, Dunc'd On, Hollinger & Duncan, Thinking Basketball, The Mismatch, The Kevin O'Connor Show, Mind the Game).
+  The media job lists their new episodes as before; First Take and Straight Shooter only when an episode names an NBA team or player, and only their NBA takes are kept.
+  Set `takes` on another podcast to add it; YouTube channels (Stephen A.'s included) stay links only, since YouTube's terms don't allow reading their audio.
+- **The job**: hourly at :35 on GitHub Actions, not Vercel (an episode is 30 to 120 MB).
+  It asks Supabase for the newest episodes of the last three days without a digest (`takes_queue`), downloads each with a plain `sports-insight-takes/1.0` User-Agent, uploads it with the Gemini Files API and has Gemini Helium listen to the whole episode, answering in a JSON schema (`schema.ts`): 3 to 6 takes, each with the speaker (only when the audio makes it clear, else the show is credited), the players and teams in full English names, one or two sentences in Chinese and in English, a quote of at most 25 words, the time in the episode and whether it is a bold claim.
+  The answer is validated with zod: a take without a time inside the episode, or with summaries out of bounds, is dropped; a long quote is dropped.
+  Then each take's moment (20 seconds before to 75 after) is cut out of the MP3 by its frames (`mp3.ts`) and transcribed on its own by Gemini Transcribe 1, which never sees the first answer; the quote is kept only if it is heard there, and a take whose quote and subject are both missing from that stretch is dropped (`verify.ts`).
+  Names get the app's ESPN ids through the Trending matcher, built from the data files (`src/features/trending/offline-lexicon.ts`).
+  The digest is stored with the model and the time (`save_episode_takes`); no transcript is ever stored, and the upload is deleted at once.
+- **Free tier**: one Helium request per episode, about 1,900 tokens per minute of audio (an hour is about 120,000 tokens), and one Transcribe request of about 2,500 tokens per take.
+  The job digests at most 3 episodes a run and 12 a day (midnight to midnight Pacific, as Gemini counts), skips episodes over 150 minutes, and leaves the rest of the free quota to the pregame prep, which shares it.
+  Out of quota (or busy), Helium hands over to Gemini 3.5 Flash-Lite; when both are, the run stops with a warning and the next one goes on, and a failed episode is tried again after 2, 4 and 8 hours, three times at most.
+  Without Transcribe (out of quota), takes are kept without quotes, marked unchecked.
+- **Settings**: repository variables `TAKES_PER_RUN`, `TAKES_PER_DAY`, `TAKES_MAX_MINUTES`, `TAKES_GEMINI_MODEL`, `TAKES_GEMINI_FALLBACK_MODEL` (`none` for none) and `TAKES_CHECK_MODEL` (`none` to skip the checks).
+- **Secrets**: `GEMINI_API_KEY` and `BRIEF_WRITE_TOKEN` (the same values as in Vercel), with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; until all are set the workflow is skipped with a warning.
+- **Trying it**: `npm run digest:takes -- --audio <episode mp3> --source first-take --title "..." --out /tmp/takes` digests one episode with the key in `.env.local` and prints it, storing nothing; without `--audio` it runs the queue as the workflow does.
+  The Gemini free tier lets Google use what is sent (here, public podcast audio) to improve its products.
 
 ### Notifications
 

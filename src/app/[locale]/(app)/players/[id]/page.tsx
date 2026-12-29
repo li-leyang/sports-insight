@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TakesAbout } from "@/features/brief/components/takes-about";
 import { allTimePlayer, careerYears, formerPlayerWiki } from "@/features/players/all-time";
 import { BioList } from "@/features/players/components/bio-list";
 import { CareerTiles } from "@/features/players/components/career-tiles";
@@ -221,6 +222,12 @@ async function PlayerContent({
           <CardHeader title={t("player.seasonBySeason")} icon={<CalendarRange className="size-4" />} />
           <SeasonTable seasons={player.seasons} locale={locale} t={t} />
         </Card>
+      )}
+
+      {player.active && (
+        <Suspense fallback={null}>
+          <TakesAbout player={player.id} />
+        </Suspense>
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

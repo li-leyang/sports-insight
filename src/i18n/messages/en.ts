@@ -166,6 +166,16 @@ export const en = {
     title: "News",
     description: "Every story of the last two days, ranked, with every outlet that has it.",
     fullInjuries: "Injury list",
+    commentators: "Commentators",
+    allTakes: "All takes",
+    noTakes: "No takes yet",
+    noTakesBody:
+      "New episodes of First Take, The Hoop Collective and other shows are digested every hour; their takes show up here.",
+    takesAi:
+      "AI summaries of the audio by {model}, {time}. Quotes were heard again at their moment; listen before you quote.",
+    takesAiNoModel: "AI summaries of the audio. Quotes were heard again at their moment; listen before you quote.",
+    listenAt: "Listen from {time}",
+    takesAbout: "What commentators say",
   },
   push: {
     title: "Notifications",

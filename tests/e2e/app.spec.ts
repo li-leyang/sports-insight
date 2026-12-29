@@ -38,7 +38,8 @@ test.describe("signed-in app", () => {
     await page.goto("/zh/explore");
     await page.getByRole("searchbox").fill("字母哥");
     await page.getByRole("link", { name: /扬尼斯·阿德托昆博/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "扬尼斯·阿德托昆博" })).toBeVisible();
+    // The player's page is read from ESPN on the server first, which can take a while when it is slow.
+    await expect(page.getByRole("heading", { level: 1, name: "扬尼斯·阿德托昆博" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/^外号\s*字母哥$/)).toBeVisible();
 
     // Former players too, and in English the US fans' nicknames.
