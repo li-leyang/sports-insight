@@ -12,6 +12,7 @@ import { splitGames } from "@/features/games/time";
 import { SearchBox } from "@/features/players/components/search-box";
 import { buildSearchIndex } from "@/features/players/search-index";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
+import { InstallCard } from "@/features/pwa/components/install-app";
 import { NextGameCard } from "@/features/today/components/next-game-card";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { leagueToday, scoreRows } from "@/features/today/scoreboard";
@@ -31,6 +32,7 @@ export default function TodayPage() {
       <Suspense fallback={<Skeleton className="h-20 w-72" />}>
         <Greeting />
       </Suspense>
+      <InstallCard />
       <Suspense fallback={<Skeleton className="h-16 rounded-full" />}>
         <QuickSearch />
       </Suspense>

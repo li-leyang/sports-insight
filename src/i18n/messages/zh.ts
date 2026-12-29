@@ -5,6 +5,7 @@ export const zh: Messages = {
   app: {
     name: "NBA Journalist Insight",
     tagline: "随身的 NBA 工作台",
+    shortName: "NBA Insight",
   },
   nav: {
     today: "今天",
@@ -1115,5 +1116,18 @@ export const zh: Messages = {
   },
   settings: {
     temperature: "温度",
+  },
+  pwa: {
+    offlineTitle: "当前没有网络",
+    offlineBody: "这个页面需要联网。网络恢复后会自动打开。",
+    update: "新版本已就绪",
+    reload: "刷新",
+    dismiss: "关闭",
+    installMenu: "安装应用",
+    installTitle: "安装应用",
+    installBody: "从主屏幕全屏打开，并会自动保持最新版本。",
+    install: "安装",
+    iosSteps: "点按{share}“分享”，然后选择“添加到主屏幕”。",
+    share: "分享按钮",
   },
 };

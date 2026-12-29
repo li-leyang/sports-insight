@@ -3,8 +3,8 @@ import { defaultLocale, hasLocale, LOCALE_COOKIE } from "@/i18n/config";
 import { localePath, safeNextPath } from "@/i18n/paths";
 import { refreshSession } from "@/lib/supabase/proxy";
 
-/** Pages anyone can open: the sign-in page and the emailed link's landing route. */
-const PUBLIC_PAGES = new Set(["login", "auth"]);
+/** Pages anyone can open: the sign-in page, the emailed link's landing route and the offline page. */
+const PUBLIC_PAGES = new Set(["login", "auth", "offline"]);
 
 /**
  * 1. Sends paths without a language prefix to the remembered language (English by default).

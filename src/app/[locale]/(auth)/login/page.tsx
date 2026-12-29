@@ -1,7 +1,7 @@
 import { CalendarDays, ChartNoAxesColumn, PlugZap, Share2 } from "lucide-react";
 import type { Metadata } from "next";
 import { type ReactNode, Suspense } from "react";
-import { BrandMark } from "@/components/layout/brand";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";

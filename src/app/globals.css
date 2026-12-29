@@ -112,7 +112,7 @@
     -webkit-tap-highlight-color: transparent;
     /* On phones, whatever scrolls into view stops clear of the sticky top bar and the bottom navigation. */
     @media (width < 64rem) {
-      scroll-padding: 5rem 0 calc(6.5rem + env(safe-area-inset-bottom));
+      scroll-padding: calc(5rem + env(safe-area-inset-top)) 0 calc(6.5rem + env(safe-area-inset-bottom));
     }
   }
 

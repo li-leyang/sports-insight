@@ -17,6 +17,9 @@ function pinBuildInfo(dev: boolean) {
     NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION,
     NEXT_PUBLIC_APP_COMMIT: process.env.NEXT_PUBLIC_APP_COMMIT ?? "",
     NEXT_PUBLIC_APP_BUILT_AT: process.env.NEXT_PUBLIC_APP_BUILT_AT ?? "",
+    // Names this build for the service worker, so each deploy (even a redeploy of one release) is a new
+    // worker (see src/app/sw.js).
+    SW_BUILD_ID: `${process.env.NEXT_PUBLIC_APP_VERSION}+${process.env.NEXT_PUBLIC_APP_BUILT_AT}`,
   };
 }
 
