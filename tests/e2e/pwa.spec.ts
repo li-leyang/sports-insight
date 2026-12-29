@@ -153,7 +153,8 @@ test.describe("service worker", () => {
           navigator.serviceWorker.controller!.postMessage({ type: "GET_VERSION" }, [channel.port2]);
         }),
     );
-    expect(version).toMatch(/^[\w-]+$/);
+    // The release and build time ("0.1.1-dev+2026-12-29T01:50:17.745Z"), so even a redeploy is a new worker.
+    expect(version).toMatch(/^\d+\.\d+\.(\d+|x)(-dev)?\+\d{4}-\d\d-\d\dT[\d:.]+Z$/);
     expect(version).not.toBe("__APP_VERSION__");
     // The worker named after this build is the one the page shows; no update toast.
     await expect(page.getByText("A new version is ready")).toHaveCount(0);
