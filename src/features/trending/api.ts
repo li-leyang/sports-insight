@@ -73,12 +73,13 @@ async function terms(): Promise<Term[]> {
 }
 
 /**
- * A platform's NBA entries, found once a minute or so (`cacheLife("minutes")`) however many readers ask: the
- * sites see at most one request a minute from us, and matching runs once per list. A failure throws and isn't
+ * A platform's NBA entries, found once a minute or so (`cacheLife("minutes")`) however many readers ask, and
+ * in the shared cache, so serverless instances share them too: the sites see at most one request a minute from
+ * us, and matching runs once per list. A failure throws and isn't
  * cached, so the next reader tries again.
  */
 async function nbaEntries(platform: PlatformId): Promise<Required<PlatformTrends>> {
-  "use cache";
+  "use cache: remote";
   cacheLife("minutes");
   cacheTag("trending", `trending-${platform}`);
   const [list, names] = await Promise.all([readHotList(platform), terms()]);

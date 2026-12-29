@@ -254,6 +254,8 @@ Box scores saved in an older shape are fetched again in the background, so a new
 The site runs on [Vercel](https://vercel.com) Hobby (free).
 Import the GitHub repository in Vercel, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables, and deploy.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
+`vercel.json` runs the server code in Portland (`pdx1`), next to the Supabase project (AWS `us-west-2`, Oregon): every page asks Supabase a few things in turn, so a function on the other coast would add a cross-country round trip to each.
+If the Supabase project moves, move the region with it.
 
 ## Checks
 
