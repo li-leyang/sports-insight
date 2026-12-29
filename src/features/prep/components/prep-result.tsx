@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpenText, Globe, Link2, Loader2, Mic, MessageCircleQuestion, Search, TriangleAlert } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/i18n/client";
@@ -11,7 +12,18 @@ import type { PartialReason, Source } from "../events";
 import { modelName } from "../provider";
 import { chineseCharacters, normalizeUrl, splitPrep } from "../sections";
 import { CopyButton } from "./copy-button";
-import { PrepMarkdown } from "./prep-markdown";
+
+/**
+ * The Markdown renderer (react-markdown and GFM, about 55 KB compressed) loads only with a prep to show: a
+ * saved one is rendered on the server with the page, and a new one starts loading it when it is asked for
+ * (see `loadPrepMarkdown`), long before the first words come back.
+ */
+const PrepMarkdown = dynamic(() => import("./prep-markdown").then((m) => m.PrepMarkdown));
+
+/** Starts loading the Markdown renderer, so it is there when a new prep's first words arrive. */
+export function loadPrepMarkdown() {
+  void import("./prep-markdown");
+}
 
 export type ResultPhase = "grounding" | "researching" | "writing" | "done" | "partial" | "failed";
 

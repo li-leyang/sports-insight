@@ -51,3 +51,45 @@ describe("reading box scores page by page", () => {
     expect(page).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("bringing a season up to date", () => {
+  it("redoes what was worked out from the box scores once the missing games are fetched, once per name", async () => {
+    vi.resetModules();
+    const later: (() => Promise<unknown>)[] = [];
+    vi.doMock("next/server", () => ({ after: (task: () => Promise<unknown>) => later.push(task) }));
+    vi.doMock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, revalidateTag: () => {} }));
+    // A store that saves whatever it's given and has nothing saved yet.
+    vi.stubEnv("BOX_SCORE_TOKEN", "test");
+    vi.doMock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => ({ url: "http://db.test", key: "k" }) }));
+    const query: Record<string, unknown> = {};
+    for (const step of ["select", "eq", "order", "range", "in", "limit"]) query[step] = () => query;
+    query.then = (done: (page: unknown) => void) => done({ data: [], error: null, count: 0 });
+    vi.doMock("@supabase/supabase-js", () => ({
+      createClient: () => ({ from: () => query, rpc: async () => ({ error: null }) }),
+    }));
+    vi.doMock("@/lib/espn/client", () => ({
+      getTeams: async () => [{ id: "1" }],
+      getFinishedGames: async () => [{ id: "g1", date: "2026-12-28T00:00Z" }],
+      getBoxScore: async (id: string) => ({
+        gameId: id,
+        date: "2026-12-28T00:00Z",
+        season: 2027,
+        seasonType: 2,
+        teams: [],
+      }),
+    }));
+    const { syncSeason } = await import("@/features/boxscores/store");
+    const league = vi.fn(async () => undefined);
+    const records = vi.fn(async () => undefined);
+    await syncSeason(2027, 2, true, { name: "league", run: league });
+    // The same page again while the game is being fetched: no second fetch, and its redo isn't added twice.
+    await syncSeason(2027, 2, true, { name: "league", run: league });
+    await syncSeason(2027, 2, true, { name: "records", run: records });
+    expect(later).toHaveLength(1);
+    expect(league).not.toHaveBeenCalled();
+    await later[0]();
+    expect(league).toHaveBeenCalledTimes(1);
+    expect(records).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
+  });
+});

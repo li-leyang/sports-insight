@@ -32,7 +32,7 @@ import { StatTiles } from "@/features/players/components/stat-tiles";
 import { playerHonors, wikipediaHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
-import { getPlayer, getPlayerFetched, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import { getAllPlayers, getPlayer, getPlayerFetched, getTeamSchedule, getTeams } from "@/lib/espn/client";
 import { oldest } from "@/lib/freshness";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import type { PlayerDetail, StatLine } from "@/lib/nba/types";
@@ -67,7 +67,12 @@ async function PlayerContent({
   );
   const part = isSeasonPart(query.part) ? query.part : "regular";
   const window = isWindow(query.last) ? query.last : "season";
-  // Only the schedule needs the player first (for his team); the rest is read at the same time.
+  // The schedule needs his team. The league's rosters (in the shared cache, kept warm by the brief's schedule)
+  // usually know it, so it is read alongside him instead of after; a team they don't know yet is read after.
+  const early = getAllPlayers()
+    .then((all) => all.find((p) => p.id === id)?.teamId)
+    .then(async (team) => (team ? { team, games: await getTeamSchedule(team) } : undefined))
+    .catch(() => undefined);
   const [read, teams, salaries, wikiHonors, locale, t] = await Promise.all([
     getPlayerFetched(id),
     getTeams(),
@@ -81,7 +86,12 @@ async function PlayerContent({
   const espn = t("sources.espn");
   // A former player's page is kept for weeks: his numbers no longer change.
   const playerCadence = player.active ? "hours" : "final";
-  const schedule = player.teamId ? await getTeamSchedule(player.teamId) : [];
+  const known = await early;
+  const schedule = !player.teamId
+    ? []
+    : known?.team === player.teamId
+      ? known.games
+      : await getTeamSchedule(player.teamId);
   const nextGame = schedule.find((g) => g.state !== "post");
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
   const opponents = new Map(teams.map((team) => [team.id, team]));
@@ -282,10 +292,11 @@ function trustedTotals(totals: StatLine, firstSeason?: number): StatLine {
   return Object.fromEntries(Object.entries(totals).filter(([key]) => !MODERN_ONLY.has(key)));
 }
 
+/** The page's frame while the player loads; the hero as tall as it comes (it wraps more on phones). */
 function PlayerSkeleton() {
   return (
     <div className="grid gap-6">
-      <Skeleton className="h-80 rounded-[2rem]" />
+      <Skeleton className="h-[654px] rounded-[2rem] lg:h-[354px]" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Skeleton className="h-72" />
         <Skeleton className="h-72" />

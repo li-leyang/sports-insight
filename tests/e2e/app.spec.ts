@@ -537,8 +537,12 @@ test.describe("rankings, honors and profile", () => {
       await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
   });
 
-  test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
+  test("all-time records show career leaders, this season's climbs and single-game records", async ({
+    page,
+  }, testInfo) => {
     await page.goto("/en/rankings");
+    // Phones reach Records under More in the tab bar.
+    if (testInfo.project.name === "phone") await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("link", { name: "Records" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/en\/records$/);
     await expect(page.getByRole("link", { name: "Player records", exact: true })).toHaveAttribute(
@@ -877,6 +881,8 @@ test.describe("salaries everywhere", () => {
   }
 
   test("team and player pages show the Salaries page's numbers", async ({ page }) => {
+    // About twenty page loads, each to its last streamed card: more than the default 30 s allows on a busy run.
+    test.slow();
     const listed = await salariesPage(page, "9");
     await page.goto("/zh/teams/9");
     const roster = page.getByRole("region", { name: "阵容" });
