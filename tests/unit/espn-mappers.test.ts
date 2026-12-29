@@ -13,6 +13,7 @@ import {
   mapStandings,
   mapTeamDetail,
   mapTeams,
+  venueName,
 } from "@/lib/espn/mappers";
 import {
   rawAthleteGameLog,
@@ -178,5 +179,17 @@ describe("ESPN mappers", () => {
       { milestone: "playoffsStart", day: "2027-04-17" },
       { milestone: "seasonEnd", day: "2027-06-25" },
     ]);
+  });
+});
+
+describe("venue names", () => {
+  it("capitalizes the brand ESPN sends in lowercase", () => {
+    expect(venueName("crypto.com Arena")).toBe("Crypto.com Arena");
+    expect(venueName("intuit Dome")).toBe("Intuit Dome");
+  });
+
+  it("leaves names that are already written right alone", () => {
+    for (const name of ["Chase Center", "Madison Square Garden", "Palace of Auburn Hills", "iPhone Arena", "TD Garden"])
+      expect(venueName(name)).toBe(name);
   });
 });

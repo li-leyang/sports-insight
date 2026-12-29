@@ -4,6 +4,8 @@
  */
 import type { BoxTeam, Stint } from "@/lib/nba/types";
 
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
 
 export type EventType = "travel" | "interview" | "key" | "personal";
@@ -71,6 +73,31 @@ export interface Database {
         game_id: string;
         team_id: string;
         added_at: string;
+      }>;
+      pregame_preps: Row<{
+        id: string;
+        user_id: string;
+        game_id: string;
+        /** The form (src/features/prep/inputs.ts); read back with readSavedInput. */
+        inputs: Json;
+        status: "running" | "done" | "partial" | "failed";
+        content: string;
+        sources: { url: string; title?: string }[];
+        known_urls: string[];
+        searches: string[];
+        error: string | null;
+        provider: "gemini" | "claude" | null;
+        model: string | null;
+        web_search: boolean | null;
+        usage: Json | null;
+        created_at: string;
+        finished_at: string | null;
+      }>;
+      pregame_prep_runs: Row<{
+        id: string;
+        user_id: string;
+        prep_id: string | null;
+        started_at: string;
       }>;
       profiles: Row<{
         user_id: string;
@@ -181,6 +208,18 @@ export interface Database {
     Views: Record<never, never>;
     Functions: {
       is_email_allowed: { Args: { candidate: string }; Returns: boolean };
+      pregame_prep_quota: {
+        Args: Record<string, never>;
+        Returns: { hour_left: number; day_left: number; retry_at: string | null }[];
+      };
+      start_pregame_prep: {
+        Args: { game: string; form: Json; provider_id: string; model_id: string };
+        Returns: { prep_id: string | null; retry_at: string | null }[];
+      };
+      refund_pregame_prep_run: {
+        Args: { prep: string };
+        Returns: boolean;
+      };
       add_box_scores: {
         Args: {
           token: string;

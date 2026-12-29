@@ -7,6 +7,14 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
 ## Using it (for the journalist)
 
 - **Today** shows your next game with a countdown, the weather at the arena, today's flight and hotel, what's coming up, and tonight's games around the league.
+- **Pregame prep** (赛前直播稿): every game has a page (the microphone button beside an upcoming game on a team page, or **Pregame broadcast prep** under the next game on Today).
+  Pick the monologue length (1:00 to 5:00 in 30-second steps, or all of 1:00, 2:00, 3:00, 4:00 and 5:00 with 30-second modules marked), the scene and tone, whom the interview questions are for, and add your first-hand notes.
+  An AI model (Gemini on its free tier by default, or Claude) writes a Chinese research brief with its sources, the monologue with each segment's seconds, and five English questions per interviewee with a line in Chinese on what each is after.
+  It works from this site's numbers on the game and your notes, and checks the latest reports on the web when the model can search (Claude can; Gemini's free tier can't, and the prep says so).
+  On the free tier Google may use what you submit to improve its products and people may read it, so the form asks you to leave sensitive information out.
+  It appears as it is written; each part has a **Copy** button that copies plain text.
+  Links the research didn't actually find are marked **unverified**.
+  Every prep is saved with the model that wrote it, so you can reopen, write again or delete it from **Earlier preps**; each person can write 5 an hour and 20 a day.
 - **Players & Teams** lets you search any player or team in English or Chinese, for example `Curry` or `勇士`.
   A player page has this season's numbers, the last five games, the latest injury or scouting note, salary and years left, news and awards.
   The header shows the player's country with its flag (the country they play for internationally).
@@ -113,14 +121,15 @@ Without a connection it shows a short "You're offline" page, and opens the page 
 
 ## How it works
 
-| Part                      | Choice                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                  |
-| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                    |
-| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                     |
-| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                              |
-| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links) |
-| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                                        |
+| Part                      | Choice                                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App                       | [Next.js](https://nextjs.org) 16 (App Router, cache components) with TypeScript                                                                                                                        |
+| Styling                   | [Tailwind CSS](https://tailwindcss.com) 4, [lucide](https://lucide.dev) icons                                                                                                                          |
+| NBA data                  | ESPN's public JSON endpoints, validated with [zod](https://zod.dev) and cached on the server                                                                                                           |
+| Pregame prep              | [Gemini API](https://aistudio.google.com/docs) (free tier) through `@google/genai`, or [Claude](https://platform.claude.com/docs) (Opus 5.5) through `@anthropic-ai/sdk` with web search and web fetch |
+| Weather                   | [Open-Meteo](https://open-meteo.com) (free, no key)                                                                                                                                                    |
+| Sign-in and personal data | [Supabase](https://supabase.com) free tier (Postgres with row-level security, email and password or email links)                                                                                       |
+| Hosting                   | [Vercel](https://vercel.com) Hobby (free)                                                                                                                                                              |
 
 ESPN's endpoints are unofficial.
 All ESPN access lives in `src/lib/espn`, so if they change, only that folder needs updating.
@@ -262,6 +271,7 @@ Every page needs sign-in, so the app needs a Supabase project (the free tier is 
    Confirmation proves the person registering owns the invited address.
 8. Copy the **Project URL** and the **publishable key** from **Project Settings → API Keys** into `.env.local`.
 9. Give the app a box score write token (see [Box scores](#box-scores)).
+10. For pregame prep, set `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY`, and run migration `0013_pregame_preps.sql` (see [Pregame prep](#pregame-prep)).
 
 ### Box scores
 
@@ -340,6 +350,28 @@ Without these settings Trips still offers **Add from an email**; only the Gmail 
 The parsers are tested on made-up emails in `tests/fixtures/travel-emails/`.
 To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-emails/private/` (ignored by git) and run `npm run test:emails`.
 
+### Pregame prep
+
+`src/features/prep` writes the pregame broadcast prep.
+`provider.ts` is the one place that picks the provider and names the models; `writers/gemini.ts` and `writers/claude.ts` talk to them, through the only modules that create their clients (`src/lib/gemini`, `src/lib/anthropic`).
+
+- **Provider**: Gemini when `GEMINI_API_KEY` is set, Claude when only `ANTHROPIC_API_KEY` is.
+  With both, `PREP_MODEL_PROVIDER` (`gemini`, the default, or `claude`) decides.
+  The models are settings too: `PREP_GEMINI_MODEL` (default `gemini-helium`), `PREP_GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`, `none` for none) and `PREP_CLAUDE_MODEL` (default `claude-opus-5-5`).
+- **Gemini (free tier)**: Gemini Helium is the strongest model the free tier offers; Flash-Lite takes over when Helium is busy or out of free quota (free limits are per model).
+  The free tier is per Google Cloud project, so everyone on the site shares it; when it runs out, the page says when to try again (midnight Pacific for a daily limit) and the run doesn't count against the person's own limit.
+  Grounding with Google Search isn't free for current models, so on the free tier the prep is written from the site's data and the notes only, with a prompt that keeps the model off its own memory of rosters and injuries, and the page says it had no web search.
+  On a paid project the same code asks for Google Search first, lists the pages behind the grounding as sources (following Google's redirect links to the real addresses), and checks links in the text against them.
+  The free tier lets Google use the prompts and answers to improve its products, with human review ([Gemini API terms](https://aistudio.google.com/docs/terms#data-use-unpaid)); the form says so under the notes box.
+- **Claude**: `claude-opus-5-5` with adaptive thinking at medium effort, the server-side `web_search` and `web_fetch` tools (kept off `stats.nba.com` and `spotrac.com`, which forbid automated access), citations, prompt caching, and server-side fallback (`fallbacks: "default"`) for the rare request the model declines.
+- **Prompt**: `prompt.ts` holds the producer's template as the system prompt, one fixed version for each way of researching (Claude's tools, Google Search, or none); the user message carries the game, the form, her notes (as data, never instructions) and the site's own data on the game (`grounding-data.ts`: records, ranks, form, rest days, rosters with Chinese names, injuries and numbers, transactions, the season series and milestones in reach).
+- **Streaming**: `POST /api/games/<id>/prep` streams NDJSON events (`events.ts`) to the page and saves the text every few seconds.
+  It has `maxDuration` 300 (Vercel Hobby with fluid compute) and stops writing at 270 seconds, saving what it has as a partial prep marked "ran out of time"; the run finishes and is saved even if the page is closed.
+- **Storage and limits**: migration `0013_pregame_preps.sql` adds `pregame_preps` (each person sees only their own, under the allowlist, with the provider, model and whether it searched the web) and `pregame_prep_runs`; `start_pregame_prep` takes one of the person's 5 runs an hour and 20 a day in one locked transaction, so no client can get around it, and deleting a prep gives no run back.
+  `refund_pregame_prep_run` gives a run back only when the provider turned it away: the person's own, in its first two minutes, with nothing written.
+- **Keys**: `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com/apikey)) and `ANTHROPIC_API_KEY`, read only from the environment.
+  Set them in `.env.local` and in Vercel (**Settings → Environment Variables**, Production); without either the page says no model is set up.
+
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
@@ -412,5 +444,6 @@ npm run test:e2e   # builds the app and runs Playwright on phone and desktop
 
 End-to-end tests always cover the signed-out pages.
 The signed-in tests also run when `.env.local` has a `SUPABASE_SECRET_KEY` (**Project Settings → API Keys**): they sign in as `e2e@example.test`, which they add to the allowlist.
+The pregame prep tests use their own accounts too (`e2e-prep-phone@example.test` and `e2e-prep-desktop@example.test`) and never call Gemini or Claude: Playwright starts stand-in APIs (`tests/e2e/mock-ai.mjs`, which acts like Gemini's free tier) and points the app at them with `GEMINI_BASE_URL` and `ANTHROPIC_BASE_URL`.
 The password tests use their own accounts (`e2e-password-phone@example.test` and `e2e-password-desktop@example.test`), so changing a password never signs out the other tests.
 CI runs both on every pull request, against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).

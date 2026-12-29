@@ -1,10 +1,11 @@
-import { MapPin, Tv } from "lucide-react";
+import { MapPin, Mic, Tv } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import { gameNote, teamName, venueLine } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
+import { buttonStyles } from "@/components/ui/button";
 import { formatBeijingTime, formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
@@ -66,6 +67,12 @@ export function NextGameCard({
         <div className="mt-1 text-lg text-court-300">
           <Countdown iso={game.date} />
         </div>
+        <Link
+          href={localePath(locale, `/games/${game.id}`)}
+          className={buttonStyles({ variant: "secondary", size: "sm", className: "mt-4" })}
+        >
+          <Mic className="size-4" /> {t("prep.title")}
+        </Link>
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
         {(game.neutralSite || game.note) && (

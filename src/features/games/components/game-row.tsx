@@ -1,3 +1,4 @@
+import { Mic } from "lucide-react";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import { cityName, gameNote, teamName } from "@/i18n/names";
@@ -59,9 +60,21 @@ export function GameRow({ game, teamId, locale, t }: { game: Game; teamId: strin
           {won ? "W" : "L"} {us.score}-{them.score}
         </span>
       ) : (
-        game.broadcasts[0] && (
-          <span className="hidden shrink-0 text-xs text-white/40 sm:block">{game.broadcasts[0]}</span>
-        )
+        <>
+          {game.broadcasts[0] && (
+            <span className="hidden shrink-0 text-xs text-white/40 sm:block">{game.broadcasts[0]}</span>
+          )}
+          <Link
+            href={localePath(locale, `/games/${game.id}`)}
+            aria-label={t("prep.openFor", {
+              game: `${teamName(game.away.team, locale, true)} ${t("common.at")} ${teamName(game.home.team, locale, true)}`,
+            })}
+            title={t("prep.open")}
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/60 transition hover:bg-court-500/20 hover:text-court-300"
+          >
+            <Mic className="size-4" />
+          </Link>
+        </>
       )}
     </li>
   );

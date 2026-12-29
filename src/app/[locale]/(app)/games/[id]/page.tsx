@@ -1,0 +1,115 @@
+import { DatabaseZap, PlugZap } from "lucide-react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { GameHero, readerTipOff } from "@/features/games/components/game-hero";
+import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
+import { chooseModel } from "@/features/prep/provider";
+import { loadGamePreps } from "@/features/prep/store";
+import { teamName } from "@/i18n/names";
+import { getLocale, getT } from "@/i18n/server";
+import { getGame } from "@/lib/espn/client";
+import type { Game } from "@/lib/nba/types";
+import { getTimeZone } from "@/lib/time-zone";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]/games/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const [game, locale, t] = await Promise.all([getGame(id).catch(() => null), getLocale(), getT()]);
+  if (!game) return {};
+  return {
+    title: `${teamName(game.away.team, locale, true)} ${t("common.at")} ${teamName(game.home.team, locale, true)} · ${t("prep.title")}`,
+  };
+}
+
+/** One game: who, when and where, and the pregame broadcast prep a model writes for it. */
+export default function GamePage({ params, searchParams }: PageProps<"/[locale]/games/[id]">) {
+  return (
+    <Suspense fallback={<GameSkeleton />}>
+      <GameContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function GameContent({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[locale]/games/[id]">, "params" | "searchParams">) {
+  const { id } = await params;
+  const game = await getGame(id);
+  if (!game) notFound();
+  const [timeZone, locale, t] = await Promise.all([getTimeZone(), getLocale(), getT()]);
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <GameHero game={game} timeZone={timeZone} locale={locale} t={t} />
+      <Suspense fallback={<PrepSkeleton />}>
+        <Prep game={game} timeZone={timeZone} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Prep({
+  game,
+  timeZone,
+  searchParams,
+}: {
+  game: Game;
+  timeZone: string;
+  searchParams: PageProps<"/[locale]/games/[id]">["searchParams"];
+}) {
+  const { prep } = await searchParams;
+  const [data, locale, t] = await Promise.all([
+    loadGamePreps(game.id, typeof prep === "string" ? prep : undefined),
+    getLocale(),
+    getT(),
+  ]);
+  if (data === undefined) {
+    return (
+      <Card>
+        <EmptyState icon={<PlugZap />} title={t("auth.notConfigured")} body={t("auth.notConfiguredBody")} />
+      </Card>
+    );
+  }
+  if ("unavailable" in data) {
+    return (
+      <Card>
+        <EmptyState icon={<DatabaseZap />} title={t("prep.notSetUp")} body={t("prep.notSetUpBody")} />
+      </Card>
+    );
+  }
+  const matchup = `${teamName(game.away.team, locale)} ${t("common.at")} ${teamName(game.home.team, locale)}`;
+  return (
+    <PrepWorkbench
+      key={data.open?.id ?? "new"}
+      gameId={game.id}
+      provider={chooseModel(process.env)?.provider}
+      matchup={matchup}
+      tipOff={readerTipOff(game.date, timeZone, locale)}
+      list={data.list}
+      open={data.open}
+      quota={data.quota}
+      timeZone={timeZone}
+    />
+  );
+}
+
+function PrepSkeleton() {
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <Skeleton className="h-[40rem]" />
+      <Skeleton className="h-96" />
+    </div>
+  );
+}
+
+function GameSkeleton() {
+  return (
+    <div className="grid gap-6">
+      <Skeleton className="h-72 rounded-[2rem]" />
+      <PrepSkeleton />
+    </div>
+  );
+}
