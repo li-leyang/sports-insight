@@ -375,7 +375,7 @@ test.describe("freshness", () => {
         "/en/teams/9",
         [/^Updated [^·]* · ESPN\./, /^Checked [^·]* · Wikipedia\./, /^Checked [^·]* · ESPN · Wikipedia\./],
       ],
-      ["/en/salaries", [/^Updated [^·]* · ESPN\./, /^Updated [^·]* · Basketball-Reference, by hand\./]],
+      ["/en/salaries", [/^Updated [^·]* · ESPN, by hand\./, /^Updated [^·]* · Basketball-Reference, by hand\./]],
       ["/en", [/^Updated [^·]* · ESPN\./]],
       ["/zh/records", [/^[^·]*更新 · ESPN\./, /^[^·]*核对 · 维基百科\./, /^[^·]*核对 · ESPN 技术统计\./]],
     ];

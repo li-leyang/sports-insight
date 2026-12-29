@@ -8,7 +8,7 @@ name: Datasets
 
 on:
   schedule:
-    # Daily at 10:30 UTC (2:30 AM Pacific), after the night's games: records, team records, salaries.
+    # Daily at 10:30 UTC (2:30 AM Pacific), after the night's games: records and team records.
     - cron: "30 10 * * *"
     # Weekly on Mondays at 11:30 UTC: honors, playoff history, coaching staffs, owners, past transactions.
     - cron: "30 11 * * 1"
@@ -49,7 +49,7 @@ jobs:
             echo "::error::Set the NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATASET_WRITE_TOKEN secrets"
             exit 1
           fi
-          daily="team-records records salaries"
+          daily="team-records records"
           weekly="honors history coaches owners transactions"
           picked="${PICKED:-daily}"
           if [ "$SCHEDULE" = "30 11 * * 1" ]; then picked=weekly; fi
@@ -57,6 +57,8 @@ jobs:
             daily) picked="$daily" ;;
             weekly) picked="$weekly" ;;
           esac
+          # Salaries are not here: ESPN sends GitHub's runners an empty page, so they are synced from a home
+          # connection (npm run sync:salaries, then node scripts/publish-datasets.mjs data/salaries/*.json).
           # The files each script writes; salaries and transactions write one per season or year.
           files() {
             case "$1" in

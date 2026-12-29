@@ -299,7 +299,8 @@ It shows when the numbers were read from their source, not when the page was dra
 A card built from several sources shows the oldest of their reads.
 Data older than its refresh schedule allows, or whose latest refresh failed, shows amber; snapshots copied by hand say so ("Basketball-Reference, by hand").
 
-The generated files whose sources the app may read on its own are kept fresh without a deploy: the [Datasets workflow](.github/workflows/datasets.yml) reruns their sync scripts on GitHub Actions (records, team records and salaries daily; honors, playoff history, coaching staffs, owners and past transactions weekly) and stores each file in the `datasets` table (migration `0017`) with `scripts/publish-datasets.mjs`.
+The generated files whose sources the app may read on its own are kept fresh without a deploy: the [Datasets workflow](.github/workflows/datasets.yml) reruns their sync scripts on GitHub Actions (records and team records daily; honors, playoff history, coaching staffs, owners and past transactions weekly) and stores each file in the `datasets` table (migration `0017`) with `scripts/publish-datasets.mjs`.
+Salaries are the exception: ESPN sends GitHub's runners an empty salaries page, so they are refreshed from a home connection with `npm run sync:salaries` and then `node scripts/publish-datasets.mjs data/salaries/*.json` (with `DATASET_WRITE_TOKEN` from `.env.local`), and the page labels them as updated by hand.
 Pages read the newer of the stored and the committed copy (`src/lib/datasets.ts`), so the app works the same before the migration is applied or when the job is down; a failed sync is recorded and its stamp turns amber.
 Basketball-Reference's contracts and the cap lines stay hand-synced: there is no source the app may read on its own.
 
