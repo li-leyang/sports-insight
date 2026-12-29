@@ -628,7 +628,9 @@ test.describe("salaries", () => {
     await expect(page.locator("tbody tr")).toHaveCount(30);
     // This season: the cap's lines, and where each team sits against them.
     for (const line of ["工资下限", "工资帽", "奢侈税线", "第一土豪线", "第二土豪线"])
-      await expect(page.getByRole("term").filter({ hasText: line })).toBeVisible();
+      await expect(page.getByRole("term").filter({ hasText: line }).first()).toBeVisible();
+    // The terms, explained under the table.
+    await expect(page.getByRole("heading", { name: "术语说明" })).toBeVisible();
     const tiers = /^(低于工资下限|有薪资空间|超出工资帽|超出奢侈税线|超出第一土豪线|超出第二土豪线)$/;
     await expect(page.locator("tbody").getByText(tiers).filter({ visible: true })).toHaveCount(30);
     await expect(page.getByRole("link", { name: /工资帽：NBA官方/ })).toHaveAttribute(
@@ -636,7 +638,9 @@ test.describe("salaries", () => {
       /^https:\/\/www\.nba\.com\/news\/nba-salary-cap-\d{4}-\d{2}-season$/,
     );
     const season = page.getByRole("combobox", { name: "赛季" });
-    await expect(season.locator("option")).toHaveCount(5);
+    // The five seasons ahead (signed contracts), this one and the four before.
+    await expect(season.locator("option")).toHaveCount(10);
+    await expect(season.locator("optgroup")).toHaveCount(2);
     await season.selectOption({ label: "2023-24" });
     await expect(page).toHaveURL(/season=2024/);
     // Past seasons have ESPN's lists only, so no cap positions.
@@ -735,13 +739,39 @@ test.describe("salaries everywhere", () => {
       await expect(row, name).toContainText(salary);
     }
 
-    // Stephen Curry's page: each season the Salaries page covers, with the same amount.
-    for (const season of [2023, 2024, 2025, 2026]) {
+    // Stephen Curry's page: each season the Salaries page offers that he's paid in, with the same amount (the
+    // seasons ahead too).
+    for (const season of [2023, 2024, 2025, 2026, 2027, 2028, 2029]) {
       const amounts = await salariesPage(page, "9", season);
       const curry = amounts.get("斯蒂芬·库里")!;
       await page.goto("/zh/players/3975");
       const row = page.locator("li").filter({ hasText: new RegExp(`^${season - 1}-${String(season).slice(2)}`) });
       await expect(row.filter({ visible: true })).toContainText(curry);
+    }
+    // His contract ends after 2028-29 (a player option), so 2029-30 is free agency.
+    await expect(
+      page
+        .locator("li")
+        .filter({ hasText: /^2029-30/ })
+        .filter({ visible: true }),
+    ).toContainText("UFA");
+
+    // The Warriors' payroll on their page, each season the same as the Salaries page's (the seasons ahead too).
+    for (const season of [2025, 2027, 2028, 2031]) {
+      await page.goto(`/zh/salaries?season=${season}`);
+      // Every team, those with little or nothing signed that far ahead too.
+      await expect(page.locator("tbody tr")).toHaveCount(30);
+      const payroll = await page
+        .locator("tbody tr")
+        .filter({ hasText: "金州勇士" })
+        .locator("td")
+        .nth(2)
+        .locator("span")
+        .first()
+        .textContent();
+      await page.goto("/zh/teams/9");
+      const row = page.locator("li").filter({ hasText: new RegExp(`^${season - 1}-${String(season).slice(2)}`) });
+      await expect(row.filter({ visible: true }), String(season)).toContainText(payroll!);
     }
   });
 });

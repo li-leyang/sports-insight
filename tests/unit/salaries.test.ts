@@ -6,6 +6,7 @@ import {
   capPosition,
   type Contract,
   contractTags,
+  contractsIn,
   contractTerms,
   contractYears,
   currentSalaries,
@@ -57,7 +58,7 @@ describe("salary rankings", () => {
   });
 
   it("add up each team's players, leaving out players abroad, with its highest paid", () => {
-    expect(season.teams.map((t) => [t.team, t.payroll, t.players, t.top.id, t.rank])).toEqual([
+    expect(season.teams.map((t) => [t.team, t.payroll, t.players, t.top?.id, t.rank])).toEqual([
       ["9", 80, 2, "1", 1],
       ["13", 60, 2, "3", 2],
     ]);
@@ -241,6 +242,61 @@ describe("a contract season by season", () => {
 
   it("is searched without case or accents", () => {
     expect(searchText("Luka Dončić 卢卡·东契奇")).toBe("luka doncic 卢卡·东契奇");
+  });
+});
+
+describe("a later season's contracts", () => {
+  const contracts: Contract[] = [
+    {
+      id: "1",
+      name: "P1",
+      team: "9",
+      salary: 10,
+      rookieScale: true,
+      future: [
+        { end: 2028, salary: 11, option: "team" },
+        { end: 2029, salary: 12 },
+      ],
+    },
+    // A rookie deal with an extension from next season: no longer rookie scale then.
+    {
+      id: "2",
+      name: "P2",
+      team: "9",
+      salary: 5,
+      rookieScale: true,
+      extended: true,
+      future: [{ end: 2028, salary: 30 }],
+    },
+    // Ends this season: not in later ones.
+    { id: "3", name: "P3", team: "9", salary: 7 },
+    // Dead money that runs on.
+    { id: "4", name: "P4", team: "13", salary: 2, former: true, future: [{ end: 2028, salary: 2 }] },
+  ];
+
+  it("are each contract's salary that season, its mark, and the seasons after", () => {
+    const later = contractsIn(contracts, 2028);
+    expect(later.map((c) => [c.id, c.salary, c.mark, c.future?.length, c.rookieScale])).toEqual([
+      ["1", 11, "teamOption", 1, true],
+      ["2", 30, undefined, 0, undefined],
+      ["4", 2, undefined, 0, undefined],
+    ]);
+    const rostered = [
+      { id: "1", name: "P1", teamId: "9", experienceYears: 1 },
+      { id: "2", name: "P2", teamId: "2", experienceYears: 3 },
+    ];
+    const season = rankSeason(2028, currentSalaries(2028, [], rostered, later, 1), deadMoneyByTeam(later));
+    expect(season.players.map((p) => [p.id, p.team, p.salary, p.mark])).toEqual([
+      ["2", "2", 30, undefined],
+      ["1", "9", 11, "teamOption"],
+    ]);
+    expect(season.teams.map((t) => [t.team, t.payroll])).toEqual([
+      ["2", 30],
+      ["9", 11],
+      ["13", 2],
+    ]);
+    // P1 finishes the rookie deal after 2028-29: restricted. P2 after the extension: unrestricted.
+    expect(season.players.map((p) => p.terms?.freeAgent)).toEqual(["ufa", "rfa"]);
   });
 });
 
