@@ -21,6 +21,7 @@ export const zh: Messages = {
     trips: "行程",
     glossary: "篮球术语",
     glossaryShort: "术语",
+    more: "更多",
     social: "社交",
     language: "语言",
     toLightTheme: "切换到浅色主题",

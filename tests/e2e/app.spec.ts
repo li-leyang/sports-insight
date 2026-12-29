@@ -1869,3 +1869,45 @@ test.describe("install the app", () => {
     await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
   });
 });
+
+test.describe("phone tab bar", () => {
+  test("every page in the sidebar can be reached from the tab bar, and every tab fits", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "the tab bar is for phones");
+    await page.goto("/zh");
+    const bar = page.getByRole("navigation", { name: "Main" });
+    const width = page.viewportSize()!.width;
+    // Each tab is fully on screen and wide enough to tap.
+    for (const link of await bar.getByRole("link").all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.width).toBeGreaterThanOrEqual(60);
+    }
+    // The pages that don't have a tab of their own are one tap away, under More.
+    const pages = [
+      "今天",
+      "日程",
+      "球员与球队",
+      "排行榜",
+      "记录",
+      "交易动态",
+      "薪资",
+      "热搜",
+      "行程",
+      "篮球术语",
+      "社交",
+    ];
+    await bar.getByRole("button", { name: "更多" }).click();
+    const sheet = page.getByRole("dialog", { name: "更多" });
+    for (const name of pages) {
+      const inBar = bar.getByRole("link", { name, exact: true });
+      const inSheet = sheet.getByRole("link", { name, exact: true });
+      await expect(inBar.or(inSheet).first()).toBeVisible();
+    }
+    await sheet.getByRole("link", { name: "薪资", exact: true }).click();
+    await expect(page).toHaveURL(/\/zh\/salaries$/);
+    await expect(sheet).toBeHidden();
+    // On a page under More, More is the highlighted tab.
+    await expect(bar.getByRole("button", { name: "更多" })).toHaveAttribute("data-active", "true");
+  });
+});
