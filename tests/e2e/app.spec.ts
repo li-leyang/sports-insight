@@ -843,6 +843,44 @@ test.describe("today", () => {
     await expect(board.getByText("今日比赛已全部结束")).toHaveCount(allOver ? 1 : 0);
   });
 
+  test.describe("in Shanghai", () => {
+    test.use({ timezoneId: "Asia/Shanghai" });
+
+    test("tip-off times are in the reader's time zone, with its name", async ({ page, context, baseURL }) => {
+      // The time zone the device reports, as TimeZoneSync saves it.
+      await context.addCookies([{ name: "si-tz", value: "Asia/Shanghai", url: baseURL! }]);
+      const { rows } = (await (await page.request.get("/api/scoreboard?locale=zh")).json()) as {
+        rows: { state: string; start: string; status: string; zone?: { name: string; offset: string } }[];
+      };
+      const shanghai = new Intl.DateTimeFormat("zh-CN", {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "Asia/Shanghai",
+      });
+      for (const r of rows)
+        if (r.state === "pre") {
+          expect(r.status).toBe(shanghai.format(new Date(r.start)));
+          expect(r.zone).toEqual({ name: "北京时间", offset: "UTC+8" });
+        } else expect(r.zone).toBeUndefined();
+
+      const ahead = rows.filter((r) => r.state === "pre").length;
+      test.skip(!ahead, "No game still to come today");
+      await page.goto("/zh");
+      const board = page.getByRole("region", { name: "今日联盟赛况" });
+      const zones = board.getByText("北京时间", { exact: true });
+      await expect(zones).toHaveCount(ahead);
+      await expect(zones.first()).toHaveAttribute("title", "UTC+8");
+      // On its own line under the time, which stays on one line too.
+      for (const part of await board.getByRole("listitem").locator("> div:last-child > span").all()) {
+        const { height, line } = await part.evaluate((el) => ({
+          height: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+        }));
+        expect(height, (await part.textContent()) ?? "").toBeLessThan(line * 1.5);
+      }
+    });
+  });
+
   test("live scores update in place, the clock under the quarter, lined up from game to game", async ({ page }) => {
     // Today's real games, turned live with the widest statuses there are, as the scoreboard's next check returns.
     const { rows } = (await (await page.request.get("/api/scoreboard?locale=zh")).json()) as {
