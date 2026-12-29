@@ -325,7 +325,7 @@ The refresh token is encrypted (AES-256-GCM, `GMAIL_TOKEN_KEY`) before it is sto
 A Vercel Schedule (`vercel.json`) calls `/api/travel/gmail/sync` every 15 minutes; opening Trips or tapping **Check now** syncs too.
 Each sync reads Gmail's history since the last one and fetches only new emails from the brands' senders; the first sync looks back a year (up to 300 emails).
 **Disconnect** revokes the grant at Google and deletes the token.
-An imported email's HTML and text are kept for 90 days, so it can be read again after a parser fix; a daily `pg_cron` job (migration `0013`) then clears them, keeping the flights, hotels and log line it made.
+An imported email's HTML and text are kept for 90 days, so it can be read again after a parser fix; a daily `pg_cron` job (migration `0014`) then clears them, keeping the flights, hotels and log line it made.
 
 To turn it on once:
 
@@ -348,7 +348,7 @@ To turn it on once:
      values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
      ```
    - `CRON_SECRET`: a long random string; Vercel sends it to the scheduled sync, which refuses any other caller.
-8. Run migrations `0012_travel_import.sql` and `0013_travel_email_retention.sql` and redeploy.
+8. Run migrations `0012_travel_import.sql` and `0014_travel_email_retention.sql` and redeploy.
 
 Without these settings Trips still offers **Add from an email**; only the Gmail link is hidden.
 

@@ -4,7 +4,7 @@ import { GOOGLE_USER_DATA_POLICY, type LegalDocument } from "./types";
 /**
  * The privacy policy. It describes what the code does, so change it with the code: the Gmail reading
  * (src/features/travel-import/gmail, parse/brands.ts), what is stored (supabase/migrations), how long email
- * bodies are kept (EMAIL_BODY_DAYS, migration 0013) and which services see data.
+ * bodies are kept (EMAIL_BODY_DAYS, migration 0014) and which services see data.
  */
 export const privacyPolicy: Record<Locale, LegalDocument> = {
   en: {

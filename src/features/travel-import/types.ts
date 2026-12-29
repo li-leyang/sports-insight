@@ -118,6 +118,6 @@ export interface ImportLogEntry {
 
 /**
  * Days an imported email's body (HTML, text, markup) is kept before a daily job clears it, keeping the
- * flights, hotels and log line it made (supabase/migrations/0013_travel_email_retention.sql, the privacy policy).
+ * flights, hotels and log line it made (supabase/migrations/0014_travel_email_retention.sql, the privacy policy).
  */
 export const EMAIL_BODY_DAYS = 90;
