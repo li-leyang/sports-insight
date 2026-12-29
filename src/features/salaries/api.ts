@@ -56,6 +56,7 @@ const contractsSchema = z.object({
         )
         .optional(),
       rookieScale: z.boolean().optional(),
+      extended: z.boolean().optional(),
       twoWay: z.boolean().optional(),
       former: z.boolean().optional(),
     }),

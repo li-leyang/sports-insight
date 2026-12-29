@@ -38,7 +38,10 @@ export interface Contract {
   team: string;
   salary: number;
   future?: ContractYear[];
+  /** On a rookie scale contract this season. */
   rookieScale?: boolean;
+  /** An extension follows the rookie scale contract, so it doesn't end in restricted free agency. */
+  extended?: boolean;
   twoWay?: boolean;
   /**
    * Pay for a player gone from the team (waived, so dead money, or a 10-day or two-way contract that ended),
@@ -49,13 +52,17 @@ export interface Contract {
 
 /** What the page tags a player's contract with. */
 export interface ContractTerms {
+  /** The seasons after this one the contract runs, with their options and guarantees. */
+  later: ContractYear[];
   /** Next season, when the contract runs on: an option or a salary not fully guaranteed. */
   next?: ContractYear;
   /**
-   * The contract ends with this season: a restricted free agent (the team can match offers, once it makes a
-   * qualifying offer) for a player finishing a rookie scale contract or with three years in the league or
-   * fewer, else unrestricted.
+   * What the player is when the contract runs out: a restricted free agent (the team can match offers, once it
+   * makes a qualifying offer) after a rookie scale contract or with three years in the league or fewer by
+   * then, else unrestricted.
    */
+  freeAgent: "rfa" | "ufa";
+  /** `freeAgent`, when the contract ends with this season. */
   expiring?: "rfa" | "ufa";
   rookieScale?: boolean;
   twoWay?: boolean;
@@ -149,16 +156,55 @@ export interface RosteredPlayer {
 
 /** A contract's terms for the tags, given the player's completed NBA seasons. */
 export function contractTerms(c: Contract, experienceYears?: number): ContractTerms {
-  const next = c.future?.[0];
+  const later = c.future ?? [];
+  const next = later.at(0);
+  // Seasons in the league when it runs out: those done, this one and the later ones.
+  const served = experienceYears === undefined ? undefined : experienceYears + 1 + later.length;
+  const freeAgent = (c.rookieScale && !c.extended) || (served !== undefined && served <= 3) ? "rfa" : "ufa";
   return {
-    ...(next && (next.option || next.guarantee) && { next }),
-    ...(!next && {
-      expiring: c.rookieScale || (experienceYears !== undefined && experienceYears <= 2) ? "rfa" : "ufa",
-    }),
+    later,
+    ...(next && (next.option || next.guarantee) ? { next } : {}),
+    freeAgent,
+    ...(later.length === 0 ? { expiring: freeAgent } : {}),
     ...(c.rookieScale && { rookieScale: true }),
     ...(c.twoWay && { twoWay: true }),
   };
 }
+
+/** What sets a season of a contract apart: whose option it is, or a salary not fully guaranteed. */
+export type YearMark = "playerOption" | "teamOption" | "mutualOption" | "nonGuaranteed" | "partiallyGuaranteed";
+
+/** A season in a player's contract table: the salary and its mark, the free agency the contract ends in, or none. */
+export type ContractCell<Money = number> =
+  { salary: Money; mark?: YearMark } | { freeAgent: "ufa" | "rfa" } | undefined;
+
+const yearMark = (y: ContractYear): YearMark | undefined =>
+  y.option
+    ? `${y.option}Option`
+    : y.guarantee === "none"
+      ? "nonGuaranteed"
+      : y.guarantee === "partial"
+        ? "partiallyGuaranteed"
+        : undefined;
+
+/**
+ * `count` seasons from this one: this season's salary, the later ones with their marks, then the free agency the
+ * contract ends in, then nothing. Without contract terms, this season only.
+ */
+export function contractYears(salary: number, terms: ContractTerms | undefined, count: number): ContractCell[] {
+  const cells: ContractCell[] = [{ salary }];
+  if (terms) {
+    for (const y of terms.later) {
+      const mark = yearMark(y);
+      cells.push({ salary: y.salary, ...(mark && { mark }) });
+    }
+    cells.push({ freeAgent: terms.freeAgent });
+  }
+  return Array.from({ length: count }, (_, i) => cells[i]);
+}
+
+/** Lower case, accents dropped, for searching: "Dončić" matches "doncic". */
+export const searchText = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The tags a contract shows, most telling first. */
 export const CONTRACT_TAGS = [

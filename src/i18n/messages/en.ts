@@ -841,9 +841,15 @@ export const en = {
     contractsSource: "Contracts: Basketball-Reference",
     contract: "Contract",
     allContracts: "All contracts",
+    position: "Pos",
+    age: "Age",
+    search: "Search players",
+    searchPlaceholder: "Search players or teams",
+    noMatch: "No players match",
+    legend: { guarantee: "Non- or partially guaranteed" },
     twoWay: "Two-way",
     tagsNote:
-      "Options and guarantees are for next season ({next}). A UFA is an unrestricted free agent. An RFA is a restricted free agent: once the team makes a qualifying offer, it can match any other team's offer. That applies to players finishing a rookie scale contract or with three years in the league or fewer.",
+      "The contract filter's options and guarantees are for next season ({next}). In the table, UFA or RFA marks the season after a contract ends. A UFA is an unrestricted free agent. An RFA is a restricted free agent: once the team makes a qualifying offer, it can match any other team's offer. That applies to players finishing a rookie scale contract or with three years in the league or fewer.",
     tags: {
       ufa: "Expiring · UFA",
       rfa: "Expiring · RFA",

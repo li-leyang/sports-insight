@@ -665,7 +665,7 @@ test.describe("salaries", () => {
     await page.getByRole("combobox", { name: "球队" }).selectOption({ label: "全部球队" });
     const contract = page.getByRole("combobox", { name: "合同" });
     for (const [filter, tag] of [
-      ["受限自由球员（RFA）", "到期·RFA"],
+      ["受限自由球员（RFA）", "RFA"],
       ["下赛季球员选项", "球员选项"],
     ]) {
       await contract.selectOption({ label: filter });
@@ -675,7 +675,24 @@ test.describe("salaries", () => {
     await expect(page).toHaveURL(/contract=playerOption/);
     // Nikola Jokic has a player option for next season.
     await contract.selectOption({ label: "全部合同" });
-    await expect(page.locator("tbody tr").filter({ hasText: "尼古拉·约基奇" })).toContainText("球员选项");
+    // This season and the five after it, with position and age.
+    const headers = page.locator("thead th");
+    await expect(headers).toContainText(["排名", "位置", "年龄"]);
+    await expect(headers.filter({ hasText: /^\d{4}-\d{2}$/ })).toHaveCount(6);
+    // Nikola Jokic: a player option next season, then unrestricted free agency.
+    const jokic = page.locator("tbody tr").filter({ hasText: "尼古拉·约基奇" });
+    await expect(jokic).toContainText("球员选项");
+    await expect(jokic).toContainText("UFA");
+    // Search takes English or Chinese names, accents or not; the address keeps it.
+    const search = page.getByRole("searchbox", { name: "搜索球员" });
+    await search.fill("doncic");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.locator("tbody tr")).toContainText("卢卡·东契奇");
+    await expect(page).toHaveURL(/q=doncic/);
+    await search.fill("约基奇");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await search.fill("zzzz");
+    await expect(page.getByText("没有符合条件的球员")).toBeVisible();
 
     await page.goto("/zh/teams/9");
     await expect(page.getByText(/^联盟第\d+ · \d+名球员$/)).toBeVisible();
@@ -692,10 +709,19 @@ test.describe("salaries everywhere", () => {
   async function salariesPage(page: Page, team: string, season?: number) {
     await page.goto(`/zh/salaries?view=players&team=${team}${season ? `&season=${season}` : ""}`);
     await expect(page.locator("tbody tr").first()).toBeVisible();
+    // The salary: the season's column in the current season's contract table, else the last one.
     return new Map(
-      await page
-        .locator("tbody tr")
-        .evaluateAll((rows) => rows.map((r) => [r.querySelector("a")!.textContent!, r.lastElementChild!.textContent!])),
+      await page.locator("table").evaluate((table) => {
+        const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent!.trim());
+        const column = headers.findIndex((h) => /^\d{4}-\d{2}$/.test(h));
+        return [...table.querySelectorAll("tbody tr")].map((r) => {
+          const cells = [...r.children];
+          return [
+            r.querySelector("a")!.textContent!,
+            cells[column >= 0 ? column : cells.length - 1].textContent!,
+          ] as const;
+        });
+      }),
     );
   }
 

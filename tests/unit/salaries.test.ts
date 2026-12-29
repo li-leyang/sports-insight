@@ -7,6 +7,7 @@ import {
   type Contract,
   contractTags,
   contractTerms,
+  contractYears,
   currentSalaries,
   deadMoneyByTeam,
   currentSeasonEnd,
@@ -14,6 +15,7 @@ import {
   salaryHistory,
   type SalaryEntry,
   salarySeasons,
+  searchText,
   SEASONS,
 } from "@/features/salaries/model";
 
@@ -197,10 +199,48 @@ describe("the current season's contracts", () => {
     expect(contractTerms(ending, 2).expiring).toBe("rfa");
     expect(contractTerms(ending, 3).expiring).toBe("ufa");
     expect(contractTerms(ending).expiring).toBe("ufa");
+    // An extension after the rookie scale deal: unrestricted when it ends, years from now.
+    const extended = { ...ending, rookieScale: true, extended: true, future: [{ end: 2028, salary: 9 }] };
+    expect(contractTerms(extended, 3).freeAgent).toBe("ufa");
+    expect(contractTerms(extended, 3).expiring).toBeUndefined();
+    // Two years in, on a two-year deal: three years in when it ends, so restricted.
+    expect(contractTerms({ ...ending, future: [{ end: 2028, salary: 2 }] }, 1).freeAgent).toBe("rfa");
     const guaranteed = { ...ending, future: [{ end: 2028, salary: 2 }] };
-    expect(contractTerms(guaranteed, 5)).toEqual({});
+    expect(contractTerms(guaranteed, 5)).toEqual({ later: [{ end: 2028, salary: 2 }], freeAgent: "ufa" });
     const partial = { ...ending, future: [{ end: 2028, salary: 2, guarantee: "partial" as const }] };
     expect(contractTags(contractTerms(partial, 5))).toEqual(["partiallyGuaranteed"]);
+  });
+});
+
+describe("a contract season by season", () => {
+  it("is this season, the later ones with their marks, then the free agency it ends in", () => {
+    const terms = contractTerms(
+      {
+        name: "P",
+        team: "1",
+        salary: 10,
+        rookieScale: true,
+        future: [
+          { end: 2028, salary: 11, option: "team" },
+          { end: 2029, salary: 12, guarantee: "partial" },
+        ],
+      },
+      1,
+    );
+    expect(contractYears(10, terms, 6)).toEqual([
+      { salary: 10 },
+      { salary: 11, mark: "teamOption" },
+      { salary: 12, mark: "partiallyGuaranteed" },
+      { freeAgent: "rfa" },
+      undefined,
+      undefined,
+    ]);
+    // Without contract terms (not in the contracts), this season only.
+    expect(contractYears(5, undefined, 3)).toEqual([{ salary: 5 }, undefined, undefined]);
+  });
+
+  it("is searched without case or accents", () => {
+    expect(searchText("Luka Dončić 卢卡·东契奇")).toBe("luka doncic 卢卡·东契奇");
   });
 });
 
