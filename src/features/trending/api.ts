@@ -37,7 +37,7 @@ export interface PlatformTrends {
 }
 
 /** The names to look for: today's rosters and head coaches, and the stars fans still call by nickname. */
-async function terms(): Promise<Term[]> {
+export async function terms(): Promise<Term[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("trending-terms");

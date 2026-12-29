@@ -11,3 +11,8 @@ on conflict do nothing;
 insert into private.travel_sync_writers (token_sha256, note)
 values (encode(sha256(convert_to('local-travel-sync-token', 'UTF8')), 'hex'), 'local and CI')
 on conflict do nothing;
+
+-- Local and CI only: the token the app writes the Today brief with (BRIEF_WRITE_TOKEN=local-brief-token).
+insert into private.brief_writers (token_sha256, note)
+values (encode(sha256(convert_to('local-brief-token', 'UTF8')), 'hex'), 'local and CI')
+on conflict do nothing;

@@ -1,0 +1,71 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Card, CardHeader } from "@/components/ui/card";
+import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { cn } from "@/lib/cn";
+
+/**
+ * A section of the brief: a card titled like the others on the site, with when its data was last read and a
+ * link to the fuller page. `id` lets the page link to it.
+ */
+export function BriefSection({
+  id,
+  title,
+  icon,
+  updatedAt,
+  more,
+  children,
+  className,
+}: {
+  id?: string;
+  title: string;
+  icon: ReactNode;
+  updatedAt?: string;
+  more?: { href: string; label: string; external?: boolean };
+  children: ReactNode;
+  className?: string;
+}) {
+  const link = more && (
+    <Link
+      href={more.href}
+      {...(more.external && { target: "_blank", rel: "noopener noreferrer" })}
+      className="flex shrink-0 items-center gap-0.5 text-sm font-medium text-court-300 hover:text-court-400"
+    >
+      {more.label}
+      <ChevronRight className="size-4" aria-hidden />
+    </Link>
+  );
+  return (
+    <Card id={id} role="region" aria-label={title} className={cn("scroll-mt-24", className)}>
+      <CardHeader
+        title={title}
+        icon={icon}
+        action={
+          (updatedAt || link) && (
+            <div className="flex items-center gap-3">
+              {updatedAt && <UpdatedAgo at={updatedAt} className="max-sm:hidden" />}
+              {link}
+            </div>
+          )
+        }
+      />
+      {children}
+      {updatedAt && <UpdatedAgo at={updatedAt} className="mt-4 sm:hidden" />}
+    </Card>
+  );
+}
+
+/** A small rounded label, like the site's other tags. */
+export function Tag({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-semibold text-white/60",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}

@@ -37,7 +37,7 @@ function PlayerName({ player, locale }: { player: Person; locale: Locale }) {
 }
 
 /** A sentence: text, and players (with a small photo) and teams as links. */
-function Pieces({ pieces, locale }: { pieces: Piece[]; locale: Locale }) {
+export function Pieces({ pieces, locale }: { pieces: Piece[]; locale: Locale }) {
   return pieces.map((p, i) => {
     if ("text" in p) return p.text;
     if ("team" in p)

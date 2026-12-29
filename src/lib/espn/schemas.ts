@@ -409,3 +409,95 @@ export const rawTransactionsResponse = z.object({
     )
     .default([]),
 });
+
+/** ESPN's ids are numbers in the news JSON and strings elsewhere. */
+const anyId = z.union([z.string(), z.number()]).transform(String);
+
+const rawNewsCategory = z
+  .object({
+    type: z.string().optional(),
+    description: z.string().optional(),
+    athleteId: anyId.optional(),
+    teamId: anyId.optional(),
+    eventId: anyId.optional(),
+    /** The league a team or athlete category belongs to: 46 is the NBA (ESPN also tags WNBA and college). */
+    leagueId: z.number().optional(),
+    sportId: z.number().optional(),
+  })
+  .loose();
+
+const rawNewsLinks = z
+  .object({
+    web: z.object({ href: z.string().optional() }).loose().optional(),
+  })
+  .loose();
+
+export const rawNewsResponse = z.object({
+  articles: z.array(
+    z
+      .object({
+        id: anyId,
+        type: z.string().default("Story"),
+        headline: z.string(),
+        description: z.string().optional(),
+        published: z.string(),
+        premium: z.boolean().default(false),
+        byline: z.string().nullish(),
+        links: rawNewsLinks.optional(),
+        categories: z.array(rawNewsCategory).default([]),
+      })
+      .loose(),
+  ),
+});
+
+export const rawArticleResponse = z.object({
+  headlines: z
+    .array(
+      z
+        .object({
+          id: anyId,
+          headline: z.string(),
+          byline: z.string().nullish(),
+          premium: z.boolean().default(false),
+          story: z.string().default(""),
+        })
+        .loose(),
+    )
+    .min(1),
+});
+
+export const rawInjuriesResponse = z.object({
+  injuries: z.array(
+    z.object({
+      id: z.string(),
+      injuries: z
+        .array(
+          z
+            .object({
+              status: z.string(),
+              date: z.string().optional(),
+              shortComment: z.string().optional(),
+              longComment: z.string().optional(),
+              athlete: z
+                .object({
+                  displayName: z.string(),
+                  links: z.array(z.object({ href: z.string(), rel: z.array(z.string()).default([]) })).default([]),
+                  team: z.object({ id: z.string() }).optional(),
+                })
+                .loose(),
+              details: z
+                .object({
+                  type: z.string().optional(),
+                  detail: z.string().optional(),
+                  side: z.string().optional(),
+                  returnDate: z.string().optional(),
+                })
+                .loose()
+                .optional(),
+            })
+            .loose(),
+        )
+        .default([]),
+    }),
+  ),
+});

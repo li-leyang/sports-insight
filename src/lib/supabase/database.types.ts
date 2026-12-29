@@ -4,6 +4,7 @@
  */
 import type { BoxTeam, Stint } from "@/lib/nba/types";
 
+/** JSON as Postgres takes and returns it. */
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
@@ -286,6 +287,24 @@ export interface Database {
           p_status: ImportStatusArg;
         };
         Returns: TravelImportResult;
+      };
+      /* The Today brief (migration 0015): writes check the brief token; rows go in as JSON. */
+      claim_brief_run: {
+        Args: { token: string; job: string; min_gap_seconds: number; stale_seconds: number };
+        Returns: boolean;
+      };
+      finish_brief_run: { Args: { token: string; job: string; ok: boolean; detail: Json }; Returns: undefined };
+      add_news_items: { Args: { token: string; items: Json }; Returns: number };
+      replace_stories: { Args: { token: string; since: string; stories: Json }; Returns: number };
+      save_injuries: { Args: { token: string; snapshot: Json; changes: Json }; Returns: number };
+      add_media_episodes: { Args: { token: string; episodes: Json }; Returns: number };
+      save_performances: { Args: { token: string; perfs: Json }; Returns: number };
+      set_brief_state: { Args: { token: string; key: string; value: Json }; Returns: undefined };
+      prune_brief: { Args: { token: string }; Returns: undefined };
+      brief_ingest_state: { Args: { token: string; items_since: string }; Returns: Json };
+      brief_view: {
+        Args: { stories_since: string; changes_since: string; performances_since: string; media_since: string };
+        Returns: Json;
       };
     };
     Enums: {

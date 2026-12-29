@@ -21,7 +21,7 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
           name,
           use: { ...use, storageState: STORAGE_STATE },
           // One writer for the shared test account's imported trips: travel-import runs on desktop only.
-          testMatch: name === "desktop" ? /(app|travel-import)\.spec\.ts/ : /app\.spec\.ts/,
+          testMatch: name === "desktop" ? /(app|brief|travel-import)\.spec\.ts/ : /(app|brief)\.spec\.ts/,
           dependencies: ["sign in"],
         },
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },

@@ -655,9 +655,9 @@ test.describe("transactions", () => {
       "/zh/players/3945274",
     );
 
-    // Today: only the last two weeks (14 days counting today).
+    // Today's 交易与签约: only the last two weeks (14 days counting today).
     await page.goto("/zh");
-    const recent = page.getByRole("region", { name: "最近14天交易动态" });
+    const recent = page.getByRole("region", { name: "交易与签约" });
     await expect(recent).toBeVisible();
     const since = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
     for (const day of await recent.locator("time").evaluateAll((ts) => ts.map((x) => x.getAttribute("datetime")!)))

@@ -37,6 +37,8 @@ jobs:
             "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\(.PUBLISHABLE_KEY // .ANON_KEY)",
             "SUPABASE_SECRET_KEY=\(.SECRET_KEY // .SERVICE_ROLE_KEY)"' >> "$GITHUB_ENV"
           echo "BOX_SCORE_TOKEN=local-box-score-token" >> "$GITHUB_ENV" # matches supabase/seed.sql
+          # No BRIEF_WRITE_TOKEN: the app under test must not read the live news feeds. The brief's tests write
+          # their rows with seed.sql's test writer themselves (tests/e2e/brief.spec.ts).
       - name: End-to-end tests (builds and starts the app)
         run: npm run test:e2e
       - uses: actions/upload-artifact@v5
