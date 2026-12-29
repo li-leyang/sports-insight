@@ -1,8 +1,10 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
 import type { Locale } from "@/i18n/config";
 import { normalizeName, positionName, teamExtra } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
+import { getAllPlayers, getTeams } from "@/lib/espn/client";
 import type { PlayerSummary, Team } from "@/lib/nba/types";
 import { searchNicknames } from "@/features/nicknames";
 import { allTimePlayer } from "./all-time";
@@ -43,4 +45,16 @@ export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale
     };
   });
   return [...teamEntries, ...playerEntries];
+}
+
+/**
+ * The search box's entries for a locale, in the shared cache and refreshed with the rosters (hourly), so a
+ * request reads one entry instead of building the index from every roster again.
+ */
+export async function searchIndex(locale: Locale): Promise<SearchEntry[]> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag("search-index");
+  const [players, teams] = await Promise.all([getAllPlayers(), getTeams()]);
+  return buildSearchIndex(players, teams, locale);
 }

@@ -64,13 +64,16 @@ async function PlayerContent({
   );
   const part = isSeasonPart(query.part) ? query.part : "regular";
   const window = isWindow(query.last) ? query.last : "season";
-  const [player, locale, t] = await Promise.all([getPlayer(id), getLocale(), getT()]);
-  if (!player) notFound();
-  const [teams, schedule, salaries] = await Promise.all([
+  // Only the schedule needs the player first (for his team); the rest is read at the same time.
+  const [player, teams, salaries, locale, t] = await Promise.all([
+    getPlayer(id),
     getTeams(),
-    player.teamId ? getTeamSchedule(player.teamId) : Promise.resolve([]),
-    getTimeZone().then((tz) => playerSalaries(player.id, dayIn(new Date().toISOString(), tz))),
+    getTimeZone().then((tz) => playerSalaries(id, dayIn(new Date().toISOString(), tz))),
+    getLocale(),
+    getT(),
   ]);
+  if (!player) notFound();
+  const schedule = player.teamId ? await getTeamSchedule(player.teamId) : [];
   const nextGame = schedule.find((g) => g.state !== "post");
   const nextOpponent = nextGame && (nextGame.home.team.id === player.teamId ? nextGame.away : nextGame.home).team.id;
   const opponents = new Map(teams.map((team) => [team.id, team]));

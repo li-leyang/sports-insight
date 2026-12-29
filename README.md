@@ -270,8 +270,8 @@ values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
 
 To revoke a token, delete its row from `private.box_score_writers`.
 Without a token the app still works; it just fetches box scores from ESPN without saving them.
-The first page load of a season fetches a couple of dozen games right away and the rest in the background, so the numbers fill in within a few minutes.
-The finished tables (every player's and team's numbers for each part of the season and window) are kept in the host's shared cache (`'use cache: remote'`), so serverless instances don't each recompute them; a newly saved game changes the cache key, so it shows on the next visit.
+Missing games are fetched and saved after the page is sent (Next.js `after()`), so a page never waits on ESPN for box scores; the first page load of a season starts the fill, and the numbers fill in within a few minutes.
+The finished tables (every player's and team's numbers for each part of the season and window) are kept in the host's shared cache (`'use cache: remote'`), so serverless instances don't each recompute them; a newly saved game changes the cache key, so it shows from the next check for finished games (every minute or so).
 A player page reads only the games that player played in, through the GIN index on `player_ids` (migration `0010`).
 
 Each box score also carries what the app reads from the game's play-by-play (`src/lib/espn/plays.ts`): who was on the floor for every play, which stretch was garbage time (as [Cleaning the Glass](https://cleaningtheglass.com/stats/guide/garbage_time) defines it), each player's line in it, and every stint of ten outside it.
@@ -327,6 +327,20 @@ One-time setup for the automatic deploys:
    - `VERCEL_PROJECT_ID`: `projectId` from the same file.
 
 Until all three exist, the workflow still tags and publishes each release, and notes in its summary that it didn't deploy.
+
+### Measuring page speed
+
+`scripts/measure-latency.mjs` signs in as the e2e user (the "sign in" Playwright project, so `.env.local` needs `SUPABASE_SECRET_KEY`) and loads every tab, plus a team and a player page, on desktop and phone:
+
+```sh
+node scripts/measure-latency.mjs --base https://sports-insight-delta.vercel.app --label prod
+node scripts/measure-latency.mjs --base http://localhost:3500 --label local --runs 5
+```
+
+For each page it records, from the Navigation Timing and Paint APIs, TTFB, the server's response time (request to first byte), FCP, LCP, the load event, and "content ready": the first frame with no loading skeleton left in the main area, which is when the streamed data has arrived.
+The first pass opens each page once (a cold load after a deploy or a long idle), then each page loads `--runs` more times and the median is kept.
+The raw numbers are written to `/tmp/perf/<label>.json`; `--viewports`, `--cold-viewport` and `--routes` narrow a run.
+Behind a proxy, set `HTTPS_PROXY`: the browser and the sign-in use it, and localhost bypasses it.
 
 ## Checks
 

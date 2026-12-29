@@ -127,9 +127,13 @@ async function savedSeason(end: number): Promise<SalaryEntry[] | undefined> {
  * A season's ranked players and teams. Finished seasons never change; the current one and the later ones follow
  * the rosters (refreshed every few hours). A later season counts the contracts signed for it, options included.
  * `today` is `YYYY-MM-DD`.
+ *
+ * In the shared cache: team and player pages read all ten seasons, and a new serverless instance would
+ * otherwise rank each one again (and read the league's rosters for the current and later ones).
+ * The entry's key covers the code and data files behind it, so a sync of the salaries or contracts shows once deployed.
  */
 export async function seasonSalaries(end: number, today: string): Promise<SeasonSalaries> {
-  "use cache";
+  "use cache: remote";
   const current = end >= currentSeasonEnd(today);
   if (current) cacheLife("hours");
   else cacheLife("weeks");

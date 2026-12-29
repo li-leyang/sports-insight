@@ -27,7 +27,8 @@ export async function getForecast(lat: number, lon: number): Promise<Forecast> {
     timezone: "auto",
     forecast_days: "16",
   });
-  const res = await fetch(`${FORECAST}?${params}`);
+  // Weather is extra on every page that shows it, so a slow answer gives up rather than hold the page.
+  const res = await patientFetch(`${FORECAST}?${params}`, 2, 2500);
   if (!res.ok) throw new Error(`Weather request failed (${res.status})`);
   return mapForecast(rawForecast.parse(await res.json()));
 }
@@ -43,13 +44,13 @@ export async function findPlace(name: string): Promise<Place | undefined> {
 }
 
 /**
- * Fetch that gives up on a slow connection after 5 seconds and tries once more on a timeout, network error
- * or server error, so a hiccup at Open-Meteo doesn't leave someone waiting or failing.
+ * Fetch that gives up on a slow connection after `timeout` ms (5 seconds) and tries once more on a timeout,
+ * network error or server error, so a hiccup at Open-Meteo doesn't leave someone waiting or failing.
  */
-async function patientFetch(url: string, attempts = 2): Promise<Response> {
+async function patientFetch(url: string, attempts = 2, timeout = 5000): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status < 500 || attempt >= attempts) return res;
     } catch (error) {
       if (attempt >= attempts) throw error;

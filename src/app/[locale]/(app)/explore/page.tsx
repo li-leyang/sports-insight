@@ -3,11 +3,10 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchBox } from "@/features/players/components/search-box";
-import { buildSearchIndex } from "@/features/players/search-index";
 import { StandingsTable } from "@/features/teams/components/standings-table";
 import { TeamGrid } from "@/features/teams/components/team-grid";
 import { getLocale, getT } from "@/i18n/server";
-import { getAllPlayers, getStandings, getTeams } from "@/lib/espn/client";
+import { getStandings, getTeams } from "@/lib/espn/client";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("explore.title") };
@@ -19,9 +18,7 @@ export default async function ExplorePage() {
     <div className="grid gap-10">
       <div>
         <PageHeader title={t("explore.title")} />
-        <Suspense fallback={<Skeleton className="h-16 rounded-full" />}>
-          <Search />
-        </Suspense>
+        <SearchBox />
       </div>
       <section>
         <h2 className="mb-4 text-xl font-bold">{t("explore.standings")}</h2>
@@ -37,11 +34,6 @@ export default async function ExplorePage() {
       </section>
     </div>
   );
-}
-
-async function Search() {
-  const [players, teams, locale] = await Promise.all([getAllPlayers(), getTeams(), getLocale()]);
-  return <SearchBox entries={buildSearchIndex(players, teams, locale)} />;
 }
 
 async function StandingsSection() {
