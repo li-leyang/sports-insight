@@ -1,0 +1,15 @@
+From: United Airlines <notifications@united.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your trip has been canceled - Confirmation N7QX2B
+Date: Fri, 12 Feb 2027 08:01:10 -0600
+Message-ID: <20270212140110.N7QX2B.cancel@united.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<table>
+<tr><td>Your trip has been canceled</td></tr>
+<tr><td><table><tr><td>Confirmation Number:</td></tr><tr><td><b>N7QX2B</b></td></tr></table></td></tr>
+<tr><td>Any eligible refund will go back to your original form of payment. MileagePlus</td></tr>
+</table>
+</body></html>

@@ -1,0 +1,48 @@
+From: JetBlue Reservations <reservations@email.jetblue.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your JetBlue booking confirmation - TBLUEX
+Date: Mon, 11 Jan 2027 12:00:00 -0500
+Message-ID: <jb.20270111.TBLUEX@email.jetblue.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><head>
+<script type="application/ld+json">
+[{
+  "@context": "http://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "TBLUEX",
+  "reservationStatus": "http://schema.org/ReservationConfirmed",
+  "underName": {"@type": "Person", "name": "Jordan Lee"},
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "623",
+    "airline": {"@type": "Airline", "name": "JetBlue", "iataCode": "B6"},
+    "departureAirport": {"@type": "Airport", "name": "John F. Kennedy International Airport", "iataCode": "JFK"},
+    "departureTime": "2027-03-20T08:30:00-04:00",
+    "arrivalAirport": {"@type": "Airport", "name": "Miami International Airport", "iataCode": "MIA"},
+    "arrivalTime": "2027-03-20T11:45:00-04:00"
+  }
+},{
+  "@context": "http://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "TBLUEX",
+  "reservationStatus": "http://schema.org/ReservationConfirmed",
+  "underName": {"@type": "Person", "name": "Jordan Lee"},
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "B6 1124",
+    "airline": {"@type": "Airline", "name": "JetBlue", "iataCode": "B6"},
+    "departureAirport": {"@type": "Airport", "iataCode": "MIA"},
+    "departureTime": "2027-03-23T22:05:00Z",
+    "arrivalAirport": {"@type": "Airport", "iataCode": "JFK"},
+    "arrivalTime": "2027-03-24T01:10:00Z"
+  }
+}]
+</script></head>
+<body><table>
+<tr><td>You're all set! Your booking code is TBLUEX.</td></tr>
+<tr><td>JetBlue 623</td><td>JFK to MIA</td><td>Sat, Mar 20, 2027</td><td>8:30 AM - 11:45 AM</td></tr>
+<tr><td>JetBlue 1124</td><td>MIA to JFK</td><td>Tue, Mar 23, 2027</td><td>6:05 PM - 9:10 PM</td></tr>
+<tr><td>TrueBlue members earn points. jetblue.com</td></tr>
+</table></body></html>

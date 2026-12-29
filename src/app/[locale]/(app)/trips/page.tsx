@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { dayIn } from "@/features/calendar/model";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
+import { getGmailLink, getImportLog, syncGmailIfStale } from "@/features/travel-import/api";
+import { EmailImports, type GmailOutcome } from "@/features/travel-import/components/email-imports";
 import { getTrips } from "@/features/trips/api";
 import { TripsView } from "@/features/trips/components/trips-view";
 import { daysBetween, getCityForecast } from "@/features/weather/api";
@@ -16,7 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("trips.title") };
 }
 
-export default async function TripsPage() {
+const OUTCOMES: GmailOutcome[] = ["connected", "denied", "scope", "failed"];
+
+export default async function TripsPage({ searchParams }: PageProps<"/[locale]/trips">) {
   const t = await getT();
   return (
     // The header lives in TripsView, so the "New trip" button can sit beside the title.
@@ -28,13 +32,29 @@ export default async function TripsPage() {
         </>
       }
     >
-      <RequireUser>{(user) => <TripsContent userId={user.id} />}</RequireUser>
+      <RequireUser>{(user) => <TripsContent userId={user.id} searchParams={searchParams} />}</RequireUser>
     </Suspense>
   );
 }
 
-async function TripsContent({ userId }: { userId: string }) {
-  const [trips, profile, tz, locale] = await Promise.all([getTrips(), getProfile(userId), getTimeZone(), getLocale()]);
+async function TripsContent({
+  userId,
+  searchParams,
+}: {
+  userId: string;
+  searchParams: PageProps<"/[locale]/trips">["searchParams"];
+}) {
+  const [trips, profile, tz, locale, log, gmail, params] = await Promise.all([
+    getTrips({ includeCancelled: true }),
+    getProfile(userId),
+    getTimeZone(),
+    getLocale(),
+    getImportLog(),
+    getGmailLink(),
+    searchParams,
+  ]);
+  const outcome = OUTCOMES.find((o) => o === params.gmail);
+  syncGmailIfStale(userId, gmail);
   const today = dayIn(new Date().toISOString(), tz);
   const weather: Record<string, DayForecast[]> = {};
   await Promise.all(
@@ -45,12 +65,15 @@ async function TripsContent({ userId }: { userId: string }) {
       }),
   );
   return (
-    <TripsView
-      trips={trips}
-      weather={weather}
-      unit={temperatureUnitFor(profile, locale)}
-      today={today}
-      loyalty={{ united: profile.united?.number, marriott: profile.marriott?.number }}
-    />
+    <div className="grid grid-cols-1 gap-8">
+      <TripsView
+        trips={trips}
+        weather={weather}
+        unit={temperatureUnitFor(profile, locale)}
+        today={today}
+        loyalty={{ united: profile.united?.number, marriott: profile.marriott?.number }}
+      />
+      <EmailImports link={gmail} log={log} outcome={outcome} />
+    </div>
   );
 }

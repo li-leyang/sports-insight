@@ -46,3 +46,6 @@ playwright-report/
 
 # script caches
 /.cache/
+
+# your own booking emails, to check the travel import parsers locally (never committed)
+/tests/fixtures/travel-emails/private/

@@ -1,0 +1,32 @@
+From: Delta Air Lines <DeltaAirLines@t.delta.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your Flight Receipt - JORDAN LEE 10MAR27
+Date: Fri, 08 Jan 2027 11:03:51 -0500
+Message-ID: <a1b2c3d4.GH7K2P@t.delta.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<table>
+<tr><td><div><b>Confirmation Number</b></div><div><span>GH7K2P</span></div></td></tr>
+<tr><td><table>
+  <tr><td><b>Wed, 10 Mar 2027</b></td></tr>
+  <tr><td><b>FLIGHT</b></td><td><b>DEPART</b></td><td><b>ARRIVE</b></td></tr>
+  <tr><td>DELTA 1123</td><td>Atlanta 09:20AM</td><td>Boston 11:58AM</td></tr>
+  <tr><td><b>Sat, 13 Mar 2027</b></td></tr>
+  <tr><td><b>FLIGHT</b></td><td><b>DEPART</b></td><td><b>ARRIVE</b></td></tr>
+  <tr><td>DELTA 1408</td><td>Boston 05:45PM</td><td>Atlanta 08:52PM</td></tr>
+</table></td></tr>
+<tr><td><table>
+  <tr><td><strong>Passenger Info</strong></td></tr>
+  <tr><td>Name: JORDAN LEE</td><td>SkyMiles #XXXXX4567</td></tr>
+</table></td></tr>
+<tr><td><table>
+  <tr><td><strong>Checked Bag Allowance</strong></td></tr>
+  <tr><td><b>Wed 10 Mar 2027</b></td><td><b>ATL-BOS</b></td></tr>
+  <tr><td><b>Sat 13 Mar 2027</b></td><td><b>BOS-ATL</b></td></tr>
+</table></td></tr>
+<tr><td><b>METHOD OF PAYMENT</b></td></tr><tr><td><b>$389.20 USD</b></td></tr>
+<tr><td>Visit delta.com or the Fly Delta app to manage your trip.</td></tr>
+</table>
+</body></html>

@@ -1,6 +1,18 @@
 "use client";
 
-import { BedDouble, CalendarRange, Check, Copy, MapPin, Pencil, Plane, PlaneTakeoff, Plus, Trash2 } from "lucide-react";
+import {
+  BedDouble,
+  CalendarRange,
+  Check,
+  Copy,
+  Mail,
+  MapPin,
+  Pencil,
+  Plane,
+  PlaneTakeoff,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +20,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "@/i18n/client";
+import { cityName } from "@/i18n/names";
+import { cn } from "@/lib/cn";
 import { formatDay, formatLocalDateTime } from "@/lib/format";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { isMarriottHotel, isUnitedFlight } from "@/features/profile/loyalty";
@@ -134,6 +148,28 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** "Cancelled" and "From email" next to a flight's or hotel's title. */
+function ItemBadges({ item }: { item: Flight | Hotel }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {item.cancelled && (
+        <span className="rounded-full bg-rose-400/15 px-2 py-0.5 text-xs font-semibold text-rose-400 no-underline">
+          {t("trips.cancelled")}
+        </span>
+      )}
+      {item.fromEmail && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-white/8 px-2 py-0.5 text-xs font-medium text-white/60"
+          title={t("trips.fromEmail")}
+        >
+          <Mail className="size-3" aria-hidden /> {t("trips.fromEmail")}
+        </span>
+      )}
+    </>
+  );
+}
+
 interface Loyalty {
   united?: string;
   marriott?: string;
@@ -186,10 +222,13 @@ function TripCard({
   const n = nights(trip.startsOn, trip.endsOn);
 
   return (
-    <Card className={muted ? "opacity-70" : undefined} aria-busy={pending}>
+    <Card className={muted ? "opacity-70" : undefined} aria-busy={pending} data-trip={trip.name}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-2xl font-bold tracking-tight">{trip.name}</h3>
+          {/* Trips made from emails are named after their city, which reads in the page's language. */}
+          <h3 className="text-2xl font-bold tracking-tight">
+            {trip.city && trip.name === trip.city ? cityName(trip.city, locale) : trip.name}
+          </h3>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
             <span className="flex items-center gap-1.5">
               <CalendarRange className="size-4" />
@@ -199,7 +238,7 @@ function TripCard({
             {trip.city && (
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4" />
-                {trip.city}
+                {cityName(trip.city, locale)}
               </span>
             )}
           </p>
@@ -235,11 +274,19 @@ function TripCard({
           const dep = formatLocalDateTime(f.departsAt, locale);
           const arr = f.arrivesAt ? formatLocalDateTime(f.arrivesAt, locale) : undefined;
           return (
-            <div key={f.id} className="rounded-3xl bg-sky-400/[0.07] p-4">
+            <div
+              key={f.id}
+              className={cn("rounded-3xl bg-sky-400/[0.07] p-4", f.cancelled && "bg-white/[0.04]")}
+              data-flight={f.flightNumber}
+              data-cancelled={f.cancelled || undefined}
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-semibold text-sky-400">
-                  <PlaneTakeoff className="size-4" />
-                  {[f.airline, f.flightNumber].filter(Boolean).join(" ") || t("trips.flights")}
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-sky-400">
+                  <PlaneTakeoff className={cn("size-4", f.cancelled && "text-white/40")} />
+                  <span className={cn(f.cancelled && "text-white/50 line-through")}>
+                    {[f.airline, f.flightNumber].filter(Boolean).join(" ") || t("trips.flights")}
+                  </span>
+                  <ItemBadges item={f} />
                 </span>
                 <span className="flex gap-1">
                   <Button
@@ -260,7 +307,12 @@ function TripCard({
                   </Button>
                 </span>
               </div>
-              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <div
+                className={cn(
+                  "mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3",
+                  f.cancelled && "text-white/45 line-through decoration-white/40",
+                )}
+              >
                 <div>
                   <div className="text-2xl font-bold">{f.fromAirport ?? "-"}</div>
                   <div className="text-sm text-white/60">
@@ -283,8 +335,10 @@ function TripCard({
                     {t("trips.confirmation")}: {f.confirmation}
                   </span>
                 )}
-                {loyalty.united && isUnitedFlight(f) && <MemberNumber program="MileagePlus" number={loyalty.united} />}
-                {f.flightNumber && (
+                {loyalty.united && !f.cancelled && isUnitedFlight(f) && (
+                  <MemberNumber program="MileagePlus" number={loyalty.united} />
+                )}
+                {f.flightNumber && !f.cancelled && (
                   <a
                     href={`https://www.flightaware.com/live/flight/${encodeURIComponent(f.flightNumber)}`}
                     target="_blank"
@@ -300,10 +354,17 @@ function TripCard({
         })}
 
         {trip.hotels.map((h) => (
-          <div key={h.id} className="rounded-3xl bg-violet-400/[0.07] p-4">
+          <div
+            key={h.id}
+            className={cn("rounded-3xl bg-violet-400/[0.07] p-4", h.cancelled && "bg-white/[0.04]")}
+            data-hotel={h.name}
+            data-cancelled={h.cancelled || undefined}
+          >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-sm font-semibold text-violet-400">
-                <BedDouble className="size-4" /> {t("trips.hotels")}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-violet-400">
+                <BedDouble className={cn("size-4", h.cancelled && "text-white/40")} />
+                <span className={cn(h.cancelled && "text-white/50")}>{t("trips.hotels")}</span>
+                <ItemBadges item={h} />
               </span>
               <span className="flex gap-1">
                 <Button
@@ -324,8 +385,10 @@ function TripCard({
                 </Button>
               </span>
             </div>
-            <div className="mt-1 text-lg font-semibold">{h.name}</div>
-            <div className="mt-1 text-sm text-white/60">
+            <div className={cn("mt-1 text-lg font-semibold", h.cancelled && "text-white/45 line-through")}>
+              {h.name}
+            </div>
+            <div className={cn("mt-1 text-sm text-white/60", h.cancelled && "text-white/40 line-through")}>
               {t("trips.checkIn")} {formatDay(h.checkIn, locale)} · {t("trips.checkOut")}{" "}
               {formatDay(h.checkOut, locale)}
             </div>
@@ -335,7 +398,9 @@ function TripCard({
                   {t("trips.confirmation")}: {h.confirmation}
                 </span>
               )}
-              {loyalty.marriott && isMarriottHotel(h) && <MemberNumber program="Bonvoy" number={loyalty.marriott} />}
+              {loyalty.marriott && !h.cancelled && isMarriottHotel(h) && (
+                <MemberNumber program="Bonvoy" number={loyalty.marriott} />
+              )}
               {h.address && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address}`)}`}

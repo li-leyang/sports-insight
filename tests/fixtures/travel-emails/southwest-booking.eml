@@ -1,0 +1,23 @@
+From: Southwest Airlines <SouthwestAirlines@ifly.southwest.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your trip is booked! (LAX - OAK) 03/12
+Date: Sat, 09 Jan 2027 16:45:00 -0600
+Message-ID: <sw.20270109.WN4RTY@ifly.southwest.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>You're going to Oakland!</p>
+<p>Confirmation # <span><strong>WN4RTY</strong></span></p>
+<table id="itn-table"><tbody><tr><td><table><tbody>
+  <tr><td><table><tbody><tr><th><table><tbody><tr><td><p>Flight 1: Friday, 03/12/2027</p></td></tr></tbody></table></th></tr><tr><td>Los Angeles to Oakland</td></tr></tbody></table></td></tr>
+  <tr><td><table><tbody><tr><td><p>FLIGHT</p><p># 1873</p></td>
+    <td><p><span><strong>LAX 08:00</strong></span></p><p>AM</p></td>
+    <td><p><span><strong>OAK 09:25</strong></span></p><p>AM</p></td></tr></tbody></table></td></tr>
+  <tr><td><table><tbody><tr><th><table><tbody><tr><td><p>Flight 2: Sunday, 03/14/2027</p></td></tr></tbody></table></th></tr><tr><td>Oakland to Los Angeles</td></tr></tbody></table></td></tr>
+  <tr><td><table><tbody><tr><td><p>FLIGHT</p><p># 2210</p></td>
+    <td><p><span><strong>OAK 06:10</strong></span></p><p>PM</p></td>
+    <td><p><span><strong>LAX 07:35</strong></span></p><p>PM</p></td></tr></tbody></table></td></tr>
+</tbody></table></td></tr></tbody></table>
+<p>Rapid Rewards members earn points. Need to cancel? You can cancel up to 10 minutes before departure at southwest.com.</p>
+</body></html>

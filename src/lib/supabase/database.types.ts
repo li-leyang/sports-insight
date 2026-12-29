@@ -9,6 +9,46 @@ type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [
 export type EventType = "travel" | "interview" | "key" | "personal";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
+export type TripItemSource = "manual" | "email";
+export type TripItemStatus = "confirmed" | "cancelled";
+export type TravelCollector = "gmail" | "upload" | "paste";
+export type TravelImportStatus = "imported" | "unchanged" | "needs_review" | "not_travel" | "ignored";
+export interface TravelImportItem {
+  type: "flight" | "hotel" | "booking";
+  label: string | null;
+  day?: string;
+  action: "added" | "updated" | "cancelled" | "unchanged" | "kept" | "outdated" | "not_found";
+  trip_id?: string | null;
+}
+/** A message as the travel import functions take it (src/features/travel-import/message.ts). */
+export interface TravelMessageRow {
+  message_id: string;
+  collector: TravelCollector;
+  collector_ref: string | null;
+  from_address: string | null;
+  subject: string | null;
+  sent_at: string | null;
+  html: string | null;
+  text_body: string | null;
+  structured: unknown[] | null;
+}
+/** What a travel import function returns. */
+export interface TravelImportResult {
+  id: string;
+  duplicate: boolean;
+  status?: TravelImportStatus;
+  summary?: { items?: TravelImportItem[] } & Record<string, unknown>;
+}
+type ImportStatusArg = "imported" | "needs_review" | "not_travel";
+interface GmailAccountRow {
+  user_id: string;
+  email: string;
+  refresh_token_enc: string;
+  history_id: string | null;
+  status: "active" | "needs_reconnect";
+  last_synced_at: string | null;
+  backfilled_at: string | null;
+}
 export type UnitedStatus = "member" | "silver" | "gold" | "platinum" | "1k";
 export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titanium" | "ambassador";
 
@@ -82,6 +122,14 @@ export interface Database {
         arrives_at: string | null;
         confirmation: string | null;
         created_at: string;
+        source: TripItemSource;
+        booking_key: string | null;
+        match_key: string | null;
+        status: TripItemStatus;
+        source_import_id: string | null;
+        source_sent_at: string | null;
+        edited_at: string | null;
+        updated_at: string;
       }>;
       hotels: Row<{
         id: string;
@@ -93,6 +141,33 @@ export interface Database {
         check_out: string;
         confirmation: string | null;
         created_at: string;
+        source: TripItemSource;
+        booking_key: string | null;
+        match_key: string | null;
+        status: TripItemStatus;
+        source_import_id: string | null;
+        source_sent_at: string | null;
+        edited_at: string | null;
+        updated_at: string;
+      }>;
+      travel_imports: Row<{
+        id: string;
+        user_id: string;
+        message_id: string;
+        collector: TravelCollector;
+        collector_ref: string | null;
+        from_address: string | null;
+        subject: string | null;
+        sent_at: string | null;
+        received_at: string;
+        html: string | null;
+        text_body: string | null;
+        structured: unknown[] | null;
+        status: TravelImportStatus;
+        parser: string | null;
+        /** See private.apply_travel_import in migration 0012. */
+        summary: { items?: TravelImportItem[] } & Record<string, unknown>;
+        updated_at: string;
       }>;
       social_accounts: Row<{
         user_id: string;
@@ -119,11 +194,68 @@ export interface Database {
         };
         Returns: number;
       };
+      import_travel_message: {
+        Args: { p_message: TravelMessageRow; p_parsed: unknown; p_status: ImportStatusArg };
+        Returns: TravelImportResult;
+      };
+      retry_travel_import: {
+        Args: { p_id: string; p_parsed: unknown; p_status: ImportStatusArg };
+        Returns: TravelImportResult;
+      };
+      ignore_travel_import: { Args: { p_id: string }; Returns: undefined };
+      my_gmail_connection: {
+        Args: Record<never, never>;
+        Returns: {
+          email: string;
+          status: "active" | "needs_reconnect";
+          last_error: string | null;
+          connected_at: string;
+          last_synced_at: string | null;
+        }[];
+      };
+      travel_sync_save_gmail: {
+        Args: {
+          p_token: string;
+          p_user: string;
+          p_email: string;
+          p_refresh_token_enc: string;
+          p_history_id: string | null;
+        };
+        Returns: undefined;
+      };
+      travel_sync_gmail_accounts: { Args: { p_token: string; p_user?: string }; Returns: GmailAccountRow[] };
+      travel_sync_claim_gmail: { Args: { p_token: string; p_user: string }; Returns: boolean };
+      travel_sync_finish_gmail: {
+        Args: {
+          p_token: string;
+          p_user: string;
+          p_history_id: string | null;
+          p_backfilled: boolean;
+          p_status: "active" | "needs_reconnect";
+          p_error: string | null;
+        };
+        Returns: undefined;
+      };
+      travel_sync_delete_gmail: { Args: { p_token: string; p_user: string }; Returns: string | null };
+      travel_sync_known: { Args: { p_token: string; p_user: string; p_refs: string[] }; Returns: string[] };
+      travel_sync_import: {
+        Args: {
+          p_token: string;
+          p_user: string;
+          p_message: TravelMessageRow;
+          p_parsed: unknown;
+          p_status: ImportStatusArg;
+        };
+        Returns: TravelImportResult;
+      };
     };
     Enums: {
       event_type: EventType;
       social_platform: SocialPlatform;
       temperature_unit: TemperatureUnit;
+      trip_item_source: TripItemSource;
+      trip_item_status: TripItemStatus;
+      travel_import_status: TravelImportStatus;
     };
     CompositeTypes: Record<never, never>;
   };

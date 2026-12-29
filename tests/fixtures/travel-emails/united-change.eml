@@ -1,0 +1,28 @@
+From: United Airlines <notifications@united.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your updated itinerary for confirmation N7QX2B
+Date: Wed, 03 Feb 2027 18:40:02 -0600
+Message-ID: <20270204004002.N7QX2B.change@united.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<table>
+<tr><td>Your trip has been updated</td></tr>
+<tr><td>We've made a change to your trip. Your new itinerary is below.</td></tr>
+<tr><td><table><tr><td>Confirmation Number:</td></tr><tr><td><b>N7QX2B</b></td></tr></table></td></tr>
+<tr><td><table>
+  <tr><td>Flight 1 of 2 UA1757</td><td>Class: United Economy (K)</td></tr>
+  <tr><td>Fri, Mar 05, 2027</td><td>Fri, Mar 05, 2027</td></tr>
+  <tr><td>08:05 AM</td><td>04:42 PM</td></tr>
+  <tr><td>San Francisco, CA, US (SFO)</td><td>Newark, NJ, US (EWR)</td></tr>
+</table></td></tr>
+<tr><td><table>
+  <tr><td>Flight 2 of 2 UA1144</td><td>Class: United Economy (K)</td></tr>
+  <tr><td>Tue, Mar 09, 2027</td><td>Tue, Mar 09, 2027</td></tr>
+  <tr><td>07:15 AM</td><td>10:38 AM</td></tr>
+  <tr><td>Newark, NJ, US (EWR)</td><td>San Francisco, CA, US (SFO)</td></tr>
+</table></td></tr>
+<tr><td>MileagePlus members can view trips at united.com.</td></tr>
+</table>
+</body></html>

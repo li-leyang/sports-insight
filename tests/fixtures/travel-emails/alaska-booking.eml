@@ -1,0 +1,23 @@
+From: Alaska Airlines <reservations@ifly.alaskaair.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Confirmation for your trip to Portland (QZPLMW)
+Date: Sun, 10 Jan 2027 07:30:12 -0800
+Message-ID: <alaska.20270110.QZPLMW@ifly.alaskaair.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body><table>
+<tr><td>Thanks for booking with Alaska Airlines</td></tr>
+<tr><td>Confirmation code: <b>QZPLMW</b></td></tr>
+<tr><td><table>
+  <tr><td>Alaska Airlines 1350</td></tr>
+  <tr><td>Depart</td><td>Seattle (SEA)</td><td>Mon, Mar 15, 2027</td><td>7:00 am</td></tr>
+  <tr><td>Arrive</td><td>Portland (PDX)</td><td>Mon, Mar 15, 2027</td><td>7:58 am</td></tr>
+</table></td></tr>
+<tr><td><table>
+  <tr><td>Alaska Airlines 1361</td></tr>
+  <tr><td>Depart</td><td>Portland (PDX)</td><td>Wed, Mar 17, 2027</td><td>8:15 pm</td></tr>
+  <tr><td>Arrive</td><td>Seattle (SEA)</td><td>Wed, Mar 17, 2027</td><td>9:12 pm</td></tr>
+</table></td></tr>
+<tr><td>Earn Atmos Rewards points on every flight. alaskaair.com</td></tr>
+</table></body></html>

@@ -29,6 +29,8 @@ const nextConfig = (phase: string): NextConfig => ({
   partialPrefetching: true,
   // The floating dev badge covers the phone tab bar; errors still show as an overlay.
   devIndicators: false,
+  // Saved booking emails (.eml) can be uploaded on Trips; Vercel caps a request at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   images: {
     remotePatterns: [new URL("https://a.espncdn.com/**")],
     // ESPN resizes its own images, so Vercel's image optimization (billed per transformation) is never used.

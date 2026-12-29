@@ -8,6 +8,10 @@ export interface Flight {
   departsAt: string;
   arrivesAt?: string;
   confirmation?: string;
+  /** Read from a booking email (see src/features/travel-import). */
+  fromEmail?: boolean;
+  /** The airline or hotel cancelled it (or a change replaced it); kept, shown struck through. */
+  cancelled?: boolean;
 }
 
 export interface Hotel {
@@ -17,6 +21,8 @@ export interface Hotel {
   checkIn: string;
   checkOut: string;
   confirmation?: string;
+  fromEmail?: boolean;
+  cancelled?: boolean;
 }
 
 export interface Trip {

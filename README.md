@@ -71,6 +71,9 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Search in either language (`pick`, `挡拆` or `PnR` all find the pick-and-roll), filter by category, and tap **EN + 中文** to see both explanations.
   The terms live in `src/features/glossary/terms.ts`.
 - **Trips** keeps each trip's flights (with confirmation code and a flight tracker link) and hotels (with a map link), plus the weather for the trip city.
+  Tap **Connect Gmail** under **From your email** and flights and hotel stays from your booking emails (American, Delta, United, Southwest, Alaska, JetBlue, Marriott, Hilton, Hyatt, IHG) are added by themselves.
+  A changed booking replaces its flights, a cancellation crosses them out, and anything you edited by hand stays as you left it.
+  For an email Gmail didn't bring in, tap **Add from an email** and choose the saved `.eml` file or paste the email's text.
 - Every game also shows its tip-off in Beijing time, for readers in China.
   The Chinese site always shows temperatures in Celsius; the English site uses Fahrenheit.
 - **Profile** (from the account menu) keeps your home city, name, phone, and United MileagePlus and Marriott Bonvoy numbers and status, and lets you set or change your password.
@@ -285,10 +288,62 @@ A game whose plays don't add up to its box score (about one in twenty) is kept w
 The player profile leaves garbage time out, and rates defense half by the box score and half by defensive RAPM, a ridge regression over the season's stints (`src/features/stats/rapm.ts`).
 Box scores saved in an older shape are fetched again in the background, so a new reading fills in within a few page loads.
 
+### Travel from email
+
+Booking emails go through one pipeline (`src/features/travel-import`), whichever way they arrive: Gmail, an uploaded `.eml` file, or pasted text.
+Each email is read in layers, all in the app's own code (no paid service, no AI):
+
+1. schema.org markup (JSON-LD or microdata `FlightReservation` and `LodgingReservation`), which many airlines and hotels embed for Gmail;
+2. otherwise a reader for the brand's own layout (`parse/brands.ts`), picked by the sender or, for a forwarded or pasted email, by the brand's wording;
+3. otherwise, if it still looks like a booking, it is kept as **Couldn't read** in the email log, where it can be retried after a parser fix or dismissed.
+
+The database applies the result (`private.apply_travel_import`, migration `0012`), with these rules:
+
+- every email is stored once per user (by its Message-ID), so the same email twice changes nothing;
+- items are keyed by booking and flight or stay, and a newer email wins over an older one;
+- an email listing a booking's flights replaces that booking's flights: a flight it no longer lists is marked cancelled;
+- a cancellation marks items cancelled (shown crossed out on Trips, left off the calendar), never deletes them;
+- a flight or hotel edited by hand is never changed by an import;
+- an item joins the trip whose dates cover it (with a day's margin either side), else a new trip is made, named after the destination;
+- times stay the local wall-clock times printed in the email.
+
+The Gmail link asks only for `gmail.readonly`.
+The refresh token is encrypted (AES-256-GCM, `GMAIL_TOKEN_KEY`) before it is stored in `private.gmail_connections`, which only the app's token-guarded functions can reach.
+A Vercel Schedule (`vercel.json`) calls `/api/travel/gmail/sync` every 15 minutes; opening Trips or tapping **Check now** syncs too.
+Each sync reads Gmail's history since the last one and fetches only new emails from the brands' senders; the first sync looks back a year (up to 300 emails).
+**Disconnect** revokes the grant at Google and deletes the token.
+
+To turn it on once:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project.
+2. In **APIs & Services → Library**, enable the **Gmail API**.
+3. In **Google Auth Platform → Branding** (the OAuth consent screen), choose **External**, and fill in the app name, support email and developer contact.
+4. In **Data Access**, add the scope `https://www.googleapis.com/auth/gmail.readonly`.
+5. In **Clients**, create an **OAuth client ID** of type **Web application**, with the authorized redirect URI `https://<your site>/api/travel/gmail/callback` (add `http://localhost:3000/api/travel/gmail/callback` for local use).
+   Copy the client ID and secret.
+6. In **Audience**, tap **Publish app** to move it from Testing to In production.
+   In Testing, Google expires the grant after 7 days; in production it doesn't.
+   The app stays unverified, so each person sees a one-time "Google hasn't verified this app" screen (**Advanced → Go to ...**), and Google allows up to 100 people to link it.
+7. Set these in `.env.local` and on Vercel:
+   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from step 5;
+   - `GMAIL_TOKEN_KEY`: 32 random bytes, `openssl rand -base64 32` (losing it means everyone links Gmail again);
+   - `TRAVEL_SYNC_TOKEN`: a long random token, `openssl rand -hex 32`, with its hash stored in **SQL Editor**:
+     ```sql
+     insert into private.travel_sync_writers (token_sha256)
+     values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
+     ```
+   - `CRON_SECRET`: a long random string; Vercel sends it to the scheduled sync, which refuses any other caller.
+8. Run migration `0012_travel_import.sql` and redeploy.
+
+Without these settings Trips still offers **Add from an email**; only the Gmail link is hidden.
+
+The parsers are tested on made-up emails in `tests/fixtures/travel-emails/`.
+To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-emails/private/` (ignored by git) and run `npm run test:emails`.
+
 ### Deploying
 
 The site runs on [Vercel](https://vercel.com) Hobby (free).
-Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables, and deploy as below.
+Create the Vercel project with `npx vercel link`, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the site address) and `BOX_SCORE_TOKEN` as environment variables (plus the [travel from email](#travel-from-email) ones), and deploy as below.
 Then add the Vercel address to Supabase's **Site URL** and **Redirect URLs** (step 4).
 `vercel.json` runs the server code in Portland (`pdx1`), next to the Supabase project (AWS `us-west-2`, Oregon): every page asks Supabase a few things in turn, so a function on the other coast would add a cross-country round trip to each.
 If the Supabase project moves, move the region with it.

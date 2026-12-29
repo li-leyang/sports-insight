@@ -1,0 +1,42 @@
+From: Marriott Bonvoy <reservations@res.marriott.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Reservation Confirmation #83920174 for Boston Marriott Copley Place
+Date: Tue, 05 Jan 2027 20:15:33 -0500
+Message-ID: <mar.20270105.83920174@res.marriott.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><head>
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "LodgingReservation",
+  "reservationNumber": "83920174",
+  "reservationStatus": "http://schema.org/ReservationConfirmed",
+  "underName": {"@type": "Person", "name": "Jordan Lee"},
+  "reservationFor": {
+    "@type": "LodgingBusiness",
+    "name": "Boston Marriott Copley Place",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "110 Huntington Avenue",
+      "addressLocality": "Boston",
+      "addressRegion": "MA",
+      "postalCode": "02116",
+      "addressCountry": "US"
+    },
+    "telephone": "+1 617-236-5800"
+  },
+  "checkinDate": "2027-03-10T16:00:00-05:00",
+  "checkoutDate": "2027-03-13T11:00:00-05:00"
+}
+</script></head>
+<body><table>
+<tr><td>Thank you for booking with us, Jordan.</td></tr>
+<tr><td>Confirmation Number: 83920174</td></tr>
+<tr><td>Boston Marriott Copley Place</td></tr>
+<tr><td>110 Huntington Avenue, Boston, MA 02116</td></tr>
+<tr><td>Check-in: Wednesday, March 10, 2027</td><td>Check-out: Saturday, March 13, 2027</td></tr>
+<tr><td>Cancellation policy: You may cancel your reservation for no charge until 11:59 PM hotel time on March 8, 2027.</td></tr>
+<tr><td>Marriott Bonvoy Member: XXXXX890</td></tr>
+</table></body></html>

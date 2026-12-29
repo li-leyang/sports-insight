@@ -1,4 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["pdx1"]
+  "regions": ["pdx1"],
+  "schedules": {
+    "travel-gmail-sync": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/travel/gmail/sync",
+      "requestMethod": "POST"
+    }
+  }
 }
