@@ -1,0 +1,38 @@
+From: American Airlines <no-reply@info.email.aa.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your trip confirmation (DFW - LAX)
+Date: Thu, 07 Jan 2027 14:22:05 -0600
+Message-ID: <0102018d.KXLMNO.confirmation@info.email.aa.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<table>
+ <thead><tr><td><table><tbody><tr><td><span>Confirmation code: </span><span style="font-weight:bold">KXLMNO</span></td></tr></tbody></table></td></tr></thead>
+ <tr><td><table><tbody><tr><td><span>Wednesday, March 3, 2027</span></td></tr></tbody></table></td></tr>
+ <tr><td><table><tr><td><table>
+   <tr>
+     <td><table><tbody><tr><td>DFW</td></tr><tr><td>Dallas/Fort Worth</td></tr><tr><td>7:15 AM</td></tr></tbody></table></td>
+     <td><table><tr><td><table><tr><td><span>AA 2410</span></td></tr><tr><td>Boeing 737-800</td></tr></table></td></tr></table></td>
+   </tr>
+   <tr>
+     <td><table><tbody><tr><td>LAX</td></tr><tr><td>Los Angeles</td></tr><tr><td>8:40 AM</td></tr></tbody></table></td>
+     <td><table><tbody><tr><td><span>Seat: </span><span>14C</span></td></tr></tbody></table></td>
+   </tr>
+ </table></td></tr></table></td></tr>
+ <tr><td><table><tbody><tr><td><span>Sunday, March 7, 2027</span></td></tr></tbody></table></td></tr>
+ <tr><td><table><tr><td><table>
+   <tr>
+     <td><table><tbody><tr><td>LAX</td></tr><tr><td>Los Angeles</td></tr><tr><td>10:50 PM</td></tr></tbody></table></td>
+     <td><table><tr><td><table><tr><td><span>AA 2411</span></td></tr><tr><td>Airbus A321</td></tr></table></td></tr></table></td>
+   </tr>
+   <tr>
+     <td><table><tbody><tr><td>DFW</td></tr><tr><td>Dallas/Fort Worth</td></tr><tr><td>3:52 AM</td></tr></tbody></table></td>
+     <td><table><tbody><tr><td><span>Seat: </span><span>9A</span></td></tr></tbody></table></td>
+   </tr>
+ </table></td></tr></table></td></tr>
+ <tr><td><a href="https://www.aa.com/reservation">Manage reservation</a></td></tr>
+</table>
+<table><tr><td><table><tbody><tr><td>Your purchase</td></tr><tr><td><span>Jordan</span> <span>Lee</span></td></tr><tr><td>Total paid</td><td>$412.40</td></tr></tbody></table></td></tr></table>
+<p>AAdvantage members earn miles on this trip. If your flight is cancelled, we'll rebook you automatically.</p>
+</body></html>

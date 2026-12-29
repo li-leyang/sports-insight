@@ -6,3 +6,8 @@ insert into public.allowed_emails (email) values ('e2e@example.test') on conflic
 insert into private.box_score_writers (token_sha256, note)
 values (encode(sha256(convert_to('local-box-score-token', 'UTF8')), 'hex'), 'local and CI')
 on conflict do nothing;
+
+-- Local and CI only: the token the app's server syncs linked Gmail accounts with (TRAVEL_SYNC_TOKEN=local-travel-sync-token).
+insert into private.travel_sync_writers (token_sha256, note)
+values (encode(sha256(convert_to('local-travel-sync-token', 'UTF8')), 'hex'), 'local and CI')
+on conflict do nothing;

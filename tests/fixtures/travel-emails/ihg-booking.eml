@@ -1,0 +1,25 @@
+From: Holiday Inn Express <reservations@tx.ihg.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your reservation confirmation
+Date: Fri, 08 Jan 2027 17:10:00 -0500
+Message-ID: <ihg.20270108.47291834@tx.ihg.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body><table>
+<tr><td>Confirmation: 47291834</td></tr>
+<tr><td>Holiday Inn Express &amp; Suites</td></tr>
+<tr><td>Boston Garden</td></tr>
+<tr><td>Address:</td></tr>
+<tr><td>280 Friend Street</td></tr>
+<tr><td>Boston, MA 02114</td></tr>
+<tr><td>Front Desk:</td></tr>
+<tr><td>16175550123</td></tr>
+<tr><td>Dates</td></tr>
+<tr><td>22 Mar 2027</td></tr>
+<tr><td>-</td></tr>
+<tr><td>24 Mar 2027</td></tr>
+<tr><td>Check in &zwnj;3 pm / Check out 11 am</td></tr>
+<tr><td>Reservation</td></tr>
+<tr><td>IHG One Rewards members earn points.</td></tr>
+</table></body></html>

@@ -1,0 +1,17 @@
+From: Marriott Bonvoy <reservations@res.marriott.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Reservation Cancellation #83920174 for Boston Marriott Copley Place
+Date: Mon, 01 Mar 2027 09:02:11 -0500
+Message-ID: <mar.20270301.83920174.cancel@res.marriott.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body><table>
+<tr><td>Your reservation has been cancelled.</td></tr>
+<tr><td>Cancellation Number: 79302115</td></tr>
+<tr><td>Confirmation Number: 83920174</td></tr>
+<tr><td>Boston Marriott Copley Place</td></tr>
+<tr><td>110 Huntington Avenue, Boston, MA 02116</td></tr>
+<tr><td>Check-in: Wednesday, March 10, 2027</td><td>Check-out: Saturday, March 13, 2027</td></tr>
+<tr><td>Marriott Bonvoy</td></tr>
+</table></body></html>

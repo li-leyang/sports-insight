@@ -1,0 +1,67 @@
+Return-Path: <bounce@united.com>
+From: United Airlines <unitedairlines@united.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: eTicket Itinerary and Receipt for Confirmation N7QX2B
+Date: Mon, 04 Jan 2027 09:12:44 -0600
+Message-ID: <20270104151244.N7QX2B.booking@united.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="----=_united_boundary_01"
+
+------=_united_boundary_01
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Thank you for choosing United. A receipt of your purchase is shown below.
+Confirmation Number: N7QX2B
+
+------=_united_boundary_01
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html><html><head><meta charset=3D"utf-8"><title>United</title>
+<style>td{font-family:Arial,sans-serif;font-size:14px}</style></head>
+<body style=3D"margin:0;padding:0">
+<table width=3D"100%" cellpadding=3D"0" cellspacing=3D"0">
+<tr><td><img src=3D"https://www.united.com/logo.png" alt=3D"United Airlines"></td></tr>
+<tr><td style=3D"font-size:22px">Thank you for choosing United.</td></tr>
+<tr><td>A receipt of your purchase is shown below. Please retain this email re=
+ceipt for your records.</td></tr>
+<tr><td>
+  <table>
+    <tr><td>Confirmation Number:</td></tr>
+    <tr><td style=3D"font-size:28px;font-weight:bold">N7QX2B</td></tr>
+    <tr><td>Issue Date: Mon, Jan 04, 2027</td></tr>
+  </table>
+</td></tr>
+<tr><td>
+  <table class=3D"segment">
+    <tr><td>Flight 1 of 2 UA1757</td><td>&nbsp;</td><td>Class: United Economy (K)</td></tr>
+    <tr><td>Fri, Mar 05, 2027</td><td>&nbsp;</td><td>Fri, Mar 05, 2027</td></tr>
+    <tr><td>08:05 AM</td><td>&rarr;</td><td>04:42 PM</td></tr>
+    <tr><td>San Francisco, CA, US (SFO)</td><td>&nbsp;</td><td>Newark, NJ, US (EWR)</td></tr>
+  </table>
+</td></tr>
+<tr><td>
+  <table class=3D"segment">
+    <tr><td>Flight 2 of 2 UA2280</td><td>&nbsp;</td><td>Class: United Economy (K)</td></tr>
+    <tr><td>Mon, Mar 08, 2027</td><td>&nbsp;</td><td>Mon, Mar 08, 2027</td></tr>
+    <tr><td>06:30 PM</td><td>&rarr;</td><td>10:01 PM</td></tr>
+    <tr><td>Newark, NJ, US (EWR)</td><td>&nbsp;</td><td>San Francisco, CA, US (SFO)</td></tr>
+  </table>
+</td></tr>
+<tr><td>
+  <table>
+    <tr><td>Traveler Details</td></tr>
+    <tr><td>LEE/JORDAN</td></tr>
+    <tr><td>eTicket number: 0162300000001 Seats: SFO-EWR 23C</td></tr>
+    <tr><td>EWR-SFO 24C</td></tr>
+    <tr><td>MileagePlus Number: XXXXX123</td></tr>
+  </table>
+</td></tr>
+<tr><td>Purchase Summary</td></tr>
+<tr><td>Total: 548.20 USD</td></tr>
+<tr><td style=3D"font-size:11px">If your flight is cancelled or delayed, we will notify you. Ch=
+anges and cancellations may be subject to fees. united.com</td></tr>
+</table></body></html>
+
+------=_united_boundary_01--

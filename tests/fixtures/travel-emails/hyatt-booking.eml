@@ -1,0 +1,31 @@
+From: Hyatt Reservations <reservations@hyatt.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your Reservation Confirmation - Grand Hyatt Seattle
+Date: Thu, 07 Jan 2027 08:45:00 -0800
+Message-ID: <hyatt.20270107.58392017@hyatt.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<div itemscope itemtype="http://schema.org/LodgingReservation">
+  <meta itemprop="reservationNumber" content="58392017">
+  <link itemprop="reservationStatus" href="http://schema.org/ReservationConfirmed">
+  <div itemprop="underName" itemscope itemtype="http://schema.org/Person"><meta itemprop="name" content="Jordan Lee"></div>
+  <div itemprop="reservationFor" itemscope itemtype="http://schema.org/LodgingBusiness">
+    <table>
+      <tr><td>Confirmation #: 58392017</td></tr>
+      <tr><td itemprop="name">Grand Hyatt Seattle</td></tr>
+      <tr><td itemprop="address" itemscope itemtype="http://schema.org/PostalAddress">
+        <span itemprop="streetAddress">721 Pine Street</span>,
+        <span itemprop="addressLocality">Seattle</span>, <span itemprop="addressRegion">WA</span>
+        <span itemprop="postalCode">98101</span><meta itemprop="addressCountry" content="US">
+      </td></tr>
+    </table>
+  </div>
+  <table>
+    <tr><td>Check In: <time itemprop="checkinDate" datetime="2027-03-15T15:00:00-07:00">Mon, Mar 15, 2027</time></td></tr>
+    <tr><td>Check Out: <time itemprop="checkoutDate" datetime="2027-03-17T12:00:00-07:00">Wed, Mar 17, 2027</time></td></tr>
+  </table>
+</div>
+<p>World of Hyatt members earn points on every stay.</p>
+</body></html>

@@ -1,5 +1,6 @@
 import { defineConfig, devices, type Project } from "@playwright/test";
 import { canSignIn, STORAGE_STATE } from "./tests/e2e/auth";
+import { GOOGLE_MOCK_PORT, GOOGLE_MOCK_URL, googleEnv } from "./tests/e2e/google";
 
 const port = Number(process.env.E2E_PORT ?? 3200);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
@@ -16,7 +17,13 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
   { name: `${name} signed out`, use, testMatch: /(signed-out|pwa)\.spec\.ts/ },
   ...(canSignIn
     ? [
-        { name, use: { ...use, storageState: STORAGE_STATE }, testMatch: /app\.spec\.ts/, dependencies: ["sign in"] },
+        {
+          name,
+          use: { ...use, storageState: STORAGE_STATE },
+          // One writer for the shared test account's imported trips: travel-import runs on desktop only.
+          testMatch: name === "desktop" ? /(app|travel-import)\.spec\.ts/ : /app\.spec\.ts/,
+          dependencies: ["sign in"],
+        },
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
       ]
     : []),
@@ -31,12 +38,23 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL, trace: "retain-on-failure", proxy },
   projects,
-  webServer: process.env.E2E_BASE_URL
-    ? undefined
-    : {
-        command: `npm run build && npm run start -- --port ${port}`,
-        url: `${baseURL}/en/login`,
-        timeout: 300_000,
-        reuseExistingServer: !process.env.CI,
-      },
+  webServer: [
+    // Google's OAuth and Gmail APIs, faked (the Gmail link tests).
+    {
+      command: `node tests/e2e/google-mock.mjs ${GOOGLE_MOCK_PORT}`,
+      url: `${GOOGLE_MOCK_URL}/_test/health`,
+      reuseExistingServer: !process.env.CI,
+    },
+    ...(process.env.E2E_BASE_URL
+      ? []
+      : [
+          {
+            command: `npm run build && npm run start -- --port ${port}`,
+            url: `${baseURL}/en/login`,
+            timeout: 300_000,
+            reuseExistingServer: !process.env.CI,
+            env: { ...(process.env as Record<string, string>), ...googleEnv },
+          },
+        ]),
+  ],
 });

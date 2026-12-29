@@ -1,0 +1,20 @@
+From: Hilton Honors <hiltonhonors@h4.hilton.com>
+To: Jordan Lee <jordan.lee@example.test>
+Subject: Your reservation is confirmed at Hilton Chicago
+Date: Wed, 06 Jan 2027 13:20:00 -0600
+Message-ID: <h4.hilton.20270106.3291847261@h4.hilton.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body><table>
+<tr><td>We look forward to your stay, Jordan.</td></tr>
+<tr><td>Confirmation</td></tr>
+<tr><td>#3291847261</td></tr>
+<tr><td>Hilton Chicago</td></tr>
+<tr><td>720 South Michigan Avenue</td></tr>
+<tr><td>Chicago, IL 60605</td></tr>
+<tr><td><a href="tel:+13129224400">+1 312-922-4400</a></td></tr>
+<tr><td>Mar-18-2027 - Mar-21-2027</td></tr>
+<tr><td>Check-in time: 3:00 PM, Check-out time: 12:00 PM</td></tr>
+<tr><td>Hilton Honors Number: XXXXX321</td></tr>
+</table></body></html>
