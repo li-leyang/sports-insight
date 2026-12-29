@@ -6,8 +6,17 @@ import { Select } from "@/components/ui/field";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 
-/** The season to show, by the year it ends; each choice is a new address, keeping the view and team. */
-export function SeasonPicker({ seasons, value }: { seasons: { end: number; label: string }[]; value: number }) {
+/**
+ * The season to show, by the year it ends, in groups (the seasons ahead, then this one and the ones before);
+ * each choice is a new address, keeping the view and team.
+ */
+export function SeasonPicker({
+  groups,
+  value,
+}: {
+  groups: { label: string; seasons: { end: number; label: string }[] }[];
+  value: number;
+}) {
   const { t } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
@@ -25,11 +34,17 @@ export function SeasonPicker({ seasons, value }: { seasons: { end: number; label
           startTransition(() => router.push(`?${next}`, { scroll: false }));
         }}
       >
-        {seasons.map((s) => (
-          <option key={s.end} value={s.end}>
-            {s.label}
-          </option>
-        ))}
+        {groups
+          .filter((g) => g.seasons.length)
+          .map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.seasons.map((s) => (
+                <option key={s.end} value={s.end}>
+                  {s.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
       </Select>
     </label>
   );
