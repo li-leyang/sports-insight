@@ -725,14 +725,6 @@ function LiveClock({ view, className }: { view: GameView; className?: string }) 
   );
 }
 
-/**
- * A game filling its day (or half of it, with a second game). Before tip-off: the away team's logo at the
- * top-left, the home team's at the bottom-right, and which side her team is on; nothing else. Once it's on, each
- * team gets a row, its logo and its score beside it (away above, home below, still corner to corner), with the
- * quarter and clock between them while it's on. Logos, score and tag each have their own room, so nothing covers a
- * logo. A game she covers is ringed in the court orange; the tile itself keeps the theme's surface, so a trip day
- * stays one color.
- */
 function GameTile({
   game,
   covered,
@@ -755,106 +747,6 @@ function GameTile({
   const status = view.state === "in" ? "live" : view.state === "post" ? "final" : "pre";
   const away = game.away.team.logo;
   const home = game.home.team.logo;
-  let body: React.ReactNode;
-  if (status === "pre") {
-    body = two ? (
-      <span className="absolute inset-0 flex items-center justify-between px-0.5">
-        <Logo src={away} className="tile-logo-pre-two shrink-0" />
-        {/* A half tile has room for the tag on a desktop only. */}
-        {side && <SideTag side={side} size={size} t={t} className="hidden lg:block" />}
-        <Logo src={home} className="tile-logo-pre-two shrink-0" />
-      </span>
-    ) : (
-      <>
-        <Logo src={away} className="absolute top-0.5 left-0.5 tile-logo-pre" />
-        <Logo src={home} className="absolute right-0.5 bottom-0.5 tile-logo-pre" />
-        {side && (
-          <SideTag
-            side={side}
-            size={size}
-            t={t}
-            // Tall: between the logos. At least as wide as tall: in the top-right corner.
-            className="absolute top-1/2 left-1/2 -translate-1/2 tile-wide:top-1 tile-wide:right-1 tile-wide:left-auto tile-wide:translate-0"
-          />
-        )}
-      </>
-    );
-  } else {
-    const scoreText = two
-      ? "text-[8px] tracking-tighter @[2.5rem]/tile:text-[9px] @[2.5rem]/tile:tracking-tight @[4.5rem]/tile:text-xs @[4.5rem]/tile:tracking-normal"
-      : "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px] @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
-    // A tile too narrow for a logo and a score side by side (a small phone's) puts the score under the logo. A
-    // wide half tile (a desktop's) is too short for two rows: the teams sit side by side, scores in the middle.
-    const row = cn(
-      "flex min-h-0 flex-1 items-center gap-px @[2.5rem]/tile:gap-0.5 @[4.5rem]/tile:gap-1",
-      two
-        ? "@[6rem]/tile:h-full @[6rem]/tile:w-[min(100cqh_-_2px,(100cqw_-_3.5rem_-_8px)/2)] @[6rem]/tile:flex-none"
-        : "@max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px",
-    );
-    // A logo takes the row's height and gives way in width to the score beside it.
-    const logo = cn(
-      "h-full min-h-0 w-auto min-w-0 shrink",
-      // Stacked over its score, it takes the width and what's left of the height.
-      !two && "@max-[2.5rem]/tile:h-auto @max-[2.5rem]/tile:w-full @max-[2.5rem]/tile:flex-1",
-    );
-    // Between the rows, when there is room: the tag and, while it's on, the quarter and clock. A wide half tile
-    // has its logos at the ends and all the words between them: the tag or the clock over the score.
-    const middle = two ? (
-      <span className="hidden min-w-0 flex-1 flex-col items-center justify-center gap-0.5 @[6rem]/tile:flex">
-        {status === "live" ? (
-          <LiveClock view={view} className="text-[10px]" />
-        ) : (
-          side && <SideTag side={side} size={size} t={t} />
-        )}
-        {/* The logos leave it 3.5rem, room for "129-123". */}
-        <span data-score-line className="flex items-baseline text-xs tracking-tight">
-          <Score view={view} role="away" />
-          <span className="px-px leading-none font-semibold text-white/50">-</span>
-          <Score view={view} role="home" />
-        </span>
-      </span>
-    ) : (
-      (side || status === "live") && (
-        <span className="flex shrink-0 items-center justify-center gap-0.5 sm:gap-1">
-          {/*
-           * A phone's tile keeps the clock when the game is on, and the tag when it's over; a small phone's has
-           * room for the scores and the logos only.
-           */}
-          {side && (
-            <SideTag
-              side={side}
-              size={size}
-              t={t}
-              className={cn(status === "live" ? "hidden @[4.5rem]/tile:block" : "@max-[2.5rem]/tile:hidden")}
-            />
-          )}
-          {status === "live" && <LiveClock view={view} className="text-[8px] sm:text-[11px] lg:text-xs" />}
-        </span>
-      )
-    );
-    // In a wide half tile the scores are between the logos, not beside them.
-    const rowScore = two && "@[6rem]/tile:hidden";
-    body = (
-      <span
-        className={cn(
-          // A half tile is short: its rows take all of it.
-          "absolute inset-0.5 flex flex-col gap-px",
-          !two && "sm:inset-1",
-          two && "@[6rem]/tile:flex-row @[6rem]/tile:items-center @[6rem]/tile:gap-1",
-        )}
-      >
-        <span className={row}>
-          <Logo src={away} className={cn(logo, "object-left")} />
-          <Score view={view} role="away" className={cn("ml-auto", scoreText, rowScore)} />
-        </span>
-        {middle}
-        <span className={cn(row, "flex-row-reverse", !two && "@max-[2.5rem]/tile:flex-col-reverse")}>
-          <Logo src={home} className={cn(logo, "object-right")} />
-          <Score view={view} role="home" className={cn("mr-auto", scoreText, rowScore)} />
-        </span>
-      </span>
-    );
-  }
   return (
     <span
       aria-hidden
@@ -867,17 +759,149 @@ function GameTile({
         "relative block min-h-0 flex-1 overflow-hidden bg-ink-800 game-tile",
         status === "pre" && "tile-diagonal",
         two ? "rounded-md sm:rounded-lg" : "rounded-lg sm:rounded-xl",
-        // A game she covers: ringed in the court orange. One on a team schedule she follows: a hairline.
-        covered ? "ring-2 ring-court-400" : "ring-1 ring-white/10",
+        // A game she covers: framed in its own orange, which stands out on the trip color as well as on an ordinary
+        // day in both themes (see `--color-covered`). One on a team schedule she follows: a faint hairline.
+        covered
+          ? "shadow-[0_0_0_1px_var(--color-covered-edge)] ring-2 ring-covered ring-inset"
+          : "ring-1 ring-white/10 ring-inset",
         // The tag's size, for the logos to keep clear of it (see the tile utilities in globals.css).
-        side
-          ? two
-            ? "[--tag-h:0px] [--tag-w:0px] lg:[--tag-w:18px]"
-            : "[--tag-h:11px] [--tag-w:14px] sm:[--tag-h:14px] sm:[--tag-w:46px] lg:[--tag-h:16px] lg:[--tag-w:50px]"
+        side && !two
+          ? "[--tag-h:11px] [--tag-w:14px] sm:[--tag-h:14px] sm:[--tag-w:46px] lg:[--tag-h:16px] lg:[--tag-w:50px]"
           : "[--tag-h:0px] [--tag-w:0px]",
       )}
     >
-      {body}
+      {two ? (
+        <HalfTileBody view={view} status={status} away={away} home={home} />
+      ) : (
+        <TileBody view={view} status={status} away={away} home={home} side={side} t={t} />
+      )}
+    </span>
+  );
+}
+
+type TileStatus = "pre" | "live" | "final";
+
+/**
+ * A game filling its day. Before tip-off: the away team's logo at the top-left, the home team's at the
+ * bottom-right, and which side her team is on; nothing else. Once it's on, each team gets a row, its logo and its
+ * score beside it (away above, home below, still corner to corner), with the tag or the quarter and clock between
+ * them. Logos take all the room the words leave, a wide one (the Lakers') in width as well.
+ */
+function TileBody({
+  view,
+  status,
+  away,
+  home,
+  side,
+  t,
+}: {
+  view: GameView;
+  status: TileStatus;
+  away: string;
+  home: string;
+  side?: "home" | "away";
+  t: Translate;
+}) {
+  if (status === "pre") {
+    return (
+      <>
+        <Logo src={away} className="absolute top-0.5 left-0.5 tile-logo-pre object-left [--beside-tag:var(--tag-w)]" />
+        <Logo src={home} className="absolute right-0.5 bottom-0.5 tile-logo-pre object-right" />
+        {side && (
+          <SideTag
+            side={side}
+            size="one"
+            t={t}
+            // Tall: between the logos. At least as wide as tall: in the top-right corner.
+            className="absolute top-1/2 left-1/2 -translate-1/2 tile-wide:top-1 tile-wide:right-1 tile-wide:left-auto tile-wide:translate-0"
+          />
+        )}
+      </>
+    );
+  }
+  const scoreText =
+    "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px] @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
+  // A tile too narrow for a logo and a score side by side (a small phone's) puts the score under the logo.
+  const row =
+    "flex min-h-0 flex-1 items-center gap-0.5 @[4.5rem]/tile:gap-1 @max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px";
+  // A logo takes the row's height and the width the score leaves (stacked over it, the width and what's left).
+  const logo = "h-full min-h-0 min-w-0 flex-1 @max-[2.5rem]/tile:h-auto @max-[2.5rem]/tile:w-full";
+  return (
+    <span className="absolute inset-0.5 flex flex-col gap-px sm:inset-1">
+      <span className={row}>
+        <Logo src={away} className={cn(logo, "object-left")} />
+        <Score view={view} role="away" className={scoreText} />
+      </span>
+      {(side || status === "live") && (
+        <span className="flex shrink-0 items-center justify-center gap-0.5 sm:gap-1">
+          {/*
+           * A phone's tile keeps the clock when the game is on, and the tag when it's over; a small phone's has
+           * room for the scores and the logos only.
+           */}
+          {side && (
+            <SideTag
+              side={side}
+              size="one"
+              t={t}
+              className={cn(status === "live" ? "hidden @[4.5rem]/tile:block" : "@max-[2.5rem]/tile:hidden")}
+            />
+          )}
+          {status === "live" && <LiveClock view={view} className="text-[8px] sm:text-[11px] lg:text-xs" />}
+        </span>
+      )}
+      <span className={cn(row, "flex-row-reverse @max-[2.5rem]/tile:flex-col-reverse")}>
+        <Logo src={home} className={cn(logo, "object-right")} />
+        <Score view={view} role="home" className={scoreText} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * One of two games sharing a day, in half the height. The logos take all the room there is: side by side before
+ * tip-off; once it's on, side by side with the score between them where the tile is wide enough (stacked on a
+ * tablet, "129-123" on a desktop, with the clock over it while it's on), else in two rows beside their scores (a
+ * phone's). Her team's side isn't tagged here, for the room: the day's details say it.
+ */
+function HalfTileBody({
+  view,
+  status,
+  away,
+  home,
+}: {
+  view: GameView;
+  status: TileStatus;
+  away: string;
+  home: string;
+}) {
+  const ends = "h-full min-h-0 min-w-0 flex-1";
+  if (status === "pre") {
+    return (
+      <span className="absolute inset-0.5 flex items-center gap-1">
+        <Logo src={away} className={cn(ends, "object-left")} />
+        <Logo src={home} className={cn(ends, "object-right")} />
+      </span>
+    );
+  }
+  // Each team a column, its score under its logo: the logos get the tile's whole height but a score's, and
+  // half its width each, which a wide logo (the Lakers') fills too.
+  const column = "flex min-h-0 min-w-0 flex-1 flex-col items-center gap-px";
+  const logo = "min-h-0 w-full flex-1";
+  const score =
+    "text-[8px] tracking-tighter @[2.5rem]/tile:text-[9px] @[2.5rem]/tile:tracking-tight @[6rem]/tile:text-[11px]";
+  return (
+    <span className="absolute inset-px flex gap-px @[2.5rem]/tile:gap-0.5">
+      <span className={column}>
+        <Logo src={away} className={logo} />
+        <Score view={view} role="away" className={score} />
+      </span>
+      {status === "live" && (
+        <LiveClock view={view} className="hidden shrink-0 self-center text-[10px] @[6rem]/tile:flex" />
+      )}
+      <span className={column}>
+        <Logo src={home} className={logo} />
+        <Score view={view} role="home" className={score} />
+      </span>
     </span>
   );
 }
@@ -927,26 +951,27 @@ function TravelTile({ destination, forecast, unit }: { destination?: string; for
   );
 }
 
-/** Travel on a game day, in a line above the game (wider than a phone): the plane, where to, the weather there. */
+/**
+ * Travel on a game day, in a line above the game (wider than a phone): the plane, where to, the weather there. The
+ * name is never cut: it runs on under the plane when it must ("Oklahoma / City", or "Philadelphia" on a line of its
+ * own), and the weather shows only where there's room for both.
+ */
 function TravelLine({ destination, forecast, unit }: { destination?: string; forecast?: DayForecast; unit: TempUnit }) {
   return (
-    <span
-      aria-hidden
-      data-tile="travel"
-      className="hidden h-4 min-w-0 shrink-0 items-center gap-1 px-0.5 text-[11px] leading-none font-bold text-on-trip sm:flex lg:h-5 lg:text-xs"
-    >
-      <Plane strokeWidth={2.5} className="size-4 shrink-0 lg:size-5" />
-      {destination && (
-        <span data-destination className="min-w-0 flex-1 truncate">
-          {destination}
-        </span>
-      )}
-      {forecast && (
-        <span data-weather className="ml-auto hidden shrink-0 items-center gap-0.5 tabular lg:flex">
-          <WeatherIcon condition={forecast.condition} className="size-3.5 text-on-trip" />
-          {formatTemp(forecast.maxC, unit)}
-        </span>
-      )}
+    <span aria-hidden data-tile="travel" className="@container/travel hidden min-w-0 shrink-0 sm:block">
+      <span className="block px-0.5 py-px text-[11px] leading-[1.15] font-bold tracking-tight break-words text-on-trip @[6.5rem]/travel:text-xs @[6.5rem]/travel:tracking-normal">
+        <Plane strokeWidth={2.5} className="mr-0.5 inline-block size-3.5 align-[-3px] lg:size-4" />
+        {destination && <span data-destination>{destination}</span>}
+        {forecast && (
+          <span
+            data-weather
+            className="ml-1 hidden items-center gap-0.5 align-[-2px] whitespace-nowrap tabular @[6.5rem]/travel:inline-flex"
+          >
+            <WeatherIcon condition={forecast.condition} className="size-3.5 text-on-trip" />
+            {formatTemp(forecast.maxC, unit)}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

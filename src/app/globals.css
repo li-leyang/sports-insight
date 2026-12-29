@@ -16,6 +16,13 @@
   --color-trip: #ffe680;
   --color-trip-edge: #fff0b3;
   --color-on-trip: #05070f;
+  /*
+   * The frame of a game she covers. Dark theme: the court orange (6.2:1 on its tile, 6.4:1 on a plain day), with a
+   * night hairline outside it, which stands out on the trip yellow (16.2:1) where the orange alone (2.3:1) wouldn't.
+   * Light theme: a deeper orange that reads on the tile (4.6:1), on white (5.2:1) and on the yellow (4.2:1) itself.
+   */
+  --color-covered: #ff6b2c;
+  --color-covered-edge: #05070f;
 
   --color-court-500: #ff6b2c;
   --color-court-400: #ff8a4c;
@@ -62,6 +69,8 @@
   --color-chart: #ec6a24;
   --color-trip: #ffe680;
   --color-trip-edge: #c99a06;
+  --color-covered: #c2410c;
+  --color-covered-edge: transparent;
 
   --color-court-400: #ec6a24;
   --color-court-300: #c2410c;
@@ -93,6 +102,8 @@
   --color-chart: #f8641f;
   --color-trip: #ffe680;
   --color-trip-edge: #fff0b3;
+  --color-covered: #ff6b2c;
+  --color-covered-edge: #05070f;
   --color-court-400: #ff8a4c;
   --color-court-300: #ffb27a;
   --color-court-200: #ffd0a8;
@@ -265,25 +276,21 @@
 }
 
 /*
- * Before tip-off a tile has only the two logos and the tag, as big as they fit. A tall tile (a phone's) stacks
- * them: the away logo at the top-left, the tag in the middle, the home logo at the bottom-right.
+ * Before tip-off a tile has only the two logos and the tag, as big as they fit. Each logo's box is as wide as it
+ * can be, so a wide logo (the Lakers') isn't held to a square. A tall tile (a phone's) stacks them: the away logo
+ * at the top-left, the tag in the middle, the home logo at the bottom-right, each the tile's full width.
  */
 @utility tile-logo-pre {
   --logo: min((100cqh - var(--tag-h) - 8px) / 2, 100cqw - 4px);
-  width: var(--logo);
+  width: calc(100cqw - 4px);
   height: var(--logo);
   /*
-   * A tile at least as wide as tall puts them corner to corner side by side, the tag in the top-right corner,
-   * clear of the away logo beside it and the home logo under it.
+   * A tile at least as wide as tall puts them corner to corner side by side, each in half the width, the tag in
+   * the top-right corner, clear of the away logo beside it and the home logo under it.
    */
   @container tile (aspect-ratio >= 1) {
-    --logo: min(50cqw - 3px, 100cqh - 4px, 100cqw - var(--tag-w) - 6px, 100cqh - var(--tag-h) - 8px);
+    --logo: min(50cqw - 3px, 100cqh - 4px, 100cqh - var(--tag-h) - 8px);
+    /* `--beside-tag` is the tag's width for the away logo, which shares the top edge with it. */
+    width: min(50cqw - 3px, 100cqw - var(--beside-tag, 0px) - 6px);
   }
-}
-
-/* A half tile before tip-off: the two logos side by side, the tag between them. */
-@utility tile-logo-pre-two {
-  --logo: min(100cqh - 4px, (100cqw - var(--tag-w) - 8px) / 2);
-  width: var(--logo);
-  height: var(--logo);
 }
