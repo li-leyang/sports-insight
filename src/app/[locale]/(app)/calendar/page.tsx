@@ -3,13 +3,15 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
-import { getCalendar, getStayWeather, type StayWeather } from "@/features/calendar/api";
+import { getCalendar, getStayWeather, getTravelWeather, type StayWeather } from "@/features/calendar/api";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
 import { AddEventButton } from "@/features/calendar/components/add-event-button";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
-import { getMyGames } from "@/features/calendar/my-games";
+import { getMyGameRefs, getMyGames } from "@/features/calendar/my-games";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
+import { leagueToday, scoreRows, type ScoreRow } from "@/features/today/scoreboard";
+import { getTrips } from "@/features/trips/api";
 import { getLocale, getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
@@ -56,22 +58,34 @@ async function CalendarContent({
   userId: string;
   searchParams: PageProps<"/[locale]/calendar">["searchParams"];
 }) {
-  const [{ month: monthParam }, profile, tz, locale] = await Promise.all([
+  const [{ month: monthParam }, profile, tz, locale, trips] = await Promise.all([
     searchParams,
     getProfile(userId),
     getTimeZone(),
     getLocale(),
+    getTrips(),
   ]);
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const [{ items, stays }, teams] = await Promise.all([
-    getCalendar(from, to, { home: profile.home, holidays: ["us", "cn"], teams: profile.calendarTeams }),
+  const [{ items, stays }, teams, scores, refs] = await Promise.all([
+    getCalendar(from, to, { home: profile.home, holidays: ["us", "cn"], teams: profile.calendarTeams, trips }),
     getTeams(),
+    // Today's games as the scoreboard has them, live scores included; only a month with today needs them.
+    today.startsWith(month)
+      ? leagueToday(tz)
+          .then(async (games) => scoreRows(games, tz, locale, await getT()))
+          .catch((): ScoreRow[] => [])
+      : Promise.resolve<ScoreRow[]>([]),
+    getMyGameRefs(),
   ]);
-  const weather: Record<string, StayWeather> = Object.fromEntries(
-    await Promise.all(stays.map(async (s) => [s.id, await getStayWeather(s, today)] as const)),
-  );
+  const myTeams = Object.fromEntries(refs.map((r) => [r.gameId, r.teamId]));
+  const [weather, travelWeather] = await Promise.all([
+    Promise.all(stays.map(async (s) => [s.id, await getStayWeather(s, today)] as const)).then(
+      (entries): Record<string, StayWeather> => Object.fromEntries(entries),
+    ),
+    getTravelWeather(items, profile.home, today),
+  ]);
   return (
     <CalendarView
       key={month}
@@ -80,6 +94,12 @@ async function CalendarContent({
       today={today}
       stays={stays}
       weather={weather}
+      travelWeather={travelWeather}
+      trips={trips.map((t) => ({ startsOn: t.startsOn, endsOn: t.endsOn }))}
+      homeCity={profile.home.name}
+      scores={scores}
+      myTeams={myTeams}
+      timeZone={tz}
       unit={temperatureUnitFor(profile, locale)}
       holidays={profile.holidays}
       teams={teams}

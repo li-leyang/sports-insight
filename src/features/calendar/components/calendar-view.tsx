@@ -1,27 +1,29 @@
 "use client";
 
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, House, MapPin, Plus } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, House, Plane, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { gameTimeZone } from "@/features/games/time";
 import { setCalendarTeams, setHolidays } from "@/features/profile/actions";
+import { useLiveScores } from "@/features/today/live-scores";
+import type { ScoreRow } from "@/features/today/scoreboard";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { useI18n } from "@/i18n/client";
 import { intlLocale, type Locale } from "@/i18n/config";
-import { cityName, teamName } from "@/i18n/names";
+import { cityName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import { formatBeijingTime, formatDay, formatGameTime } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import type { Game, Team } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { addMyGame, removeMyGame } from "../actions";
 import type { StayWeather } from "../api";
+import { dayTile, destinationOf, gameView, tripDays, type GameView } from "../day-tile";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem } from "../model";
@@ -79,6 +81,12 @@ export function CalendarView({
   today,
   stays,
   weather,
+  travelWeather = {},
+  trips = [],
+  homeCity,
+  scores = [],
+  myTeams = {},
+  timeZone,
   unit,
   holidays,
   teams,
@@ -89,6 +97,18 @@ export function CalendarView({
   today: string;
   stays: Stay[];
   weather: Record<string, StayWeather>;
+  /** That day's weather where a travel day takes her, by item key, where her stays' weather doesn't say. */
+  travelWeather?: Record<string, DayForecast>;
+  /** Her trips' days, which take the trip color like the days on the road for her games. */
+  trips?: { startsOn: string; endsOn: string }[];
+  /** Her home city's English name, where the last travel day of a trip takes her. */
+  homeCity: string;
+  /** Today's games on the league scoreboard, kept live while one of the month's games is on. */
+  scores?: ScoreRow[];
+  /** The team she picked each of her games from, by game id. */
+  myTeams?: Record<string, string>;
+  /** The reader's time zone, for tip-off times. */
+  timeZone: string;
   unit: TempUnit;
   /** Which countries' holidays she shows. Both are always loaded, so toggling is instant. */
   holidays: Record<HolidayRegion, boolean>;
@@ -119,14 +139,35 @@ export function CalendarView({
   );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
-  const working = useMemo(
-    () =>
-      workDays(
-        stays,
-        visible.flatMap((i) => (i.travel ? [i.travel] : [])),
-      ),
-    [stays, visible],
-  );
+  const working = useMemo(() => {
+    const days = workDays(
+      stays,
+      visible.flatMap((i) => (i.travel ? [i.travel] : [])),
+    );
+    for (const day of tripDays(trips)) days.add(day);
+    for (const item of visible) if (item.kind === "travel") days.add(item.day);
+    return days;
+  }, [stays, visible, trips]);
+  // Today's scores, checked again every 20 seconds while one of this month's games on the calendar is on.
+  const shownGameIds = useMemo(() => new Set(visible.flatMap((i) => (i.game ? [i.game.id] : []))), [visible]);
+  const liveRows = useLiveScores(scores, locale, (row) => shownGameIds.has(row.id));
+  const scoreById = useMemo(() => new Map(liveRows.map((r) => [r.id, r])), [liveRows]);
+  /** Her team's side in a game: the team she picked it from, or the team schedule she follows. */
+  const sideOf = (item: CalendarItem): "home" | "away" | undefined => {
+    const { home, away } = item.game!;
+    const mine = (item.kind === "game" && myTeams[item.game!.id]) || undefined;
+    const pick =
+      mine ??
+      (following.includes(home.team.id) ? home.team.id : following.includes(away.team.id) ? away.team.id : undefined);
+    return pick === home.team.id ? "home" : pick === away.team.id ? "away" : undefined;
+  };
+  /** Where a travel item takes her, in the reader's words. */
+  const placeName = (item: CalendarItem): string | undefined => {
+    const to = destinationOf(item);
+    if (!to) return undefined;
+    if (to.kind === "airport") return to.code;
+    return cityName(to.kind === "home" ? homeCity : to.name, locale);
+  };
   const homeGames = useMemo(
     () => new Set(stays.filter((s) => s.atHome).flatMap((s) => s.games.map((g) => g.id))),
     [stays],
@@ -141,14 +182,11 @@ export function CalendarView({
     }
     /** The forecast where she is that day: at the game, or where a travel day takes her. */
     return (item: CalendarItem): DayForecast | undefined => {
-      const stayId = item.game
-        ? stayOfGame.get(item.game.id)
-        : item.travel
-          ? (item.travel.to ?? item.travel.from)?.id
-          : undefined;
+      if (travelWeather[item.key]) return travelWeather[item.key];
+      const stayId = item.game ? stayOfGame.get(item.game.id) : item.travel?.to?.id;
       return stayId ? byStay.get(stayId)?.get(item.day) : undefined;
     };
-  }, [stays, weather]);
+  }, [stays, weather, travelWeather]);
   // The day whose details are showing: in a card beside it with a mouse (on hover, or held open by a click),
   // in a sheet on a touch screen. `selected` stays the last one shown, the day new events default to.
   const [selected, setSelected] = useState(today.startsWith(month) ? today : `${month}-01`);
@@ -387,13 +425,28 @@ export function CalendarView({
               {week.map((day, di) => {
                 if (!day) return <div key={di} />;
                 const list = [...(byDay.get(day) ?? [])].sort((a, b) => blockOrder[a.kind] - blockOrder[b.kind]);
-                const games = list.filter((i) => i.kind === "game");
-                const others = list.filter((i) => i.kind !== "game");
-                const room = Math.max(0, 3 - games.length);
+                const tile = dayTile(list);
                 const isSelected = day === shownDay?.day;
                 const isToday = day === today;
-                const isWorkDay = games.length > 0 || working.has(day);
+                const isWorkDay = tile.games.some((i) => i.kind === "game") || working.has(day);
                 const alert = alerts.get(day);
+                // Two games share the block; more than that are counted, like what doesn't fit beside a game.
+                const shownGames = tile.games.slice(0, 2);
+                // Beside a game or a flight, her first own event still shows (wider than a phone) under it; a
+                // game on a travel day has no room left, so there it is counted.
+                const own =
+                  tile.layout === "plain" || tile.layout === "gameTravel"
+                    ? undefined
+                    : tile.others.find((i) => i.event);
+                const chips = tile.layout === "plain" ? tile.others.slice(0, 3) : own ? [own] : [];
+                const hidden =
+                  tile.layout === "plain"
+                    ? tile.others.length - chips.length
+                    : tile.others.length + tile.games.length - shownGames.length;
+                // Phones count the event beside a game with the rest.
+                const hiddenOnPhone = tile.layout === "plain" ? hidden : hidden + chips.length;
+                const view = (item: CalendarItem) =>
+                  gameView(item.game!, scoreById.get(item.game!.id), { locale, timeZone, day });
                 return (
                   <button
                     key={day}
@@ -409,65 +462,100 @@ export function CalendarView({
                     aria-expanded={shownDay?.day === day}
                     aria-pressed={isSelected}
                     data-work-day={isWorkDay || undefined}
+                    data-layout={tile.layout}
                     aria-label={dayLabel(day, list, alert, locale, t)}
                     className={cn(
-                      "relative flex min-h-[5.5rem] min-w-0 flex-col gap-1 rounded-xl p-1 text-left align-top transition sm:min-h-[7.5rem] sm:rounded-2xl sm:p-1.5 lg:min-h-[9rem]",
-                      // The whole trip, game days, travel days and days on the road, stands out from the rest
-                      // of the month. The color is cool so the orange game cards stand out from it in turn.
+                      // Every block the same size, whatever is on the day; what doesn't fit is counted.
+                      "relative flex h-[5.5rem] min-w-0 flex-col gap-0.5 overflow-hidden rounded-xl p-0.5 text-left align-top transition sm:h-[7.5rem] sm:gap-1 sm:rounded-2xl sm:p-1.5 lg:h-[9rem]",
+                      // The whole trip, game days, travel days and days on the road, takes one bright color, with
+                      // dark text on it in both themes. Games keep their own tiles on top of it.
                       isWorkDay
-                        ? "bg-trip ring-1 ring-trip-edge ring-inset hover:brightness-110"
+                        ? "bg-trip text-on-trip ring-1 ring-trip-edge ring-inset hover:brightness-105"
                         : "bg-white/[0.03] hover:bg-white/8",
                       // Picking a day rings it; a trip day keeps its color.
-                      isSelected && (isWorkDay ? "ring-2 ring-white" : "bg-white/12 ring-2 ring-white/80"),
+                      isSelected && (isWorkDay ? "ring-2 ring-on-trip" : "bg-white/12 ring-2 ring-white/80"),
                     )}
                   >
-                    <span className="flex items-center justify-between">
+                    <span className="flex h-5 min-w-0 shrink-0 items-center sm:h-7 sm:gap-1">
                       <span
                         className={cn(
-                          "grid size-6 place-items-center rounded-full text-xs font-semibold tabular sm:size-7 sm:text-sm",
-                          isToday && "bg-court-400 text-night",
+                          // Phones: as wide as the number, so a plane and a count still fit beside it.
+                          "grid h-5 min-w-4 shrink-0 place-items-center rounded-full px-0.5 text-[11px] font-semibold tabular sm:size-7 sm:px-0 sm:text-sm",
+                          isToday && "min-w-5 bg-court-400 text-night",
+                          isWorkDay && !isToday && "font-bold",
                         )}
                       >
                         {Number(day.slice(8))}
                       </span>
-                      {alert && (
-                        <AlertTriangle
-                          aria-hidden
-                          className={cn("size-3.5 sm:size-4", alert === "severe" ? "text-rose-400" : "text-gold-400")}
-                        />
+                      {/* Phones: the plane beside the day; wider, its own line with where to and the weather. */}
+                      {tile.layout === "gameTravel" && (
+                        <Plane aria-hidden strokeWidth={2.5} className="size-3 shrink-0 text-on-trip sm:hidden" />
                       )}
+                      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+                        {tile.games.some((i) => homeGames.has(i.game!.id)) && (
+                          <House aria-hidden data-home-game className="hidden size-3.5 sm:block lg:size-4" />
+                        )}
+                        {alert && (
+                          <AlertTriangle
+                            aria-hidden
+                            className={cn(
+                              "size-3 sm:size-4",
+                              isWorkDay ? "text-on-trip" : alert === "severe" ? "text-rose-400" : "text-gold-400",
+                            )}
+                          />
+                        )}
+                        {hiddenOnPhone > 0 && (
+                          <span
+                            data-more
+                            className={cn(
+                              "pr-0.5 text-[9px] leading-none font-semibold tabular sm:text-xs",
+                              hidden === 0 && "sm:hidden",
+                              isWorkDay ? "text-on-trip/75" : "text-white/50",
+                            )}
+                          >
+                            <span className="sm:hidden">+{hiddenOnPhone}</span>
+                            {hidden > 0 && <span className="hidden sm:inline">+{hidden}</span>}
+                          </span>
+                        )}
+                      </span>
                     </span>
-                    {games.map((item) => (
-                      <GameCard
-                        key={item.key}
-                        game={item.game!}
-                        atHome={homeGames.has(item.game!.id)}
-                        forecast={forecastFor(item)}
+                    {tile.layout === "gameTravel" && tile.travel && (
+                      <TravelLine
+                        destination={placeName(tile.travel)}
+                        forecast={forecastFor(tile.travel)}
                         unit={unit}
+                      />
+                    )}
+                    {shownGames.map((item) => (
+                      <GameTile
+                        key={item.key}
+                        size={shownGames.length > 1 ? "two" : "one"}
+                        compact={tile.layout === "gameTravel" || own !== undefined}
+                        game={item.game!}
+                        covered={item.kind === "game"}
+                        side={sideOf(item)}
+                        view={view(item)}
                         locale={locale}
+                        t={t}
                       />
                     ))}
-                    {others
-                      .slice(0, room)
-                      .map((item) =>
-                        item.kind === "teamGame" ? (
-                          <TeamGameChip key={item.key} game={item.game!} locale={locale} />
-                        ) : (
-                          <Block
-                            key={item.key}
-                            item={item}
-                            forecast={forecastFor(item)}
-                            unit={unit}
-                            locale={locale}
-                            t={t}
-                          />
-                        ),
-                      )}
-                    {others.length > room && (
-                      <span className="px-1 text-[10px] leading-none text-white/50 sm:text-xs">
-                        +{others.length - room}
-                      </span>
+                    {tile.layout === "travel" && tile.travel && (
+                      <TravelTile
+                        destination={placeName(tile.travel)}
+                        forecast={forecastFor(tile.travel)}
+                        unit={unit}
+                      />
                     )}
+                    {chips.map((item) => (
+                      <Block
+                        key={item.key}
+                        item={item}
+                        solid={isWorkDay}
+                        className={item === own ? "hidden sm:block" : undefined}
+                        locale={locale}
+                        t={t}
+                      />
+                    ))}
                   </button>
                 );
               })}
@@ -562,141 +650,327 @@ export function CalendarView({
   );
 }
 
+/** A tile's team logo: crisp at twice its size, never cropped. */
+function Logo({ src, className }: { src: string; className: string }) {
+  return (
+    <Image
+      src={src}
+      alt=""
+      width={64}
+      height={64}
+      className={cn("pointer-events-none absolute shrink-0 object-contain", className)}
+    />
+  );
+}
+
+const tileSurface = (covered: boolean) =>
+  covered
+    ? // A game she covers: warm, ringed in the court orange.
+      "bg-[color-mix(in_oklab,var(--color-court-500)_24%,var(--color-ink-900))] ring-1 ring-court-400/55"
+    : // A game on a team schedule she follows: the theme's own surface, quieter.
+      "bg-ink-800 ring-1 ring-white/10";
+
+/** Which side her team is on: "Away" / "客场", or "A" / "客" in a phone's narrow tile. */
+function SideTag({ side, size, t }: { side: "home" | "away"; size: "one" | "two"; t: Translate }) {
+  return (
+    <span
+      data-side={side}
+      className={cn(
+        "absolute top-0.5 right-0.5 z-10 rounded-full px-1 text-[8px] leading-[11px] font-bold sm:top-1 sm:right-1 sm:px-1.5 sm:text-[10px] sm:leading-[14px] lg:text-[11px] lg:leading-4",
+        side === "home" ? "bg-court-400 text-night" : "bg-white/85 text-ink-900",
+        // A half tile below desktop width has its logos side by side on top, and no room for it.
+        size === "two" && "hidden lg:top-0.5 lg:right-0.5 lg:block",
+      )}
+    >
+      {/* A half tile, or a phone's, has room for "H" or "主" only. */}
+      <span className={cn(size === "one" && "sm:hidden")}>
+        {t(side === "home" ? "calendar.homeTag" : "calendar.awayTag")}
+      </span>
+      {size === "one" && <span className="hidden sm:inline">{t(side === "home" ? "games.home" : "games.away")}</span>}
+    </span>
+  );
+}
+
 /**
- * The big card for a game day: both teams' logos, the local tip-off time and the city. Phones only have room
- * for the two logos; the day's details (on hover, or a tap) have everything else.
+ * The middle of a game tile, over the logos on a scrim so it reads: the tip-off time (with "+1" when that is the
+ * reader's next day), the score while it's on with the quarter and clock under it, or the final score with the
+ * winner's in full strength. A phone's single tile stacks the two scores (and the time over AM/PM) to fit.
  */
-function GameCard({
-  game,
-  atHome,
-  forecast,
-  unit,
+function TileCenter({
+  view,
+  size,
+  covered,
   locale,
 }: {
-  game: Game;
-  atHome: boolean;
-  forecast?: DayForecast;
-  unit: TempUnit;
+  view: GameView;
+  size: "one" | "two";
+  covered: boolean;
   locale: Locale;
 }) {
-  const { away, home } = game;
-  const when = formatGameTime(game.date, locale, gameTimeZone(game));
-  const city = game.venue?.city && cityName(game.venue.city, locale);
-  const PlaceIcon = atHome ? House : MapPin;
-  const line = "hidden min-w-0 items-center gap-0.5 text-[11px] leading-tight sm:flex lg:text-xs";
+  const one = size === "one";
+  const status = view.state === "in" ? "live" : view.state === "post" ? "final" : "pre";
+  const shift = view.dayShift ? (
+    <sup className="ml-px text-[0.6em] font-bold">
+      {view.dayShift > 0 ? "+" : ""}
+      {view.dayShift}
+    </sup>
+  ) : null;
+  let main: React.ReactNode;
+  if (view.state === "pre") {
+    // "7:30 PM" as "7:30" over "PM" in a phone's single tile.
+    const [clock, ...period] = (view.time ?? "").split(/\s/);
+    main = (
+      <span className={cn("font-bold whitespace-nowrap", covered ? "text-court-300" : "text-white")}>
+        {one ? (
+          <>
+            <span className="sm:hidden">
+              <span className="block">
+                {clock}
+                {shift}
+              </span>
+              {period.length > 0 && <span className="block text-[8px]">{period.join(" ")}</span>}
+            </span>
+            <span className="hidden sm:inline">
+              {view.time}
+              {shift}
+            </span>
+          </>
+        ) : (
+          <>
+            {view.time}
+            {shift}
+          </>
+        )}
+      </span>
+    );
+  } else {
+    const score = (s: GameView["away"], className?: string) => (
+      <span className={cn(view.state === "post" && !s.winner && "text-white/60", className)}>{s.score ?? "-"}</span>
+    );
+    main = (
+      <span className="font-extrabold whitespace-nowrap text-white tabular">
+        {one && (
+          <span className="sm:hidden">
+            {score(view.away, "block")}
+            {score(view.home, "block")}
+          </span>
+        )}
+        <span className={cn(one && "hidden sm:inline")}>
+          {score(view.away)}
+          <span className="px-px font-semibold text-white/50">-</span>
+          {score(view.home)}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span
+      lang={locale}
+      className={cn(
+        "pointer-events-none absolute inset-0 z-10 flex justify-center",
+        // A phone's half tile has its logos side by side on top and the words under them.
+        one ? "items-center" : "items-end pb-px lg:items-center lg:pb-0",
+      )}
+    >
+      <span
+        data-status={status}
+        className={cn(
+          "flex min-w-0 flex-col items-center",
+          one
+            ? "rounded-md bg-ink-900/90 px-0.5 text-[11px] leading-[1.1] shadow-sm sm:px-1.5 sm:text-base sm:leading-tight lg:text-xl"
+            : "text-[9px] leading-none tracking-tight sm:text-xs sm:tracking-normal lg:rounded-md lg:bg-ink-900/90 lg:px-1.5 lg:text-sm lg:leading-tight lg:shadow-sm",
+        )}
+      >
+        {main}
+        {view.state === "in" && (
+          <span
+            data-clock
+            className={cn(
+              "flex items-center gap-0.5 font-bold text-rose-400 tabular sm:gap-1",
+              one ? "text-[8px] sm:text-[11px] lg:text-xs" : "hidden text-[10px] lg:flex",
+            )}
+          >
+            <span aria-hidden className="size-1 shrink-0 animate-pulse rounded-full bg-rose-400 sm:size-1.5" />
+            {/* Phones have room for one part: the running clock, else the quarter or the break. */}
+            <span className={cn("truncate", view.clock && "hidden sm:inline")}>{view.period}</span>
+            {view.clock && <span>{view.clock}</span>}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A game filling its day: the away team's logo big at the top-left, the home team's at the bottom-right, which
+ * side her team is on in the top-right corner, and in the middle the time, the live score, or the result.
+ * With a second game the day splits in two such tiles (on a phone, logos side by side over the words).
+ */
+function GameTile({
+  game,
+  covered,
+  size = "one",
+  compact = false,
+  side,
+  view,
+  locale,
+  t,
+}: {
+  game: Game;
+  covered: boolean;
+  size?: "one" | "two";
+  /** Sharing the day with a travel line: a little less tall. */
+  compact?: boolean;
+  /** Her team's side, when she picked one of the two. */
+  side?: "home" | "away";
+  view: GameView;
+  locale: Locale;
+  t: Translate;
+}) {
+  const two = size === "two";
+  const logo = two
+    ? "size-3.5 sm:size-5 lg:size-8"
+    : compact
+      ? "size-6 sm:size-9 lg:size-11"
+      : "size-7 sm:size-11 lg:size-14";
   return (
     <span
       aria-hidden
-      className="flex min-w-0 flex-col gap-1 rounded-lg bg-[color-mix(in_oklab,var(--color-court-500)_24%,var(--color-ink-900))] p-1 shadow-sm ring-1 ring-court-400/55 sm:rounded-xl sm:p-1.5 lg:p-2"
-    >
-      <span className="flex items-center justify-center gap-0.5 sm:justify-start sm:gap-1">
-        <Image src={away.team.logo} alt="" width={28} height={28} className="size-4 sm:size-6 lg:size-7" />
-        <span className="hidden text-[11px] text-white/50 sm:inline">@</span>
-        <Image src={home.team.logo} alt="" width={28} height={28} className="size-4 sm:size-6 lg:size-7" />
-        <span className="ml-0.5 hidden min-w-0 truncate text-xs font-bold lg:inline">
-          {locale === "zh" ? teamName(home.team, locale, true) : home.team.abbreviation}
-        </span>
-      </span>
-      <span className="hidden truncate text-[11px] leading-tight font-semibold text-court-300 sm:block lg:text-xs">
-        {game.state === "post" ? `${away.score}-${home.score}` : when.time}
-      </span>
-      {game.state !== "post" && (
-        <span
-          title={formatBeijingTime(game.date, locale)}
-          className="hidden truncate text-[11px] leading-tight text-white/60 lg:block lg:text-xs"
-        >
-          {formatBeijingTime(game.date, locale, true)}
-        </span>
+      data-tile="game"
+      data-game={game.id}
+      className={cn(
+        "relative block min-h-0 flex-1 overflow-hidden tile-diagonal",
+        two ? "rounded-md sm:rounded-lg" : "rounded-lg sm:rounded-xl",
+        tileSurface(covered),
       )}
-      {city && (
-        <span className={cn(line, "text-white/60")}>
-          <PlaceIcon className="size-3 shrink-0" />
-          <span className="truncate">{city}</span>
+    >
+      <Logo
+        src={game.away.team.logo}
+        className={cn(
+          logo,
+          two ? "top-px left-px sm:top-0.5 sm:left-0.5 lg:top-1 lg:left-1" : "top-px left-px sm:top-1 sm:left-1",
+        )}
+      />
+      <Logo
+        src={game.home.team.logo}
+        className={cn(
+          logo,
+          two
+            ? "top-px right-px sm:top-0.5 sm:right-0.5 lg:top-auto lg:right-1 lg:bottom-1"
+            : "right-px bottom-px sm:right-1 sm:bottom-1",
+        )}
+      />
+      {side && <SideTag side={side} size={size} t={t} />}
+      <TileCenter view={view} size={size} covered={covered} locale={locale} />
+    </span>
+  );
+}
+
+function Temps({ forecast, unit }: { forecast: DayForecast; unit: TempUnit }) {
+  return (
+    <span className="tabular">
+      {formatTemp(forecast.maxC, unit)}
+      <span className="font-medium opacity-70">/{formatTemp(forecast.minC, unit)}</span>
+    </span>
+  );
+}
+
+/** A travel day with no game: a big plane in the middle, where she's going under it, and the weather there. */
+function TravelTile({ destination, forecast, unit }: { destination?: string; forecast?: DayForecast; unit: TempUnit }) {
+  return (
+    <span
+      aria-hidden
+      data-tile="travel"
+      className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-center text-on-trip sm:gap-1"
+    >
+      <Plane strokeWidth={2.25} className="size-6 shrink-0 sm:size-9 lg:size-12" />
+      {destination && (
+        <span
+          data-destination
+          className="max-w-full truncate text-[10px] leading-tight font-extrabold sm:text-sm lg:text-base"
+        >
+          {destination}
         </span>
       )}
       {forecast && (
-        <>
-          <span className={cn(line, "border-t border-white/10 pt-1 font-semibold text-white/80 tabular")}>
-            <WeatherIcon condition={forecast.condition} className="size-3.5 shrink-0" />
-            <span className="truncate">
-              {formatTemp(forecast.maxC, unit)}
-              <span className="font-normal text-white/45">/{formatTemp(forecast.minC, unit)}</span>
-            </span>
+        <span
+          data-weather
+          className="flex max-w-full items-center justify-center gap-0.5 text-[9px] leading-none font-bold sm:text-xs lg:text-sm"
+        >
+          <WeatherIcon
+            condition={forecast.condition}
+            className="hidden size-3.5 shrink-0 text-on-trip sm:block lg:size-4"
+          />
+          <span className="hidden truncate sm:inline">
+            <Temps forecast={forecast} unit={unit} />
           </span>
-          {/* Phones: just the weather icon under the logos. */}
-          <WeatherIcon condition={forecast.condition} className="mx-auto size-3.5 sm:hidden" />
-        </>
+          <span className="truncate tabular sm:hidden">{formatTemp(forecast.maxC, unit)}</span>
+        </span>
       )}
     </span>
   );
 }
 
-/**
- * A game of a team she follows: smaller and quieter than her own, both logos and, with room, the tip-off time
- * or the score.
- */
-function TeamGameChip({ game, locale }: { game: Game; locale: Locale }) {
-  const when =
-    game.state === "post"
-      ? `${game.away.score}-${game.home.score}`
-      : formatGameTime(game.date, locale, gameTimeZone(game)).time;
+/** Travel on a game day, in a line above the game (wider than a phone): the plane, where to, the weather there. */
+function TravelLine({ destination, forecast, unit }: { destination?: string; forecast?: DayForecast; unit: TempUnit }) {
   return (
     <span
       aria-hidden
-      className={cn(
-        "flex h-4 min-w-0 items-center justify-center gap-0.5 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:gap-1 sm:text-[11px] lg:text-xs",
-        kindStyle.teamGame.chip,
-      )}
+      data-tile="travel"
+      className="hidden h-4 min-w-0 shrink-0 items-center gap-1 px-0.5 text-[11px] leading-none font-bold text-on-trip sm:flex lg:h-5 lg:text-xs"
     >
-      <Image src={game.away.team.logo} alt="" width={16} height={16} className="size-3 shrink-0 sm:size-3.5" />
-      <Image src={game.home.team.logo} alt="" width={16} height={16} className="size-3 shrink-0 sm:size-3.5" />
-      <span className="hidden min-w-0 flex-1 truncate tabular sm:inline">{when}</span>
+      <Plane strokeWidth={2.5} className="size-4 shrink-0 lg:size-5" />
+      {destination && (
+        <span data-destination className="min-w-0 flex-1 truncate">
+          {destination}
+        </span>
+      )}
+      {forecast && (
+        <span data-weather className="ml-auto hidden shrink-0 items-center gap-0.5 tabular lg:flex">
+          <WeatherIcon condition={forecast.condition} className="size-3.5 text-on-trip" />
+          {formatTemp(forecast.maxC, unit)}
+        </span>
+      )}
     </span>
   );
 }
 
 /**
- * Anything else in a day cell: travel days, key dates, holidays and her events. Phone cells are too narrow for
- * words, so phones show only an icon.
+ * Anything else in a day cell: key dates, holidays and her events. Phone cells are too narrow for words, so
+ * phones show only an icon. On the bright trip color a chip sits on the theme's own surface, so its colors
+ * still read.
  */
 function Block({
   item,
-  forecast,
-  unit,
+  solid,
+  className,
   locale,
   t,
 }: {
   item: CalendarItem;
-  /** Weather where a travel day takes her. */
-  forecast?: DayForecast;
-  unit: TempUnit;
+  solid: boolean;
+  className?: string;
   locale: Locale;
   t: Translate;
 }) {
   const style = item.holiday ? { ...kindStyle.holiday, ...holidayStyle[item.holiday.region] } : kindStyle[item.kind];
   const Icon = style.icon;
   let label = "";
-  if (item.travel) label = cityName((item.travel.to ?? item.travel.from!).place.city, locale);
-  else if (item.keyDate) label = item.keyDate[locale === "zh" ? "zhShort" : "enShort"];
+  if (item.keyDate) label = item.keyDate[locale === "zh" ? "zhShort" : "enShort"];
   else if (item.holiday) label = item.holiday[locale];
   else if (item.event) label = item.event.title;
   else if (item.season) label = t(`calendar.season.${item.season.milestone}`);
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex h-4 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:text-[11px] lg:text-xs",
-        style.chip,
-      )}
-    >
-      <Icon className="size-2.5 shrink-0 sm:size-3" />
-      <span className="hidden min-w-0 flex-1 truncate sm:inline">{label}</span>
-      {forecast && (
-        <span className="hidden shrink-0 items-center gap-0.5 font-medium tabular lg:flex">
-          <WeatherIcon condition={forecast.condition} className="size-3" />
-          {formatTemp(forecast.maxC, unit)}
-        </span>
-      )}
+    <span aria-hidden className={cn("block shrink-0 rounded-md", solid && "bg-ink-900", className)}>
+      <span
+        className={cn(
+          "flex h-4 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:text-[11px] lg:text-xs",
+          style.chip,
+        )}
+      >
+        <Icon className="size-2.5 shrink-0 sm:size-3" />
+        <span className="hidden min-w-0 flex-1 truncate sm:inline">{label}</span>
+      </span>
     </span>
   );
 }

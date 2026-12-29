@@ -481,6 +481,8 @@ export const zh: Messages = {
     teamGamesCount: "{n} 场球队比赛",
     oneTeamGame: "1 场球队比赛",
     homeGame: "本地比赛",
+    homeTag: "主",
+    awayTag: "客",
     workDay: "工作日：比赛、出行和出差期间",
     homeStay: "本地比赛 · {city}",
     noTravel: "无需出行",

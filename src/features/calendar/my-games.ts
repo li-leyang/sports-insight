@@ -11,13 +11,13 @@ export interface MyGameRef {
   teamId: string;
 }
 
-export async function getMyGameRefs(): Promise<MyGameRef[]> {
+export const getMyGameRefs = cache(async (): Promise<MyGameRef[]> => {
   const supabase = await createClient();
   if (!supabase) return [];
   const { data, error } = await supabase.from("my_games").select("game_id, team_id");
   if (error) throw new Error(`Could not load your games: ${error.message}`);
   return data.map((r) => ({ gameId: r.game_id, teamId: r.team_id }));
-}
+});
 
 /** The games she covers, in date order, from the (cached) team schedules. */
 export const getMyGames = cache(async (): Promise<Game[]> => {

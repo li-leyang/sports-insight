@@ -1,13 +1,16 @@
 import "server-only";
 
 import { gameTimeZone } from "@/features/games/time";
+import type { Trip } from "@/features/trips/types";
 import { forecastAlerts, type ForecastAlert } from "@/features/weather/alerts";
+import { getCityForecast } from "@/features/weather/api";
 import { getSeasonDates, getTeamSchedule } from "@/lib/espn/client";
 import type { Game, SeasonDate } from "@/lib/nba/types";
 import { getOfficialAlerts, type OfficialAlert } from "@/lib/nws/client";
 import { getForecast } from "@/lib/open-meteo/client";
-import type { DayForecast } from "@/lib/open-meteo/types";
+import type { DayForecast, Forecast } from "@/lib/open-meteo/types";
 import { createClient } from "@/lib/supabase/server";
+import { destinationOf } from "./day-tile";
 import { holidaysBetween, type HolidayRegion } from "./holidays";
 import { curatedKeyDates, type KeyDate } from "./key-dates";
 import { buildCalendar, seasonEndYear, type CalendarItem, type UserEvent } from "./model";
@@ -68,6 +71,8 @@ export interface CalendarOptions {
   holidays?: HolidayRegion[];
   /** Teams whose whole schedules to show (ESPN ids). */
   teams?: string[];
+  /** Her trips, whose flights are travel days. */
+  trips?: Trip[];
 }
 
 /**
@@ -88,6 +93,7 @@ export async function getCalendar(from: string, to: string, options: CalendarOpt
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
     travel: travelDays(stays),
+    trips: options.trips,
     holidays: holidaysBetween(from, to, options.holidays ?? []),
     ...league,
   });
@@ -146,4 +152,38 @@ export function zonedMidnight(day: string, timeZone: string): number {
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
   return utc - (local - utc);
+}
+
+/**
+ * The weather where each travel day takes her, by item key, for the travel days the forecast reaches that the
+ * stays' own weather doesn't cover: going home (from a trip or a run of games), flights to a trip's city, and
+ * travel events with a place. Travel days to a stay take that stay's weather in the view.
+ */
+export async function getTravelWeather(
+  items: CalendarItem[],
+  home: { lat: number; lon: number } | undefined,
+  today: string,
+): Promise<Record<string, DayForecast>> {
+  const last = addDays(today, FORECAST_DAYS);
+  const wanted = items.flatMap((item) => {
+    if (item.kind !== "travel" || item.day < today || item.day > last) return [];
+    const to = destinationOf(item);
+    if (!to || to.kind === "airport" || (item.travel && to.kind === "city")) return [];
+    return [{ item, to }];
+  });
+  if (!wanted.length) return {};
+  const byCity = new Map<string, Promise<Forecast | undefined>>();
+  const homeForecast = home ? getForecast(home.lat, home.lon).catch(() => undefined) : Promise.resolve(undefined);
+  const forecastFor = (to: NonNullable<ReturnType<typeof destinationOf>>) => {
+    if (to.kind !== "city") return homeForecast;
+    if (!byCity.has(to.name)) byCity.set(to.name, getCityForecast(to.name));
+    return byCity.get(to.name)!;
+  };
+  const found = await Promise.all(
+    wanted.map(async ({ item, to }) => {
+      const day = (await forecastFor(to))?.days.find((d) => d.date === item.day);
+      return day ? ([item.key, day] as const) : undefined;
+    }),
+  );
+  return Object.fromEntries(found.filter((f) => f !== undefined));
 }

@@ -3,6 +3,7 @@
  * Pure functions, unit tested in tests/unit/calendar-model.test.ts.
  */
 import type { EventType } from "@/lib/supabase/database.types";
+import type { Flight, Trip } from "@/features/trips/types";
 import type { Game, SeasonDate } from "@/lib/nba/types";
 import type { Holiday } from "./holidays";
 import type { KeyDate } from "./key-dates";
@@ -25,6 +26,16 @@ export interface UserEvent {
   notes?: string;
 }
 
+/**
+ * A flight from one of her trips. `leg` says where it takes her: "out" to the trip's city, "onward" to another
+ * airport on the way, "home" back home (the last flight of a trip with more than one).
+ */
+export interface TripFlight {
+  flight: Flight;
+  trip: Pick<Trip, "id" | "name" | "city">;
+  leg: "out" | "onward" | "home";
+}
+
 export interface CalendarItem {
   key: string;
   kind: CalendarKind;
@@ -36,6 +47,8 @@ export interface CalendarItem {
   event?: UserEvent;
   /** A travel day worked out from her games (not one she typed). */
   travel?: TravelDay;
+  /** A flight from her trips; also a travel day. */
+  flight?: TripFlight;
   /** A curated league key date. */
   keyDate?: KeyDate;
   /** A season phase from ESPN, for seasons without curated key dates. */
@@ -75,6 +88,8 @@ export function buildCalendar(input: {
   gameTimeZone: (game: Game) => string;
   events: UserEvent[];
   travel?: TravelDay[];
+  /** Her trips; each flight is a travel day on the day it leaves. */
+  trips?: Trip[];
   keyDates?: KeyDate[];
   holidays?: Holiday[];
   seasonDates: SeasonDate[];
@@ -111,6 +126,19 @@ export function buildCalendar(input: {
       day: travel.day,
       time: "00:00",
       travel,
+    });
+  }
+  for (const trip of input.trips ?? []) {
+    const flights = [...trip.flights].sort((a, b) => a.departsAt.localeCompare(b.departsAt));
+    flights.forEach((flight, i) => {
+      const leg = i === 0 ? "out" : i === flights.length - 1 ? "home" : "onward";
+      items.push({
+        key: `flight-${flight.id}`,
+        kind: "travel",
+        day: flight.departsAt.slice(0, 10),
+        time: flight.departsAt.slice(11, 16),
+        flight: { flight, trip: { id: trip.id, name: trip.name, city: trip.city }, leg },
+      });
     });
   }
   for (const keyDate of input.keyDates ?? []) {

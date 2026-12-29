@@ -7,9 +7,14 @@
   --color-ink-800: #111832;
   --color-ink-700: #1b2447;
   --color-ink-600: #2a3563;
-  /* Days on a work trip in the calendar: well clear of the page and of ordinary days. */
-  --color-trip: #3b4f96;
-  --color-trip-edge: #8ea6ff;
+  /*
+   * Days on a trip in the calendar (travel days, game days on the road, the days between): one bright sky, the
+   * dark theme's sky-400, in both themes, so it stands out from ordinary days and from the court orange and the
+   * live red. Text on it is night (9.3:1). The edge is lighter in the dark theme, deeper on white.
+   */
+  --color-trip: #5ab8ff;
+  --color-trip-edge: #9fd3ff;
+  --color-on-trip: #05070f;
 
   --color-court-500: #ff6b2c;
   --color-court-400: #ff8a4c;
@@ -54,8 +59,8 @@
   --color-ink-600: #c9d1e2;
   --color-card: #ffffff;
   --color-chart: #ec6a24;
-  --color-trip: #d5defc;
-  --color-trip-edge: #5b74e0;
+  --color-trip: #5ab8ff;
+  --color-trip-edge: #0b84d0;
 
   --color-court-400: #ec6a24;
   --color-court-300: #c2410c;
@@ -85,8 +90,8 @@
   --color-ink-600: #2a3563;
   --color-card: #0f121b;
   --color-chart: #f8641f;
-  --color-trip: #3b4f96;
-  --color-trip-edge: #8ea6ff;
+  --color-trip: #5ab8ff;
+  --color-trip-edge: #9fd3ff;
   --color-court-400: #ff8a4c;
   --color-court-300: #ffb27a;
   --color-court-200: #ffd0a8;
@@ -230,4 +235,14 @@
   mask-image: linear-gradient(to right, black calc(100% - var(--fade-end)), transparent);
   animation: scroll-fade-x linear both;
   animation-timeline: scroll(self inline);
+}
+
+/* A game tile's split: a hairline from the bottom-left corner to the top-right, away team above, home below. */
+@utility tile-diagonal {
+  background-image: linear-gradient(
+    to top left,
+    transparent calc(50% - 0.5px),
+    color-mix(in oklab, var(--color-white) 12%, transparent) 50%,
+    transparent calc(50% + 0.5px)
+  );
 }

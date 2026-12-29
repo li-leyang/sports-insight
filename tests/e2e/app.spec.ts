@@ -1226,6 +1226,206 @@ test.describe("home city and holidays", () => {
     await page.getByRole("button", { name: /2027年2月6日/ }).click();
     await expect(agenda.getByText("春节", { exact: true })).toBeVisible();
   });
+
+  /** The `YYYY-MM-DD` this many days from today, on this machine's clock (the browser's time zone too). */
+  const dayFromToday = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return new Intl.DateTimeFormat("en-CA").format(d);
+  };
+  /** WCAG contrast of two `rgb(...)` colors. */
+  const contrast = (a: string, b: string) => {
+    const lum = (c: string) => {
+      const [r, g, bl] = c
+        .match(/\d+(\.\d+)?/g)!
+        .slice(0, 3)
+        .map((v) => {
+          const x = Number(v) / 255;
+          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  test("a game fills its day: away logo top-left, home bottom-right, the final score or the time", async ({
+    page,
+  }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL)!;
+    await admin
+      .from("profiles")
+      .update({ calendar_team_ids: ["2"] })
+      .eq("user_id", user.id);
+
+    /** A day block of one kind, this month or up to `months` away (`step` back or forward). */
+    const findBlock = async (status: string, step: number) => {
+      const block = page.locator(`[data-day][data-layout="game"]:has([data-status="${status}"])`).first();
+      await page.goto("/en/calendar");
+      for (let i = 0; i < 4; i++) {
+        await expect(page.locator("[data-day]").first()).toBeVisible();
+        if (await block.count()) return block;
+        const first = await page.locator("[data-day]").first().getAttribute("data-day");
+        await page.getByRole("link", { name: step < 0 ? "Previous month" : "Next month" }).click();
+        await expect(page.locator("[data-day]").first()).not.toHaveAttribute("data-day", first!);
+      }
+      return undefined;
+    };
+
+    const final = await findBlock("final", -1);
+    test.skip(!final, "No finished Celtics game in the last few months (off-season)");
+    const tile = final!.locator('[data-tile="game"]');
+    const [away, home] = await tile.locator("img").all();
+    const [a, h, box] = await Promise.all([away.boundingBox(), home.boundingBox(), tile.boundingBox()]);
+    // Big, in opposite corners, inside the tile.
+    expect(a!.width).toBeGreaterThanOrEqual(36);
+    expect(a!.x - box!.x).toBeLessThan(10);
+    expect(a!.y - box!.y).toBeLessThan(10);
+    expect(box!.x + box!.width - (h!.x + h!.width)).toBeLessThan(10);
+    expect(box!.y + box!.height - (h!.y + h!.height)).toBeLessThan(10);
+    // The result, big in the middle, and which side the Celtics were on.
+    await expect(tile.locator('[data-status="final"]')).toHaveText(/^\d{2,3}-\d{2,3}$/, { useInnerText: true });
+    expect(
+      await tile.locator('[data-status="final"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(18);
+    await expect(tile.locator("[data-side]")).toHaveText(/^(Home|Away)$/, { useInnerText: true });
+    // Every block in the month is the same size, whatever is on it.
+    const sizes = await page
+      .locator("[data-day]")
+      .evaluateAll((cells) =>
+        cells.map(
+          (c) => `${Math.round(c.getBoundingClientRect().width)}x${Math.round(c.getBoundingClientRect().height)}`,
+        ),
+      );
+    expect(new Set(sizes).size).toBe(1);
+
+    const upcoming = await findBlock("pre", 1);
+    test.skip(!upcoming, "No Celtics game to come in the next few months (off-season)");
+    await expect(upcoming!.locator('[data-status="pre"]')).toHaveText(/^\d{1,2}:\d{2}\s[AP]M(\+1|-1)?$/, {
+      useInnerText: true,
+    });
+    await expect(upcoming!.locator('[data-tile="game"] img')).toHaveCount(2);
+  });
+
+  test("a game on now shows its live score and the quarter and clock, checked again while it's on", async ({
+    page,
+  }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    // Today's real games, turned live, as the scoreboard's next check returns.
+    const { rows } = (await (await page.request.get("/api/scoreboard?locale=en")).json()) as {
+      rows: { id: string; state: string; start: string; sides: { id: string; score?: number }[] }[];
+    };
+    const game = rows.find((r) => r.state !== "post");
+    test.skip(!game, "No game still to come or on today");
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL)!;
+    await admin
+      .from("profiles")
+      .update({ calendar_team_ids: [game!.sides[1].id] })
+      .eq("user_id", user.id);
+    const live = rows.map((r) => ({
+      ...r,
+      state: "in",
+      status: "Q1",
+      clock: "10:49",
+      sides: r.sides.map((s, j) => ({ ...s, score: 100 + j })),
+    }));
+    let checks = 0;
+    await page.route("**/api/scoreboard?*", (route) => {
+      checks++;
+      return route.fulfill({ json: { rows: live } });
+    });
+    // Past its tip-off, so a game still listed as to come is due and the calendar checks at once.
+    await page.clock.install({ time: Math.max(Date.now(), Date.parse(game!.start)) + 60_000 });
+    await page.goto("/en/calendar");
+    const tile = page.locator(`[data-tile="game"][data-game="${game!.id}"]`);
+    await expect(tile).toBeVisible();
+    await page.clock.runFor(1_000);
+    const status = tile.locator('[data-status="live"]');
+    await expect(status).toContainText("100-101", { useInnerText: true });
+    await expect(status.locator("[data-clock]")).toHaveText(/^Q1\s*10:49$/, { useInnerText: true });
+    expect(checks).toBeGreaterThan(0);
+    // Every 20 seconds while it's on.
+    const before = checks;
+    await page.clock.runFor(20_000);
+    await expect.poll(() => checks).toBeGreaterThan(before);
+  });
+
+  test("a trip's days share one bright color; its flights show a plane, where to and the weather", async ({
+    page,
+    context,
+  }, testInfo) => {
+    oneWriter(testInfo.project.name);
+    await resetSettings();
+    const admin = adminClient();
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const user = data.users.find((u) => u.email === E2E_EMAIL)!;
+    const clear = () => admin.from("trips").delete().eq("user_id", user.id).like("name", "E2E %");
+    await clear();
+    // Three days in the forecast's reach, clear of the account's other trips (it has a sample one).
+    const { data: others } = await admin.from("trips").select("starts_on, ends_on").eq("user_id", user.id);
+    const free = (d: string) => !others!.some((t) => t.starts_on <= d && d <= t.ends_on);
+    const start = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => [0, 1, 2].every((i) => free(dayFromToday(n + i)))) ?? 9;
+    const [out, middle, back] = [dayFromToday(start), dayFromToday(start + 1), dayFromToday(start + 2)];
+    const { data: trip } = await admin
+      .from("trips")
+      .insert({ user_id: user.id, name: "E2E Phoenix trip", city: "Phoenix", starts_on: out, ends_on: back })
+      .select("id")
+      .single();
+    await admin.from("flights").insert([
+      { user_id: user.id, trip_id: trip!.id, from_airport: "SFO", to_airport: "PHX", departs_at: `${out}T10:00` },
+      { user_id: user.id, trip_id: trip!.id, from_airport: "PHX", to_airport: "SFO", departs_at: `${back}T18:00` },
+    ]);
+    const weatherUp = await page.request
+      .get("https://api.open-meteo.com/v1/forecast?latitude=33.45&longitude=-112.07&daily=weather_code", {
+        timeout: 5_000,
+      })
+      .then((r) => r.ok())
+      .catch(() => false);
+
+    try {
+      const cell = (day: string) => page.locator(`[data-day="${day}"]`);
+      const open = async (locale: string, day: string) => {
+        await page.goto(`/${locale}/calendar?month=${day.slice(0, 7)}`);
+        await expect(cell(day)).toBeVisible();
+      };
+      for (const theme of ["dark", "light"]) {
+        await context.addCookies([{ name: "si-theme", value: theme, url: testInfo.project.use.baseURL! }]);
+        await open("en", out);
+        // Leaving: a big plane, the trip's city and, while the forecast reaches it, the weather there.
+        const travel = cell(out).locator('[data-tile="travel"]');
+        await expect(travel.locator("svg").first()).toBeVisible();
+        await expect(travel.locator("[data-destination]")).toHaveText("Phoenix");
+        if (weatherUp) await expect(travel.locator("[data-weather]")).toContainText("°");
+        const bg = (day: string) => cell(day).evaluate((el) => getComputedStyle(el).backgroundColor);
+        const trip = await bg(out);
+        expect(trip).toBe("rgb(90, 184, 255)");
+        // The days of the trip, flight or not, all in the one color, which ordinary days don't have.
+        for (const day of [middle, back].filter((d) => d.startsWith(out.slice(0, 7)))) expect(await bg(day)).toBe(trip);
+        const ordinary = page.locator("[data-day]:not([data-work-day])").first();
+        expect(await ordinary.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(trip);
+        // Its words read on it (WCAG AA).
+        const ink = await travel.locator("[data-destination]").evaluate((el) => getComputedStyle(el).color);
+        expect(contrast(ink, trip), theme).toBeGreaterThanOrEqual(4.5);
+      }
+      // Coming back, the plane heads home; in Chinese, the city's Chinese name.
+      await open("en", back);
+      await expect(cell(back).locator("[data-destination]")).toHaveText("San Francisco");
+      await open("zh", out);
+      await expect(cell(out).locator("[data-destination]")).toHaveText("菲尼克斯");
+      // The day's details list the flight.
+      await cell(out).click();
+      await expect(page.getByRole("dialog").getByText("SFO → PHX")).toBeVisible();
+    } finally {
+      await clear();
+    }
+  });
 });
 
 test.describe("theme", () => {
