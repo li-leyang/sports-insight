@@ -11,7 +11,7 @@
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
 // the tests to check what the app sent (tests run side by side, so each marks its own).
 //
-// Run: node tests/e2e/mock-ai.mjs (port from MOCK_AI_PORT, default 3299), or import startMock for unit tests.
+// Run: node tests/e2e/mock-ai.mjs (port from MOCK_AI_PORT, default 3298), or import startMock for unit tests.
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
@@ -323,6 +323,6 @@ export function startMock(port) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const server = await startMock(Number(process.env.MOCK_AI_PORT ?? 3299));
+  const server = await startMock(Number(process.env.MOCK_AI_PORT ?? 3298));
   console.log(`Mock model APIs on http://127.0.0.1:${server.address().port}`);
 }

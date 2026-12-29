@@ -31,9 +31,13 @@ describe("prep provider choice", () => {
     expect(
       chooseModel({ GEMINI_API_KEY: "g", PREP_GEMINI_MODEL: "gemini-x", PREP_GEMINI_FALLBACK_MODEL: "gemini-y" }),
     ).toEqual({ provider: "gemini", models: ["gemini-x", "gemini-y"] });
-    expect(chooseModel({ GEMINI_API_KEY: "g", PREP_GEMINI_FALLBACK_MODEL: "" })?.models).toEqual([
+    expect(chooseModel({ GEMINI_API_KEY: "g", PREP_GEMINI_FALLBACK_MODEL: "none" })?.models).toEqual([
       DEFAULT_MODELS.gemini,
     ]);
+    // Empty, as in .env.example, is the default.
+    expect(chooseModel({ GEMINI_API_KEY: "g", PREP_GEMINI_FALLBACK_MODEL: "", PREP_GEMINI_MODEL: "" })?.models).toEqual(
+      [DEFAULT_MODELS.gemini, DEFAULT_MODELS.geminiFallback],
+    );
     expect(chooseModel({ GEMINI_API_KEY: "g", PREP_GEMINI_MODEL: DEFAULT_MODELS.geminiFallback })?.models).toEqual([
       DEFAULT_MODELS.geminiFallback,
     ]);

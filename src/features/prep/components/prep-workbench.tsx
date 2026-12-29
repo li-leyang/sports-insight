@@ -372,7 +372,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
   const history = list.length > 0 && (
     <Card>
       <CardHeader title={t("prep.history", { n: list.length })} icon={<History className="size-4" />} />
-      <ul className="grid gap-1">
+      <ul className="grid grid-cols-1 gap-1">
         {list.map((item) => {
           const current = open?.id === item.id && !live;
           const when = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {

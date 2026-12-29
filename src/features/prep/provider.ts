@@ -14,7 +14,7 @@ export type Provider = (typeof PROVIDERS)[number];
  * The defaults. Gemini Helium is the strongest model on the free tier (writing and reasoning), and Gemini
  * 3.5 Flash-Lite, also free, takes over when Helium is busy or out of free quota: the free limits are per
  * model, so the second has its own. Override with `PREP_GEMINI_MODEL` and `PREP_GEMINI_FALLBACK_MODEL`
- * (empty for none) and `PREP_CLAUDE_MODEL`.
+ * ("none" for none) and `PREP_CLAUDE_MODEL`.
  */
 export const DEFAULT_MODELS = {
   gemini: "gemini-helium",
@@ -43,10 +43,8 @@ export function chooseModel(env: Env): ModelChoice | undefined {
   const provider = has[preferred] ? preferred : PROVIDERS.find((p) => has[p]);
   if (!provider) return undefined;
   if (provider === "claude") return { provider, models: [model(env.PREP_CLAUDE_MODEL, DEFAULT_MODELS.claude)] };
-  const fallback =
-    env.PREP_GEMINI_FALLBACK_MODEL === undefined
-      ? DEFAULT_MODELS.geminiFallback
-      : env.PREP_GEMINI_FALLBACK_MODEL.trim();
+  const setFallback = model(env.PREP_GEMINI_FALLBACK_MODEL, DEFAULT_MODELS.geminiFallback);
+  const fallback = setFallback === "none" ? "" : setFallback;
   const primary = model(env.PREP_GEMINI_MODEL, DEFAULT_MODELS.gemini);
   return { provider, models: [primary, ...(fallback && fallback !== primary ? [fallback] : [])] };
 }

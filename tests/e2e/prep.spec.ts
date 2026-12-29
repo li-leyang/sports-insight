@@ -133,7 +133,11 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await expect(page.getByText(marker).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Earlier preps · 1" })).toBeVisible();
   await expect(page.getByLabel("Courtside warm-up")).toBeChecked();
-  await expect(page.getByText("1:30 · Courtside warm-up · Gemini Helium").first()).toBeVisible();
+  await expect(page.getByText("1:30 · Courtside warm-up · Gemini Helium").filter({ visible: true })).toBeVisible();
+  // Nothing on the page, the history included, runs wider than the screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
   await expect(page.getByText("4 of 5 left this hour · 19 today")).toBeVisible();
 
   // Write it again with every length: five versions, each with its own copy button.
@@ -152,11 +156,13 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   const history = page.getByRole("list").filter({ has: page.getByRole("button", { name: /^Delete the prep from / }) });
   await history.filter({ visible: true }).getByRole("link").last().click();
   await expect(page.getByText("1:30 版本")).toBeVisible();
-  await history
+  const remove = history
     .filter({ visible: true })
     .getByRole("button", { name: /^Delete the prep from / })
-    .first()
-    .click();
+    .first();
+  // Mid-screen, clear of the phone's bottom tab bar (scrolling it only just into view leaves it underneath).
+  await remove.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await remove.click();
   await expect(page.getByRole("heading", { name: "Earlier preps · 1" })).toBeVisible();
   // Deleting gives no run back.
   await expect(page.getByText("3 of 5 left this hour · 18 today")).toBeVisible();
@@ -164,7 +170,7 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   // In Chinese too.
   await page.goto(`/zh/games/${gameId}`);
   await expect(page.getByRole("heading", { name: "赛前直播稿" })).toBeVisible();
-  await expect(page.getByText("一手补充信息")).toBeVisible();
+  await expect(page.getByText("一手补充信息").first()).toBeVisible();
   await expect(page.getByRole("note").filter({ hasText: "可能由人工审核员阅读" })).toBeVisible();
   await expect(page.getByRole("status").getByText("由 Gemini Helium 生成")).toBeVisible();
   await expect(page.getByRole("button", { name: "重新生成" })).toBeVisible();
@@ -217,7 +223,7 @@ test("when the shared free quota runs out, says when to come back and doesn't co
   // The stand-in answers this note the way Gemini answers when the day's free quota is used up.
   await page.getByPlaceholder(/What you saw or heard/).fill(`E2E_FREE_QUOTA ${device}`);
   await page.getByRole("button", { name: "Write the prep" }).click();
-  const alert = page.getByRole("alert");
+  const alert = page.locator("p[role=alert]");
   await expect(alert).toContainText("The free Gemini quota, shared by everyone on this site, has run out.");
   await expect(alert).toContainText(/Try again at \d{1,2}:\d\d [AP]M\. This didn't count against your runs\./);
   await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
