@@ -151,10 +151,11 @@ These data files are generated; don't edit them by hand.
   The script stops on an owner field it can't read, so a new way of writing it gets handled in `scripts/lib/owners.mjs`.
   Chinese names come from Chinese Wikipedia, then Wikidata, then `data/owners-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
   The script lists any owner still missing a Chinese name.
-- `data/instagram.json`: the official Instagram account of every team and of the players who have one on Wikidata, for the link in their page's header.
-  Run `npm run sync:instagram` with the other syncs.
-  Accounts come from Wikidata's "Instagram username"; closed accounts are skipped, and a player with several live accounts and no preferred one is left out rather than guessed.
-  Not every player has an account on Wikidata (about 40% of today's rosters do), so some pages show no link.
+- `data/social-accounts.json`: the official Instagram and X (Twitter) accounts of every team and of the players who have them on Wikidata, for the links in their page's header.
+  Run `npm run sync:social` with the other syncs.
+  Accounts come from Wikidata's "Instagram username" and "X username"; closed accounts are skipped, and usernames that differ only in case count as one.
+  A player with several different live accounts and no preferred one is left out rather than guessed; for teams, the script has a short list of choices (the Warriors' main X account, not their PR one) that it checks against Wikidata.
+  Not every player has an account on Wikidata (about 55% of today's rosters have at least one), so some pages show fewer links.
 - `data/players-all-time.json` and `data/players-former-wiki.json`: everyone who has played in the NBA, for search and former players' pages.
   Run `npm run sync:all-time` at the start of a season; the first run takes about an hour, later runs use the cache.
   Players come from Wikidata (everyone with an ESPN id), ranked by how many Wikipedia languages have an article about them, with Chinese names from Chinese Wikipedia.

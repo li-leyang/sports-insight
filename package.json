@@ -18,7 +18,7 @@
     "sync:honors": "node scripts/sync-player-honors.mjs",
     "sync:history": "node scripts/sync-team-history.mjs",
     "sync:coaches": "node scripts/sync-team-coaches.mjs",
-    "sync:instagram": "node scripts/sync-instagram.mjs",
+    "sync:social": "node scripts/sync-social-accounts.mjs",
     "sync:owners": "node scripts/sync-team-owners.mjs",
     "sync:all-time": "node scripts/sync-all-time-players.mjs",
     "sync:records": "node scripts/sync-records.mjs",

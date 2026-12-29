@@ -6,8 +6,8 @@ import { playerZhName } from "@/i18n/player-names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import type { PlayerDetail } from "@/lib/nba/types";
-import { InstagramLink } from "@/components/ui/instagram-link";
-import { playerInstagram } from "@/lib/instagram";
+import { SocialLinks } from "@/components/ui/social-links";
+import { playerAccounts } from "@/lib/social-accounts";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { NicknameList } from "@/features/nickname-list";
 import { nicknames } from "@/features/nicknames";
@@ -36,7 +36,7 @@ export function PlayerHero({
   const secondary = locale === "zh" && zh ? player.name : zh;
   const country = playerCountry(player.id, player.citizenship);
   const nicks = nicknames("player", player.id, locale);
-  const instagram = playerInstagram(player.id);
+  const social = playerAccounts(player.id);
   return (
     // Team colors behind white text: dark in either theme.
     <section
@@ -79,7 +79,7 @@ export function PlayerHero({
                 {[t("player.formerPlayer"), former.years].filter(Boolean).join(" · ")}
               </span>
             )}
-            {instagram && <InstagramLink handle={instagram} label={t("common.officialInstagram")} />}
+            <SocialLinks accounts={social} t={t} />
             {player.injuryStatus && (
               <span className="rounded-full bg-rose-400/20 px-3 py-1 font-semibold text-rose-300">
                 {t("player.injury")}: {injuryStatusName(player.injuryStatus, locale)}

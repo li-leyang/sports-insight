@@ -9,8 +9,8 @@ import { NicknameList } from "@/features/nickname-list";
 import { nicknames, regionalNames } from "@/features/nicknames";
 import type { TeamOwnership } from "../owners";
 import { OwnerLine } from "./ownership";
-import { InstagramLink } from "@/components/ui/instagram-link";
-import { teamInstagram } from "@/lib/instagram";
+import { SocialLinks } from "@/components/ui/social-links";
+import { teamAccounts } from "@/lib/social-accounts";
 import { TeamLogo } from "./team-logo";
 
 export function TeamHero({
@@ -28,7 +28,7 @@ export function TeamHero({
   t: Translate;
   action?: ReactNode;
 }) {
-  const instagram = teamInstagram(team.id);
+  const social = teamAccounts(team.id);
   // What fans call the team, and (in Chinese) its Hong Kong and Taiwan name.
   const names = [
     { label: t("team.nicknames"), list: nicknames("team", team.id, locale) },
@@ -63,7 +63,7 @@ export function TeamHero({
               ))}
             </p>
           )}
-          {(rank || instagram) && (
+          {(rank || social.instagram || social.x) && (
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
               {rank && (
                 <>
@@ -81,9 +81,7 @@ export function TeamHero({
                   </span>
                 </>
               )}
-              {instagram && (
-                <InstagramLink handle={instagram} label={t("common.officialInstagram")} className="font-normal" />
-              )}
+              <SocialLinks accounts={social} t={t} className="font-normal" />
             </p>
           )}
           {team.venue && (

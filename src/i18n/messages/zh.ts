@@ -29,6 +29,7 @@ export const zh: Messages = {
   },
   common: {
     officialInstagram: "官方 Instagram",
+    officialX: "官方 X（推特）",
     justNow: "刚刚",
     updated: "{time}更新",
     loading: "加载中…",

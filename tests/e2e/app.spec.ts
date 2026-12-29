@@ -236,16 +236,24 @@ test.describe("signed-in app", () => {
     await expect(mavs.getByText("(69%)")).toBeVisible();
   });
 
-  test("team and player pages link to the official Instagram account, in both languages", async ({ page }) => {
+  test("team and player pages link to the official Instagram and X accounts, in both languages", async ({ page }) => {
     await page.goto("/en/teams/13");
     const team = page.getByRole("link", { name: /Official Instagram: @lakers/ });
     await expect(team).toBeVisible();
     await expect(team).toHaveAttribute("href", "https://www.instagram.com/lakers/");
+    await expect(page.getByRole("link", { name: /Official X \(Twitter\): @Lakers/ })).toHaveAttribute(
+      "href",
+      "https://x.com/Lakers",
+    );
 
     await page.goto("/zh/players/3975");
     const player = page.getByRole("link", { name: /官方 Instagram: @stephencurry30/ });
     await expect(player).toBeVisible();
     await expect(player).toHaveAttribute("href", "https://www.instagram.com/stephencurry30/");
+    await expect(page.getByRole("link", { name: /官方 X（推特）: @StephenCurry30/ })).toHaveAttribute(
+      "href",
+      "https://x.com/StephenCurry30",
+    );
   });
 
   test("team page lists schedule, results and roster salaries", async ({ page }) => {

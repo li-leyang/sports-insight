@@ -31,6 +31,7 @@ export const en = {
   },
   common: {
     officialInstagram: "Official Instagram",
+    officialX: "Official X (Twitter)",
     justNow: "just now",
     updated: "Updated {time}",
     loading: "Loading…",
