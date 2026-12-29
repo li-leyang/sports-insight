@@ -1,7 +1,7 @@
 import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
 import { formatDay } from "@/lib/format";
-import { toFahrenheit } from "@/lib/open-meteo/mappers";
+import { toFahrenheit } from "@/lib/open-meteo/units";
 import type { DayForecast } from "@/lib/open-meteo/types";
 import { WeatherIcon } from "./weather-icon";
 

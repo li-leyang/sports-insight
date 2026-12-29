@@ -24,7 +24,7 @@ import {
 import { modelName, type Provider } from "../provider";
 import { PREPS_PER_HOUR, type Quota } from "../quota";
 import type { PrepSummary, SavedPrep } from "../store";
-import { PrepResult, type ResultView } from "./prep-result";
+import { loadPrepMarkdown, PrepResult, type ResultView } from "./prep-result";
 
 export interface WorkbenchProps {
   gameId: string;
@@ -110,6 +110,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
   const outOfRuns = quota.hourLeft === 0 || quota.dayLeft === 0;
 
   async function generate() {
+    loadPrepMarkdown();
     setProblem(undefined);
     pending.current = "";
     setLive({ content: "", sources: [], knownUrls: [], searches: [], phase: "grounding" });
