@@ -1,8 +1,10 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import { Dialog } from "@/components/ui/dialog";
 import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import { localePath } from "@/i18n/paths";
@@ -18,16 +20,29 @@ function isActive(pathname: string | undefined, locale: Locale, path: string): b
   return pathname === full || pathname.startsWith(`${full}/`);
 }
 
-const tabs = navItems.filter((item) => !item.sidebarOnly);
+const tabs = navItems.filter((item) => item.tab);
+const more = navItems.filter((item) => !item.tab);
 
+const tabClass = (active: boolean) =>
+  cn(
+    "flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition",
+    active ? "text-court-400" : "text-white/55 hover:text-white",
+  );
+
+/**
+ * The phone tab bar: the four most used pages, and More, which opens a sheet with every other page (the sidebar's
+ * full list), so each page is one or two taps away and every tab is wide enough to tap.
+ */
 function TabBarView({ pathname }: { pathname?: string }) {
   const { locale, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const moreActive = more.some(({ path }) => isActive(pathname, locale, path));
   return (
     <nav
       aria-label="Main"
       className="fixed right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[calc(0.75rem+env(safe-area-inset-left))] z-40 rounded-[1.75rem] bg-ink-900 shadow-[var(--shadow-glow)] lg:hidden"
     >
-      <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
         {tabs.map(({ path, label, shortLabel, icon: Icon }) => {
           const active = isActive(pathname, locale, path);
           return (
@@ -36,10 +51,7 @@ function TabBarView({ pathname }: { pathname?: string }) {
                 href={localePath(locale, path)}
                 aria-current={active ? "page" : undefined}
                 aria-label={t(label)}
-                className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition",
-                  active ? "text-court-400" : "text-white/55 hover:text-white",
-                )}
+                className={tabClass(active)}
               >
                 <Icon className={cn("size-6 transition", active && "scale-110")} strokeWidth={active ? 2.4 : 1.8} />
                 <span className="max-w-full truncate tracking-tight">{t(shortLabel ?? label)}</span>
@@ -47,7 +59,46 @@ function TabBarView({ pathname }: { pathname?: string }) {
             </li>
           );
         })}
+        <li>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            data-active={moreActive}
+            className={tabClass(moreActive)}
+          >
+            <Ellipsis
+              className={cn("size-6 transition", moreActive && "scale-110")}
+              strokeWidth={moreActive ? 2.4 : 1.8}
+            />
+            <span className="max-w-full truncate tracking-tight">{t("nav.more")}</span>
+          </button>
+        </li>
       </ul>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t("nav.more")}>
+        <ul className="grid grid-cols-3 gap-2">
+          {more.map(({ path, label, icon: Icon }) => {
+            const active = isActive(pathname, locale, path);
+            return (
+              <li key={path}>
+                <Link
+                  href={localePath(locale, path)}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex h-22 flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center text-sm font-medium transition",
+                    active ? "bg-white/10 text-court-400" : "bg-white/[0.04] text-white/75 hover:bg-white/10",
+                  )}
+                >
+                  <Icon className="size-6" strokeWidth={active ? 2.4 : 1.8} />
+                  <span className="max-w-full truncate">{t(label)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </Dialog>
     </nav>
   );
 }
