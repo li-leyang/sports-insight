@@ -52,6 +52,8 @@ export async function retryAsUser(supabase: Db, id: string): Promise<TravelImpor
     .eq("id", id)
     .single();
   if (readError || !row) throw new Error(`Import not found: ${readError?.message}`);
+  // Past EMAIL_BODY_DAYS the body is cleared; reading nothing would only mark the entry "not a booking".
+  if (!row.html && !row.text_body && !row.structured) throw new Error("This email is no longer kept");
   const outcome = parseMessage({
     messageId: row.message_id,
     collector: row.collector,

@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordForm } from "@/features/auth/components/password-form";
 import { RequireUser } from "@/features/auth/components/require-user";
+import { LegalLinks } from "@/features/legal/components/legal-links";
 import { getProfile } from "@/features/profile/api";
 import { ProfileForm } from "@/features/profile/components/profile-form";
 import { getPushState } from "@/features/push/api";
@@ -52,6 +53,7 @@ async function ProfileContent({ user }: { user: CurrentUser }) {
         <p className="-mt-2 mb-5 text-sm text-white/55">{t("auth.changePasswordHint")}</p>
         <PasswordForm then="stay" />
       </Card>
+      <LegalLinks className="justify-center" />
     </div>
   );
 }

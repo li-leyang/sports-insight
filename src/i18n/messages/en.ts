@@ -1413,6 +1413,14 @@ export const en = {
       storage: "The prep couldn't be saved. Try again in a moment.",
     },
   },
+  legal: {
+    privacy: "Privacy",
+    terms: "Terms",
+    privacyTitle: "Privacy Policy",
+    termsTitle: "Terms of Use",
+    updated: "Last updated {date}",
+    links: "Privacy and terms",
+  },
   pwa: {
     offlineTitle: "You're offline",
     offlineBody: "This page needs a connection. It opens by itself as soon as you're back online.",

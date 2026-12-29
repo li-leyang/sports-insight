@@ -112,4 +112,12 @@ export interface ImportLogEntry {
   status: ImportStatus;
   parser?: string;
   items: ImportItem[];
+  /** Whether the email itself is still kept, so it can be read again (see EMAIL_BODY_DAYS). */
+  bodyKept: boolean;
 }
+
+/**
+ * Days an imported email's body (HTML, text, markup) is kept before a daily job clears it, keeping the
+ * flights, hotels and log line it made (supabase/migrations/0014_travel_email_retention.sql, the privacy policy).
+ */
+export const EMAIL_BODY_DAYS = 90;

@@ -3,8 +3,11 @@ import { defaultLocale, hasLocale, LOCALE_COOKIE } from "@/i18n/config";
 import { localePath, safeNextPath } from "@/i18n/paths";
 import { refreshSession } from "@/lib/supabase/proxy";
 
-/** Pages anyone can open: the sign-in page, the emailed link's landing route and the offline page. */
-const PUBLIC_PAGES = new Set(["login", "auth", "offline"]);
+/**
+ * Pages anyone can open: the sign-in page, the emailed link's landing route, the offline page, and the privacy
+ * policy and terms (Google's OAuth consent screen links them, so they must open signed out).
+ */
+const PUBLIC_PAGES = new Set(["login", "auth", "offline", "privacy", "terms"]);
 
 /**
  * 1. Sends paths without a language prefix to the remembered language (English by default).

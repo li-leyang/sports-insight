@@ -284,11 +284,18 @@ function LogEntry({ entry }: { entry: ImportLogEntry }) {
               </li>
             ))}
           </ul>
-          {entry.status !== "ignored" && entry.status !== "imported" && (
+          {entry.status !== "ignored" && entry.status !== "imported" && (entry.bodyKept || canDismiss) && (
             <span className="flex shrink-0 gap-1">
-              <Button variant="ghost" size="sm" className="h-8 px-3" onClick={() => start(() => retryImport(entry.id))}>
-                <RotateCcw className="size-3.5" /> {t("travelImport.retry")}
-              </Button>
+              {entry.bodyKept && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-3"
+                  onClick={() => start(() => retryImport(entry.id))}
+                >
+                  <RotateCcw className="size-3.5" /> {t("travelImport.retry")}
+                </Button>
+              )}
               {canDismiss && (
                 <Button
                   variant="ghost"
