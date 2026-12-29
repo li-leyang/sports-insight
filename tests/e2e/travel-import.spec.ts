@@ -70,7 +70,14 @@ test.describe("travel from email", () => {
     await expect(imports(page).getByRole("status")).toContainText("Gmail is connected");
     await expect(imports(page)).toContainText("Connected to e2e.traveler@gmail.test");
 
-    await reloadUntil(page, async () => (await flight(page, "UA2280").count()) > 0);
+    // The first sync reads the three emails one by one: wait for the last, not just the first booking.
+    await reloadUntil(
+      page,
+      async () =>
+        (await flight(page, "UA2280").count()) > 0 &&
+        (await hotel(page, "Boston Marriott Copley Place").count()) > 0 &&
+        (await imports(page).getByText("Emails that weren't bookings: 1").count()) > 0,
+    );
     await expect(flight(page, "UA1757")).toContainText("SFO");
     await expect(flight(page, "UA1757")).toContainText("EWR");
     await expect(flight(page, "UA1757")).toContainText("From email");

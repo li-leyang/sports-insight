@@ -3,7 +3,9 @@ import "server-only";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gmailSetup, syncUser } from "./gmail/sync";
-import type { ImportLogEntry } from "./types";
+import { EMAIL_BODY_DAYS, type ImportLogEntry } from "./types";
+
+const DAY_MS = 86_400_000;
 
 /** The latest emails read for the signed-in person, newest first. */
 export async function getImportLog(limit = 30): Promise<ImportLogEntry[]> {
@@ -25,6 +27,7 @@ export async function getImportLog(limit = 30): Promise<ImportLogEntry[]> {
     status: r.status,
     parser: r.parser ?? undefined,
     items: r.summary?.items ?? [],
+    bodyKept: Date.now() - Date.parse(r.received_at) < EMAIL_BODY_DAYS * DAY_MS,
   }));
 }
 

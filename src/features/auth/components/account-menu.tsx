@@ -1,6 +1,7 @@
 import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { LegalLinks } from "@/features/legal/components/legal-links";
 import { getProfile } from "@/features/profile/api";
 import { InstallMenuItem } from "@/features/pwa/components/install-app";
 import { localePath } from "@/i18n/paths";
@@ -45,6 +46,7 @@ export async function AccountMenu() {
             <LogOut className="size-4" /> {t("common.signOut")}
           </button>
         </form>
+        <LegalLinks className="mt-1 border-t border-white/10 px-2 pt-2" />
       </div>
     </details>
   );

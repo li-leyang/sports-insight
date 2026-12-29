@@ -1652,6 +1652,24 @@ test.describe("theme", () => {
   });
 });
 
+test.describe("privacy and terms", () => {
+  test("are linked from the account menu and Profile, and open signed in", async ({ page }) => {
+    await page.goto("/en");
+    await page.locator("summary").filter({ hasText: /^\w$/, visible: true }).first().click();
+    const menuLinks = page.getByRole("navigation", { name: "Privacy and terms" }).filter({ visible: true });
+    await expect(menuLinks.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/en/terms");
+    await menuLinks.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+
+    await page.goto("/zh/profile");
+    const profileLinks = page.getByRole("main").getByRole("navigation", { name: "隐私与条款" });
+    await profileLinks.getByRole("link", { name: "条款" }).click();
+    await expect(page).toHaveURL(/\/zh\/terms$/);
+    await expect(page.getByRole("heading", { level: 1, name: "使用条款" })).toBeVisible();
+  });
+});
+
 test.describe("glossary", () => {
   test("searches terms in both languages, filters by category and shows both explanations", async ({ page }) => {
     await page.goto("/zh/glossary");

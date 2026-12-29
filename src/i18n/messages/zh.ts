@@ -1282,6 +1282,14 @@ export const zh: Messages = {
       storage: "稿件未能保存，请稍后再试。",
     },
   },
+  legal: {
+    privacy: "隐私",
+    terms: "条款",
+    privacyTitle: "隐私政策",
+    termsTitle: "使用条款",
+    updated: "最后更新：{date}",
+    links: "隐私与条款",
+  },
   pwa: {
     offlineTitle: "当前没有网络",
     offlineBody: "这个页面需要联网。网络恢复后会自动打开。",

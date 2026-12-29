@@ -46,6 +46,67 @@ test.describe("signed out", () => {
   });
 });
 
+test.describe("privacy policy and terms", () => {
+  const limitedUse =
+    "The app's use and transfer of information received from Google APIs to any other app will adhere to the " +
+    "Google API Services User Data Policy, including the Limited Use requirements.";
+
+  test("open signed out in English, from the bare addresses too", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+    await expect(page.getByText(limitedUse)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Google API Services User Data Policy" })).toHaveAttribute(
+      "href",
+      "https://developers.google.com/terms/api-services-user-data-policy",
+    );
+    await expect(page.getByText(/read-only access \(the gmail\.readonly scope\)/)).toBeVisible();
+    await expect(page.getByText(/The HTML and text are kept for 90 days/)).toBeVisible();
+    await expect(page.getByText(/contact the person who invited you/)).toBeVisible();
+    await expect(page.getByText(/never sold, never used for advertising/)).toBeVisible();
+
+    await page.goto("/terms");
+    await expect(page).toHaveURL(/\/en\/terms$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Terms of Use" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Provided as is" })).toBeVisible();
+    await expect(page.getByText(/Check every fact before you use it on air or in print/)).toBeVisible();
+  });
+
+  test("open signed out in Chinese, and the bare addresses follow the saved language", async ({ page, context }) => {
+    await page.goto("/zh/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "隐私政策" })).toBeVisible();
+    await expect(page.getByText(limitedUse)).toBeVisible();
+    await expect(page.getByText(/包括其中的“有限使用”（Limited Use）要求/)).toBeVisible();
+    await expect(page.getByText(/HTML 和文本保留 90 天/)).toBeVisible();
+
+    await page.goto("/zh/terms");
+    await expect(page.getByRole("heading", { level: 1, name: "使用条款" })).toBeVisible();
+    await expect(page.getByText(/在播出或刊发前，请核实每一个事实/)).toBeVisible();
+
+    await context.addCookies([{ name: "si-locale", value: "zh", url: new URL(page.url()).origin }]);
+    await page.goto("/privacy");
+    await expect(page).toHaveURL(/\/zh\/privacy$/);
+    await page.goto("/terms");
+    await expect(page).toHaveURL(/\/zh\/terms$/);
+  });
+
+  test("the sign-in page links to both", async ({ page }) => {
+    await page.goto("/en/login");
+    const links = page.getByRole("navigation", { name: "Privacy and terms" });
+    await expect(links.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/en/privacy");
+    await expect(links.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/en/terms");
+    await links.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    await page.getByRole("navigation", { name: "Privacy and terms" }).getByRole("link", { name: "Terms" }).click();
+    await expect(page).toHaveURL(/\/en\/terms$/);
+
+    await page.goto("/zh/login");
+    await expect(
+      page.getByRole("navigation", { name: "隐私与条款" }).getByRole("link", { name: "隐私" }),
+    ).toHaveAttribute("href", "/zh/privacy");
+  });
+});
+
 test("/api/version reports the build and is never cached", async ({ request }) => {
   const res = await request.get("/api/version");
   expect(res.headers()["cache-control"]).toContain("no-store");

@@ -160,6 +160,9 @@ tests/e2e/             Playwright tests on phone and desktop
 
 To add or change text, edit `src/i18n/messages/en.ts` and `zh.ts`.
 TypeScript fails the build if a Chinese string is missing.
+The privacy policy and terms are longer documents, kept in `src/features/legal/privacy.ts` and `terms.ts` (both languages, same shape).
+They are public at `/privacy` and `/terms` (each language at `/en/...` and `/zh/...`), signed in or out.
+The privacy policy describes what the code does, so change it with the code; `tests/unit/legal.test.ts` checks the parts it can (the Gmail scope, the senders read, how long email bodies are kept).
 
 ### The installed app
 
@@ -322,12 +325,14 @@ The refresh token is encrypted (AES-256-GCM, `GMAIL_TOKEN_KEY`) before it is sto
 A Vercel Schedule (`vercel.json`) calls `/api/travel/gmail/sync` every 15 minutes; opening Trips or tapping **Check now** syncs too.
 Each sync reads Gmail's history since the last one and fetches only new emails from the brands' senders; the first sync looks back a year (up to 300 emails).
 **Disconnect** revokes the grant at Google and deletes the token.
+An imported email's HTML and text are kept for 90 days, so it can be read again after a parser fix; a daily `pg_cron` job (migration `0013`) then clears them, keeping the flights, hotels and log line it made.
 
 To turn it on once:
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project.
 2. In **APIs & Services → Library**, enable the **Gmail API**.
 3. In **Google Auth Platform → Branding** (the OAuth consent screen), choose **External**, and fill in the app name, support email and developer contact.
+   Use the site's public pages for the links: the home page `https://<your site>/en/login`, the privacy policy `https://<your site>/privacy` and the terms `https://<your site>/terms`.
 4. In **Data Access**, add the scope `https://www.googleapis.com/auth/gmail.readonly`.
 5. In **Clients**, create an **OAuth client ID** of type **Web application**, with the authorized redirect URI `https://<your site>/api/travel/gmail/callback` (add `http://localhost:3000/api/travel/gmail/callback` for local use).
    Copy the client ID and secret.
@@ -343,7 +348,7 @@ To turn it on once:
      values (encode(sha256(convert_to('<the token>', 'UTF8')), 'hex'));
      ```
    - `CRON_SECRET`: a long random string; Vercel sends it to the scheduled sync, which refuses any other caller.
-8. Run migration `0012_travel_import.sql` and redeploy.
+8. Run migrations `0012_travel_import.sql` and `0013_travel_email_retention.sql` and redeploy.
 
 Without these settings Trips still offers **Add from an email**; only the Gmail link is hidden.
 
