@@ -327,10 +327,11 @@ async function Schedule({ teamId }: { teamId: string }) {
   );
 }
 
+/** The page's frame while the team loads; the hero as tall as it comes (it wraps more on phones). */
 function TeamSkeleton() {
   return (
     <div className="grid gap-6">
-      <Skeleton className="h-72 rounded-[2rem]" />
+      <Skeleton className="h-[600px] rounded-[2rem] lg:h-[392px]" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Skeleton className="h-80" />
         <Skeleton className="h-80" />

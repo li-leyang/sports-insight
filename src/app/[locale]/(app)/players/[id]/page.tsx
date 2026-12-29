@@ -292,10 +292,11 @@ function trustedTotals(totals: StatLine, firstSeason?: number): StatLine {
   return Object.fromEntries(Object.entries(totals).filter(([key]) => !MODERN_ONLY.has(key)));
 }
 
+/** The page's frame while the player loads; the hero as tall as it comes (it wraps more on phones). */
 function PlayerSkeleton() {
   return (
     <div className="grid gap-6">
-      <Skeleton className="h-80 rounded-[2rem]" />
+      <Skeleton className="h-[654px] rounded-[2rem] lg:h-[354px]" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Skeleton className="h-72" />
         <Skeleton className="h-72" />
