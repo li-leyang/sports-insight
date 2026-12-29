@@ -2,24 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["pdx1"],
   "schedules": {
-    "travel-gmail-sync": {
+    "tick": {
       "schedule": "*/15 * * * *",
-      "path": "/api/travel/gmail/sync",
-      "requestMethod": "POST"
-    },
-    "brief-news": {
-      "schedule": "*/15 * * * *",
-      "path": "/api/brief/news",
-      "requestMethod": "POST"
-    },
-    "brief-media": {
-      "schedule": "5 * * * *",
-      "path": "/api/brief/media",
-      "requestMethod": "POST"
-    },
-    "warm-cache": {
-      "schedule": "*/30 * * * *",
-      "path": "/api/warm",
+      "path": "/api/tick",
       "requestMethod": "POST"
     }
   }

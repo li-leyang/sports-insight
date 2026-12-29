@@ -138,6 +138,13 @@ export async function readIngestState(w: Writer, since: string) {
   };
 }
 
+/** When `job` last finished without a failed source, if it ever has. */
+export async function lastSuccessAt(w: Writer, job: string): Promise<Date | undefined> {
+  // Items since now: none, so this reads little more than the runs.
+  const at = (await readIngestState(w, new Date().toISOString())).runs[job]?.last_success_at;
+  return at ? new Date(at) : undefined;
+}
+
 /**
  * Starts a run unless one is going or one started less than `minGapSeconds` ago. A run that never finished
  * counts as over after `staleSeconds` (longer than a function may run).

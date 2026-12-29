@@ -6,7 +6,8 @@ import { isScheduled } from "@/lib/cron";
 export const maxDuration = 120;
 
 /**
- * Runs one of the brief's jobs ("news" every 15 minutes, "media" hourly). Answers 200 when every source was read
+ * Runs one of the brief's jobs ("news" or "media"), for the GitHub Actions fallback and manual runs: the schedule
+ * runs them from `/api/tick` (src/features/schedule). Answers 200 when every source was read
  * (or the run was skipped because another is going), 500 with the failed sources otherwise, so the schedule's
  * history shows it.
  */

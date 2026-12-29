@@ -568,6 +568,11 @@ test.describe("brief jobs", () => {
     expect((await anonymous.post("/api/brief/news", { headers: { authorization: "Bearer wrong" } })).status()).toBe(
       401,
     );
+    // The one schedule and the cache warming refuse the same way.
+    for (const path of ["/api/tick", "/api/warm"]) {
+      expect((await anonymous.post(path)).status(), path).toBe(401);
+      expect((await anonymous.post(path, { headers: { authorization: "Bearer wrong" } })).status(), path).toBe(401);
+    }
     const refresh = await anonymous.post("/api/brief/refresh", { maxRedirects: 0 });
     expect(refresh.status(), await refresh.text()).toBe(401);
     await anonymous.dispose();
