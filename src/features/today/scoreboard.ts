@@ -6,6 +6,7 @@ import { intlLocale, type Locale } from "@/i18n/config";
 import { cityName, teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
+import { timeZoneName, utcOffset } from "@/lib/time-zone-name";
 import { getLiveScoreboard } from "@/lib/espn/client";
 import type { Game, GameState } from "@/lib/nba/types";
 
@@ -19,6 +20,8 @@ export interface ScoreRow {
   status: string;
   /** While the game clock runs: its time left in the quarter ("10:49", "24.3"). */
   clock?: string;
+  /** Before tip-off, the reader's time zone the time is in, short ("PST", "北京时间") and as an offset ("UTC+8"). */
+  zone?: { name: string; offset: string };
   /** Away first, then home. */
   sides: {
     role: "away" | "home";
@@ -40,10 +43,17 @@ export async function leagueToday(timeZone: string, now = new Date()): Promise<G
   return gamesOnDay(boards.flat(), day, timeZone);
 }
 
+/** Tip-off times are in the reader's own time zone (the device's, see TimeZoneSync), named under each time. */
 export function scoreRows(games: Game[], timeZone: string, locale: Locale, t: Translate): ScoreRow[] {
   const time = new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone });
-  const live = (g: Game): Pick<ScoreRow, "status" | "clock"> => {
-    if (g.state === "pre") return { status: time.format(new Date(g.date)) };
+  const live = (g: Game): Pick<ScoreRow, "status" | "clock" | "zone"> => {
+    if (g.state === "pre") {
+      const at = new Date(g.date);
+      return {
+        status: time.format(at),
+        zone: { name: timeZoneName(at, timeZone, locale), offset: utcOffset(at, timeZone) },
+      };
+    }
     if (g.state === "post") return { status: t("today.final") };
     const { period, clock } = liveParts(g, locale);
     return clock ? { status: period, clock } : { status: period };

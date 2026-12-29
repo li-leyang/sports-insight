@@ -61,7 +61,9 @@ export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
                 <Link key={s.id} href={s.href} className="flex items-center gap-2 hover:text-court-300">
                   <span
                     className={cn(
-                      "min-w-8 shrink-0 rounded-full px-1.5 py-0.5 text-center text-[11px] font-medium",
+                      // One width for both, so the team names line up ("Home" is wider than "Away").
+                      locale === "zh" ? "w-8" : "w-11",
+                      "shrink-0 rounded-full py-0.5 text-center text-[11px] font-medium",
                       s.role === "home" ? "bg-court-500/15 text-court-300" : "bg-white/[0.06] text-white/50",
                     )}
                   >
@@ -88,6 +90,11 @@ export function ScoreboardList({ initial }: { initial: ScoreRow[] }) {
                 {g.status}
               </span>
               {g.clock && <span className="font-semibold text-rose-400 tabular">{g.clock}</span>}
+              {g.zone && (
+                <span className="max-w-full truncate text-xs text-white/40" title={g.zone.offset}>
+                  {g.zone.name}
+                </span>
+              )}
               {g.neutralCity && (
                 <span className="max-w-full truncate text-xs text-gold-400" title={t("games.neutral")}>
                   {g.neutralCity}
