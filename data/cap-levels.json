@@ -1,5 +1,6 @@
 {
-  "$comment": "Salary cap lines by the year a season ends. Announced seasons come from the NBA each summer (https://www.nba.com/news/nba-salary-cap-2026-27-season, https://www.nba.com/news/nba-salary-cap-2025-26-season); later ones are Spotrac's projections (https://www.spotrac.com/nba/cap), marked projected, with the minimum team salary at 90% of the cap. Replace a projection with the NBA's figures when they're announced.",
+  "$comment": "Salary cap lines by the year a season ends. Announced seasons come from the NBA each summer (https://www.nba.com/news/nba-salary-cap-2026-27-season, https://www.nba.com/news/nba-salary-cap-2025-26-season); later ones are Spotrac's projections (https://www.spotrac.com/nba/cap), marked projected, with the minimum team salary at 90% of the cap. Replace a projection with the NBA's figures when they're announced, and set `updated` to the day you edit it.",
+  "updated": "2026-12-28",
   "seasons": {
     "2026": {
       "minimum": 139182000,

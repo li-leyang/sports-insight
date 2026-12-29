@@ -54,17 +54,48 @@ export interface Milestone {
 }
 
 /**
- * Replaces active players' totals with live ones and re-sorts the board. The snapshot's totals stay for
- * everyone else; their careers are over.
+ * Replaces active players' totals with live ones and re-sorts the board; their games played too, when the board
+ * counts games and `games` has them. The snapshot's totals stay for everyone else; their careers are over.
  */
-export function withLiveTotals(board: Board, live: Map<string, number>): Board {
+export function withLiveTotals(board: Board, live: Map<string, number>, games?: Map<string, number>): Board {
   const leaders = board.leaders
     .map((l) => {
       const now = l.espnId && l.active ? live.get(l.espnId) : undefined;
-      return now !== undefined && now >= l.total ? { ...l, total: now, live: true } : l;
+      if (now === undefined || now < l.total) return l;
+      const played = l.games !== undefined && l.espnId ? games?.get(l.espnId) : undefined;
+      return { ...l, total: now, live: true, ...(played !== undefined && played >= l.games! && { games: played }) };
     })
     .sort((a, b) => b.total - a.total);
   return { ...board, leaders };
+}
+
+/** A single-game record entry, as the boards list them. */
+export interface RecordGame {
+  espnId?: string;
+  name: string;
+  value: number;
+  /** `YYYY-MM-DD`, US Eastern. */
+  date?: string;
+  team?: string;
+  opponent?: string;
+  /** Found in this season's box scores, not yet on the board's snapshot. */
+  live?: boolean;
+}
+
+/**
+ * Adds this season's games to a single-game board: any at or above the board's lowest value that it doesn't list
+ * yet (same player, same day). New games go after the listed ones they tie with, and the board keeps its length.
+ */
+export function withSeasonGames<G extends RecordGame>(games: G[], found: G[]): G[] {
+  if (!games.length) return games;
+  const floor = games[games.length - 1].value;
+  const listed = new Set(games.map((g) => `${g.espnId ?? g.name}|${g.date}`));
+  const added = found.filter((g) => g.value >= floor && !listed.has(`${g.espnId ?? g.name}|${g.date}`));
+  if (!added.length) return games;
+  // A stable sort keeps listed games ahead of new ones with the same value.
+  return [...games, ...added.map((g) => ({ ...g, live: true }))]
+    .sort((a, b) => b.value - a.value)
+    .slice(0, games.length);
 }
 
 /**

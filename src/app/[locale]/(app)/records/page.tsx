@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewTabs } from "@/components/ui/view-tabs";
@@ -78,7 +79,12 @@ async function PlayerRecords({ board }: { board: CareerKey }) {
   return (
     // One explicit column: an implicit one grows to fit its widest content on phones.
     <div className="grid grid-cols-1 gap-6">
-      <p className="text-sm text-white/55">{t("records.hint")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <p className="text-sm text-white/55">{t("records.hint")}</p>
+        {records.sources.liveAt && (
+          <FreshnessStamp at={records.sources.liveAt} cadence="hours" source={t("sources.espn")} />
+        )}
+      </div>
       <Milestones
         passes={records.passes}
         next={records.next}
@@ -94,11 +100,33 @@ async function PlayerRecords({ board }: { board: CareerKey }) {
       <section className="grid grid-cols-1 gap-4">
         <h2 className="text-xl font-bold">{t("records.careerTitle")}</h2>
         <BoardPicker keys={records.career.map((b) => b.key)} current={shown.key} t={t} />
-        <CareerBoard board={shown} who={who} locale={locale} t={t} />
+        <CareerBoard board={shown} sources={records.sources} who={who} locale={locale} t={t} />
       </section>
       <section className="grid grid-cols-1 gap-4">
-        <h2 className="text-xl font-bold">{t("records.singleGameTitle")}</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-xl font-bold">{t("records.singleGameTitle")}</h2>
+          {records.sources.gamesCheckedAt && (
+            <FreshnessStamp
+              at={records.sources.gamesCheckedAt}
+              cadence="minutes"
+              verb="checked"
+              source={t("sources.espnBoxScores")}
+            />
+          )}
+        </div>
         <SingleGameRecords boards={records.singleGame} who={who} locale={locale} t={t} />
+        <div className="grid gap-1.5">
+          <p className="text-xs text-white/40">{t("records.singleGameSource")}</p>
+          {records.sources.snapshotAt && (
+            <FreshnessStamp
+              at={records.sources.snapshotAt}
+              cadence="daily"
+              verb="checked"
+              failed={records.sources.snapshotFailed}
+              source={t("sources.wikipedia")}
+            />
+          )}
+        </div>
       </section>
     </div>
   );
@@ -108,7 +136,9 @@ async function PlayerRecords({ board }: { board: CareerKey }) {
 async function TeamRecords() {
   const tz = await getTimeZone(); // request time, so the clock can be read
   const [locale, t] = await Promise.all([getLocale(), getT()]);
-  const { groups, updated } = teamRecords();
+  const { groups, fetchedAt, failed } = await teamRecords();
   const season = seasonEndYear(dayIn(new Date().toISOString(), tz));
-  return <TeamRecordGroups groups={groups} season={season} updated={updated} locale={locale} t={t} />;
+  return (
+    <TeamRecordGroups groups={groups} season={season} fetchedAt={fetchedAt} failed={failed} locale={locale} t={t} />
+  );
 }

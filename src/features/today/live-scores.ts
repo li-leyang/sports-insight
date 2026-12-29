@@ -17,7 +17,23 @@ export function useLiveScores(
   locale: Locale,
   watched: (row: ScoreRow) => boolean = () => true,
 ): ScoreRow[] {
-  const [rows, setRows] = useState(initial);
+  return useScoreboard(initial, undefined, locale, watched).rows;
+}
+
+/**
+ * The same, with when ESPN's scoreboard behind the rows was read (ISO): the server's read at first, then each
+ * check's, so the stamp next to the scores stays true while they move.
+ */
+export function useScoreboard(
+  initial: ScoreRow[],
+  initialAt: string | undefined,
+  locale: Locale,
+  watched: (row: ScoreRow) => boolean = () => true,
+): { rows: ScoreRow[]; fetchedAt?: string; live: boolean } {
+  const [{ rows, fetchedAt }, setBoard] = useState<{ rows: ScoreRow[]; fetchedAt?: string }>({
+    rows: initial,
+    fetchedAt: initialAt,
+  });
   // Set once a watched game still listed as to come reaches its tip-off time.
   const [due, setDue] = useState(false);
   const mine = rows.filter(watched);
@@ -38,7 +54,8 @@ export function useLiveScores(
       if (document.visibilityState !== "visible") return;
       const res = await fetch(`/api/scoreboard?locale=${locale}`, { cache: "no-store" }).catch(() => undefined);
       if (!res?.ok) return;
-      setRows(((await res.json()) as { rows: ScoreRow[] }).rows);
+      const board = (await res.json()) as { rows: ScoreRow[]; fetchedAt?: string };
+      setBoard((was) => ({ rows: board.rows, fetchedAt: board.fetchedAt ?? was.fetchedAt }));
     };
     check();
     const timer = setInterval(check, POLL_MS);
@@ -50,5 +67,5 @@ export function useLiveScores(
     };
   }, [active, locale]);
 
-  return rows;
+  return { rows, fetchedAt, live };
 }

@@ -2,13 +2,13 @@ import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Card, CardHeader } from "@/components/ui/card";
-import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { dayIn } from "@/features/calendar/model";
 import { getLocale, getT } from "@/i18n/server";
 import { localePath } from "@/i18n/paths";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
-import { latestTransactions, recentTransactions, transactionItems } from "../api";
+import { latestTransactions, recentTransactions, transactionItems, yearOf } from "../api";
 import { TransactionList } from "./transaction-list";
 
 /** Entries shown before "show all" when the card lists a stretch of days. */
@@ -24,7 +24,6 @@ export async function TransactionsCard({
   days,
   title: heading,
   shown: firstShown = SHOWN,
-  updatedAt,
 }: {
   team?: string;
   count?: number;
@@ -33,8 +32,6 @@ export async function TransactionsCard({
   title?: string;
   /** Entries shown before "show all", for a stretch of days. */
   shown?: number;
-  /** When the list was last read, for an "Updated" line. */
-  updatedAt?: string;
 }) {
   await connection(); // "latest" depends on the current date
   const [tz, teams, locale, t] = await Promise.all([getTimeZone(), getTeams(), getLocale(), getT()]);
@@ -42,8 +39,22 @@ export async function TransactionsCard({
   const today = dayIn(now.toISOString(), tz);
   const since = days ? dayIn(new Date(now.getTime() - (days - 1) * 86_400_000).toISOString(), tz) : undefined;
   const entries = since ? await recentTransactions(today, since, team) : await latestTransactions(today, count, team);
-  const items = await transactionItems(entries, locale);
+  const [items, read] = await Promise.all([
+    transactionItems(entries, locale),
+    yearOf(Number(today.slice(0, 4)), today),
+  ]);
   const year = today.slice(0, 4);
+  // When ESPN's list for this year was read (a cache hit: the entries above came from the same read).
+  const stamp = (className?: string) =>
+    read.fetchedAt && (
+      <FreshnessStamp
+        at={read.fetchedAt}
+        cadence={read.cadence}
+        failed={read.failed}
+        source={t("sources.espn")}
+        className={className}
+      />
+    );
   const title =
     heading ??
     (since ? t("transactions.recent", { n: days! }) : t(team ? "transactions.teamTitle" : "transactions.latest"));
@@ -54,7 +65,7 @@ export async function TransactionsCard({
         icon={<ArrowLeftRight className="size-4" />}
         action={
           <div className="flex items-center gap-3">
-            {updatedAt && <UpdatedAgo at={updatedAt} className="max-sm:hidden" />}
+            {stamp("max-sm:hidden")}
             <Link
               href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
               className="flex items-center gap-0.5 text-sm font-medium text-court-300 hover:text-court-400"
@@ -99,7 +110,7 @@ export async function TransactionsCard({
         </p>
       )}
       {/* On phones the header has no room for it: under the list, as the brief's sections have it. */}
-      {updatedAt && <UpdatedAgo at={updatedAt} className="mt-4 sm:hidden" />}
+      {stamp("mt-4 sm:hidden")}
     </Card>
   );
 }

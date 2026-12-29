@@ -5,6 +5,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import ownerData from "../../../data/team-owners.json";
 import type { Locale } from "@/i18n/config";
 
@@ -39,10 +40,16 @@ export interface TeamOwnership {
   pendingSale: boolean;
 }
 
-const teams = ownerFile.parse(ownerData).teams;
+type Owners = z.infer<typeof ownerFile>["teams"];
+const bundled: Owners = ownerFile.parse(ownerData).teams;
 
-export function teamOwnership(teamId: string): TeamOwnership | undefined {
-  const entry = teams[teamId];
+/** Every team's owners from Wikipedia, the freshest copy (src/lib/datasets.ts), with when it was read. */
+export async function teamOwners(): Promise<Dataset<Owners>> {
+  return dataset("team-owners", ownerData, (file) => withSchema(ownerFile)(file)?.teams);
+}
+
+export function teamOwnership(teamId: string, owners: Owners = bundled): TeamOwnership | undefined {
+  const entry = owners[teamId];
   return entry && { owners: entry.owners, pendingSale: entry.pendingSale ?? false };
 }
 

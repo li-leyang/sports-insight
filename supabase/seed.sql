@@ -16,3 +16,8 @@ on conflict do nothing;
 insert into private.brief_writers (token_sha256, note)
 values (encode(sha256(convert_to('local-brief-token', 'UTF8')), 'hex'), 'local and CI')
 on conflict do nothing;
+
+-- Local and CI only: the token the dataset job writes with (DATASET_WRITE_TOKEN=local-dataset-token).
+insert into private.dataset_writers (token_sha256, note)
+values (encode(sha256(convert_to('local-dataset-token', 'UTF8')), 'hex'), 'local and CI')
+on conflict do nothing;

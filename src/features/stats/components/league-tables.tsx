@@ -1,4 +1,4 @@
-import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { seasonEndYear } from "@/features/calendar/model";
 import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
 import type { Locale } from "@/i18n/config";
@@ -110,7 +110,12 @@ export async function LeagueTable({
           window={window}
           playoffsLabel={lastPlayoffs ? t("statsView.playoffsOf", { season: seasonLabel(source.season) }) : undefined}
         />
-        <UpdatedAgo at={source.checkedAt} />
+        <FreshnessStamp
+          at={source.checkedAt}
+          cadence={source.season === seasonEndYear(today) ? "minutes" : "final"}
+          verb="checked"
+          source={t("sources.espnBoxScores")}
+        />
       </div>
       <div className="min-w-0 rounded-[var(--radius-card)] bg-ink-900 p-4 ring-1 ring-white/[0.06] sm:p-5">
         {rows.length ? (

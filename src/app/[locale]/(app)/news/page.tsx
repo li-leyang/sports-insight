@@ -46,7 +46,7 @@ async function Stories() {
   return (
     <TopStoriesCard
       stories={stories}
-      updatedAt={times.news}
+      updatedAt={times.newsStamp}
       locale={locale}
       t={t}
 
@@ -64,7 +64,7 @@ async function Injuries() {
       id="injuries"
       title={t("brief.fullInjuries")}
       icon={<HeartPulse className="size-4" />}
-      updatedAt={times.news}
+      updatedAt={times.newsStamp}
       more={{ href: "https://www.espn.com/nba/injuries", label: t("brief.injuryReport"), external: true }}
     >
       {list.length ? (
@@ -113,7 +113,13 @@ async function Episodes() {
   const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
   return (
     <div id="listen" className="scroll-mt-24">
-      <ListenCard episodes={await newEpisodes(30, false)} updatedAt={times.media} locale={locale} t={t} more={false} />
+      <ListenCard
+        episodes={await newEpisodes(30, false)}
+        updatedAt={times.mediaStamp}
+        locale={locale}
+        t={t}
+        more={false}
+      />
     </div>
   );
 }

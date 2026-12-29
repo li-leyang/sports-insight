@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import type { Locale } from "@/i18n/config";
 import { intlLocale } from "@/i18n/config";
 import { franchiseName } from "@/i18n/names";
@@ -10,7 +11,7 @@ import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { formatDay, seasonLabel } from "@/lib/format";
-import type { SingleGame } from "../api";
+import type { RecordSources, SingleGame } from "../api";
 import type { Board, CareerKey, Milestone, Pass } from "../model";
 import { type MilestoneRow, MilestoneList } from "./milestone-list";
 
@@ -163,19 +164,38 @@ export function BoardPicker({ keys, current, t }: { keys: CareerKey[]; current: 
 }
 
 /** One all-time career list: rank, player, total and games, with active players highlighted. */
-export function CareerBoard({ board, who, locale, t }: { board: Board; who: Who; locale: Locale; t: Translate }) {
+export function CareerBoard({
+  board,
+  sources,
+  who,
+  locale,
+  t,
+}: {
+  board: Board;
+  sources: RecordSources;
+  who: Who;
+  locale: Locale;
+  t: Translate;
+}) {
   const number = (n: number) => new Intl.NumberFormat(intlLocale[locale]).format(n);
   const showGames = board.leaders.some((l) => l.games);
   const title = t("records.boardTitle", { stat: t(`records.boards.${board.key}`) });
   const note =
     board.source === "ESPN"
       ? t("records.espnSince", { season: seasonLabel(board.since ?? 2001) })
-      : t("records.source", {
-          date: board.asOf ? formatDay(board.asOf, locale, { weekday: undefined, year: "numeric" }) : "",
-        });
+      : board.asOf
+        ? t("records.source", { date: formatDay(board.asOf, locale, { weekday: undefined, year: "numeric" }) })
+        : t("records.sourceNoDate");
+  const live = board.leaders.some((l) => l.live);
   return (
     <Card className="p-4 sm:p-6">
-      <CardHeader title={title} icon={<Trophy className="size-4" />} />
+      <CardHeader
+        title={title}
+        icon={<Trophy className="size-4" />}
+        action={
+          live && sources.liveAt && <FreshnessStamp at={sources.liveAt} cadence="hours" source={t("sources.espn")} />
+        }
+      />
       <div className="group">
         <ol aria-label={title} className="grid grid-cols-1 gap-0.5">
           {board.leaders.map((l, i) => {
@@ -230,10 +250,21 @@ export function CareerBoard({ board, who, locale, t }: { board: Board; who: Who;
           </label>
         )}
       </div>
-      <p className="mt-4 text-xs text-white/40">
-        {note}
-        {board.key === "technicalFouls" && ` ${t("records.withPlayoffs")}`}
-      </p>
+      <div className="mt-4 grid gap-1.5">
+        <p className="text-xs text-white/40">
+          {note}
+          {board.key === "technicalFouls" && ` ${t("records.withPlayoffs")}`}
+        </p>
+        {sources.snapshotAt && (
+          <FreshnessStamp
+            at={sources.snapshotAt}
+            cadence="daily"
+            verb="checked"
+            failed={sources.snapshotFailed}
+            source={board.source === "ESPN" ? t("sources.espn") : t("sources.wikipedia")}
+          />
+        )}
+      </div>
     </Card>
   );
 }

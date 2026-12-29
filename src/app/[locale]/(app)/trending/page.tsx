@@ -4,7 +4,7 @@ import { type ReactNode, Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UpdatedAgo } from "@/components/ui/updated-ago";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { allTimePlayer } from "@/features/players/all-time";
 import { getStories, getTrending, type PlatformTrends, type Story, type TrendItem } from "@/features/trending/api";
 import { type TrendRow, TrendRows, TrendingSeen } from "@/features/trending/components/trend-rows";
@@ -174,7 +174,7 @@ function PlatformCard({
               ? t(list.platform === "reddit" ? "trending.hot" : "trending.board")
               : t("trending.nbaOf", { n: rows.length, total: list.total })}
           </span>
-          <UpdatedAgo at={list.fetchedAt} />
+          <FreshnessStamp at={list.fetchedAt} cadence="minutes" />
         </div>
       )}
       {!list.fetchedAt ? (

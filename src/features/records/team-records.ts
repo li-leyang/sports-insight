@@ -1,6 +1,7 @@
 import "server-only";
 
 import teamRecordsData from "../../../data/team-records.json";
+import { dataset } from "@/lib/datasets";
 
 /** One team (or pair of teams) holding a record, read from Wikipedia into parts. */
 export interface TeamRecordHolder {
@@ -37,13 +38,20 @@ export interface TeamRecordGroup {
   records: TeamRecord[];
 }
 
-const data = teamRecordsData.records as unknown as {
+interface TeamRecordsFile {
   updated: string;
   source: string;
   groups: TeamRecordGroup[];
-};
+}
 
-/** The NBA's team records, grouped, as of the last `npm run sync:team-records`. */
-export function teamRecords(): { updated: string; groups: TeamRecordGroup[] } {
-  return { updated: data.updated, groups: data.groups };
+/**
+ * The NBA's team records, grouped: the freshest copy of `npm run sync:team-records` (src/lib/datasets.ts), with
+ * when Wikipedia was read.
+ */
+export async function teamRecords(): Promise<{ groups: TeamRecordGroup[]; fetchedAt?: string; failed: boolean }> {
+  const { data, fetchedAt, failed } = await dataset("team-records", teamRecordsData, (file) => {
+    const records = (file as { records?: TeamRecordsFile } | null)?.records;
+    return Array.isArray(records?.groups) ? records : undefined;
+  });
+  return { groups: data.groups, fetchedAt, failed };
 }

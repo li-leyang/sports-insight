@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { milestones, withLiveTotals, type Board } from "@/features/records/model";
+import { milestones, type RecordGame, withLiveTotals, withSeasonGames, type Board } from "@/features/records/model";
 
 const board: Board = {
   key: "points",
@@ -33,6 +33,17 @@ describe("live record boards", () => {
       ["Michael Jordan", 32292],
     ]);
     expect(live.leaders[3].live).toBe(true);
+  });
+
+  it("keeps active players' games played current too, when the board counts games", () => {
+    const counted: Board = { ...board, leaders: board.leaders.map((l) => ({ ...l, games: 1000 })) };
+    const live = withLiveTotals(counted, new Map([["1966", 43874]]), new Map([["1966", 1646]]));
+    expect(live.leaders[0]).toMatchObject({ total: 43874, games: 1646, live: true });
+    // Retired players keep the snapshot's count; boards without games don't grow one.
+    expect(live.leaders[1].games).toBe(1000);
+    expect(
+      withLiveTotals(board, new Map([["1966", 43874]]), new Map([["1966", 1646]])).leaders[0].games,
+    ).toBeUndefined();
   });
 
   it("never lowers a total, if ESPN lags behind the snapshot", () => {
@@ -106,5 +117,33 @@ describe("this season's passes", () => {
       ["a", "2026-11-01"],
       ["c", undefined],
     ]);
+  });
+});
+
+describe("single-game boards with this season's games", () => {
+  const listed: RecordGame[] = [
+    { espnId: "1", name: "Wilt Chamberlain", value: 100, date: "1962-03-02" },
+    { espnId: "2", name: "Bam Adebayo", value: 83, date: "2026-03-10" },
+    { espnId: "3", name: "Kobe Bryant", value: 81, date: "2006-01-22" },
+  ];
+
+  it("adds a new game that makes the board, in order, and keeps its length", () => {
+    const found = [
+      { espnId: "4", name: "Luka Dončić", value: 82, date: "2026-12-28" },
+      { espnId: "5", name: "Someone", value: 40, date: "2026-12-28" },
+    ];
+    const board = withSeasonGames(listed, found);
+    expect(board.map((g) => [g.name, g.value])).toEqual([
+      ["Wilt Chamberlain", 100],
+      ["Bam Adebayo", 83],
+      ["Luka Dončić", 82],
+    ]);
+    expect(board[2].live).toBe(true);
+  });
+
+  it("doesn't add a game the snapshot already lists, and puts ties after listed games", () => {
+    expect(withSeasonGames(listed, [{ espnId: "2", name: "Bam Adebayo", value: 83, date: "2026-03-10" }])).toBe(listed);
+    const tie = withSeasonGames(listed, [{ espnId: "6", name: "New", value: 83, date: "2026-12-01" }]);
+    expect(tie.map((g) => g.name)).toEqual(["Wilt Chamberlain", "Bam Adebayo", "New"]);
   });
 });

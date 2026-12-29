@@ -1,14 +1,22 @@
 import { BadgeDollarSign } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewTabs } from "@/components/ui/view-tabs";
 import { dayIn } from "@/features/calendar/model";
 import { allTimePlayer, headshotUrl } from "@/features/players/all-time";
-import { salaryPageSeasons, seasonCapLevels, seasonContracts, seasonSalaries } from "@/features/salaries/api";
+import {
+  capLevelsUpdated,
+  salaryPageSeasons,
+  seasonCapLevels,
+  seasonContracts,
+  seasonSalaries,
+} from "@/features/salaries/api";
 import { SalaryGlossary } from "@/features/salaries/components/salary-glossary";
 import { CapLines } from "@/features/salaries/components/cap-position";
 import { PlayerSalaryTable, type SalaryRow } from "@/features/salaries/components/player-salary-table";
@@ -76,19 +84,48 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
   const espnSource = current
     ? "https://www.espn.com/nba/salaries"
     : `https://www.espn.com/nba/salaries/_/year/${season}`;
-  const sources = [
-    ...(later ? [] : [{ href: espnSource, label: `${t("salaries.source")} ${seasonLabel(season)}` }]),
+  // Each source with when it was read: ESPN's list by the scheduled job (past seasons no longer change), the
+  // contracts and cap lines by hand.
+  const { list, contracts, rosters } = salaries.sources ?? {};
+  const listStamp = list && (
+    <FreshnessStamp
+      at={list.at}
+      cadence={current ? "daily" : "final"}
+      failed={list.failed}
+      source={t("sources.espn")}
+    />
+  );
+  const sources: { href: string; label: string; stamp?: ReactNode }[] = [
+    ...(later ? [] : [{ href: espnSource, label: `${t("salaries.source")} ${seasonLabel(season)}`, stamp: listStamp }]),
     ...(counted
-      ? [{ href: "https://www.basketball-reference.com/contracts/", label: t("salaries.contractsSource") }]
+      ? [
+          {
+            href: "https://www.basketball-reference.com/contracts/",
+            label: t("salaries.contractsSource"),
+            stamp: contracts && (
+              <FreshnessStamp at={contracts} cadence="manual" source={t("sources.basketballReference")} />
+            ),
+          },
+        ]
       : []),
     ...(levels
       ? [
-          levels.projected
-            ? { href: "https://www.spotrac.com/nba/cap", label: t("salaries.cap.projectedSource") }
-            : {
-                href: `https://www.nba.com/news/nba-salary-cap-${seasonLabel(season)}-season`,
-                label: t("salaries.cap.source"),
-              },
+          {
+            ...(levels.projected
+              ? { href: "https://www.spotrac.com/nba/cap", label: t("salaries.cap.projectedSource") }
+              : {
+                  href: `https://www.nba.com/news/nba-salary-cap-${seasonLabel(season)}-season`,
+                  label: t("salaries.cap.source"),
+                }),
+            stamp: capLevelsUpdated && (
+              <FreshnessStamp
+                at={capLevelsUpdated}
+                cadence="final"
+                source={levels.projected ? "Spotrac" : t("sources.nba")}
+                byHand
+              />
+            ),
+          },
         ]
       : []),
   ];
@@ -171,19 +208,17 @@ async function Salaries({ searchParams }: Pick<PageProps<"/[locale]/salaries">, 
           {current && <p>{t(counted ? "salaries.currentContracts" : "salaries.current")}</p>}
           {later && <p>{t("salaries.laterNote", { season: seasonLabel(season) })}</p>}
           {view === "teams" && !counted && <p>{t("salaries.payrollNote")}</p>}
-          <p className="flex flex-wrap gap-x-4 gap-y-1">
+          <ul className="mt-1 grid gap-1.5">
             {sources.map((s) => (
-              <a
-                key={s.href}
-                href={s.href}
-                target="_blank"
-                rel="noreferrer"
-                className="text-court-300 hover:text-court-400"
-              >
-                {s.label} ↗
-              </a>
+              <li key={s.href} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <a href={s.href} target="_blank" rel="noreferrer" className="text-court-300 hover:text-court-400">
+                  {s.label} ↗
+                </a>
+                {s.stamp}
+              </li>
             ))}
-          </p>
+          </ul>
+          {rosters && current && <FreshnessStamp at={rosters} cadence="hours" source={t("salaries.rosterSource")} />}
         </div>
       </Card>
       {counted && <SalaryGlossary view={view} t={t} />}

@@ -1,0 +1,89 @@
+# Keeps the app's reference data fresh without a deploy: reruns the sync scripts against their sources (Wikipedia,
+# Wikidata, ESPN) and stores each data file in Supabase with the time its sources were read (scripts/publish-datasets.mjs,
+# supabase/migrations/0017_datasets.sql). Pages read the newer of that copy and the committed file (src/lib/datasets.ts)
+# and show its age; a failed sync is recorded, so its stamp turns amber instead of passing old data off as fresh.
+# Needs the repository secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATASET_WRITE_TOKEN.
+# See README, Data freshness.
+name: Datasets
+
+on:
+  schedule:
+    # Daily at 10:30 UTC (2:30 AM Pacific), after the night's games: records, team records, salaries.
+    - cron: "30 10 * * *"
+    # Weekly on Mondays at 11:30 UTC: honors, playoff history, coaching staffs, owners, past transactions.
+    - cron: "30 11 * * 1"
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: Which to refresh (space-separated script names, "daily" or "weekly")
+        default: daily
+
+concurrency:
+  group: datasets
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: package.json
+      - name: Sync and store
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          DATASET_WRITE_TOKEN: ${{ secrets.DATASET_WRITE_TOKEN }}
+          PICKED: ${{ inputs.datasets }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ] || [ -z "$DATASET_WRITE_TOKEN" ]; then
+            echo "::error::Set the NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATASET_WRITE_TOKEN secrets"
+            exit 1
+          fi
+          daily="team-records records salaries"
+          weekly="honors history coaches owners transactions"
+          picked="${PICKED:-daily}"
+          if [ "$SCHEDULE" = "30 11 * * 1" ]; then picked=weekly; fi
+          case "$picked" in
+            daily) picked="$daily" ;;
+            weekly) picked="$weekly" ;;
+          esac
+          # The files each script writes; salaries and transactions write one per season or year.
+          files() {
+            case "$1" in
+              records) echo data/nba-records.json ;;
+              team-records) echo data/team-records.json ;;
+              honors) echo data/player-honors.json ;;
+              history) echo data/team-history.json ;;
+              coaches) echo data/team-coaches.json ;;
+              owners) echo data/team-owners.json ;;
+              salaries) ls data/salaries/*.json ;;
+              transactions) ls data/transactions/*.json ;;
+              *) echo "::error::No dataset named $1" >&2; return 1 ;;
+            esac
+          }
+          status=0
+          for name in $picked; do
+            echo "::group::$name"
+            list=$(files "$name") || { status=1; echo "::endgroup::"; continue; }
+            if npm run -s "sync:$name"; then
+              # A file the script didn't rewrite (no fetchedAt yet) is skipped rather than stored as fresh.
+              for file in $(files "$name"); do
+                if node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1])).fetchedAt ? 0 : 1)' "$file"; then
+                  node scripts/publish-datasets.mjs "$file" || status=1
+                fi
+              done
+            else
+              echo "::error::sync:$name failed; its stored copy stays and shows as late"
+              node scripts/publish-datasets.mjs --failed "sync:$name failed in run $GITHUB_RUN_ID" $list || true
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status

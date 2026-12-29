@@ -1,6 +1,8 @@
 /**
  * ESPN public NBA API adapter. The only module that knows ESPN URLs.
- * Every function is cached, validates the response and returns domain types.
+ * Every function is cached, validates the response and returns domain types. Those whose numbers a page shows
+ * also come as `getXFetched`, with the time ESPN was read (src/lib/freshness.ts): it is taken inside the cached
+ * function, so a cache hit keeps the time of the original read, and the page's "Updated" stamp tells the truth.
  *
  * Pages read these at request time (everything is behind sign-in), and serverless instances don't share
  * memory, so most are kept in the shared cache (`use cache: remote`): a new instance reads one entry instead
@@ -13,6 +15,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
+import { type Fetched, fetchedNow, oldest } from "@/lib/freshness";
 import { findPlace } from "@/lib/open-meteo/client";
 import type {
   BoxScore,
@@ -131,37 +134,59 @@ export async function getTeams(): Promise<Team[]> {
   return mapTeams(await getJson(`${SITE}/teams`, rawTeamsResponse));
 }
 
-export async function getTeam(teamId: string): Promise<TeamDetail> {
+async function cachedTeam(teamId: string): Promise<Fetched<TeamDetail>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(`espn:team:${teamId}`);
-  return mapTeamDetail(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}`, rawTeamResponse));
+  return fetchedNow(mapTeamDetail(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}`, rawTeamResponse)));
 }
 
-export async function getRoster(teamId: string): Promise<PlayerSummary[]> {
+export const getTeamFetched = cachedTeam;
+export async function getTeam(teamId: string): Promise<TeamDetail> {
+  return (await cachedTeam(teamId)).data;
+}
+
+async function cachedRoster(teamId: string): Promise<Fetched<PlayerSummary[]>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(`espn:roster:${teamId}`);
-  return mapRoster(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/roster`, rawRosterResponse), teamId);
+  return fetchedNow(
+    mapRoster(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/roster`, rawRosterResponse), teamId),
+  );
+}
+
+export const getRosterFetched = cachedRoster;
+export async function getRoster(teamId: string): Promise<PlayerSummary[]> {
+  return (await cachedRoster(teamId)).data;
 }
 
 /** The team's head coach, with a photo when ESPN has one (many coaches have none). */
-export async function getHeadCoach(teamId: string): Promise<HeadCoach | undefined> {
+async function cachedHeadCoach(teamId: string): Promise<Fetched<HeadCoach | undefined>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(`espn:roster:${teamId}`);
   const coach = mapHeadCoach(await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/roster`, rawRosterResponse));
-  if (!coach) return undefined;
+  if (!coach) return fetchedNow(undefined);
   const profile = await optional(getJson(`${CORE}/coaches/${encodeURIComponent(coach.id)}`, rawCoachProfile));
-  return { ...coach, headshot: profile?.headshot?.href };
+  return fetchedNow({ ...coach, headshot: profile?.headshot?.href });
 }
 
-export async function getTeamSchedule(teamId: string): Promise<Game[]> {
+export const getHeadCoachFetched = cachedHeadCoach;
+export async function getHeadCoach(teamId: string): Promise<HeadCoach | undefined> {
+  return (await cachedHeadCoach(teamId)).data;
+}
+
+async function cachedTeamSchedule(teamId: string): Promise<Fetched<Game[]>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(`espn:schedule:${teamId}`);
   const raw = await getJson(`${SITE}/teams/${encodeURIComponent(teamId)}/schedule`, rawScheduleResponse);
-  return locateNeutralVenues(mapSchedule(raw));
+  return fetchedNow(await locateNeutralVenues(mapSchedule(raw)));
+}
+
+export const getTeamScheduleFetched = cachedTeamSchedule;
+export async function getTeamSchedule(teamId: string): Promise<Game[]> {
+  return (await cachedTeamSchedule(teamId)).data;
 }
 
 /**
@@ -186,84 +211,120 @@ export async function getFinishedGames(
 }
 
 /** A finished game's box score; undefined while it is still being played. Finished games never change. */
-export async function getBoxScore(gameId: string): Promise<BoxScore | undefined> {
+async function cachedBoxScore(gameId: string): Promise<Fetched<BoxScore | undefined>> {
   "use cache: remote";
   cacheTag(`espn:box:${gameId}`);
   const raw = await getJson(`${SITE}/summary?event=${encodeURIComponent(gameId)}`, rawGameSummary);
   const box = mapBoxScore(gameId, raw);
   if (box) cacheLife("max");
   else cacheLife("minutes");
-  return box;
+  return fetchedNow(box);
+}
+
+export const getBoxScoreFetched = cachedBoxScore;
+export async function getBoxScore(gameId: string): Promise<BoxScore | undefined> {
+  return (await cachedBoxScore(gameId)).data;
 }
 
 /**
  * One game, or null for an unknown id: who plays it comes from ESPN's game summary, the rest (time, venue,
  * status, broadcasts) from the home team's schedule, so it reads exactly as the team pages show it.
  */
-export async function getGame(gameId: string): Promise<Game | null> {
+async function cachedGame(gameId: string): Promise<Fetched<Game | null>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag(`espn:game:${gameId}`);
   if (!/^\d{1,20}$/.test(gameId)) {
     cacheLife("max");
-    return null;
+    return fetchedNow(null);
   }
   let raw: z.infer<typeof rawGameTeams>;
   try {
     raw = await getJson(`${SITE}/summary?event=${encodeURIComponent(gameId)}`, rawGameTeams);
   } catch (error) {
     // Errors lose their class when cached, so translate "not found" into a value here.
-    if (error instanceof NotFound) return null;
+    if (error instanceof NotFound) return fetchedNow(null);
     throw error;
   }
   const home = raw.header.competitions[0].competitors.find((c) => c.homeAway === "home");
-  if (!home) return null;
-  return (await getTeamSchedule(home.id)).find((g) => g.id === gameId) ?? null;
+  if (!home) return fetchedNow(null);
+  // The game as the home team's schedule has it, as old as that schedule is.
+  const summaryAt = new Date().toISOString();
+  const schedule = await cachedTeamSchedule(home.id);
+  return {
+    data: schedule.data.find((g) => g.id === gameId) ?? null,
+    fetchedAt: oldest(summaryAt, schedule.fetchedAt)!,
+  };
+}
+
+export const getGameFetched = cachedGame;
+export async function getGame(gameId: string): Promise<Game | null> {
+  return (await cachedGame(gameId)).data;
 }
 
 /** Games on one day. `day` is `YYYYMMDD` in US Eastern time, ESPN's convention. */
-export async function getScoreboard(day: string): Promise<Game[]> {
+async function cachedScoreboard(day: string): Promise<Fetched<Game[]>> {
   "use cache: remote";
   cacheLife("minutes");
   cacheTag(`espn:scoreboard:${day}`);
   const raw = await getJson(`${SITE}/scoreboard?dates=${encodeURIComponent(day)}`, rawScoreboardResponse);
-  return locateNeutralVenues(mapSchedule(raw));
+  return fetchedNow(await locateNeutralVenues(mapSchedule(raw)));
+}
+
+export const getScoreboardFetched = cachedScoreboard;
+export async function getScoreboard(day: string): Promise<Game[]> {
+  return (await cachedScoreboard(day)).data;
 }
 
 /**
  * Games on one day while some may be on: kept for seconds, not minutes, so live scores move. `day` is
  * `YYYYMMDD` in US Eastern time.
  */
-export async function getLiveScoreboard(day: string): Promise<Game[]> {
+async function cachedLiveScoreboard(day: string): Promise<Fetched<Game[]>> {
   "use cache";
   cacheLife({ stale: 15, revalidate: 15, expire: 120 });
   cacheTag(`espn:scoreboard:${day}`);
   const raw = await getJson(`${SITE}/scoreboard?dates=${encodeURIComponent(day)}`, rawScoreboardResponse);
-  return locateNeutralVenues(mapSchedule(raw));
+  return fetchedNow(await locateNeutralVenues(mapSchedule(raw)));
 }
 
-export async function getStandings(): Promise<Standings> {
+export const getLiveScoreboardFetched = cachedLiveScoreboard;
+export async function getLiveScoreboard(day: string): Promise<Game[]> {
+  return (await cachedLiveScoreboard(day)).data;
+}
+
+async function cachedStandings(): Promise<Fetched<Standings>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag("espn:standings");
-  return mapStandings(await getJson(STANDINGS, rawStandingsResponse));
+  return fetchedNow(mapStandings(await getJson(STANDINGS, rawStandingsResponse)));
+}
+
+export const getStandingsFetched = cachedStandings;
+export async function getStandings(): Promise<Standings> {
+  return (await cachedStandings()).data;
 }
 
 /** Conference and division rank by team id. */
-export async function getTeamRanks(): Promise<Record<string, TeamRank>> {
+async function cachedTeamRanks(): Promise<Fetched<Record<string, TeamRank>>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag("espn:standings");
-  return mapTeamRanks(await getJson(`${STANDINGS}?level=3`, rawDivisionStandingsResponse));
+  return fetchedNow(mapTeamRanks(await getJson(`${STANDINGS}?level=3`, rawDivisionStandingsResponse)));
+}
+
+export const getTeamRanksFetched = cachedTeamRanks;
+export async function getTeamRanks(): Promise<Record<string, TeamRank>> {
+  return (await cachedTeamRanks()).data;
 }
 
 /** Player bio, stats, splits, game log, news and contract. Returns null for an unknown id. */
-export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
+async function cachedPlayer(playerId: string): Promise<Fetched<PlayerDetail | null>> {
   "use cache: remote";
   cacheTag(`espn:player:${playerId}`);
   if (!/^\d+$/.test(playerId)) {
     cacheLife("max");
-    return null;
+    return fetchedNow(null);
   }
   const url = `${ATHLETES}/${encodeURIComponent(playerId)}`;
   const extras = Promise.all([
@@ -283,7 +344,7 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
     // Errors lose their class when cached, so translate "not found" into a value here.
     if (error instanceof NotFound) {
       cacheLife("hours");
-      return null;
+      return fetchedNow(null);
     }
     throw error;
   }
@@ -296,59 +357,88 @@ export async function getPlayer(playerId: string): Promise<PlayerDetail | null> 
     teamId ? optional(getRoster(teamId)) : undefined,
   ]);
   const rosterEntry = roster?.find((p) => p.id === playerId);
-  return mapPlayerDetail({ bio, overview, gameLog, stats, splits, teams, rosterEntry });
+  return fetchedNow(mapPlayerDetail({ bio, overview, gameLog, stats, splits, teams, rosterEntry }));
+}
+
+export const getPlayerFetched = cachedPlayer;
+export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
+  return (await cachedPlayer(playerId)).data;
 }
 
 /**
  * A player's career regular-season totals from ESPN, and the given season's (by end year), for live record
  * boards: the difference is where the career stood when the season began.
  */
+async function cachedCareerTotals(
+  playerId: string,
+  seasonYear: number,
+): Promise<Fetched<{ career?: StatLine; season?: StatLine } | undefined>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return fetchedNow(undefined);
+  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
+  return fetchedNow(stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) });
+}
+
+export const getCareerTotalsFetched = cachedCareerTotals;
 export async function getCareerTotals(
   playerId: string,
   seasonYear: number,
 ): Promise<{ career?: StatLine; season?: StatLine } | undefined> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(`espn:player:${playerId}`);
-  if (!/^\d+$/.test(playerId)) return undefined;
-  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
-  return stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) };
+  return (await cachedCareerTotals(playerId, seasonYear)).data;
 }
 
 /**
  * A player's regular-season games this season, newest first, for dating record passes (career totals are
  * regular season only). Empty when ESPN has none.
  */
-export async function getSeasonGameLog(playerId: string): Promise<PlayerGame[]> {
+async function cachedSeasonGameLog(playerId: string): Promise<Fetched<PlayerGame[]>> {
   "use cache";
   cacheLife("hours");
   cacheTag(`espn:player:${playerId}`);
-  if (!/^\d+$/.test(playerId)) return [];
+  if (!/^\d+$/.test(playerId)) return fetchedNow([]);
   const raw = await optional(getJson(`${ATHLETES}/${playerId}/gamelog`, rawAthleteGameLog));
-  return raw ? mapGameLog(raw, /regular season/i) : [];
+  return fetchedNow(raw ? mapGameLog(raw, /regular season/i) : []);
+}
+
+export const getSeasonGameLogFetched = cachedSeasonGameLog;
+export async function getSeasonGameLog(playerId: string): Promise<PlayerGame[]> {
+  return (await cachedSeasonGameLog(playerId)).data;
 }
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */
-export async function getAllPlayers(): Promise<PlayerSummary[]> {
+async function cachedAllPlayers(): Promise<Fetched<PlayerSummary[]>> {
   "use cache: remote";
   cacheLife("hours");
   cacheTag("espn:all-players");
   const teams = await getTeams();
-  const rosters = await Promise.all(teams.map((t) => getRoster(t.id)));
-  return rosters.flat();
+  const rosters = await Promise.all(teams.map((t) => cachedRoster(t.id)));
+  // As old as the oldest roster in it.
+  return { data: rosters.flatMap((r) => r.data), fetchedAt: oldest(...rosters.map((r) => r.fetchedAt))! };
+}
+
+export const getAllPlayersFetched = cachedAllPlayers;
+export async function getAllPlayers(): Promise<PlayerSummary[]> {
+  return (await cachedAllPlayers()).data;
 }
 
 /**
  * A calendar year of league transactions, newest first. The current year is checked every few minutes; past
  * years don't change. Shared across server instances, since a year is one large request.
  */
-export async function getTransactions(year: number, current: boolean): Promise<Transaction[]> {
+async function cachedTransactions(year: number, current: boolean): Promise<Fetched<Transaction[]>> {
   "use cache: remote";
   if (current) cacheLife("minutes");
   else cacheLife("weeks");
   cacheTag(`espn:transactions:${year}`);
   const params = new URLSearchParams({ season: String(year), limit: "1000" });
-  return mapTransactions(await getJson(`${SITE}/transactions?${params}`, rawTransactionsResponse));
+  return fetchedNow(mapTransactions(await getJson(`${SITE}/transactions?${params}`, rawTransactionsResponse)));
+}
+
+export const getTransactionsFetched = cachedTransactions;
+export async function getTransactions(year: number, current: boolean): Promise<Transaction[]> {
+  return (await cachedTransactions(year, current)).data;
 }
 
 /** League milestones (preseason, regular season, play-in, playoffs) for the season ending in `endYear`. */

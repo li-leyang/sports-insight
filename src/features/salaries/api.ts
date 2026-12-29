@@ -8,7 +8,9 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
-import { getAllPlayers } from "@/lib/espn/client";
+import { dataset } from "@/lib/datasets";
+import { getAllPlayersFetched } from "@/lib/espn/client";
+import { dayInNote } from "@/lib/freshness";
 import capData from "../../../data/cap-levels.json";
 import contractsData from "../../../data/contracts.json";
 import {
@@ -21,6 +23,7 @@ import {
   rankSeason,
   type RankedPlayer,
   type SalaryEntry,
+  type SalarySources,
   salarySeasons,
   type SeasonSalaries,
   type TeamPayroll,
@@ -64,6 +67,9 @@ const contractsSchema = z.object({
   ),
 });
 const contracts = contractsSchema.parse(contractsData);
+/** When the contracts were synced (by hand): the file's stamp, or the day its note names. */
+const contractsAt =
+  (contractsData as { fetchedAt?: string }).fetchedAt ?? dayInNote((contractsData as { $comment?: string }).$comment);
 /** The season data/contracts.json covers, by the year it ends. */
 const contractsEnd = Number(contracts.season.slice(0, 4)) + 1;
 
@@ -104,6 +110,8 @@ const capSchema = z.object({
   ),
 });
 const capLevels = capSchema.parse(capData).seasons;
+/** The day the cap lines were last entered by hand (data/cap-levels.json `updated`). */
+export const capLevelsUpdated: string | undefined = (capData as { updated?: string }).updated;
 
 /** A season's cap lines, when announced and saved in data/cap-levels.json. */
 export const seasonCapLevels = (end: number): CapLevels | undefined => capLevels[String(end)];
@@ -113,14 +121,25 @@ const teamIds = (rostered: { teamId?: string }[]) => [
   ...new Set(rostered.flatMap((p) => (p.teamId ? [p.teamId] : []))),
 ];
 
-/** A season saved in the repo; undefined if not saved (a new season before the sync runs). */
-async function savedSeason(end: number): Promise<SalaryEntry[] | undefined> {
-  try {
-    const file = (await import(`../../../data/salaries/${end}.json`)) as { default: { players: SalaryEntry[] } };
-    return file.default.players.map((p) => ({ ...p, position: POSITIONS[p.position ?? ""] ?? p.position }));
-  } catch {
-    return undefined;
-  }
+/**
+ * A season's salary list: the freshest copy of `npm run sync:salaries` (src/lib/datasets.ts), with when ESPN was
+ * read; undefined if there is none (a new season before the sync runs).
+ */
+async function savedSeason(end: number): Promise<{ entries: SalaryEntry[]; at?: string; failed: boolean } | undefined> {
+  const bundled = await import(`../../../data/salaries/${end}.json`).then(
+    (file: { default: unknown }) => file.default,
+    () => undefined,
+  );
+  const list = await dataset(`salaries-${end}`, bundled, (file) => {
+    const players = (file as { players?: SalaryEntry[] } | undefined)?.players;
+    return Array.isArray(players) ? players : undefined;
+  }).catch(() => undefined);
+  if (!list) return undefined;
+  return {
+    entries: list.data.map((p) => ({ ...p, position: POSITIONS[p.position ?? ""] ?? p.position })),
+    at: list.fetchedAt,
+    failed: list.failed,
+  };
 }
 
 /**
@@ -141,15 +160,30 @@ export async function seasonSalaries(end: number, today: string): Promise<Season
   const now = currentSeasonEnd(today);
   if (end > now) {
     const signed = seasonContracts(end) ?? [];
-    const rostered = await getAllPlayers();
-    const entries = currentSalaries(end, [], rostered, signed, end - now);
-    return rankSeason(end, entries, deadMoneyByTeam(signed), teamIds(rostered));
+    const rostered = await getAllPlayersFetched();
+    const entries = currentSalaries(end, [], rostered.data, signed, end - now);
+    const sources: SalarySources = { contracts: contractsAt, rosters: rostered.fetchedAt };
+    return { ...rankSeason(end, entries, deadMoneyByTeam(signed), teamIds(rostered.data)), sources };
   }
-  const saved = (await savedSeason(end)) ?? [];
-  if (!current) return rankSeason(end, saved);
+  const saved = await savedSeason(end);
+  const list = saved?.at ? { at: saved.at, failed: saved.failed } : undefined;
+  if (!current) return { ...rankSeason(end, saved?.entries ?? []), sources: { list } };
   const signed = seasonContracts(end) ?? [];
-  const rostered = await getAllPlayers();
-  return rankSeason(end, currentSalaries(end, saved, rostered, signed), deadMoneyByTeam(signed), teamIds(rostered));
+  const rostered = await getAllPlayersFetched();
+  const sources: SalarySources = {
+    list,
+    contracts: seasonContracts(end) ? contractsAt : undefined,
+    rosters: rostered.fetchedAt,
+  };
+  return {
+    ...rankSeason(
+      end,
+      currentSalaries(end, saved?.entries ?? [], rostered.data, signed),
+      deadMoneyByTeam(signed),
+      teamIds(rostered.data),
+    ),
+    sources,
+  };
 }
 
 /** Every season the Salaries page offers, newest first. */
@@ -166,23 +200,32 @@ export interface PlayerSeasonSalary {
 
 /**
  * The seasons covered (the current one and before), and a player's salary and league rank in each season the
- * Salaries page offers that he is ranked in (later ones too), newest first.
+ * Salaries page offers that he is ranked in (later ones too), newest first, and when the current season's sources
+ * were read.
  */
 export async function playerSalaries(
   id: string,
   today: string,
-): Promise<{ covered: number[]; seasons: PlayerSeasonSalary[] }> {
-  const seasons = (await allSeasons(today)).flatMap((s) => {
+): Promise<{ covered: number[]; seasons: PlayerSeasonSalary[]; sources: SalarySources }> {
+  const all = await allSeasons(today);
+  const seasons = all.flatMap((s) => {
     const entry = s.players.find((p) => p.id === id);
     return entry ? [{ end: s.end, entry, of: s.players.length }] : [];
   });
-  return { covered: salarySeasons(today), seasons };
+  // The current season's sources: the ones that change.
+  const sources = all.find((s) => s.end === currentSeasonEnd(today))?.sources ?? {};
+  return { covered: salarySeasons(today), seasons, sources };
 }
 
 /** A team's payroll and league rank in each season the Salaries page offers, newest first. */
-export async function teamPayrolls(teamId: string, today: string): Promise<{ end: number; payroll: TeamPayroll }[]> {
-  return (await allSeasons(today)).flatMap((s) => {
+export async function teamPayrolls(
+  teamId: string,
+  today: string,
+): Promise<{ seasons: { end: number; payroll: TeamPayroll }[]; sources: SalarySources }> {
+  const all = await allSeasons(today);
+  const seasons = all.flatMap((s) => {
     const payroll = s.teams.find((t) => t.team === teamId);
     return payroll ? [{ end: s.end, payroll }] : [];
   });
+  return { seasons, sources: all.find((s) => s.end === currentSeasonEnd(today))?.sources ?? {} };
 }

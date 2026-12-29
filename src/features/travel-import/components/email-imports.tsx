@@ -6,7 +6,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Textarea } from "@/components/ui/field";
-import { relativeTime } from "@/components/ui/updated-ago";
+import { relativeTime } from "@/lib/relative-time";
 import { intlLocale } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/translator";

@@ -1,6 +1,7 @@
 import { Flame, Medal, Repeat, Scale, Shield, Target, Trophy, Waves } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { seasonEndYear } from "@/features/calendar/model";
 import type { Locale } from "@/i18n/config";
 import { franchiseName } from "@/i18n/names";
@@ -47,14 +48,17 @@ function details(h: TeamRecordHolder, locale: Locale, t: Translate): { teams: st
 export function TeamRecordGroups({
   groups,
   season,
-  updated,
+  fetchedAt,
+  failed,
   locale,
   t,
 }: {
   groups: TeamRecordGroup[];
   /** The current season's end year. */
   season: number;
-  updated: string;
+  /** When Wikipedia was read, and whether the latest refresh failed. */
+  fetchedAt?: string;
+  failed: boolean;
   locale: Locale;
   t: Translate;
 }) {
@@ -62,6 +66,18 @@ export function TeamRecordGroups({
     (h.date ? seasonEndYear(h.dateTo ?? h.date) : (h.seasonTo ?? h.season ?? 0)) >= season - 1;
   return (
     <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <p className="text-sm text-white/55">{t("teamRecords.source")}</p>
+        {fetchedAt && (
+          <FreshnessStamp
+            at={fetchedAt}
+            cadence="daily"
+            verb="checked"
+            failed={failed}
+            source={t("sources.wikipedia")}
+          />
+        )}
+      </div>
       <div className="gap-4 lg:columns-2">
         {groups.map((group) => (
           <Card key={group.key} className="mb-4 break-inside-avoid p-4 sm:p-5">
@@ -113,9 +129,6 @@ export function TeamRecordGroups({
           </Card>
         ))}
       </div>
-      <p className="text-xs text-white/40">
-        {t("teamRecords.source", { date: formatDay(updated, locale, { weekday: undefined, year: "numeric" }) })}
-      </p>
     </div>
   );
 }

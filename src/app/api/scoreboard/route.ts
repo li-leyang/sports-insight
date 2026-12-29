@@ -1,4 +1,4 @@
-import { leagueToday, scoreRows } from "@/features/today/scoreboard";
+import { leagueTodayFetched, scoreRows } from "@/features/today/scoreboard";
 import { defaultLocale, hasLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages";
 import { createTranslator } from "@/i18n/translator";
@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams.get("locale") ?? undefined;
   const locale = hasLocale(asked) ? asked : defaultLocale;
   const timeZone = await getTimeZone();
-  const rows = scoreRows(await leagueToday(timeZone), timeZone, locale, createTranslator(getMessages(locale)));
-  return Response.json({ rows }, { headers: { "cache-control": "private, no-store" } });
+  const board = await leagueTodayFetched(timeZone);
+  const rows = scoreRows(board.data, timeZone, locale, createTranslator(getMessages(locale)));
+  return Response.json({ rows, fetchedAt: board.fetchedAt }, { headers: { "cache-control": "private, no-store" } });
 }

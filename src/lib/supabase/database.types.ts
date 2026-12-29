@@ -58,6 +58,14 @@ export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titani
 export interface Database {
   public: {
     Tables: {
+      /** Synced data files (migration 0017, src/lib/datasets.ts). */
+      datasets: Row<{
+        key: string;
+        data: Json;
+        fetched_at: string;
+        attempted_at: string;
+        error: string | null;
+      }>;
       box_scores: Row<{
         game_id: string;
         played_at: string;
@@ -244,6 +252,14 @@ export interface Database {
       refund_pregame_prep_run: {
         Args: { prep: string };
         Returns: boolean;
+      };
+      save_dataset: {
+        Args: { token: string; key: string; data: Json; fetched_at: string };
+        Returns: undefined;
+      };
+      dataset_failed: {
+        Args: { token: string; key: string; error: string };
+        Returns: undefined;
       };
       add_box_scores: {
         Args: {

@@ -1,7 +1,7 @@
 import { Trophy } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { injuries, lastNight, newEpisodes, topStories, updatedTimes, xTrends } from "@/features/brief/api";
@@ -25,7 +25,7 @@ import { getPushState } from "@/features/push/api";
 import { PushCard } from "@/features/push/components/push-controls";
 import { MyDayStrip } from "@/features/today/components/my-day-strip";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
-import { leagueToday, scoreRows } from "@/features/today/scoreboard";
+import { leagueToday, leagueTodayFetched, scoreRows } from "@/features/today/scoreboard";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
@@ -176,7 +176,7 @@ async function TopStories() {
   await connection(); // ranks decay with the time
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const [stories, times] = await Promise.all([topStories(locale, 6), updatedTimes()]);
-  return <TopStoriesCard stories={stories} updatedAt={times.news} locale={locale} t={t} />;
+  return <TopStoriesCard stories={stories} updatedAt={times.newsStamp} locale={locale} t={t} />;
 }
 
 async function Injuries() {
@@ -197,7 +197,7 @@ async function Injuries() {
       view={view}
       slateOver={games.length > 0 && tonight.length === 0}
       teams={new Map(teams.map((x) => [x.id, x]))}
-      updatedAt={times.news}
+      updatedAt={times.newsStamp}
       locale={locale}
       t={t}
     />
@@ -205,8 +205,8 @@ async function Injuries() {
 }
 
 async function Moves() {
-  const [t, times] = await Promise.all([getT(), updatedTimes()]);
-  return <TransactionsCard days={14} shown={5} title={t("brief.moves")} updatedAt={times.news} />;
+  const t = await getT();
+  return <TransactionsCard days={14} shown={5} title={t("brief.moves")} />;
 }
 
 async function LastNight() {
@@ -216,7 +216,7 @@ async function LastNight() {
     <LastNightCard
       list={list}
       teams={new Map(teams.map((x) => [x.id, x]))}
-      updatedAt={times.news}
+      updatedAt={times.newsStamp}
       locale={locale}
       t={t}
     />
@@ -225,7 +225,7 @@ async function LastNight() {
 
 async function Listen() {
   const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
-  return <ListenCard episodes={await newEpisodes(6)} updatedAt={times.media} locale={locale} t={t} />;
+  return <ListenCard episodes={await newEpisodes(6)} updatedAt={times.mediaStamp} locale={locale} t={t} />;
 }
 
 /** Notifications on or off for this device (the settings are on the profile). */
@@ -246,13 +246,18 @@ async function XTrends() {
 async function AroundTheLeague() {
   const tz = await getTimeZone(); // request time, so the clock can be read
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const rows = scoreRows(await leagueToday(tz), tz, locale, t);
+  const board = await leagueTodayFetched(tz);
+  const rows = scoreRows(board.data, tz, locale, t);
   // While games are on, the scoreboard comes first on phones.
   const live = rows.some((r) => r.state === "in");
   return (
     <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
-      <CardHeader title={t("today.aroundLeague")} icon={<Trophy className="size-4" />} />
-      <ScoreboardList initial={rows} compact />
+      <ScoreboardList
+        initial={rows}
+        fetchedAt={board.fetchedAt}
+        heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
+        compact
+      />
     </Card>
   );
 }

@@ -321,12 +321,31 @@ export async function xTrends(locale: Locale) {
   };
 }
 
+/** When a section's sources were last all read well (ISO), and whether a later run failed. */
+export interface RunStamp {
+  at: string;
+  failed: boolean;
+}
+
+/**
+ * A job's stamp: its last run where every source was read, so a run that failed (some source down) shows as
+ * failed with the age of the last good one, instead of passing its partial data off as fresh.
+ */
+function runStamp(run?: { finishedAt?: string; lastSuccessAt?: string }): RunStamp | undefined {
+  const at = run?.lastSuccessAt ?? run?.finishedAt;
+  if (!at) return undefined;
+  const failed = !run?.lastSuccessAt || Date.parse(run.finishedAt ?? at) > Date.parse(run.lastSuccessAt);
+  return { at, failed };
+}
+
 /** When each part was last brought up to date. */
 export async function updatedTimes() {
   const brief = await storedBrief();
   return {
+    /** When the latest news run finished, for the refresh control (it decides whether to run again). */
     news: brief.runs.news?.finishedAt ?? brief.runs.news?.lastSuccessAt,
-    media: brief.runs.media?.finishedAt ?? brief.runs.media?.lastSuccessAt,
+    newsStamp: runStamp(brief.runs.news),
+    mediaStamp: runStamp(brief.runs.media),
     running: Boolean(brief.runs.news?.startedAt && !brief.runs.news?.finishedAt),
     failed: brief.failed,
   };

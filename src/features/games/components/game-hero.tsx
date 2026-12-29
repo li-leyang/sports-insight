@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MapPin, Tv } from "lucide-react";
 import Link from "next/link";
 import { intlLocale, type Locale } from "@/i18n/config";
@@ -46,11 +47,14 @@ export function GameHero({
   timeZone,
   locale,
   t,
+  updated,
 }: {
   game: Game;
   timeZone: string;
   locale: Locale;
   t: Translate;
+  /** When ESPN's game was read, under the details. */
+  updated?: ReactNode;
 }) {
   const showScore = game.state !== "pre";
   const away = showScore ? game.away : { ...game.away, score: undefined };
@@ -89,6 +93,7 @@ export function GameHero({
           </span>
         )}
       </div>
+      {updated && <div className="relative mt-4 flex justify-center">{updated}</div>}
     </section>
   );
 }

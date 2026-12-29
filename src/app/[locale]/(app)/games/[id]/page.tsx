@@ -11,7 +11,8 @@ import { chooseModel } from "@/features/prep/provider";
 import { loadGamePreps } from "@/features/prep/store";
 import { teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
-import { getGame } from "@/lib/espn/client";
+import { getGame, getGameFetched } from "@/lib/espn/client";
+import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import type { Game } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
 
@@ -38,12 +39,26 @@ async function GameContent({
   searchParams,
 }: Pick<PageProps<"/[locale]/games/[id]">, "params" | "searchParams">) {
   const { id } = await params;
-  const game = await getGame(id);
+  const read = await getGameFetched(id);
+  const game = read.data;
   if (!game) notFound();
   const [timeZone, locale, t] = await Promise.all([getTimeZone(), getLocale(), getT()]);
   return (
     <div className="grid grid-cols-1 gap-6">
-      <GameHero game={game} timeZone={timeZone} locale={locale} t={t} />
+      <GameHero
+        game={game}
+        timeZone={timeZone}
+        locale={locale}
+        t={t}
+        updated={
+          <FreshnessStamp
+            at={read.fetchedAt}
+            // A finished game no longer changes; one to come or on is read again hourly.
+            cadence={game.state === "post" ? "final" : "hours"}
+            source={t("sources.espn")}
+          />
+        }
+      />
       <Suspense fallback={<PrepSkeleton />}>
         <Prep game={game} timeZone={timeZone} searchParams={searchParams} />
       </Suspense>
