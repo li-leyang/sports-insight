@@ -6,6 +6,12 @@ import { GoogleGrantError, googleUrls } from "./oauth";
 /** The history id is too old for Gmail to list changes since; a full search is needed instead. */
 export class HistoryExpiredError extends Error {}
 
+/**
+ * The message is gone: deleted, or a draft Gmail replaced, between being listed and being read. History lists
+ * every message added since the last sync, drafts included, so this is routine, not a failure.
+ */
+export class MessageGoneError extends Error {}
+
 async function get<T>(access: string, path: string, schema: z.ZodType<T>, params?: URLSearchParams): Promise<T> {
   const url = `${googleUrls().gmail}/users/me/${path}${params?.size ? `?${params}` : ""}`;
   const res = await fetch(url, {
@@ -15,7 +21,8 @@ async function get<T>(access: string, path: string, schema: z.ZodType<T>, params
   });
   if (res.status === 401) throw new GoogleGrantError("unauthorized");
   if (res.status === 404 && path === "history") throw new HistoryExpiredError("history id expired");
-  if (!res.ok) throw new Error(`Gmail ${path.split("/")[0]} failed: ${res.status}`);
+  if (res.status === 404 && path.startsWith("messages/")) throw new MessageGoneError("message gone");
+  if (!res.ok) throw new Error(`Gmail ${path.includes("/") ? "message" : path} failed: ${res.status}`);
   return schema.parse(await res.json());
 }
 
@@ -66,7 +73,7 @@ export async function searchMessages(access: string, q: string, max = 200): Prom
   return ids.slice(0, max);
 }
 
-/** A message's sender and labels, without its content. */
+/** A message's sender and labels, without its content; undefined when the message is gone. */
 export async function messageSender(access: string, id: string) {
   const params = new URLSearchParams({ format: "metadata", metadataHeaders: "From" });
   const m = await get(
@@ -77,12 +84,16 @@ export async function messageSender(access: string, id: string) {
       payload: z.object({ headers: z.array(z.object({ name: z.string(), value: z.string() })).optional() }),
     }),
     params,
-  );
+  ).catch((e: unknown) => {
+    if (e instanceof MessageGoneError) return undefined;
+    throw e;
+  });
+  if (!m) return undefined;
   const from = m.payload.headers?.find((h) => h.name.toLowerCase() === "from")?.value;
   return { from, labels: m.labelIds ?? [] };
 }
 
-/** The whole message as RFC 822 bytes. */
+/** The whole message as RFC 822 bytes; throws `MessageGoneError` when it is gone. */
 export async function rawMessage(access: string, id: string): Promise<Uint8Array> {
   const m = await get(
     access,

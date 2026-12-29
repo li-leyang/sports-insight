@@ -31,6 +31,8 @@ function fakeGoogle(opts: {
   added: string[];
   grant?: "ok" | "revoked";
   expired?: boolean;
+  /** Ids Gmail lists but then can't find: deleted since, or a draft it replaced. */
+  gone?: string[];
 }) {
   const calls: string[] = [];
   vi.stubGlobal(
@@ -49,8 +51,12 @@ function fakeGoogle(opts: {
           ? json({}, 404)
           : json({ history: opts.added.map((id) => ({ messagesAdded: [{ message: { id } }] })), historyId: "950" });
       }
-      if (path === "messages") return json({ messages: Object.keys(opts.mailbox).map((id) => ({ id })) });
+      if (path === "messages") {
+        return json({ messages: [...Object.keys(opts.mailbox), ...(opts.gone ?? [])].map((id) => ({ id })) });
+      }
       const id = path.replace("messages/", "");
+      if (opts.gone?.includes(id))
+        return json({ error: { code: 404, message: "Requested entity was not found." } }, 404);
       const file = opts.mailbox[id];
       if (url.searchParams.get("format") === "metadata") {
         const from = /^From: (.+)$/m.exec(readFileSync(`tests/fixtures/travel-emails/${file}`, "utf8"))![1];
@@ -129,6 +135,25 @@ describe("Gmail sync", () => {
       true,
     );
     expect(calls.filter((c) => c.fn === "travel_sync_import")).toHaveLength(1);
+  });
+
+  test("a message deleted after Gmail listed it is skipped, not a failure of the whole sync", async () => {
+    fakeGoogle({ mailbox: { a: "united-booking.eml" }, added: ["draft-1", "a"], gone: ["draft-1"] });
+    const { db, calls } = fakeDb();
+    const result = await syncAccount(setup(db), account());
+    expect(result).toEqual({ imported: 1, failed: 0, more: false });
+    expect(calls.at(-1)).toEqual({
+      fn: "travel_sync_finish_gmail",
+      args: expect.objectContaining({ p_history_id: "950", p_status: "active", p_error: null }),
+    });
+  });
+
+  test("a message gone between the search and reading it is skipped on the first sync too", async () => {
+    fakeGoogle({ mailbox: { a: "delta-booking.eml" }, added: [], gone: ["deleted-1"] });
+    const { db, calls } = fakeDb();
+    const result = await syncAccount(setup(db), account({ history_id: null, backfilled_at: null }));
+    expect(result).toEqual({ imported: 1, failed: 0, more: false });
+    expect(calls.at(-1)?.args).toMatchObject({ p_backfilled: true, p_status: "active", p_error: null });
   });
 
   test("an expired history id falls back to searching the last month", async () => {
