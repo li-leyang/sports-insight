@@ -5,8 +5,8 @@ import { isScheduled } from "@/lib/cron";
 export const maxDuration = 60;
 
 /**
- * The scheduled Gmail sync (vercel.json `schedules`, every 15 minutes). Vercel sends CRON_SECRET as a bearer
- * token; anything else is refused.
+ * The Gmail sync on its own, for manual runs: the schedule runs it from `/api/tick` (src/features/schedule).
+ * Callers send CRON_SECRET as a bearer token; anything else is refused.
  */
 async function run(request: NextRequest) {
   if (!isScheduled(request)) return new Response("Unauthorized", { status: 401 });
