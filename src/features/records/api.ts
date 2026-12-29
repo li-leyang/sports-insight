@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
 import recordsData from "../../../data/nba-records.json";
 import { seasonEndYear } from "@/features/calendar/model";
 import { getAllPlayers, getCareerTotals, getSeasonGameLog } from "@/lib/espn/client";
@@ -91,7 +92,18 @@ export interface Records {
  * `today` is `YYYY-MM-DD`.
  */
 export async function getRecords(today: string): Promise<Records> {
-  const season = seasonEndYear(today);
+  return seasonRecords(seasonEndYear(today));
+}
+
+/**
+ * The records for a season (by end year), kept in the shared cache as a whole: working them out reads about
+ * 90 players' career totals and game logs from ESPN, which a new serverless instance would otherwise repeat.
+ * Refreshed hourly, like the totals it is built from.
+ */
+async function seasonRecords(season: number): Promise<Records> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag("records");
   const current = new Set((await getAllPlayers()).map((p) => p.id));
   const isActive = (entry: { espnId?: string; active?: boolean }) =>
     entry.espnId ? current.has(entry.espnId) : Boolean(entry.active);

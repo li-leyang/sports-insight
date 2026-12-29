@@ -57,7 +57,7 @@ export function mapAlerts(raw: z.infer<typeof rawAlerts>): OfficialAlert[] {
 
 /** Watches and warnings in effect at a point. Outside the US, or when the service is down, none. */
 export async function getOfficialAlerts(lat: number, lon: number): Promise<OfficialAlert[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife("minutes");
   const point = `${lat.toFixed(3)},${lon.toFixed(3)}`;
   cacheTag(`nws:${point}`);

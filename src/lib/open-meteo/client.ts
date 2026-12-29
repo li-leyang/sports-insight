@@ -1,5 +1,6 @@
 /**
  * Open-Meteo adapter (free, no API key). The only module that knows Open-Meteo URLs.
+ * Results are kept in the shared cache, so a new serverless instance doesn't look a city up again.
  */
 import "server-only";
 
@@ -11,7 +12,7 @@ const FORECAST = "https://api.open-meteo.com/v1/forecast";
 const GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
 
 export async function getForecast(lat: number, lon: number): Promise<Forecast> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   // Round so nearby requests share a cache entry (about 1 km).
   const la = lat.toFixed(2);
@@ -33,7 +34,7 @@ export async function getForecast(lat: number, lon: number): Promise<Forecast> {
 
 /** Finds a city by name, e.g. "Toronto" or "Paris". Returns undefined when nothing matches. */
 export async function findPlace(name: string): Promise<Place | undefined> {
-  "use cache";
+  "use cache: remote";
   cacheLife("weeks");
   const params = new URLSearchParams({ name, count: "1", language: "en", format: "json" });
   const res = await patientFetch(`${GEOCODE}?${params}`);

@@ -40,31 +40,53 @@ const toBoxScore = (row: Row): BoxScore => ({
   teams: row.teams,
 });
 
+/** One page of a query's rows, and how many rows it matches in all when the query asks for a count. */
+type Page<T> = { data: T[] | null; error: unknown; count?: number | null };
+
 /**
- * Every row a query matches, `size` rows per request (Supabase returns at most 1,000). A failed request is
- * tried twice more, then throws: a partial season must never be taken for the whole one, since what is read
- * here goes into the shared cache (and missing games would be fetched and saved again). Thrown errors aren't
- * cached, so the next request tries again. Exported for tests.
+ * Rows `from` to `from + size - 1`. A failed request is tried twice more, then throws: a partial season must
+ * never be taken for the whole one, since what is read here goes into the shared cache (and missing games
+ * would be fetched and saved again). Thrown errors aren't cached, so the next request tries again.
  */
-export async function readAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-  size = 1000,
-): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += size) {
-    let data: T[] | null = null;
-    for (let attempt = 1; ; attempt++) {
-      const result = await page(from, from + size - 1);
-      if (!result.error && result.data) {
-        data = result.data;
-        break;
-      }
-      console.error(`Reading box scores failed (attempt ${attempt})`, result.error);
-      if (attempt === 3) throw new Error("Reading box scores failed", { cause: result.error });
-      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
-    }
-    rows.push(...data);
-    if (data.length < size) return rows;
+async function readPage<T>(
+  page: (from: number, to: number) => PromiseLike<Page<T>>,
+  from: number,
+  size: number,
+): Promise<{ rows: T[]; count?: number }> {
+  for (let attempt = 1; ; attempt++) {
+    const result = await page(from, from + size - 1);
+    if (!result.error && result.data) return { rows: result.data, count: result.count ?? undefined };
+    console.error(`Reading box scores failed (attempt ${attempt})`, result.error);
+    if (attempt === 3) throw new Error("Reading box scores failed", { cause: result.error });
+    await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+  }
+}
+
+/** Pages read at the same time: a whole season's box scores in a few round trips, not one per page. */
+const PARALLEL_PAGES = 3;
+
+/**
+ * Every row a query matches, `size` rows per request (Supabase returns at most 1,000). When the query asks
+ * for a count (`{ count: "exact" }`), the first page says how many there are and the rest are read a few at
+ * a time; otherwise one after another. Exported for tests.
+ */
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<Page<T>>, size = 1000): Promise<T[]> {
+  const first = await readPage(page, 0, size);
+  const rows = [...first.rows];
+  if (first.rows.length < size) return rows;
+  let from = size;
+  if (first.count !== undefined) {
+    const starts: number[] = [];
+    for (; from < first.count; from += size) starts.push(from);
+    const pages = await inBatches(starts, PARALLEL_PAGES, (start) => readPage(page, start, size));
+    for (const p of pages) rows.push(...p.rows);
+    // Done, unless rows were added while reading and the last page came back full.
+    if ((pages.at(-1) ?? first).rows.length < size) return rows;
+  }
+  for (; ; from += size) {
+    const next = await readPage(page, from, size);
+    rows.push(...next.rows);
+    if (next.rows.length < size) return rows;
   }
 }
 
@@ -82,7 +104,7 @@ export async function seasonGames(season: number, seasonType: 2 | 3): Promise<Bo
     (from, to) =>
       db
         .from("box_scores")
-        .select(COLUMNS)
+        .select(COLUMNS, { count: "exact" })
         .eq("season", season)
         .eq("season_type", seasonType)
         .order("played_at", { ascending: false })
@@ -125,7 +147,7 @@ export async function seasonStints(season: number, seasonType: 2 | 3): Promise<S
     (from, to) =>
       db
         .from("box_scores")
-        .select("game_id, stints:data->stints")
+        .select("game_id, stints:data->stints", { count: "exact" })
         .eq("season", season)
         .eq("season_type", seasonType)
         .order("game_id")
