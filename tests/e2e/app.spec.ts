@@ -293,20 +293,18 @@ test.describe("signed-in app", () => {
     ).toHaveCount(60);
   });
 
-  test("the top bar shows the deployed version by the logo, in both languages", async ({ page }) => {
+  test("the top bar shows the deployed version beside the logo, in both languages", async ({ page }) => {
     const server = (await (await page.request.get("/api/version")).json()) as { version: string };
     for (const locale of ["en", "zh"]) {
       await page.goto(`/${locale}`);
-      const badge = page.getByTestId("app-version").filter({ visible: true });
-      await expect(badge).toHaveCount(1);
-      await expect(badge).toHaveText(`v${server.version}`);
-      // Beside the logo, which stays the link home.
       const logo = page.getByRole("link", { name: "NBA Journalist Insight" }).filter({ visible: true });
-      const [logoBox, badgeBox] = [await logo.boundingBox(), await badge.boundingBox()];
-      expect(badgeBox!.x).toBeGreaterThanOrEqual(logoBox!.x);
-      expect(badgeBox!.y).toBeLessThan(logoBox!.y + logoBox!.height + 24);
-      // Within the screen, on the narrowest phones too.
-      expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      const label = logo.getByTestId("app-version");
+      await expect(label).toHaveText(`v${server.version}`);
+      // On the logo's row, within the screen.
+      const [logoBox, labelBox] = [await logo.boundingBox(), await label.boundingBox()];
+      expect(labelBox!.y).toBeGreaterThanOrEqual(logoBox!.y);
+      expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(logoBox!.y + logoBox!.height);
+      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     }
   });
 

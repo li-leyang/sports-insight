@@ -259,10 +259,8 @@ If the Supabase project moves, move the region with it.
 
 ### Versions, releases and deploys
 
-The app shows its version, for example `v0.1.3`, next to the logo (on the sign-in page too).
-Tap it for the commit, with a link to it on GitHub, the deploy time and the release notes.
-`/api/version` returns the same as JSON (`version`, `commit`, `builtAt`), never cached.
-A page or the installed app that stays open asks it again when it comes back into view (at most once a minute); after a new deploy the badge turns orange with the new version and reloads into it on a tap, and the next link followed loads the new version too.
+The app shows its version, for example `v0.1.3`, in small text right beside the logo; hovering it shows the commit.
+`/api/version` returns the same as JSON (`version`, `commit`, `builtAt`), never cached; the Release workflow uses it to check the live site.
 
 Versions are `major.minor.patch`:
 
@@ -284,7 +282,7 @@ Deploying:
 
 - Every merge to main is deployed to production by the Release workflow, right after it is tagged, with `npm run deploy`.
   The workflow then checks that https://sports-insight-delta.vercel.app/api/version reports the new version, and fails if it doesn't within three minutes.
-  The installed app picks the new version up the next time it is opened or brought back to the front.
+  The installed app shows the new version once it loads a page from the new deploy.
 - By hand, from a clean checkout of a released commit: `npm run deploy`.
   It refuses to deploy commits without a release tag, or with uncommitted changes, so production always names exactly what is live.
   `npm run deploy -- --preview` makes a preview deploy of anything.

@@ -46,43 +46,8 @@ test.describe("signed out", () => {
   });
 });
 
-test.describe("app version", () => {
-  test("the sign-in page shows the deployed version, the same as /api/version, never cached", async ({ page }) => {
-    const res = await page.request.get("/api/version");
-    expect(res.headers()["cache-control"]).toContain("no-store");
-    const server = (await res.json()) as { version: string; commit: string | null };
-    expect(server.version).toMatch(/^\d+\.\d+\.(\d+|x)(-dev)?$/);
-
-    for (const locale of ["en", "zh"]) {
-      await page.goto(`/${locale}/login`);
-      const badge = page.getByTestId("app-version").filter({ visible: true });
-      await expect(badge).toHaveText(`v${server.version}`);
-      await badge.click();
-      const details = page.getByRole("dialog", { name: locale === "en" ? "App version" : "应用版本" });
-      await expect(details).toContainText(`v${server.version}`);
-      if (server.commit) {
-        await expect(details.getByRole("link", { name: server.commit.slice(0, 7) })).toHaveAttribute(
-          "href",
-          `https://github.com/li-leyang/sports-insight/commit/${server.commit}`,
-        );
-      }
-      await page.keyboard.press("Escape");
-      await expect(details).toBeHidden();
-    }
-  });
-
-  test("an open page notices a new deploy and offers to reload into it", async ({ page }) => {
-    const live = (await (await page.request.get("/api/version")).json()) as { version: string };
-    await page.route("/api/version", (route) =>
-      route.fulfill({ json: { version: "99.0.0", commit: "b".repeat(40), builtAt: new Date().toISOString() } }),
-    );
-    await page.goto("/en/login");
-    const badge = page.getByTestId("app-version").filter({ visible: true });
-    await expect(badge).toHaveText("v99.0.0");
-    await expect(badge).toHaveAccessibleName("The app was updated to v99.0.0. Reload to use it");
-
-    await page.unroute("/api/version");
-    await badge.click();
-    await expect(page.getByTestId("app-version").filter({ visible: true })).toHaveText(`v${live.version}`);
-  });
+test("/api/version reports the build and is never cached", async ({ request }) => {
+  const res = await request.get("/api/version");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  expect(((await res.json()) as { version: string }).version).toMatch(/^\d+\.\d+\.(\d+|x)(-dev)?$/);
 });

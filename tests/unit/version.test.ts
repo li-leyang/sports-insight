@@ -8,7 +8,7 @@ import {
   nextVersion,
   releasesIn,
 } from "../../scripts/lib/version.mjs";
-import { buildInfo, commitUrl, isNewBuild, parseBuildInfo, releaseUrl, shortSha, versionLabel } from "@/lib/version";
+import { buildInfo, shortSha, versionLabel } from "@/lib/version";
 
 const zeroOne = { major: 0, minor: 1 };
 const SHA = "a1e4cda0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6";
@@ -95,41 +95,7 @@ describe("version label", () => {
     });
   });
 
-  it("links the short SHA to the commit, and released versions to their release", () => {
+  it("shortens the commit for the tooltip", () => {
     expect(shortSha(SHA)).toBe("a1e4cda");
-    expect(commitUrl(SHA)).toBe(`https://github.com/li-leyang/sports-insight/commit/${SHA}`);
-    expect(releaseUrl("0.1.3")).toBe("https://github.com/li-leyang/sports-insight/releases/tag/v0.1.3");
-    expect(releaseUrl("0.1.4-dev")).toBeNull();
-  });
-});
-
-describe("new deploy", () => {
-  const page = buildInfo({ version: "0.1.3", commit: SHA });
-
-  it("is a different version", () => {
-    expect(isNewBuild(page, buildInfo({ version: "0.1.4", commit: "b".repeat(40) }))).toBe(true);
-    // A rollback is a change too.
-    expect(isNewBuild(page, buildInfo({ version: "0.1.2" }))).toBe(true);
-  });
-
-  it("is the same version from another commit, but only when both commits are known", () => {
-    expect(isNewBuild(page, buildInfo({ version: "0.1.3", commit: "b".repeat(40) }))).toBe(true);
-    expect(isNewBuild(page, buildInfo({ version: "0.1.3", commit: SHA }))).toBe(false);
-    expect(isNewBuild(page, buildInfo({ version: "0.1.3" }))).toBe(false);
-  });
-
-  it("is never claimed from an unknown version", () => {
-    expect(isNewBuild(page, buildInfo({}))).toBe(false);
-    expect(isNewBuild(buildInfo({}), page)).toBe(false);
-  });
-
-  it("reads only real /api/version answers", () => {
-    expect(parseBuildInfo({ version: "0.1.4", commit: SHA, builtAt: null })).toEqual({
-      version: "0.1.4",
-      commit: SHA,
-      builtAt: null,
-    });
-    expect(parseBuildInfo("<html>")).toBeUndefined();
-    expect(parseBuildInfo({ error: "Not found" })).toBeUndefined();
   });
 });

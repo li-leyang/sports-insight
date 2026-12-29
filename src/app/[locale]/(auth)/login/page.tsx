@@ -1,7 +1,6 @@
 import { CalendarDays, ChartNoAxesColumn, PlugZap, Share2 } from "lucide-react";
 import type { Metadata } from "next";
 import { type ReactNode, Suspense } from "react";
-import { AppVersion } from "@/components/layout/app-version";
 import { BrandMark } from "@/components/layout/brand";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,10 +19,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
   return (
     <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[auto_auto] lg:gap-x-16 lg:gap-y-8">
       <section className="lg:self-end">
-        <div className="flex items-center gap-3">
-          <BrandMark className="size-12 rounded-[1.1rem] sm:size-14 sm:rounded-[1.25rem] [&>svg]:size-7 sm:[&>svg]:size-8" />
-          <AppVersion />
-        </div>
+        <BrandMark className="size-12 rounded-[1.1rem] sm:size-14 sm:rounded-[1.25rem] [&>svg]:size-7 sm:[&>svg]:size-8" />
         <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:mt-6 sm:text-5xl">{t("app.name")}</h1>
         <p className="mt-2 text-sm font-medium tracking-wide text-gold-400 uppercase">{t("app.tagline")}</p>
         <p className="mt-4 max-w-xl text-lg text-pretty text-white/70">{t("auth.pitch")}</p>
