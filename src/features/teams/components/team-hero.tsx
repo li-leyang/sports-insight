@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
-import { divisionName, teamName, venueLine } from "@/i18n/names";
+import { divisionName, teamExtra, teamName, venueLine } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
 import { ordinal } from "@/lib/format";
 import type { TeamDetail, TeamRank } from "@/lib/nba/types";
@@ -63,27 +63,25 @@ export function TeamHero({
               ))}
             </p>
           )}
-          {(rank || social.instagram || social.x) && (
+          {rank && (
             <p className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
-              {rank && (
-                <>
-                  <span className="rounded-full bg-black/30 px-3 py-1">
-                    {t("team.conferenceRank", {
-                      rank: ordinal(rank.conferenceRank, locale),
-                      conference: t(`explore.${rank.conference}`),
-                    })}
-                  </span>
-                  <span className="rounded-full bg-black/30 px-3 py-1">
-                    {t("team.divisionRank", {
-                      rank: ordinal(rank.divisionRank, locale),
-                      division: divisionName(rank.division, locale),
-                    })}
-                  </span>
-                </>
-              )}
-              <SocialLinks accounts={social} t={t} className="font-normal" />
+              <span className="rounded-full bg-black/30 px-3 py-1">
+                {t("team.conferenceRank", {
+                  rank: ordinal(rank.conferenceRank, locale),
+                  conference: t(`explore.${rank.conference}`),
+                })}
+              </span>
+              <span className="rounded-full bg-black/30 px-3 py-1">
+                {t("team.divisionRank", {
+                  rank: ordinal(rank.divisionRank, locale),
+                  division: divisionName(rank.division, locale),
+                })}
+              </span>
             </p>
           )}
+          <p className="mt-2 flex flex-wrap gap-2 text-sm">
+            <SocialLinks accounts={social} searchName={teamExtra(team.id)?.zh ?? team.name} t={t} />
+          </p>
           {team.venue && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-white/60">
               <MapPin className="size-4" /> {venueLine(team.venue, locale)}

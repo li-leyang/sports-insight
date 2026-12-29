@@ -79,7 +79,6 @@ export function PlayerHero({
                 {[t("player.formerPlayer"), former.years].filter(Boolean).join(" · ")}
               </span>
             )}
-            <SocialLinks accounts={social} t={t} />
             {player.injuryStatus && (
               <span className="rounded-full bg-rose-400/20 px-3 py-1 font-semibold text-rose-300">
                 {t("player.injury")}: {injuryStatusName(player.injuryStatus, locale)}
@@ -94,6 +93,9 @@ export function PlayerHero({
               <NicknameList list={nicks} locale={locale} />
             </p>
           )}
+          <p className="mt-3 flex flex-wrap gap-2 text-sm">
+            <SocialLinks accounts={social} searchName={zh ?? player.name} t={t} />
+          </p>
           {player.team && (
             <Link
               href={localePath(locale, `/teams/${player.team.id}`)}

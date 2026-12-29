@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import type { SocialAccounts } from "@/lib/social-accounts";
@@ -57,20 +58,31 @@ function Pill({
   );
 }
 
+/** A Weibo user ID is all digits and lives under /u/; a custom name sits right after the domain. */
+const weiboUrl = (account: string) =>
+  `https://weibo.com/${/^\d+$/.test(account) ? "u/" : ""}${encodeURIComponent(account)}`;
+
+/** Weibo and Douyin searches for people and teams, in Chinese, shown when there is no known account. */
+const searchClass = "bg-transparent text-white/75 ring-1 ring-white/25 hover:bg-white/10";
+
 /**
- * Pills linking to a team's or player's official Instagram and X accounts ("@username"), each opening in a
- * new tab. Renders nothing for an account that isn't known. Meant for the dark hero headers.
+ * Pills linking to a team's or player's official Instagram, X and Weibo accounts, each opening in a new
+ * tab. An account that isn't known renders nothing, except Weibo: there, and for Douyin (which has no
+ * known accounts at all), a "search" pill opens the platform's user search for `searchName`, the Chinese name.
+ * Meant for the dark hero headers.
  */
 export function SocialLinks({
   accounts,
+  searchName,
   t,
   className,
 }: {
   accounts: SocialAccounts;
+  searchName: string;
   t: Translate;
   className?: string;
 }) {
-  const { instagram, x } = accounts;
+  const { instagram, x, weibo } = accounts;
   return (
     <>
       {instagram && (
@@ -89,6 +101,30 @@ export function SocialLinks({
           <span className="sr-only">{t("common.officialX")}: </span>@{x}
         </Pill>
       )}
+      {weibo ? (
+        <Pill href={weiboUrl(weibo)} label={t("common.officialWeibo")} className={className}>
+          <span className="sr-only">{t("common.officialWeibo")}: </span>
+          {t("common.weibo")}
+          {!/^\d+$/.test(weibo) && <span className="text-white/60"> {weibo}</span>}
+        </Pill>
+      ) : (
+        <Pill
+          href={`https://s.weibo.com/user?q=${encodeURIComponent(searchName)}`}
+          label={t("common.searchWeibo")}
+          className={cn(searchClass, className)}
+        >
+          <Search className="size-3.5" aria-hidden />
+          {t("common.searchWeibo")}
+        </Pill>
+      )}
+      <Pill
+        href={`https://www.douyin.com/search/${encodeURIComponent(searchName)}?type=user`}
+        label={t("common.searchDouyin")}
+        className={cn(searchClass, className)}
+      >
+        <Search className="size-3.5" aria-hidden />
+        {t("common.searchDouyin")}
+      </Pill>
     </>
   );
 }

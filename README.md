@@ -151,11 +151,12 @@ These data files are generated; don't edit them by hand.
   The script stops on an owner field it can't read, so a new way of writing it gets handled in `scripts/lib/owners.mjs`.
   Chinese names come from Chinese Wikipedia, then Wikidata, then `data/owners-zh-ai.json`, whose `names` fill gaps and whose `overrides` fix wrong source names.
   The script lists any owner still missing a Chinese name.
-- `data/social-accounts.json`: the official Instagram and X (Twitter) accounts of every team and of the players who have them on Wikidata, for the links in their page's header.
+- `data/social-accounts.json`: the official Instagram, X (Twitter) and Weibo accounts of teams and of the players who have them, for the links in their page's header.
   Run `npm run sync:social` with the other syncs.
-  Accounts come from Wikidata's "Instagram username" and "X username"; closed accounts are skipped, and usernames that differ only in case count as one.
-  A player with several different live accounts and no preferred one is left out rather than guessed; for teams, the script has a short list of choices (the Warriors' main X account, not their PR one) that it checks against Wikidata.
-  Not every player has an account on Wikidata (about 55% of today's rosters have at least one), so some pages show fewer links.
+  Instagram and X come from Wikidata's "Instagram username" and "X username" (every team, and about 55% of today's rosters have at least one); Weibo comes from Wikidata's "Sina Weibo user ID" (12 players) and from the Weibo link on each team's NBA.com page (7 teams).
+  Closed accounts are skipped, and usernames that differ only in case count as one.
+  A subject with several different live accounts and no preferred one is left out rather than guessed; for teams, the script has a short list of choices (the Warriors' main X account, not their PR one) that it checks against Wikidata.
+  Douyin has no source, so every page links to Douyin's user search by Chinese name, and to Weibo's wherever there is no known account.
 - `data/players-all-time.json` and `data/players-former-wiki.json`: everyone who has played in the NBA, for search and former players' pages.
   Run `npm run sync:all-time` at the start of a season; the first run takes about an hour, later runs use the cache.
   Players come from Wikidata (everyone with an ESPN id), ranked by how many Wikipedia languages have an article about them, with Chinese names from Chinese Wikipedia.

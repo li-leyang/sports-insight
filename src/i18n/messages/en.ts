@@ -32,6 +32,10 @@ export const en = {
   common: {
     officialInstagram: "Official Instagram",
     officialX: "Official X (Twitter)",
+    officialWeibo: "Official Weibo",
+    weibo: "Weibo",
+    searchWeibo: "Search Weibo",
+    searchDouyin: "Search Douyin",
     justNow: "just now",
     updated: "Updated {time}",
     loading: "Loading…",
