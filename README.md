@@ -55,6 +55,7 @@ Only the Supabase values are required; a feature whose variables are missing is 
 | `ANTHROPIC_API_KEY`                                                  | .env.local, Vercel                 | Pregame prep with Claude                                                |
 | `PREP_MODEL_PROVIDER`, `PREP_*_MODEL`                                | .env.local, Vercel                 | Which provider and models write the prep ([docs/prep.md](docs/prep.md)) |
 | `POSTGAME_*_MODEL`                                                   | .env.local, Vercel                 | Post-game interview models ([docs/postgame.md](docs/postgame.md))       |
+| `LIVE_WINDOW_BEFORE_MINUTES`, `LIVE_WINDOW_AFTER_MINUTES`            | .env.local, Vercel                 | When background Gemini jobs pause around a covered game (30 and 120)    |
 | `ESPN_LIVE_BASE_URL`                                                 | Tests only                         | The live game's source; the E2E tests point it at their stand-in        |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | .env.local, Vercel                 | Web Push keys and contact address                                       |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`                           | .env.local, Vercel                 | r/nba on Trending                                                       |
@@ -107,7 +108,7 @@ One-time setup of Supabase, Gmail, Vercel and releases is in [docs/operations.md
 
 `vercel.json` has one schedule, `tick`: `POST /api/tick` every 15 minutes (`*/15 * * * *`) with `Authorization: Bearer <CRON_SECRET>`.
 That is about 2,976 runs a month, inside Vercel Hobby's [5,000 schedule runs per billing period](https://vercel.com/docs/schedules/limits) (manual runs count too; over the limit, Vercel skips every scheduled run until the next period).
-Each tick (`src/features/schedule`) runs the jobs that are due side by side, each within its own budget, so one failing or timing out never stops the others:
+Each tick (`src/features/schedule`) runs the jobs that are due side by side, each within its own budget, so one failing or timing out never stops the others (the live windows are described in [docs/brief.md](docs/brief.md#live-windows)):
 
 | Job                                   | When                                                | Budget |
 | ------------------------------------- | --------------------------------------------------- | ------ |
@@ -115,6 +116,7 @@ Each tick (`src/features/schedule`) runs the jobs that are due side by side, eac
 | Brief news (`/api/brief/news`)        | Every tick                                          | 120 s  |
 | Brief media (`/api/brief/media`)      | Once its last success in `brief_runs` is 50 min old | 120 s  |
 | Cache warming (`/api/warm`)           | Ticks in the quarter hours from :00 and :30         | 120 s  |
+| Live windows (`/api/live-windows`)    | Every tick                                          | 60 s   |
 
 Hobby may start a run anywhere in its 15 minutes, so nothing depends on the exact minute.
 The tick logs each job's outcome and answers 500 when any failed, so the schedule's history shows it.
@@ -127,7 +129,7 @@ Each job's own route stays for manual runs and the GitHub Actions fallback; a ne
 | [CI](.github/workflows/ci.yml)                         | Pull requests and pushes to main   | Lint, unused code, formatting, typecheck, unit tests, and E2E on a local Supabase   |
 | [Release](.github/workflows/release.yml)               | Pushes to main                     | Tags the next patch release, publishes it, deploys it to Vercel and checks the site |
 | [Datasets](.github/workflows/datasets.yml)             | Daily 10:30 UTC, Mondays 11:30 UTC | Reruns the sync scripts and stores the files in the `datasets` table                |
-| [Takes](.github/workflows/takes.yml)                   | Hourly at :35                      | Has Gemini digest new podcast episodes into commentator takes                       |
+| [Takes](.github/workflows/takes.yml)                   | Hourly at :35                      | Has Gemini digest new podcast episodes, except while a covered game is on           |
 | [Brief schedule](.github/workflows/brief-schedule.yml) | Every 15 minutes, when enabled     | Fallback for Vercel Schedules: calls the brief's routes (`BRIEF_SCHEDULE_FALLBACK`) |
 
 ### Sync scripts

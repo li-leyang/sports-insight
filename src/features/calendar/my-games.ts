@@ -20,10 +20,24 @@ export const getMyGameRefs = cache(async (): Promise<MyGameRef[]> => {
 });
 
 /** The games she covers, in date order, from the (cached) team schedules. */
-export const getMyGames = cache(async (): Promise<Game[]> => {
-  const refs = await getMyGameRefs();
+export const getMyGames = cache(async (): Promise<Game[]> => gamesOf(await getMyGameRefs()));
+
+/**
+ * Covered games read back from their teams' (cached) schedules, in date order: the Prep tab's and calendar's
+ * games, and the schedule's live windows (src/features/schedule/live.ts) for everyone's.
+ */
+export async function gamesOf(refs: readonly MyGameRef[]): Promise<Game[]> {
   const teamIds = [...new Set(refs.map((r) => r.teamId))];
   const schedules = await Promise.all(teamIds.map((id) => getTeamSchedule(id).catch(() => [] as Game[])));
   const byId = new Map(schedules.flat().map((g) => [g.id, g]));
-  return refs.flatMap((r) => byId.get(r.gameId) ?? []).sort((a, b) => a.date.localeCompare(b.date));
-});
+  const ids = new Set<string>();
+  return refs
+    .flatMap((r) => {
+      const game = byId.get(r.gameId);
+      // Two people (or two of her teams) may cover the same game: it counts once.
+      if (!game || ids.has(game.id)) return [];
+      ids.add(game.id);
+      return [game];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}

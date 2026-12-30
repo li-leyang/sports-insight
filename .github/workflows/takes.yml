@@ -2,8 +2,9 @@
 # src/features/brief/sources.ts and stores a short digest of each in Supabase (scripts/digest-takes.mts,
 # supabase/migrations/0018_commentator_takes.sql). Here and not on Vercel: an episode is 30 to 120 MB to download
 # and upload. A few episodes per run and a cap per day keep it inside the free quota; out of quota, it tries again
-# next run. Needs the secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, BRIEF_WRITE_TOKEN
-# and GEMINI_API_KEY; skipped until they are set. Optional repository variables: TAKES_PER_RUN, TAKES_PER_DAY,
+# next run. While a covered game is on (a live window, see docs/brief.md, Live windows), a run digests nothing and
+# the episodes wait for the first run after it. Needs the secrets NEXT_PUBLIC_SUPABASE_URL,
+# NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, BRIEF_WRITE_TOKEN and GEMINI_API_KEY; skipped until they are set. Optional repository variables: TAKES_PER_RUN, TAKES_PER_DAY,
 # TAKES_MAX_MINUTES, TAKES_GEMINI_MODEL, TAKES_GEMINI_FALLBACK_MODEL, TAKES_CHECK_MODEL. See docs/brief.md, Commentator takes.
 name: Takes
 

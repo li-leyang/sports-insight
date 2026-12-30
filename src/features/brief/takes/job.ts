@@ -1,7 +1,8 @@
 /**
  * One run of the takes job (scripts/digest-takes.mts, hourly from .github/workflows/takes.yml): the newest
  * episodes without a digest, a few per run and a cap per day, so the free tier's daily requests are never all
- * spent here (the pregame prep shares them). The reading, downloading and storing are passed in, so the rules are
+ * spent here (the pregame prep shares them), and none during a live window (src/features/schedule/live-window.ts),
+ * when the post-game tool needs them. The reading, downloading and storing are passed in, so the rules are
  * unit tested in tests/unit/takes-job.test.ts.
  */
 import { type Digest, QuotaError } from "./digest";
@@ -35,6 +36,11 @@ export interface TakesJobDeps {
   save: (episode: QueuedEpisode, digest: Digest, tags: { players: string[]; teams: string[] }) => Promise<void>;
   failed: (episode: QueuedEpisode, error: string, retryAt: string) => Promise<void>;
   teamOf: (playerId: string) => string | undefined;
+  /**
+   * When the live window on now ends, or undefined when none is: asked before each episode, since a run can take
+   * a while. During one, the run stops and the episodes left wait, neither done nor failed, for the next run.
+   */
+  liveUntil: () => Promise<string | undefined>;
   now: () => number;
   log: (line: string) => void;
 }
@@ -71,6 +77,8 @@ export interface TakesRunResult {
   room: number;
   /** All models out of quota: when to come back. */
   quotaUntil?: string;
+  /** Stopped for a live window: when it ends. */
+  liveUntil?: string;
 }
 
 export async function runTakesJob(deps: TakesJobDeps, limits: TakesLimits = DEFAULT_LIMITS): Promise<TakesRunResult> {
@@ -78,9 +86,15 @@ export async function runTakesJob(deps: TakesJobDeps, limits: TakesLimits = DEFA
   const room = Math.max(0, Math.min(limits.perRun, limits.perDay - written));
   const results: EpisodeResult[] = [];
   let quotaUntil: string | undefined;
+  let liveUntil: string | undefined;
   let done = 0;
   for (const episode of episodes) {
     if (done >= room) break;
+    liveUntil = await deps.liveUntil();
+    if (liveUntil) {
+      deps.log(`A game is on: the episodes left wait for the live window to end at ${liveUntil}`);
+      break;
+    }
     const at = new Date(deps.now()).toISOString();
     if (episode.durationSeconds && episode.durationSeconds > limits.maxMinutes * 60) {
       const error = `Longer than ${limits.maxMinutes} minutes: not digested`;
@@ -122,6 +136,7 @@ export async function runTakesJob(deps: TakesJobDeps, limits: TakesLimits = DEFA
     waiting: episodes.length,
     room,
     quotaUntil,
+    liveUntil,
   };
 }
 

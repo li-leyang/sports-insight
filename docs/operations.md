@@ -35,7 +35,7 @@ This page has the one-time setup and the longer procedures.
    Until all three exist, releases are tagged but not deployed.
 
 Schedules: `vercel.json` has the single `tick` schedule, described in the [README](../README.md#vercel-schedule).
-If Schedules isn't available, set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true` with the secrets `BRIEF_SITE_URL` and `CRON_SECRET`, and [brief-schedule.yml](../.github/workflows/brief-schedule.yml) calls the brief's routes instead.
+If Schedules isn't available, set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true` with the secrets `BRIEF_SITE_URL` and `CRON_SECRET`, and [brief-schedule.yml](../.github/workflows/brief-schedule.yml) calls the brief's routes and `/api/live-windows` instead.
 
 ## Versions, releases and deploys
 

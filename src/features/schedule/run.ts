@@ -3,6 +3,7 @@ import "server-only";
 import { runJob } from "@/features/brief/ingest";
 import { briefWriter, lastSuccessAt } from "@/features/brief/store";
 import { gmailSetup, syncAll } from "@/features/travel-import/gmail/sync";
+import { updateLiveWindows } from "./live";
 import { BUDGET_MS, type TickJob, tickJobs } from "./tick";
 import { warmCaches } from "./warm";
 
@@ -39,6 +40,7 @@ const RUNS: Record<TickJob, () => Promise<{ ok: boolean; detail: unknown }>> = {
     const result = await runJob("media", "schedule");
     return { ok: result.ok, detail: { ran: result.ran, failed: failedSources(result.sources) } };
   },
+  live: async () => ({ ok: true, detail: await updateLiveWindows(briefWriter()) }),
   warm: async () => {
     const result = await warmCaches();
     return { ok: result.ok, detail: { warmed: result.warmed, failed: result.failed } };

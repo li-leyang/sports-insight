@@ -1,13 +1,16 @@
 /**
  * Writes the trade card (trade-card.ts) for a fresh big trade, in the news job: one Gemini request a trade, on the
  * free tier the prep uses, from what the outlets wrote and the site's contracts. Nothing without GEMINI_API_KEY;
- * out of quota or busy, the next run tries again; a bad answer twice, and the trade goes without one.
+ * out of quota or busy, the next run tries again; a bad answer twice, and the trade goes without one. During a
+ * live window (src/features/schedule/live-window.ts) it waits, the trade marked neither done nor failed, so the
+ * post-game tool has the free quota; the first run after the window writes it (a trade is fresh for a day).
  */
 import "server-only";
 
 import { capStanding, currentContract } from "@/features/salaries/api";
 import { teamExtra, teamName } from "@/i18n/names";
 import { playerEnName } from "@/i18n/player-names";
+import { liveBusyUntil } from "@/features/schedule/live";
 import { geminiClient } from "@/lib/gemini/client";
 import type { NewsItem, Story } from "./model";
 import { sourceOf } from "./sources";
@@ -57,6 +60,15 @@ export async function writeTradeCard(
   const story = tradeToCard(stories, cards, fame, now.getTime());
   const ai = story && geminiClient();
   if (!story || !ai) return false;
+  const busy = await liveBusyUntil(w).catch((error: unknown) => {
+    // Unknown counts as no window: a card now and then is better than none while the windows can't be read.
+    console.error("Brief: reading the live window failed", error);
+    return undefined;
+  });
+  if (busy) {
+    console.log(`Brief: the trade card for ${story.id} waits for the live window to end at ${busy}`);
+    return false;
+  }
   try {
     const cap = await capStanding(story.teams.slice(0, 4), today).catch(() => undefined);
     const teams: CardTeam[] = story.teams.slice(0, 4).map((id) => {

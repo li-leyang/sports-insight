@@ -37,6 +37,7 @@ The page reads only the stored rows, so it never waits on a feed.
 
 - On scheduled news runs, each fresh big trade (Shams's or ESPN's, about a star or in three outlets) gets one Gemini request (`trade-card.ts`, `trade-card-job.ts`), kept in `brief_state` under `trade-cards`.
 - It needs `GEMINI_API_KEY`; without it, or out of free quota, the brief has none.
+- During a [live window](#live-windows) the card waits, the trade marked neither done nor failed, and the first run after the window writes it (a trade stays fresh for a day).
 
 ## Commentator takes
 
@@ -49,9 +50,22 @@ Gemini digests new episodes of the podcasts with `takes: true` in `src/features/
 - YouTube channels stay links only, since YouTube's terms don't allow reading their audio.
 - Defaults: 3 episodes a run, 12 a day (Pacific), at most 150 minutes each, leaving free quota to the pregame prep.
 - Out of quota, Helium hands over to Gemini 3.5 Flash-Lite; a failed episode is retried after 2, 4 and 8 hours, three times at most.
+- During a [live window](#live-windows) a run digests nothing: it checks before it starts and before each episode, and the episodes left wait, neither done nor failed, for the first run after the window.
 - Repository variables: `TAKES_PER_RUN`, `TAKES_PER_DAY`, `TAKES_MAX_MINUTES`, `TAKES_GEMINI_MODEL` (default `gemini-helium`), `TAKES_GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`, `none` for none) and `TAKES_CHECK_MODEL` (default `gemini-transcribe-1`, `none` to skip the checks).
 - Secrets: `GEMINI_API_KEY`, `BRIEF_WRITE_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; until all are set the workflow is skipped with a warning.
 - Try one episode locally without storing anything: `npm run digest:takes -- --audio <episode mp3> --source first-take --title "..." --out /tmp/takes`.
+
+## Live windows
+
+While she covers a game, the trade cards and the commentator takes leave the shared Gemini free tier to the [post-game tool](postgame.md), since free quotas are per model and per project and both use the same models.
+
+- A window runs from 30 minutes before tip-off until 2 hours after the final, for every game anyone on the allowlist covers (`my_games`, the games the Prep tab lists).
+- Set `LIVE_WINDOW_BEFORE_MINUTES` and `LIVE_WINDOW_AFTER_MINUTES` on Vercel to change it.
+- Every tick of the schedule (`src/features/schedule/live.ts`) reads the covered games from their team schedules, reads the ones near now fresh from ESPN's game summary, works out the windows of the next 36 hours (`live-window.ts`) and stores them (migration `0020_live_windows.sql`, `set_live_windows`); `POST /api/live-windows` does it by hand, and the Brief schedule fallback calls it too.
+- A final game ends at its last play's time; one still on stays open until at least now, so overtime extends it; a postponed or canceled game has none; one ESPN never calls final is closed 6 hours after tip-off; windows that overlap are merged.
+- The jobs ask `live_busy_until` with `BRIEF_WRITE_TOKEN`; it answers only when the current window ends (or null), never which game or when the next one is.
+- Until the migration is applied, the tick's `live` job fails and both jobs go ahead as before; if the windows can't be read, they also go ahead.
+- The windows are stored ahead of time, so a window starts on time even if the tick before it was late.
 
 ## Notifications
 

@@ -35,6 +35,7 @@
 - Each person can run 30 question sets an hour and 80 a day, and 20 transcriptions and 20 translations an hour (60 a day each).
 - A game takes about 7 question runs (Q3 end, Q4 5:00 and 3:00, once more for each in dual mode, the final and PR's pick), plus about 4 per overtime.
 - When the shared free tier is out of quota or busy, the run is given back and the page says when to try again.
+- From 30 minutes before tip-off until 2 hours after the final of a covered game, the brief's trade cards and the commentator takes wait, leaving these models' free quota to this tool ([live windows](brief.md#live-windows)).
 - The free tier lets Google use what is sent, notes and answers included ([Gemini API terms](https://aistudio.google.com/docs/terms#data-use-unpaid)); the page says so.
 
 ## Translation

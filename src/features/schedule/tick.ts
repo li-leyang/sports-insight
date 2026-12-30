@@ -6,7 +6,7 @@
  * here counts on the minute a tick lands on for correctness.
  */
 
-export type TickJob = "gmail" | "news" | "media" | "warm";
+export type TickJob = "gmail" | "news" | "media" | "warm" | "live";
 
 const TICK_MINUTES = 15;
 
@@ -27,16 +27,17 @@ export const BUDGET_MS: Record<TickJob, number> = {
   news: 120_000,
   media: 120_000,
   warm: 120_000,
+  live: 60_000,
 };
 
 /**
- * The jobs a tick at `now` runs: the Gmail sync and the brief's news every tick, the brief's media when its last
- * success is `MEDIA_EVERY_MS` old (or unknown), and the cache warming on every other quarter hour (the even
- * ones: :00-:14 and :30-:44). Warming is not exact: with Hobby's jitter two ticks can land in the same half
+ * The jobs a tick at `now` runs: the Gmail sync, the brief's news and the live windows (live.ts) every tick, the
+ * brief's media when its last success is `MEDIA_EVERY_MS` old (or unknown), and the cache warming on every other
+ * quarter hour (the even ones: :00-:14 and :30-:44). Warming is not exact: with Hobby's jitter two ticks can land in the same half
  * hour, so a half hour may be warmed twice or not at all, which only costs a cold read now and then.
  */
 export function tickJobs(now: Date, mediaLastSuccess: Date | undefined): TickJob[] {
-  const jobs: TickJob[] = ["gmail", "news"];
+  const jobs: TickJob[] = ["gmail", "news", "live"];
   if (!mediaLastSuccess || now.getTime() - mediaLastSuccess.getTime() >= MEDIA_EVERY_MS) jobs.push("media");
   if (Math.floor(now.getUTCMinutes() / TICK_MINUTES) % 2 === 0) jobs.push("warm");
   return jobs;

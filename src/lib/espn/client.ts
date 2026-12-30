@@ -35,10 +35,12 @@ import type {
   ArticleText,
   InjuryReport,
   LiveGame,
+  GameClock,
 } from "@/lib/nba/types";
 import {
   mapBoxScore,
   mapCareer,
+  mapGameClock,
   mapGameFromSummary,
   mapHeadCoach,
   mapLiveGame,
@@ -62,6 +64,7 @@ import {
   rawAthleteStats,
   rawCoachProfile,
   rawDivisionStandingsResponse,
+  rawGameClock,
   rawGameSummary,
   rawGameTeams,
   rawRosterResponse,
@@ -324,6 +327,24 @@ export async function getLiveGameFetched(gameId: string): Promise<Fetched<LiveGa
   // Old games fall out, so the map stays small on a long-lived instance.
   for (const [id, entry] of liveSummaries) if (now - entry.at > 10 * LIVE_SUMMARY_TTL_MS) liveSummaries.delete(id);
   return read;
+}
+
+/**
+ * When a game starts and ends, read fresh (the schedule's entry is cached for hours), for the live windows
+ * (src/features/schedule/live.ts); undefined for an unknown game. A tick reads it for the few games near now.
+ */
+export async function getGameClock(gameId: string): Promise<GameClock | undefined> {
+  if (!/^\d{1,20}$/.test(gameId)) return undefined;
+  const base = process.env.ESPN_LIVE_BASE_URL || SITE;
+  try {
+    const raw = await getJson(`${base}/summary?event=${encodeURIComponent(gameId)}`, rawGameClock, {
+      cache: "no-store",
+    });
+    return mapGameClock(gameId, raw);
+  } catch (error) {
+    if (error instanceof NotFound) return undefined;
+    throw error;
+  }
 }
 
 async function cachedStandings(): Promise<Fetched<Standings>> {
