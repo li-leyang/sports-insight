@@ -401,6 +401,10 @@ test.describe("Today's cards fold", () => {
     await expect(unfold).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "展开昨晚最佳表现" })).toBeVisible();
     await expect(page.getByRole("button", { name: "展开今日要点" })).toBeVisible();
+    // Folded in Chinese, its line is the digest's first bullet, not an English headline.
+    await expect(
+      page.getByRole("region", { name: "今日要点" }).getByText(/^4 条要点 · E2E-DIGEST：库里膝盖超伸/),
+    ).toBeVisible();
     await page.waitForTimeout(1_000);
     expect(await page.evaluate(() => (window as unknown as { shifts: number }).shifts)).toBeLessThan(0.01);
 
