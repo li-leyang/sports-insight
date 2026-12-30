@@ -19,7 +19,7 @@ import { allTimePlayer } from "@/features/players/all-time";
 import { briefTransactions } from "@/features/transactions/api";
 import { getTrending, terms as nbaTerms } from "@/features/trending/api";
 import { lexicon, type Lexicon } from "@/features/trending/match";
-import type { PlatformId } from "@/features/trending/platforms";
+import { type PlatformId, platformOrder } from "@/features/trending/platforms";
 import { getAllPlayers, getArticle, getInjuries, getNews, getScoreboard } from "@/lib/espn/client";
 import { readFeed } from "@/lib/feeds/client";
 import { plainText } from "@/lib/feeds/parse";
@@ -53,6 +53,7 @@ import {
 import { tagItem } from "./tag";
 import { writeTradeCard } from "./trade-card-job";
 import { translateNews } from "./translate-job";
+import { updateTrends } from "./trend-job";
 
 const HOUR = 3_600_000;
 /** Stories are made again from the last three days of items. */
@@ -165,6 +166,8 @@ function espnItem(
 }
 
 const ZH_PLATFORMS: PlatformId[] = ["hupu", "douyin", "baidu", "toutiao", "bilibili"];
+/** The lists a story's heat counts: the Chinese ones and X's (model.ts, Heat). */
+const HEAT_PLATFORMS: PlatformId[] = [...ZH_PLATFORMS, "x"];
 
 async function news(
   w: Writer,
@@ -312,14 +315,15 @@ async function news(
     fresh.filter((i) => new Date(i.publishedAt).getTime() >= since),
   );
 
-  // Who is talked about, from the hot lists (Trending's shared cache), and X's NBA trends for the page.
+  // Who is talked about, from the hot lists (Trending's shared cache), X's NBA trends for the page, and every list
+  // for the trends' digest (trend-job.ts).
   const trending = await step(
     "trending",
     last,
     sources,
     now,
     async () => {
-      const lists = await getTrending([...ZH_PLATFORMS, "x"]);
+      const lists = await getTrending(platformOrder("zh"));
       const x = lists.find((l) => l.platform === "x");
       await setState(w, "x-trends", {
         fetchedAt: x?.fetchedAt,
@@ -334,13 +338,14 @@ async function news(
   );
   const heatOf = new Map<string, Heat>();
   for (const list of trending ?? [])
-    for (const item of list.items)
-      for (const key of [...item.players.map((p) => `p:${p}`), ...item.teams.map((t) => `t:${t}`)]) {
-        const h = heatOf.get(key) ?? {};
-        if (list.platform === "x") h.x = (h.x ?? 0) + 1;
-        else h.zh = (h.zh ?? 0) + 1;
-        heatOf.set(key, h);
-      }
+    if (HEAT_PLATFORMS.includes(list.platform))
+      for (const item of list.items)
+        for (const key of [...item.players.map((p) => `p:${p}`), ...item.teams.map((t) => `t:${t}`)]) {
+          const h = heatOf.get(key) ?? {};
+          if (list.platform === "x") h.x = (h.x ?? 0) + 1;
+          else h.zh = (h.zh ?? 0) + 1;
+          heatOf.set(key, h);
+        }
 
   const games = (await boards).flat();
   const soon = games.filter((g) => g.state !== "post" && new Date(g.date).getTime() - now.getTime() < 24 * HOUR);
@@ -407,6 +412,27 @@ async function news(
         async () => {
           const result = await translateNews(w, rows, (await stored).translateState, now);
           return { value: undefined, count: result.translated };
+        },
+        true,
+      ),
+      step(
+        "trends",
+        last,
+        sources,
+        now,
+        async () => {
+          // The games of the last day and a half, with their box scores (saved ones are read, not fetched).
+          const ended = games.filter((g) => g.state === "post" && now.getTime() - Date.parse(g.date) < 40 * HOUR);
+          const boxes = await boxScoresFor(ended.map((g) => g.id)).catch((error: unknown) => {
+            console.error("Brief: reading box scores for the trends failed", error);
+            return [];
+          });
+          const result = await updateTrends(
+            w,
+            { lists: trending ?? [], stories: rows, games, boxes, stored: (await stored).trendState, fame: ctx.fame },
+            now,
+          );
+          return { value: undefined, count: result.summarized };
         },
         true,
       ),

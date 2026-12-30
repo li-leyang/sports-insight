@@ -68,3 +68,28 @@ Scripts share helpers in `scripts/lib/`, cache Wikipedia pages in `.cache/`, and
 - Hot lists are read from each platform's public page or feed (`src/features/trending/sources.ts`) with a plain `sports-insight-trending/1.0` User-Agent, at most once a minute.
 - r/nba needs `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`, since Reddit refuses its public feeds to servers.
 - NBA entries are found by names (`match.ts`, `terms.ts`); names that are everyday words or another sport's ("火箭", "Heat") only count next to a second NBA name.
+- A Hupu-style "Shams：..." title is split into the speaker and what was said; a player named only as the speaker isn't what the entry is about.
+
+### Top trends
+
+The Trending page opens with the trends that matter, ranked and explained by the news job on each scheduled run (`src/features/trending/digest.ts`, `src/features/brief/trend-summary.ts`, `trend-job.ts`), stored in `brief_state` under `trend-digest`.
+Page views only read that row: no hot list, no model.
+
+- Each entry gets a kind (trade, move, injury, record, game, controversy, award, other) and a tone (a reporter's or official account's news, someone's commentary, chatter such as polls, questions, birthdays and memes) from its words.
+- It is grounded in the site's own sources: the brief's stories of the last two days (ESPN news and the outlets' headlines with their Chinese translations, injury changes, transactions) and the last day and a half's games with their box scores.
+  An entry matches an event about the same players (or, naming only teams, the same teams and kind), never one of an incompatible kind, and chatter that says nothing of what happened matches none.
+- Events about the same thing are one family: a trade, its grades and the buyout talk after it; a game, its records and an injury in it.
+  Entries of one family are one trend, as are entries with the same words on two lists, unexplained news about the same player, and a name alone on X with the trend whose main player he is.
+- A trend's score adds its heat (its place on each list, Hupu's reply count, how many lists have it; a general list counts more than an NBA board), who it is about (fame by Wikipedia editions, Chinese players counted as stars), its kind and tone, and whether the sources explain it.
+  Chatter, and anything scoring under 30, is low-signal: never among the first, and last in the rest.
+- The page shows the first 10, at most 4 of them on Hupu alone, and the rest behind "show more"; each list's own card shows its first 5.
+- Each trend keeps its original words (the hottest entry's title, the other entries a tap away) and every list it is on.
+
+### Trend summaries
+
+- The first 20 trends that the sources explain get one or two sentences in Chinese and English on what happened, marked "AI 摘要" / "AI summary".
+- Gemini 3.5 Flash-Lite writes them, falling back to 3.1 Flash-Lite, all due trends in one request: at most one request a scheduled run (every 15 minutes) while one of the first 10 waits, one an hour when only the rest do, and 40 a day (Pacific): in practice 10 to 30 a day.
+- A summary is written again only when its trend is new or the facts behind it change (a hash of them); a trend refused twice on the same facts goes without.
+- Answers are refused unless the Chinese is Chinese, each is one or two sentences (at most 90 and 280 characters), every number is in the facts, and every player and team named is named as the site writes them (`src/i18n/names.ts`, `player-names.ts`).
+- A trend nothing explains, or one the model says the facts don't explain, says so ("本站来源暂无相关报道，上榜原因尚不明确。") instead of guessing.
+- During a [live window](brief.md#live-windows) nothing is asked; the digest is still stored and the first run after the window catches up.

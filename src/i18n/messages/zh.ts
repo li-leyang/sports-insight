@@ -1056,6 +1056,17 @@ export const zh: Messages = {
       x: "X：官方趋势需付费接口，这里的 X 榜单来自 trends24.in。",
       others: "快手、小红书、Threads：没有公开热榜。",
     },
+    top: {
+      title: "重点热搜",
+      note: "按热度、涉及的球员球队和事件类型排序，多个榜单上的同一件事合并为一条。摘要由 AI 根据本站的新闻、伤病、交易和技术统计生成。",
+      none: "此刻榜单上没有重要的 NBA 话题。",
+      more: "展开其余 {n} 条",
+      place: "{platform} 第{rank}",
+      threads: "{n} 条",
+      ai: "AI 摘要",
+      unclear: "本站来源暂无相关报道，上榜原因尚不明确。",
+      also: "另有 {n} 条相关",
+    },
     alert: {
       more: "另有 {n} 条",
       dismiss: "关闭",
