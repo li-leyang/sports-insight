@@ -28,12 +28,16 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 ## Post-game interviews
 
-- Each game's **Post-game** page (from the game page or the Prep tab's next-game card) works from tip-off to after the interview, phone first.
-- Shortlist up to 3 players per team for PR, and jot sideline notes, stamped with the game clock, from the box that stays on top.
-- As the game reaches the end of Q3, 5:00 and 3:00 left in Q4, overtime and the final, 5 or 6 tailored questions are written for each shortlisted player, plus a team fallback set.
-- A close, late game prepares both teams; after the final only the winner shows.
-- When PR confirms a player, his latest set shows at once and is refreshed; tick the questions to ask and copy them.
-- Paste or record the answer for a natural Chinese translation, paragraph by paragraph next to the English.
+- The **Post-game** tab lists your games: the ones on now, the next ones with their tip-off, and finished interviews under Done.
+- Each game's workspace (from the tab, the game page or the Prep tab's next-game card) works from tip-off to after the interview, phone first.
+- Pick the team you interview, and change it until the final; tick up to 3 players a team, on either team.
+- Jot sideline notes, stamped with the game clock, from the box that stays on top.
+- One press of **Write questions** writes 5 or 6 tailored English questions, each with its angle in Chinese, for every ticked player and each team, in one model call; nothing is written until you press.
+- At the end of Q3, 5:00 and 3:00 left in Q4, overtime and the final, the questions you have refresh to the latest score by themselves, and the 2 newest of each are kept.
+- A close, late game prepares both teams; after the final it is the winner.
+- Mark PR's pick at any time; tick the questions to ask and copy them.
+- Paste or record the answer for a natural Chinese translation, paragraph by paragraph next to the English; an answer the free quota turned away waits for a one-tap translation.
+- The interview is done when you finish it, or by itself 2 hours after the final.
 - Your own interview style, with examples, is set in **Profile**.
 - Details in [postgame.md](postgame.md).
 

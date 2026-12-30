@@ -1943,12 +1943,12 @@ test.describe("phone tab bar", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(box.width).toBeGreaterThanOrEqual(60);
     }
-    // Four tabs, then More; Rankings is under More.
+    // Four tabs, then More; Players & Teams and Rankings are under More.
     expect(await bar.getByRole("link").evaluateAll((links) => links.map((l) => l.getAttribute("aria-label")))).toEqual([
       "今天",
       "日程",
       "赛前准备",
-      "球员与球队",
+      "赛后采访",
     ]);
     await expect(bar.getByRole("link", { name: "排行榜", exact: true })).toHaveCount(0);
     // The pages that don't have a tab of their own are one tap away, under More.
@@ -1956,6 +1956,7 @@ test.describe("phone tab bar", () => {
       "今天",
       "日程",
       "赛前准备",
+      "赛后采访",
       "球员与球队",
       "排行榜",
       "记录",

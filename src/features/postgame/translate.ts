@@ -4,7 +4,7 @@ import { teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
 import { geminiClient } from "@/lib/gemini/client";
 import type { LiveGame } from "@/lib/nba/types";
-import { tryModels, type Failure } from "./models";
+import { failureCode, tryModels, type Failure, type FailureCode } from "./models";
 import { checkCount, chunkParagraphs, readNumbered } from "./paragraphs";
 import { TRANSCRIBE_PROMPT, TRANSLATE_SYSTEM, translateMessage, type Names } from "./translate-prompt";
 
@@ -20,7 +20,16 @@ export type TranslateEvent =
   /** Paragraphs from `from` up to `to` start over: another model is writing them. */
   | { type: "reset"; from: number; to: number }
   | { type: "done"; id?: string; model: string }
-  | { type: "error"; code: Failure["code"] | "count_mismatch" | "not_configured"; retryAt?: string };
+  /** `pendingId`: the answer is saved, to translate later in one tap. */
+  | {
+      type: "error";
+      code: TranslateFailure | "not_configured" | "rate_limited";
+      retryAt?: string;
+      pendingId?: string;
+    };
+
+/** Why a translation or transcription stopped. */
+export type TranslateFailure = FailureCode | "count_mismatch";
 
 /** The game's players and teams with the site's Chinese names, for the translation to use. */
 export function namesOf(game: LiveGame | undefined): Names {
@@ -49,9 +58,7 @@ export async function translateParagraphs(
   models: string[],
   emit: (event: TranslateEvent) => void,
   deadline: number,
-): Promise<
-  { ok: true; zh: string[]; model: string } | { ok: false; code: Failure["code"] | "count_mismatch"; retryAt?: string }
-> {
+): Promise<{ ok: true; zh: string[]; model: string } | { ok: false; code: TranslateFailure; retryAt?: string }> {
   const ai = geminiClient();
   if (!ai) return { ok: false, code: "api" };
   const out: string[] = [];
@@ -102,7 +109,7 @@ export async function translateParagraphs(
       if (mismatch && tried.failure.code === "api") return { ok: false, code: "count_mismatch" };
       return {
         ok: false,
-        code: tried.failure.code,
+        code: failureCode(tried.failure),
         ...(tried.failure.code === "provider_quota" && { retryAt: tried.failure.retryAt }),
       };
     }

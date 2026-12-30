@@ -51,7 +51,7 @@ test("is a tab of its own, on phones and desktops", async ({ page }, testInfo) =
   await page.goto("/zh");
   const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   if (testInfo.project.name.startsWith("phone")) {
-    // Third in the phone tab bar, between Calendar and Players & Teams.
+    // Third in the phone tab bar, between Calendar and Post-game.
     const tabs = nav.getByRole("listitem");
     await expect(tabs).toHaveCount(5);
     await expect(tabs.nth(2).getByRole("link")).toHaveAccessibleName("赛前准备");

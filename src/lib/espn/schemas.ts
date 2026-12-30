@@ -330,6 +330,8 @@ export const rawPlay = z.object({
   team: z.object({ id: z.string() }).optional(),
   /** The players in it, the one who made the play first (the shooter, then an assister or a blocker). */
   participants: z.array(z.object({ athlete: z.object({ id: z.string() }) })).default([]),
+  /** When it happened, in real time (ISO): the "End Game" play's is when the game ended. */
+  wallclock: z.string().optional().catch(undefined),
 });
 export type RawPlay = z.infer<typeof rawPlay>;
 

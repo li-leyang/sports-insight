@@ -46,7 +46,7 @@ export function NotesBar({
   };
 
   return (
-    <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-20 -mx-4 bg-ink-950 px-4 pt-1 pb-2 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
+    <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-20 -mx-4 bg-ink-950 px-4 pt-1 pb-1 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -76,7 +76,7 @@ export function NotesBar({
           <SendHorizontal className="size-5" />
         </button>
       </form>
-      <div className="mt-1.5 flex min-h-5 items-center gap-2 text-xs text-white/50">
+      <div className="flex min-h-11 items-center gap-2 text-sm text-white/50">
         {error ? (
           <span role="alert" className="text-rose-400">
             {t("postgame.notes.failed")}
@@ -86,9 +86,9 @@ export function NotesBar({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="flex min-w-0 items-center gap-1.5 text-left transition hover:text-white/80"
+            className="flex h-11 min-w-0 flex-1 items-center gap-1.5 text-left transition hover:text-white/80"
           >
-            <ChevronDown className={cn("size-3.5 shrink-0 transition", open && "rotate-180")} aria-hidden />
+            <ChevronDown className={cn("size-4 shrink-0 transition", open && "rotate-180")} aria-hidden />
             <span className="shrink-0 font-medium text-white/70">{t("postgame.notes.count", { n: notes.length })}</span>
             {!open && (
               <span className="truncate">
@@ -97,7 +97,7 @@ export function NotesBar({
             )}
           </button>
         ) : (
-          <span>{t("postgame.notes.hint")}</span>
+          <span className="truncate">{t("postgame.notes.hint")}</span>
         )}
       </div>
       {open && notes.length > 0 && (

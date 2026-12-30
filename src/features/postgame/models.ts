@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ApiError } from "@/lib/gemini/client";
-import { retryAt } from "@/lib/gemini/quota";
+import { isDailyQuota, retryAt } from "@/lib/gemini/quota";
 
 /**
  * Trying the models of a task in order (provider.ts): the free tier is per model, so when one is busy or out of
@@ -9,7 +9,18 @@ import { retryAt } from "@/lib/gemini/quota";
  * deadline.
  */
 
-export type Failure = { code: "provider_quota"; retryAt: string } | { code: "provider_busy" } | { code: "api" };
+/**
+ * Why no model wrote it. provider_quota: every model was out of its free quota (`daily` when each one's quota for
+ * the day ran out, back at midnight Pacific time, which is `retryAt`).
+ */
+export type Failure =
+  { code: "provider_quota"; retryAt: string; daily: boolean } | { code: "provider_busy" } | { code: "api" };
+
+/** A failure's code for the page: quota_daily when every model's free quota for today ran out (own words). */
+export type FailureCode = Failure["code"] | "quota_daily";
+
+export const failureCode = (f: Failure): FailureCode =>
+  f.code === "provider_quota" && f.daily ? "quota_daily" : f.code;
 
 export type Tried<T> = { ok: true; value: T; model: string } | { ok: false; failure: Failure };
 
@@ -22,6 +33,7 @@ export async function tryModels<T>(
   { perTryMs, deadline, now = Date.now }: { perTryMs: number; deadline: number; now?: () => number },
 ): Promise<Tried<T>> {
   let quota: string | undefined;
+  let daily = true;
   let busy = false;
   // A model answered, if unusably: the provider didn't turn the run away.
   let answered = false;
@@ -44,6 +56,7 @@ export async function tryModels<T>(
         if (error.status === 429) {
           const at = retryAt(error.message, now());
           quota = !quota || at < quota ? at : quota;
+          daily &&= isDailyQuota(error.message);
           continue;
         }
         if ([404, 500, 503, 504].includes(error.status)) {
@@ -57,6 +70,6 @@ export async function tryModels<T>(
     }
   }
   if (answered) return { ok: false, failure: { code: "api" } };
-  if (quota) return { ok: false, failure: { code: "provider_quota", retryAt: quota } };
+  if (quota) return { ok: false, failure: { code: "provider_quota", retryAt: quota, daily } };
   return { ok: false, failure: { code: busy ? "provider_busy" : "api" } };
 }

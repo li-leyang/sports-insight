@@ -2,22 +2,25 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PostgameData } from "../page-data";
-import type { LiveView, Mode, PollResult, QuestionSetView, RunView } from "../types";
+import { keepNewest } from "../status";
+import type { LiveView, Mode, PollResult, QuestionSetView, RunView, SessionView, Usage } from "../types";
 
 /** How often the page checks the game: inside the 20-30 seconds the checkpoints need. */
 const POLL_MS = 25_000;
 /** While a run is writing, sooner, so its sets show as soon as they are saved. */
 const POLL_WRITING_MS = 4_000;
 
+/** The new sets with the old, keeping what the database keeps (the 2 newest of each). */
 const merge = (old: QuestionSetView[], fresh: QuestionSetView[]) => {
   const ids = new Set(old.map((s) => s.id));
-  return [...fresh.filter((s) => !ids.has(s.id)), ...old].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return keepNewest([...fresh.filter((s) => !ids.has(s.id)), ...old]);
 };
 
 /**
- * The game, its question sets and her runs, kept current while the page is open: checked every 25 seconds (every
- * 4 while a run is writing, and at once when the page comes back into view). Each check can start the sets for a
- * checkpoint the game just reached (the server decides).
+ * The game, its question sets, her runs, her session (it may be done by itself 2 hours after the final) and what
+ * she has left, kept current while the page is open: checked every 25 seconds (every 4 while a run is writing, and
+ * at once when the page comes back into view). A check at a key moment can refresh the questions she has (the
+ * server decides).
  */
 export function usePostgame(gameId: string, initial: PostgameData) {
   const [live, setLive] = useState<LiveView | undefined>(initial.live);
@@ -26,6 +29,8 @@ export function usePostgame(gameId: string, initial: PostgameData) {
   const [runs, setRuns] = useState<RunView[]>(initial.runs);
   const [failed, setFailed] = useState(false);
   const [rateLimitedUntil, setRateLimitedUntil] = useState<string>();
+  const [session, setSession] = useState<SessionView>(initial.session);
+  const [usage, setUsage] = useState<Usage>(initial.usage);
   const since = useRef(initial.sets[0]?.createdAt);
   const busy = useRef(false);
   const writing = runs.some((r) => r.status === "running");
@@ -46,6 +51,8 @@ export function usePostgame(gameId: string, initial: PostgameData) {
       setMode(body.mode);
       setRuns(body.runs);
       setRateLimitedUntil(body.rateLimitedUntil);
+      if (body.session) setSession(body.session);
+      if (body.usage) setUsage(body.usage);
       if (body.sets.length) {
         since.current = body.sets[0].createdAt > (since.current ?? "") ? body.sets[0].createdAt : since.current;
         setSets((old) => merge(old, body.sets));
@@ -72,10 +79,23 @@ export function usePostgame(gameId: string, initial: PostgameData) {
     };
   }, [check, writing]);
 
-  /** A run started here (her "Generate now" or PR's pick): shown as writing until the checks pick it up. */
+  /** A run started here (her "Generate"): shown as writing until the checks pick it up. */
   const started = useCallback((run: RunView) => {
     setRuns((old) => [run, ...old.filter((r) => r.id !== run.id)]);
   }, []);
 
-  return { live, mode, sets, runs, failed, rateLimitedUntil, check, started };
+  return {
+    live,
+    mode,
+    sets,
+    runs,
+    failed,
+    rateLimitedUntil,
+    session,
+    setSession,
+    usage,
+    setUsage,
+    check,
+    started,
+  };
 }

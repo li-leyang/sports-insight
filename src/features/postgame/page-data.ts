@@ -8,16 +8,16 @@ import type { LiveGame, PlayerSummary } from "@/lib/nba/types";
 import { createClient } from "@/lib/supabase/server";
 import { readStyle, type InterviewStyle } from "./inputs";
 import { liveView } from "./poll";
-import type { PostgameQuota } from "./quota";
+import { interviewStatus, type InterviewStatus } from "./status";
 import {
   ensureSession,
   NotReady,
   readNotes,
-  readQuota,
   readRuns,
   readSets,
   readShortlist,
   readTranslations,
+  readUsage,
 } from "./store";
 import type {
   LiveView,
@@ -27,6 +27,7 @@ import type {
   SessionView,
   ShortlistEntry,
   TranslationView,
+  Usage,
 } from "./types";
 
 /** A player she can pick, as the page shows them. */
@@ -43,12 +44,14 @@ export interface RosterPlayer {
 
 export interface PostgameData {
   session: SessionView;
+  /** Where the interview stands as the page opens. */
+  status: InterviewStatus;
   shortlist: ShortlistEntry[];
   notes: NoteView[];
   sets: QuestionSetView[];
   runs: RunView[];
   translations: TranslationView[];
-  quota: PostgameQuota;
+  usage: Usage;
   live?: LiveView;
   /** Both rosters by team id; when ESPN's roster can't be read, those who have played. */
   rosters: Record<string, RosterPlayer[]>;
@@ -66,13 +69,14 @@ const fromRoster = (p: PlayerSummary): RosterPlayer => ({
 });
 
 /**
- * Everything the post-game page starts with: her session (made on the first visit), shortlist, notes, sets,
- * runs, translations and quota, the game as it stands and both rosters. `undefined` when the feature can't be
- * used (not signed in, or Supabase not configured); `"not_ready"` before migration 0019 is applied.
+ * Everything the post-game page starts with: her session (made on the first visit), ticked players, notes, sets,
+ * runs, translations and what she has left, the game as it stands and both rosters. `undefined` when the feature can't be
+ * used (not signed in, or Supabase not configured); `"not_ready"` before migrations 0019 and 0021 are applied.
  */
 export async function loadPostgame(
   gameId: string,
   teamIds: [string, string],
+  scheduled: { state: "pre" | "in" | "post"; date: string },
 ): Promise<PostgameData | "not_ready" | undefined> {
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;
@@ -85,25 +89,30 @@ export async function loadPostgame(
       }),
       ...teamIds.map((id) => getRosterFetched(id).catch(() => undefined)),
     ]);
-    const [shortlist, notes, sets, runs, translations, quota] = await Promise.all([
+    const [shortlist, notes, sets, runs, translations, usage] = await Promise.all([
       readShortlist(supabase, session.id),
       readNotes(supabase, session.id),
       readSets(supabase, session.id),
       readRuns(supabase, session.id),
       readTranslations(supabase, session.id),
-      readQuota(supabase, "questions"),
+      readUsage(supabase),
     ]);
     const game = live?.data;
     const played = (teamId: string) =>
       [game?.home, game?.away].find((s) => s?.teamId === teamId)?.players.map((p) => ({ ...p })) ?? [];
     return {
       session,
+      status: interviewStatus(
+        { state: game?.state ?? scheduled.state, date: scheduled.date, endedAt: game?.endedAt ?? session.endedAt },
+        session,
+        Date.now(),
+      ),
       shortlist,
       notes,
       sets,
       runs,
       translations,
-      quota,
+      usage,
       live: game ? liveView(live as Fetched<LiveGame>) : undefined,
       rosters: Object.fromEntries(
         teamIds.map((id, i) => {
@@ -132,7 +141,7 @@ export async function loadPostgame(
   }
 }
 
-/** Her interview style for Profile; `"not_ready"` before migration 0019, undefined when signed out. */
+/** Her interview style for Profile; `"not_ready"` before migrations 0019 and 0021, undefined when signed out. */
 export async function loadStyle(): Promise<InterviewStyle | "not_ready" | undefined> {
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;

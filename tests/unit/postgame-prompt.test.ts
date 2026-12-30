@@ -70,29 +70,52 @@ describe("post-game prompt", () => {
     );
   });
 
-  it("asks for the confirmed player's refresh by name", () => {
+  it("asks for the strongest set for PR's pick, by name", () => {
     const user = buildUserMessage({
       style: { description: "", examples: [] },
       grounding: "",
       moment: "the final buzzer",
       confirmed: { playerId: "m", name: "Dejounte Murray" },
     });
-    expect(user).toContain("PR has just confirmed Dejounte Murray (id m)");
+    expect(user).toContain("PR has assigned Dejounte Murray (id m) for the interview: make his set the strongest.");
+    expect(user).toContain("Write the sets: one per player in <players>, and one per team in <team_sets>.");
   });
 
   it("grounds the model in the score, box scores, moments, stamped notes and the players asked for", () => {
-    const g = buildGrounding({ game, teamId: "21", playerIds: ["b", "m", "nobody"], notes });
+    const g = buildGrounding({ game, teamIds: ["21"], playerIds: ["b", "m", "nobody"], notes });
     expect(g.text).toContain("Golden State Warriors (GS) at Phoenix Suns (PHX)");
     expect(g.text).toContain("Status: Q4 3:58 left");
-    expect(g.text).toContain("Interviewing: Phoenix Suns (PHX), who leads by 3.");
-    expect(g.text).toContain('<box_score team="PHX" interviewing="yes">');
+    expect(g.text).toContain("Preparing: Phoenix Suns (PHX), who leads by 3.");
+    expect(g.text).not.toContain("Preparing: Golden State");
+    expect(g.text).toContain('<box_score team="PHX" preparing="yes">');
+    expect(g.text).toContain('<box_score team="GS">');
     expect(g.text).toMatch(/- Devin Booker \(id b, starter\) · 30 MIN · 32 PTS/);
     expect(g.text).toContain("- [Q4 4:40 · GS 0-3 PHX] Coach pulled Murray aside at the timeout");
-    expect(g.text).toContain("- id b: Devin Booker\n- id m: Dejounte Murray");
+    expect(g.text).toContain("- id b: Devin Booker, PHX\n- id m: Dejounte Murray, PHX");
+    expect(g.text).toContain("<team_sets>\n- PHX: Phoenix Suns\n</team_sets>");
     // Only players in the box score get a set.
-    expect(g.playerIds).toEqual(["b", "m"]);
+    expect(g.players).toEqual([
+      { id: "b", teamId: "21" },
+      { id: "m", teamId: "21" },
+    ]);
+    expect(g.teams).toEqual([{ id: "21", abbreviation: "PHX" }]);
     expect(g.known.has("32")).toBe(true);
     expect(g.snapshot).toMatchObject({ state: "in", period: 4, clock: "3:58", home: { score: 5 }, away: { score: 2 } });
+  });
+
+  it("prepares both teams in one prompt: players from either side, a team set each", () => {
+    const g = buildGrounding({ game, teamIds: ["21", "9"], playerIds: ["w", "b"], notes: [] });
+    expect(g.text).toContain(
+      "Preparing: Phoenix Suns (PHX), who leads by 3.\nPreparing: Golden State Warriors (GS), who trails by 3.",
+    );
+    expect(g.text).toContain('<box_score team="GS" preparing="yes">');
+    expect(g.text).toContain("- id w: ");
+    expect(g.text).toContain("<team_sets>\n- PHX: Phoenix Suns\n- GS: Golden State Warriors\n</team_sets>");
+    expect(g.players.map((p) => p.teamId)).toEqual(["9", "21"]);
+    // A player she ticked on the other team brings its box score in full, without its team set.
+    const one = buildGrounding({ game, teamIds: ["21"], playerIds: ["w"], notes: [] });
+    expect(one.text).toContain('<box_score team="GS" preparing="yes">');
+    expect(one.teams).toEqual([{ id: "21", abbreviation: "PHX" }]);
   });
 
   it("stamps notes with where the game stood", () => {

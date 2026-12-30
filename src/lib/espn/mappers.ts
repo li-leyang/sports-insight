@@ -770,6 +770,13 @@ export function mapLiveGame(gameId: string, raw: RawLiveSummary): LiveGame | und
   const betweenPeriods =
     state === "in" &&
     (/END_PERIOD|HALFTIME/.test(status.type.name) || /^end of|halftime/i.test(status.type.detail) || clock === "0.0");
+  // When it ended: ESPN's "End Game" play, else the last play of a game called final.
+  const end =
+    state === "post"
+      ? (raw.plays.findLast((p) => /^end game$/i.test(p.type.text.trim())) ?? raw.plays.at(-1))
+      : undefined;
+  const endedAt =
+    end?.wallclock && !Number.isNaN(Date.parse(end.wallclock)) ? new Date(end.wallclock).toISOString() : undefined;
   return {
     id: gameId,
     state,
@@ -777,6 +784,7 @@ export function mapLiveGame(gameId: string, raw: RawLiveSummary): LiveGame | und
     period,
     clock,
     betweenPeriods,
+    ...(endedAt && { endedAt }),
     home,
     away,
     plays: raw.plays.map((p) => ({

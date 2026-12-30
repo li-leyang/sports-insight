@@ -3,11 +3,14 @@ import { adminClient, ensureAccount, mockAiPort, signInPath } from "./auth";
 
 /**
  * Post-game interviews, against a live game the stand-in plays (tests/e2e/mock-ai.mjs stands in for ESPN's live
- * game and for Gemini): the shortlist, a checkpoint's questions written as the game reaches it, sideline notes
- * stamped with the clock, dual mode, PR's pick, the fallback, the winner only after the final, copying picked
- * questions, the interview style in Profile, the translation, and the phone layout. Each device has its own
- * account and its own real (finished) game, which the stand-in replays as if live; the tests in this file run in
- * order, each picking up where the last left the game.
+ * game and for Gemini): the Post-game tab (on now, not started, done), ticking players on both teams without
+ * writing anything, one press writing everyone's questions in one model call, the no-op guard, the 2 sets kept,
+ * key moments refreshing only what she has, sideline notes stamped with the clock, changing the team and PR's
+ * pick, the close-game banner, the winner after the final, copying picked questions, the translation (and the
+ * day's free quota running out, the answer kept to translate later), finishing by hand and by itself 2 hours
+ * after the final, both languages, and the phone layout. Each device has its own account and its own real
+ * (finished) game, which the stand-in replays as if live; the tests in this file run in order, each picking up
+ * where the last left the game.
  */
 // Each test walks a game through several checkpoints, each a model run and a few checks of the game.
 test.describe.configure({ mode: "serial", timeout: 150_000 });
@@ -71,7 +74,9 @@ const KEYS = [
  * most) and a scoring run for the home team.
  */
 function summary(at: {
-  state: "in" | "post";
+  state: "pre" | "in" | "post";
+  /** ESPN's "End Game" play's time, for a final; now when not given. */
+  endedAt?: string;
   period: number;
   clock: string;
   detail: string;
@@ -122,7 +127,9 @@ function summary(at: {
             displayClock: at.clock,
             period: at.period,
             type: {
-              name: at.name ?? (at.state === "post" ? "STATUS_FINAL" : "STATUS_IN_PROGRESS"),
+              name:
+                at.name ??
+                (at.state === "post" ? "STATUS_FINAL" : at.state === "pre" ? "STATUS_SCHEDULED" : "STATUS_IN_PROGRESS"),
               state: at.state,
               completed: at.state === "post",
               detail: at.detail,
@@ -150,12 +157,29 @@ function summary(at: {
       ],
     },
     boxscore: { players: [box(home, at.home), box(away, at.away)] },
-    plays: [
-      play(1, "10:00", home, 3, 3, 0),
-      play(1, "9:30", home, 3, 6, 0),
-      play(1, "9:00", home, 3, 9, 0),
-      play(at.period, at.clock, home, 2, at.home, at.away),
-    ],
+    plays:
+      at.state === "pre"
+        ? []
+        : [
+            play(1, "10:00", home, 3, 3, 0),
+            play(1, "9:30", home, 3, 6, 0),
+            play(1, "9:00", home, 3, 9, 0),
+            play(at.period, at.clock, home, 2, at.home, at.away),
+            ...(at.state === "post"
+              ? [
+                  {
+                    type: { text: "End Game" },
+                    text: "End of Game",
+                    homeScore: at.home,
+                    awayScore: at.away,
+                    period: { number: at.period },
+                    clock: { displayValue: "0.0" },
+                    scoringPlay: false,
+                    wallclock: at.endedAt ?? new Date().toISOString(),
+                  },
+                ]
+              : []),
+          ],
   };
 }
 
@@ -168,14 +192,57 @@ async function playTo(page: Page, at: Parameters<typeof summary>[0]) {
       async () => {
         const res = await page.request.get(`/api/games/${gameId}/postgame`);
         const body = await res.json();
-        return `${body.live?.state} ${body.live?.home.score}-${body.live?.away.score} ${body.live?.clock}`;
+        const ended = at.endedAt && Date.parse(body.live?.endedAt) === Date.parse(at.endedAt) ? " ended" : "";
+        return `${body.live?.state} ${body.live?.home.score}-${body.live?.away.score} ${body.live?.clock}${ended}`;
       },
       { timeout: 30_000, intervals: [1000, 2000] },
     )
-    .toBe(`${at.state} ${at.home}-${at.away} ${at.clock}`);
+    // Before tip-off there is no clock.
+    .toBe(
+      `${at.state} ${at.home}-${at.away} ${at.state === "pre" ? undefined : at.clock}${at.endedAt ? " ended" : ""}`,
+    );
 }
 
-const panel = (page: Page, s: Side) => page.getByRole("region", { name: s.short, exact: true });
+/** A team's group of her players and its questions. */
+const group = (page: Page, s: Side) => page.getByRole("region", { name: s.short, exact: true });
+/** One of her players, with his questions. */
+const playerCard = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
+const picker = (page: Page) => page.getByRole("region", { name: "Pick players" });
+const generateButton = (page: Page) => page.getByRole("button", { name: "Write questions", exact: true });
+
+async function sessionId(): Promise<string> {
+  const { data } = await adminClient()
+    .from("postgame_sessions")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("game_id", gameId)
+    .single();
+  return data!.id;
+}
+
+/** Her question runs for the game, oldest first. */
+async function runs() {
+  const { data } = await adminClient()
+    .from("postgame_runs")
+    .select("trigger, checkpoint, status, refunded, error")
+    .eq("session_id", await sessionId())
+    .eq("kind", "questions")
+    .order("started_at");
+  return data ?? [];
+}
+
+/** Every visible button and link in the page's main part is a thumb's size. */
+async function bigTapTargets(page: Page) {
+  const small = await page.locator("main").evaluate((main) =>
+    [...main.querySelectorAll<HTMLElement>("button, a, input[type=checkbox] + span, select")]
+      // Links inside a sentence are the exception (WCAG 2.5.8).
+      .filter((el) => el.offsetParent !== null && getComputedStyle(el).display !== "inline")
+      .map((el) => ({ el, box: (el.closest("label") ?? el).getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && (box.height < 44 || box.width < 44))
+      .map(({ el, box }) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.width}x${box.height}`),
+  );
+  expect(small).toEqual([]);
+}
 
 async function clipboard(page: Page): Promise<string> {
   return page.evaluate(() => navigator.clipboard.readText());
@@ -196,9 +263,10 @@ test.beforeAll(async ({ request }, testInfo) => {
   );
   userId = await ensureAccount(`e2e-postgame-${device}@example.test`);
   const admin = adminClient();
-  // A clean start: no session (its shortlist, notes, runs and sets go with it) and no style.
+  // A clean start: no session (its shortlist, notes, runs and sets go with it), no style, no covered games.
   expect((await admin.from("postgame_sessions").delete().eq("user_id", userId)).error).toBeNull();
   expect((await admin.from("interview_styles").delete().eq("user_id", userId)).error).toBeNull();
+  expect((await admin.from("my_games").delete().eq("user_id", userId)).error).toBeNull();
 });
 
 test.beforeEach(async ({ page, context }) => {
@@ -230,40 +298,95 @@ test("saves her interview style in Profile", async ({ page }) => {
   await expect(page.getByLabel("Your question")).toHaveValue("What did you tell the guys in the huddle?");
 });
 
-test("shortlists up to 3, stamps notes with the clock, and writes a checkpoint's questions as the game reaches it", async ({
+test("the Post-game tab lists her games: not started ones wait with their tip-off, one on now opens", async ({
   page,
   request,
-}) => {
+}, testInfo) => {
+  // She covers this game and the team's next one; she opened this one's interview before (the real game is
+  // final in ESPN's schedule, so the tab reads it live, as the stand-in plays it).
+  const schedule = await (await request.get(`${ESPN}/teams/${home.id}/schedule`)).json();
+  const next = (schedule.events as { id: string; competitions: { status: { type: { state: string } } }[] }[]).find(
+    (e) => e.competitions[0].status.type.state === "pre",
+  )!.id;
+  const admin = adminClient();
+  const covered = [gameId, next].map((game_id) => ({ user_id: userId, game_id, team_id: home.id }));
+  expect((await admin.from("my_games").insert(covered)).error).toBeNull();
+  expect((await admin.from("postgame_sessions").insert({ user_id: userId, game_id: gameId })).error).toBeNull();
+
+  // Before tip-off: both wait, with their tip-off; the workspace says when it opens.
+  await playTo(page, { state: "pre", period: 0, clock: "0.0", detail: "Scheduled", home: 0, away: 0 });
+  await page.goto("/en");
+  const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  if (testInfo.project.name.startsWith("phone")) {
+    // Fourth in the phone tab bar, after Prep; Players & Teams moved under More.
+    await expect(nav.getByRole("listitem").nth(3).getByRole("link")).toHaveAccessibleName("Post-game");
+  }
+  await nav.getByRole("link", { name: "Post-game", exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/postgame$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Post-game" })).toBeVisible();
+  await expect(page.getByText("No game is on right now. Your next one shows here at tip-off.")).toBeVisible();
+  const waiting = page.getByRole("region", { name: "Not started" }).getByRole("listitem");
+  await expect(waiting).toHaveCount(2);
+  await expect(waiting.first()).toContainText(`${away.short} @ ${home.short}`);
+  await expect(waiting.first().getByRole("link")).toHaveCount(0);
+  await expect(page.getByText("Each opens at tip-off.")).toBeVisible();
+  await page.goto(`/en/games/${gameId}/postgame`);
+  await expect(page.getByRole("heading", { name: "The game hasn't started" })).toBeVisible();
+  await expect(generateButton(page)).toHaveCount(0);
+
+  // Tip-off: it moves to On now, and opens its workspace, still under Post-game.
   await playTo(page, { state: "in", period: 3, clock: "6:00", detail: "6:00 - 3rd Quarter", home: 70, away: 66 });
-  // Opened from the game page.
+  // The page reads ESPN's live game at most every few seconds: until it sees the tip, read the tab again.
+  const on = page.getByRole("region", { name: "On now" }).getByRole("listitem");
+  await expect(async () => {
+    await page.goto("/en/postgame");
+    await expect(on).toHaveCount(1, { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(on).toHaveCount(1);
+  await expect(on.first()).toContainText(`Q3 6:00 · ${away.abbr} 66-70 ${home.abbr}`);
+  await expect(page.getByRole("region", { name: "Not started" }).getByRole("listitem")).toHaveCount(1);
+  await on.first().getByText("Open the interview").click();
+  await expect(page).toHaveURL(new RegExp(`/en/games/${gameId}/postgame$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${away.short} @ ${home.short}`);
+  await expect(page.getByText("On now", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Post-game", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("note").filter({ hasText: "Google may use what you submit" })).toBeVisible();
+  // The game page still leads here too.
   await page.goto(`/en/games/${gameId}`);
   await page.getByRole("link", { name: "Post-game interview" }).click();
   await expect(page).toHaveURL(new RegExp(`/en/games/${gameId}/postgame$`));
-  await expect(page.getByRole("heading", { name: "Post-game interview", level: 1 })).toBeVisible();
-  await expect(page.getByRole("region", { name: "The game now" }).getByText("Q3 6:00")).toBeVisible();
-  await expect(page.getByRole("note").filter({ hasText: "Google may use what you submit" })).toBeVisible();
+});
 
-  // Up to 3 per team, from the roster with headshots; a fourth can't be added.
-  const suns = panel(page, home);
-  for (const p of home.players.slice(0, 3)) {
-    await suns.getByRole("button", { name: new RegExp(`^${p.name}`) }).click();
-    await expect(suns.getByRole("button", { name: new RegExp(`^${p.name}`) })).toHaveAttribute("aria-pressed", "true");
+test("ticks players on both teams without writing anything, then one press writes all their questions in one call", async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.goto(`/en/games/${gameId}/postgame`);
+  await expect(page.getByText("No players yet.", { exact: false })).toBeVisible();
+
+  // Up to 3 a team, on either team; ticking writes nothing.
+  for (const [s, p] of [
+    [home, home.players[0]],
+    [home, home.players[1]],
+    [away, away.players[0]],
+  ] as const) {
+    const button = picker(page)
+      .getByRole("list", { name: `${s.short} roster` })
+      .getByRole("button", { name: new RegExp(`^${p.name}`) });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(playerCard(page, p.name).getByText("No questions yet. Press Write questions above.")).toBeVisible();
   }
-  await expect(suns.getByText("Shortlist · 3/3")).toBeVisible();
-  await expect(suns.getByText("3 picked: take one off to add another.")).toBeVisible();
-  await expect(suns.getByRole("button", { name: new RegExp(`^${home.players[3].name}`) })).toBeDisabled();
-  // The database holds the limit too, whoever writes.
-  const admin = adminClient();
-  const { data: session } = await admin
-    .from("postgame_sessions")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("game_id", gameId)
-    .single();
-  const fourth = { session_id: session!.id, user_id: userId, team_id: home.id, player_id: home.players[3].id };
-  expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 4 })).error?.code).toBe("23514");
-  expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 1 })).error?.code).toBe("23505");
-  await suns.getByRole("button", { name: "Done" }).click();
+  await expect(picker(page).getByText("2/3 picked")).toBeVisible();
+  await expect(
+    page.getByText(
+      `Writes a set for each player you picked (3), and team questions for the ${home.short} and ${away.short}.`,
+    ),
+  ).toBeVisible();
+  expect(await runs()).toEqual([]);
+  // Under the picker, where her thumb is: a way back up to the one button that writes.
+  await picker(page).getByRole("button", { name: "3 without questions: go write them" }).click();
+  await expect(generateButton(page)).toBeInViewport();
 
   // A sideline note, saved with Enter and stamped with the game's clock and score.
   const marker = `E2E ${device} bench on its feet after the and-one`;
@@ -273,7 +396,74 @@ test("shortlists up to 3, stamps notes with the clock, and writes a checkpoint's
   await expect(notes).toHaveValue("");
   await expect(page.getByText(`Q3 6:00 · ${away.abbr} 66-70 ${home.abbr} · ${marker}`)).toBeVisible();
 
-  // The end of the third: the checkpoint's questions are written for the leader, with her note in them.
+  // One press: every player on both teams and both teams' own questions, in one model call.
+  await expect(page.getByText("30 left this hour (0 used)")).toBeVisible();
+  await generateButton(page).click();
+  const booker = playerCard(page, home.players[0].name);
+  await expect(booker.getByText(`${home.players[0].name}, we saw this from the sideline: ${marker}`)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(booker.getByText("Q3 6:00", { exact: true })).toBeVisible();
+  await expect(booker.getByText(`${away.abbr} 66-70 ${home.abbr}`, { exact: true })).toBeVisible();
+  await expect(booker.getByText("Latest", { exact: true })).toBeVisible();
+  // English questions, Chinese angles.
+  await expect(booker.getByText("角度 2：这个时刻和比赛走势。")).toBeVisible();
+  await expect(playerCard(page, away.players[0].name).getByRole("listitem")).toHaveCount(6);
+  for (const s of [home, away]) await expect(group(page, s).getByText("Team questions")).toBeVisible();
+  await expect(group(page, away).getByRole("listitem")).toHaveCount(6 + 5);
+  await expect(page.getByText("29 left this hour (1 used)")).toBeVisible();
+  expect(await runs()).toMatchObject([{ trigger: "manual", checkpoint: "manual", status: "done" }]);
+  // What the app sent: the rules and default style, her style, the data with her note, and both teams at once.
+  const sent = await request.get(`${MOCK}/requests`, { params: { contains: marker } });
+  const { body, prompt } = await sent.json();
+  expect(body.systemInstruction.parts[0].text).toContain("No X's and O's");
+  expect(body.systemInstruction.parts[0].text).toContain('Each "intent" in Simplified Chinese');
+  expect(prompt).toContain(`<journalist_style>\n<description>\nE2E ${device} style: short, warm, one about teammates.`);
+  expect(prompt).toContain("Question: What did you tell the guys in the huddle?");
+  expect(prompt).toContain(`- [Q3 6:00 · ${away.abbr} 66-70 ${home.abbr}] ${marker}`);
+  expect(prompt).toContain(`<box_score team="${home.abbr}" preparing="yes">`);
+  expect(prompt).toContain(`<box_score team="${away.abbr}" preparing="yes">`);
+  expect(prompt).toContain(`- id ${away.players[0].id}: ${away.players[0].name}, ${away.abbr}`);
+  expect(prompt).toContain(`<team_sets>\n- ${home.abbr}: ${home.name}\n- ${away.abbr}: ${away.name}\n</team_sets>`);
+
+  // Pressed again at the same moment: no model call, and a quiet way to insist.
+  for (const n of [2, 3]) {
+    await generateButton(page).click();
+    await expect(
+      page.getByText("Neither the score nor the clock has changed: the questions are up to date."),
+    ).toBeVisible({ timeout: 30_000 });
+    expect(await runs()).toHaveLength(n - 1);
+    await page.getByRole("button", { name: "Write them again anyway" }).click();
+    await expect
+      .poll(async () => (await runs()).filter((r) => r.status === "done").length, { timeout: 30_000 })
+      .toBe(n);
+  }
+  // Only the 2 newest of each are kept; the one before is a tap away.
+  await expect(booker.getByRole("button", { name: "See previous" })).toBeVisible({ timeout: 30_000 });
+  const { data: kept } = await adminClient()
+    .from("postgame_question_sets")
+    .select("id")
+    .eq("session_id", await sessionId())
+    .eq("player_id", home.players[0].id);
+  expect(kept).toHaveLength(2);
+  await booker.getByRole("button", { name: "See previous" }).click();
+  await expect(booker.getByText("Previous", { exact: true })).toBeVisible();
+  await booker.getByRole("button", { name: "See latest" }).click();
+
+  // The team's limit, held by the page and by the database whoever writes.
+  const third = home.players[2];
+  await picker(page)
+    .getByRole("button", { name: new RegExp(`^${third.name}`) })
+    .click();
+  await expect(picker(page).getByText("3 picked on this team: remove one to pick another.")).toBeVisible();
+  await expect(picker(page).getByRole("button", { name: new RegExp(`^${home.players[3].name}`) })).toBeDisabled();
+  const admin = adminClient();
+  const fourth = { session_id: await sessionId(), user_id: userId, team_id: home.id, player_id: home.players[3].id };
+  expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 4 })).error?.code).toBe("23514");
+  expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 1 })).error?.code).toBe("23505");
+
+  // The end of the third: what she has is refreshed for the team ahead, by itself; the player she just ticked
+  // gets questions only when she asks.
   await playTo(page, {
     state: "in",
     period: 3,
@@ -283,70 +473,76 @@ test("shortlists up to 3, stamps notes with the clock, and writes a checkpoint's
     home: 80,
     away: 76,
   });
-  const timeline = page.getByRole("list", { name: "Checkpoints" });
-  await expect(timeline.getByText("Q3 end")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
-  await expect(
-    suns.getByText(`${home.players[0].name}, we saw this from the sideline: ${marker}`).first(),
-  ).toBeVisible();
-  await expect(suns.getByRole("region", { name: "Q3 end" })).toHaveCount(4);
-  // The trailing team waits: no dual mode yet.
-  await expect(page.getByText("Close game: both teams.")).toHaveCount(0);
+  await expect(booker.getByText("End of Q3", { exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(playerCard(page, third.name).getByText("No questions yet. Press Write questions above.")).toBeVisible();
+  expect((await runs()).at(-1)).toMatchObject({ trigger: "checkpoint", checkpoint: "q3_end", status: "done" });
+  // The trailing team's are kept as they were: the score has moved since.
+  await expect(playerCard(page, away.players[0].name).getByText("Score has moved")).toBeVisible();
 
-  // What the app sent: the rules and default style, her style in its slot, the game's data and her note.
-  const sent = await request.get(`${MOCK}/requests`, { params: { contains: marker } });
-  const { body, prompt } = await sent.json();
-  expect(body.systemInstruction.parts[0].text).toContain("No X's and O's");
-  expect(prompt).toContain(`<journalist_style>\n<description>\nE2E ${device} style: short, warm, one about teammates.`);
-  expect(prompt).toContain("Question: What did you tell the guys in the huddle?");
-  expect(prompt).toContain(`- [Q3 6:00 · ${away.abbr} 66-70 ${home.abbr}] ${marker}`);
-  expect(prompt).toContain(`<box_score team="${home.abbr}" interviewing="yes">`);
-
-  // Close late: both teams are prepared.
-  await playTo(page, { state: "in", period: 4, clock: "2:40", detail: "2:40 - 4th Quarter", home: 99, away: 96 });
-  await expect(page.getByText("Close game: both teams.")).toBeVisible({ timeout: 30_000 });
-  await expect(timeline.getByText("Q4 3:00")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
-  await expect(panel(page, away).getByRole("region", { name: "Q4 3:00" })).toHaveCount(1);
+  if (testInfo.project.name.startsWith("phone")) {
+    await bigTapTargets(page);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    // The notes stay on top while scrolling.
+    await page.mouse.wheel(0, 2500);
+    await expect(notes).toBeInViewport();
+    expect((await notes.boundingBox())!.y).toBeLessThan(120);
+  }
 });
 
-test("goes to the fallback, keeps only the winner after the final, refreshes PR's pick and copies the picked questions", async ({
+test("changes the team and PR's pick at any time, prepares both in a close game, and locks to the winner at the final", async ({
   page,
 }) => {
   await page.goto(`/en/games/${gameId}/postgame`);
-  await page.getByRole("button", { name: "Sent to PR" }).click();
-  await expect(page.getByText("Waiting on PR.", { exact: false })).toBeVisible();
-  // PR is late: the team's fallback questions go on top.
-  await page.getByRole("button", { name: "Use the fallback" }).click();
-  const fallback = page.getByRole("region", { name: "Team fallback" }).first();
-  await expect(fallback.getByText("Fallback questions")).toBeVisible();
-  await expect(fallback.getByRole("listitem")).toHaveCount(5);
-
-  // The final: the winner's sets only; the other team's are kept, folded.
-  await playTo(page, { state: "post", period: 4, clock: "0.0", detail: "Final", home: 110, away: 107 });
+  const which = page.getByRole("group", { name: "Which team" });
+  await expect(page.getByText("The team ahead, unless you pick one.", { exact: false })).toBeVisible();
+  await expect(which.getByRole("button", { name: home.short })).toHaveAttribute("aria-pressed", "true");
+  await which.getByRole("button", { name: away.short }).click();
+  await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
+  await expect(group(page, away).getByText("Interviewing")).toBeVisible();
   await page.reload();
-  const timeline = page.getByRole("list", { name: "Checkpoints" });
-  await expect(timeline.getByText("Final")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
-  await expect(page.getByText("Close game: both teams.")).toHaveCount(0);
-  const folded = page.getByText(new RegExp(`^${away.short}: lost, \\d+ sets? kept$`));
-  await expect(folded).toBeVisible();
-  await expect(panel(page, away)).toBeHidden();
-  await folded.click();
-  await expect(panel(page, away)).toBeVisible();
+  await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
 
-  // PR assigns one: his latest set at once, then a fresh one with the final numbers.
+  // PR picks a home player: he is marked, first, and his team is the one interviewed. Nothing is written.
+  const before = (await runs()).length;
   const pick = home.players[1];
-  const before = await page.getByRole("region", { name: "PR's pick" }).count();
-  expect(before).toBe(0);
-  await panel(page, home)
-    .getByRole("button", { name: `PR assigned ${pick.name}` })
-    .click();
-  const confirmed = page.getByRole("region", { name: "PR's pick" });
-  await expect(confirmed.getByRole("heading", { name: pick.name })).toBeVisible();
-  await expect(confirmed.getByRole("listitem").first()).toBeVisible();
-  await expect(confirmed.getByRole("region", { name: "On demand" })).toBeVisible({ timeout: 40_000 });
-  await expect(confirmed.getByText("Refreshing")).toHaveCount(0);
+  await playerCard(page, pick.name).getByRole("button", { name: "Mark as PR's pick" }).click();
+  await expect(playerCard(page, pick.name).getByRole("button", { name: "PR's pick" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(which.getByRole("button", { name: home.short })).toHaveAttribute("aria-pressed", "true");
+  await expect(group(page, home).getByRole("article").first()).toHaveAccessibleName(pick.name);
+  await page.reload();
+  await expect(playerCard(page, pick.name).getByRole("button", { name: "PR's pick" })).toBeVisible();
+  expect(await runs()).toHaveLength(before);
+
+  // Close late: both teams are prepared, and what she has on both is refreshed.
+  await playTo(page, { state: "in", period: 4, clock: "2:40", detail: "2:40 - 4th Quarter", home: 99, away: 96 });
+  await expect(page.getByText("Close game: both teams are prepared.")).toBeVisible({ timeout: 30_000 });
+  await expect(playerCard(page, away.players[0].name).getByText("Q4 2:40", { exact: true })).toBeVisible({
+    timeout: 40_000,
+  });
+
+  // In Chinese: the same page, in plain words.
+  await page.goto(`/zh/games/${gameId}/postgame`);
+  await expect(page.getByRole("heading", { name: "采访哪队" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "生成问题", exact: true })).toBeVisible();
+  await expect(page.getByText("本小时还能生成", { exact: false })).toBeVisible();
+  await expect(page.getByText("进行中", { exact: true })).toBeVisible();
+  await expect(page.getByText("第4节 2:40", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("比分胶着：两队都在准备。")).toBeVisible();
+
+  // The final: interviews are with the winners, and the team can't be changed any more.
+  await playTo(page, { state: "post", period: 4, clock: "0.0", detail: "Final", home: 110, away: 107 });
+  await page.goto(`/en/games/${gameId}/postgame`);
+  await expect(page.getByText("The game is over: you interview the winners.")).toBeVisible();
+  await expect(which.getByRole("button", { name: away.short })).toBeDisabled();
+  const pr = playerCard(page, pick.name);
+  await expect(pr.getByText("Final", { exact: true })).toBeVisible({ timeout: 40_000 });
 
   // She picks 3, in the order she'll ask them, and copies them.
-  const questions = confirmed.getByRole("listitem");
+  const questions = pr.getByRole("listitem");
   for (const i of [2, 0, 4]) await questions.nth(i).click();
   const bar = page.getByRole("region", { name: "Picked questions" });
   await expect(bar.getByText("3 picked")).toBeVisible();
@@ -360,14 +556,18 @@ test("goes to the fallback, keeps only the winner after the final, refreshes PR'
   await expect(bar).toBeHidden();
 });
 
-test("translates a pasted answer paragraph by paragraph, and copies each and all", async ({ page }) => {
+test("translates a pasted answer, and keeps one the free quota turned away to translate later in one tap", async ({
+  page,
+}) => {
   await page.goto(`/en/games/${gameId}/postgame`);
   const card = page
-    .getByText("Answer and translation", { exact: true })
+    .getByText("Translate the answer", { exact: true })
     .locator("xpath=ancestor::div[contains(@class,'glass')][1]");
-  await card
-    .getByLabel("Paste the answer")
-    .fill("Um, yeah, it was a big win for us, man.\n\nYou know, the bench was unreal tonight. Shout out to the fans.");
+  await expect(card.getByText("60 translations left today (0 used)")).toBeVisible();
+  const answer = card.getByLabel("The player's answer, in English");
+  await answer.fill(
+    "Um, yeah, it was a big win for us, man.\n\nYou know, the bench was unreal tonight. Shout out to the fans.",
+  );
   await card.getByRole("button", { name: "Translate to Chinese" }).click();
   const result = card.getByRole("region", { name: "Translation" });
   const rows = result.getByRole("listitem");
@@ -381,28 +581,105 @@ test("translates a pasted answer paragraph by paragraph, and copies each and all
   expect(await clipboard(page)).toBe(
     "译文1：Um, yeah, it was a big win for us, man.\n\n译文2：You know, the bench was unreal tonight. Shout out to the fans.",
   );
+  await expect(card.getByText("59 translations left today (1 used)")).toBeVisible({ timeout: 30_000 });
+
   // A translation that comes back out of step with the English is refused, not shown misaligned.
-  await card.getByLabel("Paste the answer").fill("First part E2E_COUNT_MISMATCH.\n\nSecond part.");
+  await answer.fill("First part E2E_COUNT_MISMATCH.\n\nSecond part.");
   await card.getByRole("button", { name: "Translate to Chinese" }).click();
-  await expect(card.getByRole("alert")).toHaveText(
-    "The translation came back out of step with the English. Try again.",
+  await expect(card.getByRole("alert")).toContainText(
+    "The translation's paragraphs didn't line up with the English. Try again.",
   );
+
+  // Every model out of today's free quota: it says when it comes back, in her time, and keeps the answer.
+  await answer.fill("We just kept fighting. E2E_FREE_QUOTA");
+  await card.getByRole("button", { name: "Translate to Chinese" }).click();
+  await expect(card.getByRole("alert")).toContainText(
+    /Today's free quota is used up\. It's back (tomorrow )?at (midnight|.*(AM|PM))/,
+  );
+  await expect(card.getByText("The answer is saved: press Translate once the quota is back.")).toBeVisible();
+  const waiting = card.getByRole("region", { name: "Waiting to translate · 1" });
+  await expect(waiting.getByText("We just kept fighting.", { exact: false })).toBeVisible();
+  const admin = adminClient();
+  const { data: kept } = await admin
+    .from("postgame_translations")
+    .select("id, status")
+    .eq("session_id", await sessionId())
+    .eq("status", "pending");
+  expect(kept).toHaveLength(1);
+  // Turned away: it didn't count.
+  const { data: refunded } = await admin
+    .from("postgame_runs")
+    .select("refunded")
+    .eq("session_id", await sessionId())
+    .eq("kind", "translate")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .single();
+  expect(refunded!.refunded).toBe(true);
+
+  // The quota is back (the stand-in answers it now): one tap translates it, and it leaves the waiting list.
+  await admin.from("postgame_translations").update({ source: "We just kept fighting." }).eq("id", kept![0].id);
+  await page.reload();
+  await waiting.getByRole("button", { name: "Translate" }).click();
+  await expect(result.getByRole("listitem").first()).toContainText("译文1：We just kept fighting.");
+  await expect(waiting).toBeHidden();
+  const { data: done } = await admin.from("postgame_translations").select("status").eq("id", kept![0].id).single();
+  expect(done!.status).toBe("done");
 });
 
-test("fits a phone in one hand: notes on top while scrolling, big tap targets, nothing wider than the screen", async ({
+test("says when the day's free quota comes back when no model can write the questions, and doesn't count it", async ({
   page,
-}, testInfo) => {
-  test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
+}) => {
   await page.goto(`/en/games/${gameId}/postgame`);
   const notes = page.getByPlaceholder("What you see courtside…");
-  await expect(notes).toBeVisible();
-  await page.mouse.wheel(0, 2500);
-  await expect(notes).toBeInViewport();
-  const box = await notes.boundingBox();
-  expect(box!.y).toBeLessThan(120);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-  const question = page.getByRole("region", { name: "PR's pick" }).getByRole("listitem").first();
-  expect((await question.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await notes.fill("E2E_FREE_QUOTA quiet huddle at midcourt");
+  await notes.press("Enter");
+  await expect(notes).toHaveValue("");
+  // The other team's questions are from before the final: a press writes them again, and every model is out.
+  await generateButton(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: /Today's free quota is used up\. It's back (tomorrow )?at / }),
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+  expect((await runs()).at(-1)).toMatchObject({ status: "failed", refunded: true, error: "quota_daily" });
+});
+
+test("finishes the interview by hand (to the archive, and open again), and by itself 2 hours after the final", async ({
+  page,
+}) => {
+  await page.goto(`/en/games/${gameId}/postgame`);
+  await page.getByRole("button", { name: "Finish the interview" }).click();
+  await expect(page.getByRole("heading", { name: "Interview done" })).toBeVisible();
+  await expect(page.getByText("Done", { exact: true }).first()).toBeVisible();
+  await expect(generateButton(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Pick players" })).toHaveCount(0);
+  // The answer can still be translated.
+  await expect(page.getByRole("button", { name: "Translate to Chinese" })).toBeVisible();
+
+  await page.goto("/en/postgame/archive");
+  const row = page.getByRole("link", { name: new RegExp(`${away.short}.*${home.short}`) });
+  await expect(row).toContainText("Done");
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`/en/games/${gameId}/postgame$`));
+  await page.getByRole("button", { name: "Open again" }).click();
+  await expect(generateButton(page)).toBeVisible();
+
+  // ESPN says it ended over 2 hours ago: the next check finishes it by itself.
+  const ended = new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString();
+  await playTo(page, { state: "post", period: 4, clock: "0.0", detail: "Final", home: 110, away: 107, endedAt: ended });
+  // The page reads ESPN's live game at most every few seconds: until it sees the end, read it again.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("Finished by itself 2 hours after the final", { exact: false })).toBeVisible({
+      timeout: 2000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Open again" })).toHaveCount(0);
+  await page.goto("/zh/postgame/archive");
+  await expect(page.getByRole("link", { name: new RegExp(`${away.abbr}|勇士|骑士`) }).first()).toContainText(
+    "自动完成",
+  );
+  await page.goto("/zh/postgame");
+  await expect(page.getByRole("region", { name: "进行中" }).getByRole("listitem")).toHaveCount(0);
 });

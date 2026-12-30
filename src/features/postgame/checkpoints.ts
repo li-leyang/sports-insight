@@ -1,7 +1,7 @@
 /**
- * When the post-game questions are written: the game's checkpoints (end of the third, 5 and 3 minutes left in the
- * fourth, 2 minutes left in and the end of each overtime, the final), whether it is close enough late to prepare
- * both teams, and which teams to prepare. Pure, shared by the server and the page, unit tested in
+ * The game's key moments, when the questions she has are refreshed (end of the third, 5 and 3 minutes left in the
+ * fourth, 2 minutes left in and the end of each overtime, the final), and whether it is close enough late to
+ * prepare both teams (which teams, in status.ts). Pure, shared by the server and the page, unit tested in
  * tests/unit/postgame-checkpoints.test.ts.
  */
 
@@ -83,22 +83,6 @@ export function latestCheckpoint(game: GameClock): Checkpoint | undefined {
 }
 
 /**
- * The checkpoints to show on the timeline: the regulation ones and the final, with each overtime's as the game
- * gets there.
- */
-export function timeline(game: GameClock): { id: Checkpoint; reached: boolean }[] {
-  const reached = new Set(checkpointsReached(game));
-  const overtimes = Math.max(0, (game.period ?? 0) - 4);
-  const ids: Checkpoint[] = ["q3_end", "q4_5min", "q4_3min"];
-  for (let ot = 1; ot <= overtimes; ot++) {
-    ids.push(`ot_${ot}_2min`);
-    if (!(game.state === "post" && ot === overtimes)) ids.push(`ot_${ot}_end`);
-  }
-  ids.push("final");
-  return ids.map((id) => ({ id, reached: reached.has(id) }));
-}
-
-/**
  * Dual mode: while the game is on, in the last 5 minutes of the fourth or in overtime, with the margin at
  * `DUAL_MODE_MARGIN` or less, the winner isn't decided, so both teams are prepared.
  */
@@ -106,23 +90,4 @@ export function isDualMode(game: GameClock): boolean {
   if (game.state !== "in" || !game.period) return false;
   const late = game.period >= 5 || (game.period === 4 && (secondsLeft(game.clock) ?? 720) <= DUAL_MODE_SECONDS);
   return late && Math.abs(game.homeScore - game.awayScore) <= DUAL_MODE_MARGIN;
-}
-
-/**
- * The teams to write questions for now, leader first: once the game is over, the winner only (post-game
- * interviews are for the winning team); in dual mode, both; otherwise the team ahead, or both while tied.
- */
-export function teamsToPrepare(game: GameClock, ids: { home: string; away: string }, winner?: string): string[] {
-  const leader = game.homeScore > game.awayScore ? ids.home : game.awayScore > game.homeScore ? ids.away : undefined;
-  const other = leader === ids.home ? ids.away : ids.home;
-  if (game.state === "post") return [winner ?? leader ?? ids.home];
-  if (game.state !== "in") return [];
-  if (!leader) return [ids.home, ids.away];
-  return isDualMode(game) ? [leader, other] : [leader];
-}
-
-/** A checkpoint's overtime number, for its label ("OT 2:00", "2OT end"). */
-export function overtimeOf(id: SetCheckpoint): { ot: number; at: "2min" | "end" } | undefined {
-  const ot = id.match(/^ot_(\d+)_(2min|end)$/);
-  return ot ? { ot: Number(ot[1]), at: ot[2] as "2min" | "end" } : undefined;
 }

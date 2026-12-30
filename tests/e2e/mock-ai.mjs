@@ -9,8 +9,9 @@
 // when it is answered with grounding metadata whose links are redirects this server follows); a prompt with
 // E2E_FREE_QUOTA is refused for the daily free quota, and one with E2E_BUSY is answered "busy" (503).
 // Post-game (src/features/postgame): POST /v1beta/models/<model>:generateContent answers a question request
-// with a set per player in its <players> block and the team set, and a recording with a transcript; a streamed
-// request with numbered paragraphs gets them back "translated", one to one (E2E_COUNT_MISMATCH drops one).
+// with a set per player in its <players> block and per team in its <team_sets>, and a recording with a
+// transcript; a streamed request with numbered paragraphs gets them back "translated", one to one
+// (E2E_COUNT_MISMATCH drops one, E2E_FREE_QUOTA is refused for the daily free quota).
 // GET /espn/summary?event=<id> stands in for ESPN's live game (ESPN_LIVE_BASE_URL): a game a test scripted with
 // PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
@@ -297,9 +298,14 @@ async function streamGemini(res, body, model, base) {
   res.end();
 }
 
-/** The post-game questions for one team: a set per player in the prompt's <players> block, then the team's. */
+/**
+ * The post-game questions, both teams in one answer: a set per player in the prompt's <players> block (keyed by
+ * his id and team), then one per team in <team_sets>. Questions in English, angles in Chinese.
+ */
 function postgameAnswer(user) {
-  const players = [...(user.split("<players>")[1]?.split("</players>")[0] ?? "").matchAll(/- id (\d+): (.+)/g)];
+  const block = (tag) => user.split(`<${tag}>`)[1]?.split(`</${tag}>`)[0] ?? "";
+  const players = [...block("players").matchAll(/- id (\d+): (.+), ([A-Z]{2,4})$/gm)];
+  const teams = [...block("team_sets").matchAll(/- ([A-Z]{2,4}): (.+)$/gm)];
   const note = user.match(/<sideline_notes>\n- \[[^\]]*\] (.+)/)?.[1];
   const moment = user.match(/Moment: (.+)\./)?.[1] ?? "";
   const set = (who) =>
@@ -308,12 +314,12 @@ function postgameAnswer(user) {
         n === 1 && note
           ? `${who}, we saw this from the sideline: ${note.slice(0, 80)}. What was going on?`
           : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
-      intent: n === 1 && note ? "Draws on the sideline note." : `Angle ${n}: the moment and the momentum.`,
+      intent: n === 1 && note ? "用场边笔记切入。" : `角度 ${n}：这个时刻和比赛走势。`,
     }));
   return {
     sets: [
-      ...players.map(([, id, name]) => ({ scenario: "player", playerId: id, questions: set(name) })),
-      { scenario: "team", playerId: "", questions: set("Team").slice(0, 5) },
+      ...players.map(([, id, name, team]) => ({ scenario: "player", team, playerId: id, questions: set(name) })),
+      ...teams.map(([, team, name]) => ({ scenario: "team", team, playerId: "", questions: set(name).slice(0, 5) })),
     ],
   };
 }
@@ -325,19 +331,21 @@ function translation(user) {
   return kept.map(([n, en]) => `[[${n}]] 译文${n}：${en}`).join("\n\n");
 }
 
+/** The day's free quota ran out, as the Gemini API says it. */
+const freeQuotaGone = (res) =>
+  geminiError(res, 429, "RESOURCE_EXHAUSTED", "You exceeded your current quota.", [
+    {
+      "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+      violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }],
+    },
+  ]);
+
 async function generateGemini(res, body, model) {
   const user = geminiText(body);
   if (user.includes("E2E_BUSY")) {
     return geminiError(res, 503, "UNAVAILABLE", "This model is currently experiencing high demand.");
   }
-  if (user.includes("E2E_FREE_QUOTA")) {
-    return geminiError(res, 429, "RESOURCE_EXHAUSTED", "You exceeded your current quota.", [
-      {
-        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
-        violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }],
-      },
-    ]);
-  }
+  if (user.includes("E2E_FREE_QUOTA")) return freeQuotaGone(res);
   const audio = body.contents?.[0]?.parts?.some((p) => p.inlineData);
   // Long enough to see the page say it is writing.
   await sleep(audio ? 300 : 900);
@@ -355,6 +363,7 @@ async function generateGemini(res, body, model) {
 }
 
 async function streamTranslation(res, body, model) {
+  if (geminiText(body).includes("E2E_FREE_QUOTA")) return freeQuotaGone(res);
   const text = translation(geminiText(body));
   res.writeHead(200, { "content-type": "text/event-stream" });
   const send = (chunk) => res.write(`data: ${JSON.stringify({ modelVersion: model, ...chunk })}\r\n\r\n`);

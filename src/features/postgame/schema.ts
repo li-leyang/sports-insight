@@ -1,6 +1,7 @@
 /**
- * What the model answers with for one team at one checkpoint, and how it is checked: a set of 5-6 questions for
- * each player asked for, and one fallback set about the team and its standouts, each question with its angle.
+ * What the model answers with at one moment, and how it is checked: in one answer, a set of 5-6 questions for
+ * each player asked for (on either team) and one set about each team asked for and its standouts (for whoever PR
+ * brings over), each question with its angle.
  * Pure, shared by the server and the page, unit tested in tests/unit/postgame-schema.test.ts.
  */
 import { z } from "zod";
@@ -29,12 +30,15 @@ const questions = z
 
 const answerSet = z.object({
   scenario: z.enum(["player", "team"]),
-  /** The player's ESPN id for a player set; empty for the team. */
+  /** The team's abbreviation ("PHX"): the player's team, or the team the set is about. */
+  team: z.string().trim().default(""),
+  /** The player's ESPN id for a player set; empty for a team set. */
   playerId: z.string().trim().default(""),
   questions,
 });
 
-const answerSchema = z.object({ sets: z.array(answerSet).min(1).max(8) });
+/** Up to 3 players on each team and both teams' sets. */
+const answerSchema = z.object({ sets: z.array(answerSet).min(1).max(10) });
 
 /** The same, as a JSON schema for the model's structured output. */
 export const ANSWER_JSON_SCHEMA = {
@@ -46,7 +50,14 @@ export const ANSWER_JSON_SCHEMA = {
         type: "object",
         properties: {
           scenario: { type: "string", enum: ["player", "team"] },
-          playerId: { type: "string", description: "The player's id from <players>, or an empty string for team." },
+          team: {
+            type: "string",
+            description: "The team's abbreviation as in <team_sets>: the player's team, or the team the set is about.",
+          },
+          playerId: {
+            type: "string",
+            description: "The player's id from <players>, or an empty string for a team set.",
+          },
           questions: {
             type: "array",
             minItems: QUESTIONS_MIN,
@@ -61,7 +72,7 @@ export const ANSWER_JSON_SCHEMA = {
             },
           },
         },
-        required: ["scenario", "playerId", "questions"],
+        required: ["scenario", "team", "playerId", "questions"],
       },
     },
   },
@@ -70,6 +81,7 @@ export const ANSWER_JSON_SCHEMA = {
 
 export interface DraftSet {
   scenario: "player" | "team";
+  teamId: string;
   playerId?: string;
   questions: Question[];
 }
@@ -78,16 +90,21 @@ export type CheckedAnswer =
   | {
       ok: true;
       sets: DraftSet[];
-      /** Players asked for that have no set: another model may do better. */
+      /** Players and teams asked for that have no set ("team:<id>" for a team): another model may do better. */
       missing: string[];
     }
   | { ok: false; error: string };
 
 /**
- * The sets in a model's answer, checked: valid JSON in the schema, the team set, one set per player asked for
- * (others dropped), and each question's numbers held against the data it was given.
+ * The sets in a model's answer, checked: valid JSON in the schema, one set per player and per team asked for (the
+ * rest dropped, each saved under the team it belongs to, whatever the model said), and each question's numbers
+ * held against the data it was given. Fails when nothing asked for came back.
  */
-export function checkAnswer(text: string, players: string[], known: Set<string>): CheckedAnswer {
+export function checkAnswer(
+  text: string,
+  asked: { players: { id: string; teamId: string }[]; teams: { id: string; abbreviation: string }[] },
+  known: Set<string>,
+): CheckedAnswer {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -96,14 +113,23 @@ export function checkAnswer(text: string, players: string[], known: Set<string>)
   }
   const parsed = answerSchema.safeParse(json);
   if (!parsed.success) return { ok: false, error: "schema" };
-  const team = parsed.data.sets.find((s) => s.scenario === "team");
-  if (!team) return { ok: false, error: "no_team_set" };
-  const sets: DraftSet[] = [{ scenario: "team", questions: team.questions.map((q) => withChecks(q, known)) }];
-  for (const id of players) {
-    const set = parsed.data.sets.find((s) => s.scenario === "player" && s.playerId === id);
-    if (set) sets.push({ scenario: "player", playerId: id, questions: set.questions.map((q) => withChecks(q, known)) });
+  const checked = (list: z.infer<typeof question>[]) => list.map((q) => withChecks(q, known));
+  const sets: DraftSet[] = [];
+  const missing: string[] = [];
+  for (const { id, abbreviation } of asked.teams) {
+    // By abbreviation, as asked; a model giving the id is understood too.
+    const mine = (team: string) => team.toUpperCase() === abbreviation.toUpperCase() || team === id;
+    const set = parsed.data.sets.find((s) => s.scenario === "team" && mine(s.team));
+    if (set) sets.push({ scenario: "team", teamId: id, questions: checked(set.questions) });
+    else missing.push(`team:${id}`);
   }
-  return { ok: true, sets, missing: players.filter((id) => !sets.some((s) => s.playerId === id)) };
+  for (const { id, teamId } of asked.players) {
+    const set = parsed.data.sets.find((s) => s.scenario === "player" && s.playerId === id);
+    if (set) sets.push({ scenario: "player", teamId, playerId: id, questions: checked(set.questions) });
+    else missing.push(id);
+  }
+  if (!sets.length) return { ok: false, error: "no_sets" };
+  return { ok: true, sets, missing };
 }
 
 /** Small numbers read as words in any question ("his 2nd tech", "4th quarter", "two free throws"). */

@@ -3,8 +3,9 @@
  * (public.postgame_limits in supabase/migrations/0019_postgame_interviews.sql); the numbers here are only for
  * showing them, and a unit test keeps the two equal.
  *
- * A game takes about 7 question runs (end of the third; one or two at 5 and 3 minutes left, two when it is close;
- * the final; PR's confirmed player), and each overtime about 4 more.
+ * A game takes about 6 to 10 question runs: her own "Generate" (one per team with ticked players), and the key
+ * moments' refreshes of what she has (end of the third, 5 and 3 minutes left, the final; both teams when it is
+ * close), and each overtime about 2 more.
  */
 export const POSTGAME_LIMITS = {
   questions: { perHour: 30, perDay: 80 },

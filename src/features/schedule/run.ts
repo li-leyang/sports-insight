@@ -2,6 +2,7 @@ import "server-only";
 
 import { runJob } from "@/features/brief/ingest";
 import { briefWriter, claimRun, finishRun, lastSuccessAt, readIngestState } from "@/features/brief/store";
+import { finishEndedInterviews } from "@/features/postgame/auto-done";
 import { gmailSetup, syncAll } from "@/features/travel-import/gmail/sync";
 import { type Dispatch, runDispatches } from "./dispatch";
 import { updateLiveWindows } from "./live";
@@ -59,6 +60,8 @@ const RUNS: Record<TickJob, (now: Date) => Promise<{ ok: boolean; detail: unknow
       },
       now,
     ),
+  // Post-game interviews nobody finished are done 2 hours after the final.
+  postgame: () => finishEndedInterviews(),
   warm: async () => {
     const result = await warmCaches();
     return { ok: result.ok, detail: { warmed: result.warmed, failed: result.failed } };

@@ -1,6 +1,7 @@
 import { AUDIO_MAX_BYTES } from "@/features/postgame/inputs";
 import { postgameModels } from "@/features/postgame/provider";
 import { ensureSession, finishRun, NotReady, refundRun, startRun } from "@/features/postgame/store";
+import { failureCode } from "@/features/postgame/models";
 import { transcribe } from "@/features/postgame/translate";
 import { getAllowedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +44,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/game
       });
       return json(
         {
-          error: result.failure.code,
+          error: failureCode(result.failure),
           ...(result.failure.code === "provider_quota" && { retryAt: result.failure.retryAt }),
         },
         turnedAway ? 503 : 502,

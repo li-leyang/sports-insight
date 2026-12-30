@@ -166,11 +166,14 @@ export interface Database {
         id: string;
         user_id: string;
         game_id: string;
-        phase: "shortlisting" | "awaiting_pr" | "confirmed" | "fallback" | "done";
         mode: "single" | "dual";
+        interview_team_id: string | null;
         confirmed_player_id: string | null;
         confirmed_team_id: string | null;
         confirmed_at: string | null;
+        ended_at: string | null;
+        done_at: string | null;
+        done_by: "user" | "auto" | null;
         created_at: string;
         updated_at: string;
       }>;
@@ -199,9 +202,8 @@ export interface Database {
         user_id: string;
         session_id: string;
         kind: "questions" | "transcribe" | "translate";
-        trigger: "checkpoint" | "manual" | "confirm" | null;
+        trigger: "checkpoint" | "manual" | null;
         checkpoint: string | null;
-        team_id: string | null;
         status: "running" | "done" | "failed";
         error: string | null;
         model: string | null;
@@ -231,6 +233,7 @@ export interface Database {
         player_id: string | null;
         input: "paste" | "audio";
         source: string;
+        status: "done" | "pending";
         zh: string;
         paragraphs: Json;
         model: string | null;
@@ -376,7 +379,6 @@ export interface Database {
           run_kind: string;
           run_trigger: string | null;
           run_checkpoint: string | null;
-          team: string | null;
           model_id: string;
         };
         Returns: { run_id: string | null; existing: boolean; retry_at: string | null }[];
@@ -388,6 +390,14 @@ export interface Database {
       refund_postgame_run: {
         Args: { run: string };
         Returns: boolean;
+      };
+      open_postgame_games: {
+        Args: { token: string };
+        Returns: { game_id: string; ended_at: string | null }[];
+      };
+      end_postgame_game: {
+        Args: { token: string; game: string; ended: string };
+        Returns: number;
       };
       refund_pregame_prep_run: {
         Args: { prep: string };
