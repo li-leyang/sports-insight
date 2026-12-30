@@ -1,0 +1,164 @@
+import { Archive, CalendarOff, DatabaseZap, PlugZap } from "lucide-react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { readerTipOff } from "@/features/games/components/game-hero";
+import { ComingUp, FocusCard } from "@/features/prep/components/prep-tab-parts";
+import { PrepTabHeader } from "@/features/prep/components/prep-tab-header";
+import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
+import { getFocus } from "@/features/prep/library";
+import { chooseModel } from "@/features/prep/provider";
+import { PREPS_PER_DAY, PREPS_PER_HOUR } from "@/features/prep/quota";
+import { loadGamePreps } from "@/features/prep/store";
+import type { Locale } from "@/i18n/config";
+import { teamName } from "@/i18n/names";
+import { localePath } from "@/i18n/paths";
+import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translator";
+import type { Game } from "@/lib/nba/types";
+import { getTimeZone } from "@/lib/time-zone";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("prepTab.title") };
+}
+
+type Search = PageProps<"/[locale]/prep">["searchParams"];
+
+const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+
+/**
+ * The Prep tab: her next covered game (or the league's, when she covers none) with its prep to write, open,
+ * write again and copy, and the next few games with where each prep stands. Preps for games that are over are
+ * under Archive. The header and the card come first; the prep streams in behind a stand-in of the same form.
+ */
+export default async function PrepPage({ searchParams }: PageProps<"/[locale]/prep">) {
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  return (
+    <div>
+      <PrepTabHeader view="next" locale={locale} t={t} />
+      <Suspense fallback={<FocusFallback locale={locale} t={t} />}>
+        <FocusSection searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Her preps' quota is unknown until they load: the stand-in shows a full one, hidden. */
+const FULL_QUOTA = { hourLeft: PREPS_PER_HOUR, dayLeft: PREPS_PER_DAY };
+
+function WorkbenchStandIn({
+  game,
+  timeZone,
+  locale,
+  t,
+}: {
+  game?: Game;
+  timeZone: string;
+  locale: Locale;
+  t: Translate;
+}) {
+  return (
+    <PrepWorkbench
+      loading
+      gameId={game?.id ?? ""}
+      provider={chooseModel(process.env)?.provider}
+      matchup={game ? matchupOf(game, locale, t) : ""}
+      tipOff={game ? readerTipOff(game.date, timeZone, locale) : ""}
+      list={[]}
+      quota={FULL_QUOTA}
+      timeZone={timeZone}
+    />
+  );
+}
+
+function FocusFallback({ locale, t }: { locale: Locale; t: Translate }) {
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <FocusCard locale={locale} t={t} />
+      <ComingUp locale={locale} t={t} />
+      <WorkbenchStandIn timeZone="UTC" locale={locale} t={t} />
+    </div>
+  );
+}
+
+const matchupOf = (game: Game, locale: Locale, t: Translate) =>
+  `${teamName(game.away.team, locale)} ${t("common.at")} ${teamName(game.home.team, locale)}`;
+
+async function FocusSection({ searchParams }: { searchParams: Search }) {
+  const params = await searchParams;
+  const prep = one(params.prep);
+  const [data, timeZone, locale, t] = await Promise.all([
+    getFocus(one(params.game), prep),
+    getTimeZone(),
+    getLocale(),
+    getT(),
+  ]);
+  // A prep for a game that is over opens in the archive.
+  if (data.archived) redirect(localePath(locale, `/prep/archive/${data.archived}`));
+  if (data.library === undefined) {
+    return (
+      <Card>
+        <EmptyState icon={<PlugZap />} title={t("auth.notConfigured")} body={t("auth.notConfiguredBody")} />
+      </Card>
+    );
+  }
+  if (data.library === "not_set_up") {
+    return (
+      <Card>
+        <EmptyState icon={<DatabaseZap />} title={t("prep.notSetUp")} body={t("prep.notSetUpBody")} />
+      </Card>
+    );
+  }
+  const { focus } = data;
+  if (!focus) {
+    return (
+      <Card>
+        <EmptyState
+          icon={<CalendarOff />}
+          title={t("prepTab.noGamesTitle")}
+          body={t("prepTab.noGamesBody")}
+          action={
+            <ButtonLink href={localePath(locale, "/prep/archive")} variant="secondary">
+              <Archive className="size-4" />
+              {t("prepTab.archive")}
+            </ButtonLink>
+          }
+        />
+      </Card>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <FocusCard focus={focus} state={focus.state} locale={locale} t={t} />
+      <ComingUp items={data.comingUp} coversAny={data.coversAny} locale={locale} t={t} />
+      <Suspense
+        key={focus.game.id}
+        fallback={<WorkbenchStandIn game={focus.game} timeZone={timeZone} locale={locale} t={t} />}
+      >
+        <FocusPrep game={focus.game} prep={prep} timeZone={timeZone} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Her preps for the game: the one asked for open (else the newest), ready to write again. */
+async function FocusPrep({ game, prep, timeZone }: { game: Game; prep?: string; timeZone: string }) {
+  const [data, locale, t] = await Promise.all([loadGamePreps(game.id, prep), getLocale(), getT()]);
+  if (!data || "unavailable" in data) return null;
+  return (
+    <PrepWorkbench
+      key={data.open?.id ?? "new"}
+      gameId={game.id}
+      provider={chooseModel(process.env)?.provider}
+      matchup={matchupOf(game, locale, t)}
+      tipOff={readerTipOff(game.date, timeZone, locale)}
+      list={data.list}
+      open={data.open}
+      quota={data.quota}
+      timeZone={timeZone}
+    />
+  );
+}

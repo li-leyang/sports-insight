@@ -31,7 +31,8 @@ test.describe("signed-in app", () => {
     await page.getByRole("searchbox").fill("勇士");
     await page.getByRole("link", { name: /金州勇士/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "金州勇士" })).toBeVisible();
-    await expect(page.getByText("阵容").filter({ visible: true })).toBeVisible();
+    // The roster card by its heading (commentators' takes on the page can mention a 阵容 too).
+    await expect(page.getByRole("heading", { name: /^阵容/ }).filter({ visible: true })).toBeVisible();
   });
 
   test("finds players and teams by what fans call them, and shows those nicknames", async ({ page }) => {
@@ -1889,10 +1890,19 @@ test.describe("phone tab bar", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(box.width).toBeGreaterThanOrEqual(60);
     }
+    // Four tabs, then More; Rankings is under More.
+    expect(await bar.getByRole("link").evaluateAll((links) => links.map((l) => l.getAttribute("aria-label")))).toEqual([
+      "今天",
+      "日程",
+      "赛前准备",
+      "球员与球队",
+    ]);
+    await expect(bar.getByRole("link", { name: "排行榜", exact: true })).toHaveCount(0);
     // The pages that don't have a tab of their own are one tap away, under More.
     const pages = [
       "今天",
       "日程",
+      "赛前准备",
       "球员与球队",
       "排行榜",
       "记录",

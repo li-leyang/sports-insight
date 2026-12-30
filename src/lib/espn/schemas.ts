@@ -387,13 +387,28 @@ export const rawGameSummary = z.object({
 });
 export type RawGameSummary = z.infer<typeof rawGameSummary>;
 
-/** Just who plays in a game, from the same `/summary`: enough to find the game in a team's schedule. */
+/**
+ * Who plays in a game, from the same `/summary`: enough to find the game in a team's schedule. The rest of the
+ * header (time, status, teams and score) is read leniently, for games no current schedule has (an earlier
+ * season's): a field ESPN leaves out only loses that fallback, never the game.
+ */
 export const rawGameTeams = z.object({
   header: z.object({
     competitions: z
-      .array(z.object({ competitors: z.array(z.object({ id: z.string(), homeAway: z.string() })) }))
+      .array(
+        z.object({
+          competitors: z.array(z.object({ id: z.string(), homeAway: z.string() }).loose()),
+          date: z.string().optional().catch(undefined),
+          neutralSite: z.boolean().optional().catch(undefined),
+          status: z.unknown().optional(),
+        }),
+      )
       .min(1),
   }),
+  gameInfo: z
+    .object({ venue: rawVenue.optional().catch(undefined) })
+    .optional()
+    .catch(undefined),
 });
 
 /** `/transactions`: ESPN's one-line notes on signings, waivers and trades. */

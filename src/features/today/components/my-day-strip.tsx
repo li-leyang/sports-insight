@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, MapPin, Mic, PlaneTakeoff, Tv } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarDays, MapPin, Mic, PlaneTakeoff, Tv } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CalendarItemRow } from "@/features/calendar/components/calendar-item-row";
@@ -96,6 +96,14 @@ function NextGame({
           className={`${chip} hover:text-court-200 bg-court-500/15 font-medium text-court-300 transition hover:bg-court-500/25`}
         >
           <Mic className="size-3.5 shrink-0" /> {t("prep.title")}
+        </Link>
+        <Link
+          href={localePath(locale, "/prep")}
+          aria-label={t("prepTab.openTab")}
+          className={`${chip} font-medium transition hover:bg-black/30 hover:text-white max-sm:hidden`}
+        >
+          {t("nav.prep")}
+          <ArrowRight className="size-3.5 shrink-0" />
         </Link>
       </div>
     </section>
@@ -199,12 +207,23 @@ export function MyDayStrip({
           ) : (
             !hasTravel && <p className="text-sm text-white/45 max-sm:hidden">{t("brief.myDayEmpty")}</p>
           )}
-          <Link
-            href={localePath(locale, "/calendar")}
-            className="text-xs font-medium text-court-300 hover:text-court-400 sm:hidden"
-          >
-            {t("brief.comingUp")} →
-          </Link>
+          <div className="flex items-center gap-4 sm:hidden">
+            <Link
+              href={localePath(locale, "/calendar")}
+              className="text-xs font-medium text-court-300 hover:text-court-400"
+            >
+              {t("brief.comingUp")} →
+            </Link>
+            {game && (
+              <Link
+                href={localePath(locale, "/prep")}
+                aria-label={t("prepTab.openTab")}
+                className="text-xs font-medium text-court-300 hover:text-court-400"
+              >
+                {t("nav.prep")} →
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </section>

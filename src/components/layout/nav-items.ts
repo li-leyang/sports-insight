@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumnIncreasing,
   Flame,
   House,
+  Mic,
   Plane,
   Search,
   Sparkles,
@@ -27,13 +28,13 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { path: "/", label: "nav.today", icon: House, tab: true },
   { path: "/calendar", label: "nav.calendar", icon: CalendarDays, tab: true },
+  { path: "/prep", label: "nav.prep", shortLabel: "nav.prepShort", icon: Mic, tab: true },
   { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search, tab: true },
   {
     path: "/rankings",
     label: "nav.rankings",
     shortLabel: "nav.rankingsShort",
     icon: ChartNoAxesColumnIncreasing,
-    tab: true,
   },
   { path: "/records", label: "nav.records", icon: Medal },
   { path: "/transactions", label: "nav.transactions", icon: ArrowLeftRight },

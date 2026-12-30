@@ -43,14 +43,14 @@ export function isMissingSchema(error: { code?: string } | null | undefined): bo
   return ["42P01", "42883", "PGRST202", "PGRST205"].includes(error?.code ?? "");
 }
 
-function modelOf(row: Pick<Row, "provider" | "model">): { provider?: Provider; model?: string } {
+export function modelOf(row: Pick<Row, "provider" | "model">): { provider?: Provider; model?: string } {
   return {
     provider: PROVIDERS.find((p) => p === row.provider),
     model: row.model ?? undefined,
   };
 }
 
-function statusOf(row: Pick<Row, "status" | "created_at">, now = Date.now()): PrepStatus {
+export function statusOf(row: Pick<Row, "status" | "created_at">, now = Date.now()): PrepStatus {
   if (row.status === "running" && now - Date.parse(row.created_at) > STALE_AFTER_MS) return "partial";
   return row.status;
 }

@@ -28,7 +28,8 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
           dependencies: ["sign in"],
         },
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
-        { name: `${name} prep`, use, testMatch: /prep\.spec\.ts/ },
+        // The Prep tab has its own accounts too, so it runs beside the prep tests.
+        { name: `${name} prep`, use, testMatch: /prep(-tab)?\.spec\.ts/ },
         // Its own account per device, like prep: its devices and settings are its own.
         { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
       ]

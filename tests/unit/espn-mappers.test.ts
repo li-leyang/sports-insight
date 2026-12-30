@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  mapGameFromSummary,
   mapGameLog,
   mapHeadCoach,
   mapPlayerDetail,
@@ -21,6 +22,7 @@ import {
   rawAthleteResponse,
   rawAthleteSplits,
   rawAthleteStats,
+  rawGameTeams,
   rawRosterResponse,
   rawScheduleResponse,
   rawScoreboardResponse,
@@ -191,5 +193,31 @@ describe("venue names", () => {
   it("leaves names that are already written right alone", () => {
     for (const name of ["Chase Center", "Madison Square Garden", "Palace of Auburn Hills", "iPhone Arena", "TD Garden"])
       expect(venueName(name)).toBe(name);
+  });
+});
+
+describe("a game from its summary", () => {
+  const summary = JSON.parse(
+    readFileSync(join(__dirname, "../fixtures/espn/summary-401910169.json"), "utf8"),
+  ) as unknown;
+
+  it("reads who, when and the final score, for games no schedule has", () => {
+    const game = mapGameFromSummary("401910169", rawGameTeams.parse(summary));
+    expect(game).toMatchObject({
+      id: "401910169",
+      state: "post",
+      name: "Toronto Raptors at Washington Wizards",
+      away: { team: { id: "28", abbreviation: "TOR" }, winner: expect.any(Boolean) },
+      home: { team: { id: "27", abbreviation: "WSH" } },
+      broadcasts: [],
+    });
+    expect(game?.date).toMatch(/^2026-12-2\dT/);
+    expect(game?.home.score).toBeGreaterThan(50);
+    expect(game?.away.score).toBeGreaterThan(50);
+  });
+
+  it("gives null, not an error, when the header lacks the time or the teams", () => {
+    const bare = { header: { competitions: [{ competitors: [{ id: "1", homeAway: "home" }] }] } };
+    expect(mapGameFromSummary("1", rawGameTeams.parse(bare))).toBeNull();
   });
 });
