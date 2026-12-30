@@ -167,7 +167,9 @@ test("a finished game's prep is kept under Archive, read only, and still copies"
 
   // Opens read only: the prep and its copy buttons, no form to write it again.
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`/en/prep/archive/${started}$`));
+  // The archived prep renders on the server from the stored prep and ESPN's game: with every CI worker busy, the
+  // client navigation can take longer than the default 10 seconds (it flaked on PR #99).
+  await expect(page).toHaveURL(new RegExp(`/en/prep/archive/${started}$`), { timeout: 30_000 });
   await expect(page.getByText("Archived · read only")).toBeVisible();
   await expect(page.getByText(`E2E archive ${device}`).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Write/ })).toHaveCount(0);
