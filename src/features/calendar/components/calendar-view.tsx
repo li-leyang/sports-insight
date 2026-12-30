@@ -46,17 +46,22 @@ import {
   moveTravelDay,
   removeMyGame,
   resetTravelDay,
+  resizeEvent,
+  resizeTrip,
+  saveTravelDay,
   setTripDates,
   splitTrip,
   unkeepConflict,
+  type GuardedResult,
 } from "../actions";
 import type { StayWeather } from "../api";
-import { conflictsByDay, findConflicts, type Conflict, type Resolution } from "../conflicts";
+import { conflictsByDay, findConflicts, newConflicts, type Conflict, type Resolution } from "../conflicts";
 import { dayMarks, dayTile, destinationOf, gameView, tripSpan, type GameView } from "../day-tile";
+import { edgeDay, edgeId, eventEdgesOn, resize, travelEdge, tripEdgesOn, type Edge, type Resized } from "../edges";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem, type UserEvent } from "../model";
-import { planOf, type PlanData } from "../plan-data";
+import { draftPartyId, planOf, withDraft, type PlanData } from "../plan-data";
 import { buildStays, legKey, travelDays, type Stay, type TravelDay } from "../stays";
 import { gamePlace } from "../places";
 import { useCalendarRequest } from "./calendar-requests";
@@ -67,6 +72,7 @@ import { StayCard } from "./stay-card";
 import { TeamSchedulePicker } from "./team-schedule-picker";
 import { CalendarTripForm } from "./trip-form";
 import { TravelDayForm } from "./travel-day-form";
+import { useEdgeDrag } from "./use-edge-drag";
 
 type AlertLevel = "severe" | "warning";
 
@@ -99,7 +105,10 @@ const blockOrder: Record<CalendarItem["kind"], number> = {
   key: 3,
   holiday: 4,
   interview: 5,
+  practice: 5,
+  other_game: 5,
   personal: 6,
+  other: 6,
 };
 
 /** How long the day card takes to fade in and out, in ms; in step with its `duration-*` class. */
@@ -111,7 +120,8 @@ type Editing =
   | { kind: "event"; event?: UserEvent; type?: EventType; day: string }
   | { kind: "trip"; trip?: Trip; day: string }
   | { kind: "flight"; trip: Trip; flight?: Flight; day: string }
-  | { kind: "travelDay"; travel: TravelDay };
+  /** `day`: where a dragged travel day landed, for her to look at before it is saved. */
+  | { kind: "travelDay"; travel: TravelDay; day?: string };
 
 /** The worst clash of a day, for its block: one she can't do, one worth a look, or only kept ones. */
 function worstOf(list: Conflict[] | undefined): "hard" | "soft" | "kept" | undefined {
@@ -182,20 +192,17 @@ export function CalendarView({
   const [resolving, startTransition] = useTransition();
   const spans = useMemo(() => trips.map(tripSpan), [trips]);
   // Her plans as they are on screen (games just removed are gone), and their clashes.
-  const conflicts = useMemo(() => {
-    if (!plan) return [];
+  const livePlan = useMemo(() => {
+    if (!plan) return undefined;
     const acks = new Set(plan.acks);
     for (const [key, kept] of keptNow) {
       if (kept) acks.add(key);
       else acks.delete(key);
     }
-    return findConflicts(planOf({ ...plan, games: plan.games.filter((g) => !removed.has(g.id)), acks: [...acks] }));
+    return { ...plan, games: plan.games.filter((g) => !removed.has(g.id)), acks: [...acks] };
   }, [plan, removed, keptNow]);
-  const clashesByDay = useMemo(() => conflictsByDay(conflicts), [conflicts]);
-  const monthClashes = useMemo(
-    () => conflicts.filter((c) => !c.kept && c.days.some((d) => d.startsWith(month))),
-    [conflicts, month],
-  );
+  const settled = useMemo(() => (livePlan ? findConflicts(planOf(livePlan)) : []), [livePlan]);
+
   // Travel days she dropped, on the day her games called for, so she can put them back.
   const dropped = useMemo(() => {
     if (!plan) return [];
@@ -280,9 +287,71 @@ export function CalendarView({
     setEditing(null);
     done?.();
   }, [done]);
+  /**
+   * Where a dragged edge lands. Nothing new clashes: it is saved at once. Something does: the edit form opens
+   * with the new days, showing the clashes, for her to save anyway or change.
+   */
+  const onDrop = (edge: Edge, day: string) => {
+    const landed = resize(edge, day, plan);
+    if (!landed.changed) return;
+    const fresh =
+      livePlan &&
+      newConflicts(settled, findConflicts(planOf(withDraft(livePlan, landed.draft))), draftPartyId(landed.draft));
+    const review = () => {
+      if (edge.kind === "trip")
+        setEditing({ kind: "trip", trip: { ...edge.trip, startsOn: landed.from, endsOn: landed.to }, day: landed.day });
+      else if (edge.kind === "event" && landed.draft.kind === "event")
+        setEditing({ kind: "event", event: landed.draft.event, day: landed.day });
+      else if (edge.kind === "travel") setEditing({ kind: "travelDay", travel: edge.travel, day: landed.day });
+    };
+    if (fresh?.length) return review();
+    startTransition(async () => {
+      setLanding(landed);
+      let result: GuardedResult;
+      if (edge.kind === "trip") result = await resizeTrip(edge.trip.id, landed.from, landed.to);
+      else if (edge.kind === "event") result = await resizeEvent(edge.event.id, landed.from, landed.to);
+      else {
+        const move = landed.draft.kind === "move" ? landed.draft.move : undefined;
+        result = await saveTravelDay(move!.stayId, move!.leg, landed.day);
+      }
+      // The server saw a clash the calendar didn't (her plans changed elsewhere): she looks at it first.
+      if (result.conflicts?.length) review();
+    });
+  };
+  /** What is being dragged, in her words. */
+  const draggedName = (edge: Edge) =>
+    edge.kind === "trip"
+      ? edge.trip.name
+      : edge.kind === "event"
+        ? edge.event.title
+        : edge.travel.to
+          ? t("calendar.travelTo", { city: cityName(edge.travel.to.place.city, locale) })
+          : t("calendar.travelFrom", { city: cityName(edge.travel.from!.place.city, locale) });
+
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pointer = useRef<string>("mouse");
   const popover = useRef<HTMLDivElement>(null);
+  // An edge being dragged (or just dropped, while it saves): where it would be, and what it would clash with.
+  const [landing, setLanding] = useOptimistic<Resized | undefined>(undefined);
+  const { drag, grab, press, release, swallowClick } = useEdgeDrag(onDrop, () => {
+    clearTimeout(hoverTimer.current);
+    setShownDay(undefined);
+  });
+  const dragged = drag ? resize(drag.edge, drag.day, plan) : landing;
+  // Where the dragged edge's span was, so the days it would leave can fade.
+  const origin = drag ? resize(drag.edge, edgeDay(drag.edge), plan) : undefined;
+  const draggedConflicts = useMemo(
+    () => (livePlan && dragged?.changed ? findConflicts(planOf(withDraft(livePlan, dragged.draft))) : undefined),
+    [livePlan, dragged],
+  );
+  const conflicts = draggedConflicts ?? settled;
+  const draggedClashes =
+    dragged && draggedConflicts ? newConflicts(settled, draggedConflicts, draftPartyId(dragged.draft)) : [];
+  const clashesByDay = useMemo(() => conflictsByDay(conflicts), [conflicts]);
+  const monthClashes = useMemo(
+    () => conflicts.filter((c) => !c.kept && c.days.some((d) => d.startsWith(month))),
+    [conflicts, month],
+  );
   const show = (day: string, cell: HTMLElement, held: boolean) => {
     clearTimeout(hoverTimer.current);
     setShownDay({ day, anchor: cell.getBoundingClientRect(), held, sheet: pointer.current === "touch" });
@@ -290,7 +359,7 @@ export function CalendarView({
   // A hovered card waits a moment before opening and closing, so passing over days doesn't flash them.
   const hoverIn = (day: string, cell: HTMLElement) => {
     clearTimeout(hoverTimer.current);
-    if (shownDay?.held) return;
+    if (shownDay?.held || drag) return;
     hoverTimer.current = setTimeout(() => show(day, cell, false), shownDay ? 60 : 180);
   };
   const hoverOut = () => {
@@ -675,18 +744,47 @@ export function CalendarView({
                 // Phones count the event beside a game with the rest.
                 const hiddenOnPhone = tile.layout === "plain" ? hidden : hidden + chips.length;
                 const view = (item: CalendarItem) => gameView(item.game!, scoreById.get(item.game!.id), locale);
+                // The edges that can be dragged from this day: a trip's or a stay's at the day's sides, an
+                // event's on its chip.
+                const tileEdges = tile.travel?.travel
+                  ? [travelEdge(tile.travel.travel)]
+                  : tile.travel?.event
+                    ? eventEdgesOn(day, eventById(tile.travel.event.id) ?? tile.travel.event)
+                    : [];
+                const sides = [...tripEdgesOn(day, trips), ...tileEdges];
+                const sideEdges = {
+                  start: sides.find((e) => e.side === "start"),
+                  end: sides.find((e) => e.side === "end"),
+                };
+                const chipEdges = new Map(
+                  chips.flatMap((i) => (i.event ? [[i.key, eventEdgesOn(day, eventById(i.event.id) ?? i.event)]] : [])),
+                );
+                const inDrag = dragged && day >= dragged.from && day <= dragged.to;
+                const leftBehind = origin && !inDrag && day >= origin.from && day <= origin.to;
                 return (
                   <button
                     key={day}
                     type="button"
                     data-day={day}
-                    onPointerDown={(e) => (pointer.current = e.pointerType)}
+                    onPointerDown={(e) => {
+                      pointer.current = e.pointerType;
+                      const target = e.target as HTMLElement;
+                      const cell = e.currentTarget;
+                      const x = e.clientX;
+                      press(e, () => edgeUnder(target, x, cell, sideEdges, chipEdges));
+                    }}
+                    onPointerMove={release}
+                    onPointerUp={release}
+                    onPointerCancel={release}
                     onPointerEnter={(e) => e.pointerType === "mouse" && hoverIn(day, e.currentTarget)}
                     onPointerLeave={(e) => e.pointerType === "mouse" && hoverOut()}
                     onFocus={(e) => e.currentTarget.matches(":focus-visible") && show(day, e.currentTarget, false)}
-                    onClick={(e) =>
-                      shownDay?.held && shownDay.day === day ? hide() : show(day, e.currentTarget, true)
-                    }
+                    onClick={(e) => {
+                      if (swallowClick()) return;
+                      if (shownDay?.held && shownDay.day === day) hide();
+                      else show(day, e.currentTarget, true);
+                    }}
+                    data-drag={inDrag ? (day === dragged.day ? "edge" : "range") : leftBehind ? "left" : undefined}
                     aria-expanded={shownDay?.day === day}
                     aria-pressed={isSelected}
                     data-work-day={isWorkDay || undefined}
@@ -695,8 +793,9 @@ export function CalendarView({
                     data-conflict={clash}
                     aria-label={dayLabel(day, list, alert, clash, locale, t)}
                     className={cn(
-                      // Every block the same size, whatever is on the day; what doesn't fit is counted.
-                      "relative flex h-[5.5rem] min-w-0 flex-col gap-0.5 overflow-hidden rounded-xl p-0.5 text-left align-top transition sm:h-[7.5rem] sm:gap-1 sm:rounded-2xl sm:p-1.5 lg:h-[9rem]",
+                      // Every block the same size, whatever is on the day; what doesn't fit is counted. A finger
+                      // resting on it to drag an edge doesn't select its text or bring up a menu.
+                      "group/cell relative flex h-[5.5rem] min-w-0 flex-col gap-0.5 overflow-hidden rounded-xl p-0.5 text-left align-top transition select-none [-webkit-touch-callout:none] sm:h-[7.5rem] sm:gap-1 sm:rounded-2xl sm:p-1.5 lg:h-[9rem]",
                       // The whole trip, game days, travel days and days on the road, takes one bright color, with
                       // dark text on it in both themes. Games keep their own tiles on top of it.
                       isWorkDay
@@ -704,8 +803,23 @@ export function CalendarView({
                         : "bg-white/[0.03] hover:bg-white/8",
                       // Picking a day rings it; a trip day keeps its color.
                       isSelected && (isWorkDay ? "ring-2 ring-on-trip" : "bg-white/12 ring-2 ring-white/80"),
+                      // Where a dragged edge would put it: dashed, with the day under the pointer solid; the days it
+                      // would leave fade.
+                      inDrag &&
+                        cn(
+                          "outline-2 -outline-offset-2",
+                          isWorkDay ? "outline-on-trip" : "outline-white/75",
+                          day === dragged.day ? "outline-solid" : "outline-dashed",
+                        ),
+                      leftBehind && "opacity-45",
                     )}
                   >
+                    {sideEdges.start && (
+                      <Grip edge={sideEdges.start} onPointerDown={grab(sideEdges.start)} solid={isWorkDay} />
+                    )}
+                    {sideEdges.end && (
+                      <Grip edge={sideEdges.end} onPointerDown={grab(sideEdges.end)} solid={isWorkDay} />
+                    )}
                     <span className="flex h-5 min-w-0 shrink-0 items-center sm:h-7 sm:gap-1">
                       <span
                         className={cn(
@@ -796,6 +910,8 @@ export function CalendarView({
                       <Block
                         key={item.key}
                         item={item}
+                        edges={chipEdges.get(item.key)}
+                        grab={grab}
                         solid={isWorkDay}
                         className={item === own ? "hidden sm:block" : undefined}
                         locale={locale}
@@ -817,7 +933,10 @@ export function CalendarView({
               "travel",
               "key",
               "interview",
+              "practice",
+              "other_game",
               "personal",
+              "other",
             ] as const
           ).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
@@ -855,9 +974,43 @@ export function CalendarView({
             {t("calendar.conflicts.badge")}
           </li>
         </ul>
+        <p className="mt-2 px-1 text-xs text-white/40">
+          <span className="pointer-coarse:hidden">{t("calendar.drag.hint")}</span>
+          <span className="hidden pointer-coarse:inline">{t("calendar.drag.hintTouch")}</span>
+        </p>
         {!hasGames && <p className="mt-3 px-1 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
       </Card>
 
+      {drag && dragged && (
+        <div
+          role="status"
+          data-drag-status
+          className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-2xl bg-ink-900 px-4 py-2.5 text-sm shadow-[var(--shadow-glow)] ring-1 ring-white/15"
+        >
+          <span className="max-w-[16rem] truncate font-semibold">{draggedName(drag.edge)}</span>
+          <span className="text-white/70 tabular">
+            {dragged.from === dragged.to
+              ? formatDay(dragged.from, locale, { weekday: undefined })
+              : t("calendar.drag.range", {
+                  from: formatDay(dragged.from, locale, { weekday: undefined }),
+                  to: formatDay(dragged.to, locale, { weekday: undefined }),
+                })}
+          </span>
+          {draggedClashes.length ? (
+            <span className="flex items-center gap-1 font-semibold text-rose-300">
+              <CalendarX2 aria-hidden className="size-4 shrink-0" />
+              {t("calendar.drag.clashes", {
+                kinds: [...new Set(draggedClashes.map((c) => t(`calendar.conflicts.kinds.${c.kind}`)))].join(", "),
+              })}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 font-medium text-mint-400">
+              <Check aria-hidden className="size-4 shrink-0" />
+              {t("calendar.drag.noClash")}
+            </span>
+          )}
+        </div>
+      )}
       {card && !card.sheet && (
         <div
           ref={popover}
@@ -939,7 +1092,9 @@ export function CalendarView({
             )}
           </div>
         )}
-        {editing?.kind === "travelDay" && <TravelDayForm travel={editing.travel} plan={plan} onDone={close} />}
+        {editing?.kind === "travelDay" && (
+          <TravelDayForm travel={editing.travel} initialDay={editing.day} plan={plan} onDone={close} />
+        )}
       </Dialog>
     </div>
   );
@@ -1296,12 +1451,17 @@ function TravelLine({ destination, forecast, unit }: { destination?: string; for
  */
 function Block({
   item,
+  edges = [],
+  grab,
   solid,
   className,
   locale,
   t,
 }: {
   item: CalendarItem;
+  /** The event's edges on this day, with a grip at each end of the chip. */
+  edges?: Edge[];
+  grab?: (edge: Edge) => (e: React.PointerEvent) => void;
   solid: boolean;
   className?: string;
   locale: Locale;
@@ -1315,7 +1475,11 @@ function Block({
   else if (item.event) label = item.event.title;
   else if (item.season) label = t(`calendar.season.${item.season.milestone}`);
   return (
-    <span aria-hidden className={cn("block shrink-0 rounded-md", solid && "bg-ink-900", className)}>
+    <span
+      aria-hidden
+      data-edge-owner={edges.length ? item.key : undefined}
+      className={cn("relative block shrink-0 rounded-md", solid && "bg-ink-900", className)}
+    >
       <span
         className={cn(
           "flex h-4 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-[10px] leading-none font-semibold sm:h-5 sm:justify-start sm:text-[11px] lg:text-xs",
@@ -1325,8 +1489,70 @@ function Block({
         <Icon className="size-2.5 shrink-0 sm:size-3" />
         <span className="hidden min-w-0 flex-1 truncate sm:inline">{label}</span>
       </span>
+      {grab && edges.map((edge) => <Grip key={edge.side} edge={edge} onPointerDown={grab(edge)} chip />)}
     </span>
   );
+}
+
+/**
+ * The handle on an edge a mouse drags: a bar at the day's side for a trip or a stay, at a chip's end for an
+ * event. It shows when the day is hovered. Touch screens have none: a finger rests on the day, then drags.
+ * Keyboards change the same days in the edit forms.
+ */
+function Grip({
+  edge,
+  onPointerDown,
+  solid = false,
+  chip = false,
+}: {
+  edge: Edge;
+  onPointerDown: (e: React.PointerEvent) => void;
+  /** On the trip color. */
+  solid?: boolean;
+  /** At a chip's end, rather than the day's side. */
+  chip?: boolean;
+}) {
+  const start = edge.side === "start";
+  return (
+    <span
+      aria-hidden
+      data-edge={edgeId(edge)}
+      onPointerDown={onPointerDown}
+      className={cn(
+        "group/grip absolute z-10 flex cursor-ew-resize items-center justify-center opacity-0 transition-opacity group-hover/cell:opacity-100 pointer-coarse:hidden",
+        chip ? "inset-y-0 w-2" : "inset-y-2 w-3",
+        start ? "left-0" : "right-0",
+      )}
+    >
+      <span
+        className={cn(
+          "rounded-full transition-colors",
+          chip ? "h-2.5 w-0.5 bg-current" : "h-8 max-h-[60%] w-1",
+          !chip && (solid ? "bg-on-trip/45 group-hover/grip:bg-on-trip" : "bg-white/35 group-hover/grip:bg-white/80"),
+        )}
+      />
+    </span>
+  );
+}
+
+/**
+ * The edge a finger resting on a day lifts: an event's, on its chip; else the trip's or the stay's at the day's
+ * side. When both ends are there (a one-day trip or event), the half of it under the finger says which.
+ */
+function edgeUnder(
+  target: HTMLElement,
+  x: number,
+  cell: HTMLElement,
+  sides: { start?: Edge; end?: Edge },
+  chips: Map<string, Edge[]>,
+): Edge | undefined {
+  const owner = target.closest<HTMLElement>("[data-edge-owner]");
+  const onChip = owner && cell.contains(owner) ? chips.get(owner.dataset.edgeOwner!) : undefined;
+  const [start, end, box] = onChip?.length
+    ? [onChip.find((e) => e.side === "start"), onChip.find((e) => e.side === "end"), owner!]
+    : [sides.start, sides.end, cell];
+  const rect = box.getBoundingClientRect();
+  return x < rect.left + rect.width / 2 ? (start ?? end) : (end ?? start);
 }
 
 /** What to add to a day: an event, a travel day, a trip, or a flight on a trip that day. */

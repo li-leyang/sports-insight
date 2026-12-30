@@ -3,8 +3,9 @@ import { test } from "./own-account";
 
 /**
  * Planning on the calendar: clashes (a second city on one trip is refused, the same city is fine), trips and
- * travel days added and changed from the calendar, and an event on a travel day moving the travel. Every test
- * saves data, so each has an account of its own (own-account.ts).
+ * travel days added and changed from the calendar, an event on a travel day moving the travel, and the days of
+ * trips and events changed by dragging their edges (or, from a keyboard, in their forms). Every test saves
+ * data, so each has an account of its own (own-account.ts).
  */
 
 const EASTERN = "America/New_York";
@@ -246,5 +247,203 @@ test.describe("calendar planning", () => {
     await form.getByRole("button", { name: /^Back to / }).click();
     await expect(form).toBeHidden();
     await expect(page.locator(`[data-day="${before}"]`)).toHaveAttribute("data-conflict", "soft");
+  });
+
+  /**
+   * A Boston trip that ends a few days before a covered Knicks game, all in one month: dragging the trip's end
+   * onto the game day would put a New York game on a Boston trip.
+   */
+  async function bostonTripBeforeKnicks(page: Page) {
+    const knicks = await homeGames(page, KNICKS);
+    const tomorrow = addDays(easternDay(new Date().toISOString()), 1);
+    return knicks.find((g) => addDays(g.day, -6) >= tomorrow && addDays(g.day, -6).slice(0, 7) === g.day.slice(0, 7));
+  }
+
+  test("drags a trip's and an event's edges with a mouse, with clashes shown as it drags", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    test.skip(testInfo.project.name === "phone", "A mouse drags the grips; a phone holds the day, then drags");
+    const game = await bostonTripBeforeKnicks(page);
+    test.skip(!game, "No Knicks home game far enough ahead with its week in one month");
+    const { admin, id: userId } = account;
+    const tripEnd = addDays(game!.day, -3);
+    const { data: trip } = await admin
+      .from("trips")
+      .insert({
+        user_id: userId,
+        name: "E2E Boston trip",
+        city: "Boston",
+        starts_on: addDays(game!.day, -5),
+        ends_on: tripEnd,
+      })
+      .select("id")
+      .single();
+    expect(
+      (await admin.from("my_games").insert({ user_id: userId, game_id: game!.id, team_id: KNICKS })).error,
+    ).toBeNull();
+    const eventDay = addDays(game!.day, -6);
+    const { data: event } = await admin
+      .from("events")
+      .insert({ user_id: userId, title: "E2E practice", type: "practice", starts_on: eventDay })
+      .select("id")
+      .single();
+
+    await page.goto(`/en/calendar?month=${game!.day.slice(0, 7)}`);
+    const cell = (day: string) => page.locator(`[data-day="${day}"]`);
+    const status = page.locator("[data-drag-status]");
+    /** Grabs an edge's grip (it shows on hover) and moves to a day, without letting go. */
+    const grabTo = async (edge: string, from: string, to: string) => {
+      await cell(from).hover();
+      const grip = page.locator(`[data-edge="${edge}"]`);
+      await expect(grip).toBeVisible();
+      const box = (await grip.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await moveTo(to);
+    };
+    const moveTo = async (day: string) => {
+      const box = (await cell(day).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+    };
+
+    // A day longer: the edge snaps to the day, the days it covers show, and nothing clashes.
+    const longer = addDays(tripEnd, 1);
+    await grabTo(`trip:${trip!.id}:end`, tripEnd, longer);
+    await expect(status).toContainText("E2E Boston trip");
+    await expect(status).toContainText("No clashes");
+    await expect(cell(longer)).toHaveAttribute("data-drag", "edge");
+    await expect(cell(tripEnd)).toHaveAttribute("data-drag", "range");
+    // On to the Knicks game: the clash shows while she drags, on the day and above the calendar.
+    await moveTo(game!.day);
+    await expect(status).toContainText("Clashes: Two cities on one trip");
+    await expect(cell(game!.day)).toHaveAttribute("data-conflict", "hard");
+    // Escape puts it back.
+    await page.keyboard.press("Escape");
+    await expect(status).toBeHidden();
+    await expect(cell(game!.day)).not.toHaveAttribute("data-conflict");
+    await page.mouse.up();
+
+    // Let go a day longer: saved at once.
+    await grabTo(`trip:${trip!.id}:end`, tripEnd, longer);
+    await page.mouse.up();
+    await expect(status).toBeHidden();
+    await expect
+      .poll(async () => (await admin.from("trips").select("ends_on").eq("id", trip!.id).single()).data?.ends_on)
+      .toBe(longer);
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Let go on the game day: the trip's form opens with the new end and the clash, to save anyway.
+    await expect(cell(longer)).toHaveAttribute("data-away", "true");
+    await grabTo(`trip:${trip!.id}:end`, longer, game!.day);
+    await page.mouse.up();
+    const form = page.getByRole("dialog", { name: "Edit trip" });
+    await expect(form.getByLabel("To", { exact: true })).toHaveValue(game!.day);
+    await expect(form.getByRole("region", { name: "Two cities on one trip" })).toBeVisible();
+    await form.getByRole("button", { name: "Save anyway" }).click();
+    await expect(form).toBeHidden();
+    await expect
+      .poll(async () => (await admin.from("trips").select("ends_on").eq("id", trip!.id).single()).data?.ends_on)
+      .toBe(game!.day);
+    await expect(cell(game!.day)).toHaveAttribute("data-conflict", "kept");
+
+    // An event's chip has grips too: a one-day practice dragged over two days.
+    await grabTo(`event:${event!.id}:end`, eventDay, addDays(eventDay, 1));
+    await expect(status).toContainText("E2E practice");
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await admin.from("events").select("starts_on, ends_on").eq("id", event!.id).single()).data)
+      .toEqual({ starts_on: eventDay, ends_on: addDays(eventDay, 1) });
+  });
+
+  test("changes a trip's days from its form, the keyboard's way to drag, with the clash shown first", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    const game = await bostonTripBeforeKnicks(page);
+    test.skip(!game, "No Knicks home game far enough ahead with its week in one month");
+    const { admin, id: userId } = account;
+    const { data: trip } = await admin
+      .from("trips")
+      .insert({
+        user_id: userId,
+        name: "E2E Boston trip",
+        city: "Boston",
+        starts_on: addDays(game!.day, -5),
+        ends_on: addDays(game!.day, -3),
+      })
+      .select("id")
+      .single();
+    expect(
+      (await admin.from("my_games").insert({ user_id: userId, game_id: game!.id, team_id: KNICKS })).error,
+    ).toBeNull();
+
+    const details = await openDay(page, addDays(game!.day, -4), testInfo);
+    await details.getByRole("region", { name: "E2E Boston trip" }).getByRole("button", { name: "Edit trip" }).click();
+    const form = page.getByRole("dialog", { name: "Edit trip" });
+    await form.getByLabel("To", { exact: true }).fill(game!.day);
+    await expect(form.getByRole("region", { name: "Two cities on one trip" })).toBeVisible();
+    // Not what she meant: a day earlier fits.
+    await form.getByLabel("To", { exact: true }).fill(addDays(game!.day, -2));
+    await expect(form.getByRole("region", { name: "Two cities on one trip" })).toBeHidden();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect
+      .poll(async () => (await admin.from("trips").select("ends_on").eq("id", trip!.id).single()).data?.ends_on)
+      .toBe(addDays(game!.day, -2));
+  });
+
+  test("a finger holds a trip's last day, then drags it: the page doesn't scroll and the day doesn't open", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    test.skip(testInfo.project.name !== "phone", "Touch: the phone's");
+    const game = await bostonTripBeforeKnicks(page);
+    test.skip(!game, "No Knicks home game far enough ahead with its week in one month");
+    const { admin, id: userId } = account;
+    const tripEnd = addDays(game!.day, -3);
+    const { data: trip } = await admin
+      .from("trips")
+      .insert({
+        user_id: userId,
+        name: "E2E Boston trip",
+        city: "Boston",
+        starts_on: addDays(game!.day, -5),
+        ends_on: tripEnd,
+      })
+      .select("id")
+      .single();
+    await page.goto(`/en/calendar?month=${game!.day.slice(0, 7)}`);
+    const cell = (day: string) => page.locator(`[data-day="${day}"]`);
+    // Real touches, through the browser's input (Playwright's own touchscreen only taps).
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await expect(cell(tripEnd)).toHaveAttribute("data-away", "true");
+    await cell(tripEnd).scrollIntoViewIfNeeded();
+    const from = (await cell(tripEnd).boundingBox())!;
+    const longer = addDays(tripEnd, 1);
+    const to = (await cell(longer).boundingBox())!;
+    const scrollY = await page.evaluate(() => window.scrollY);
+    // The right half of the day: the trip's end.
+    await touch("touchStart", from.x + from.width * 0.75, from.y + from.height / 2);
+    await page.waitForTimeout(700);
+    for (let i = 1; i <= 8; i++)
+      await touch(
+        "touchMove",
+        from.x + from.width * 0.75 + ((to.x + to.width / 2 - from.x - from.width * 0.75) * i) / 8,
+        from.y + from.height / 2 + ((to.y - from.y) * i) / 8,
+      );
+    await expect(page.locator("[data-drag-status]")).toContainText("No clashes");
+    await expect(cell(longer)).toHaveAttribute("data-drag", "edge");
+    await touch("touchEnd");
+    await expect
+      .poll(async () => (await admin.from("trips").select("ends_on").eq("id", trip!.id).single()).data?.ends_on)
+      .toBe(longer);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await expect(page.getByRole("dialog")).toBeHidden();
   });
 });

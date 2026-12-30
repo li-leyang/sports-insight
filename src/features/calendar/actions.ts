@@ -31,7 +31,7 @@ const eventSchema = z
   .object({
     id: z.uuid().optional(),
     title: z.string().trim().min(1).max(200),
-    type: z.enum(["travel", "interview", "key", "personal"]),
+    type: z.enum(["travel", "interview", "practice", "other_game", "key", "personal", "other"]),
     starts_on: day,
     ends_on: z.union([day, z.literal("")]).transform((v) => v || null),
     start_time: z.union([time, z.literal("")]).transform((v) => v || null),
@@ -235,6 +235,82 @@ export async function moveTravelDay(stayId: string, leg: "in" | "out", to: strin
   const parsed = legSchema.parse({ stayId, leg });
   await saveTravelMove(parsed.stayId, parsed.leg, to === null ? null : day.parse(to));
   refreshCalendarPages();
+}
+
+/**
+ * A travel day moved to `to`, checked for clashes first like anything else she plans (TravelDayForm, or a stay's
+ * edge dragged on the calendar). With `keep`, she has seen them and they are kept.
+ */
+export async function saveTravelDay(
+  stayId: string,
+  leg: "in" | "out",
+  to: string,
+  keep = false,
+): Promise<GuardedResult> {
+  const parsed = legSchema.safeParse({ stayId, leg });
+  const target = day.safeParse(to);
+  if (!parsed.success || !target.success) return { ok: false, error: "invalid" };
+  const move = { stayId: parsed.data.stayId, leg: parsed.data.leg, day: target.data };
+  const data = await myPlan(target.data);
+  return guard(data, { kind: "move", move }, keep, async () => {
+    await saveTravelMove(move.stayId, move.leg, move.day);
+    return move.stayId;
+  });
+}
+
+/** New days for one of her events (its edge dragged on the calendar), checked for clashes first. */
+export async function resizeEvent(
+  eventId: string,
+  startsOn: string,
+  endsOn: string,
+  keep = false,
+): Promise<GuardedResult> {
+  const parsed = z
+    .object({ id: z.uuid(), starts_on: day, ends_on: day })
+    .refine((e) => e.ends_on >= e.starts_on)
+    .safeParse({ id: eventId, starts_on: startsOn, ends_on: endsOn });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { id, starts_on, ends_on } = parsed.data;
+  const data = await myPlan(starts_on, ends_on);
+  const event = data.events.find((e) => e.id === id);
+  if (!event) return { ok: false, error: "invalid" };
+  const endsOnOrNull = ends_on === starts_on ? null : ends_on;
+  const draft: Draft = { kind: "event", event: { ...event, startsOn: starts_on, endsOn: endsOnOrNull ?? undefined } };
+  return guard(data, draft, keep, async () => {
+    const { supabase } = await requireUserClient();
+    const { error } = await supabase.from("events").update({ starts_on, ends_on: endsOnOrNull }).eq("id", id);
+    return error ? undefined : id;
+  });
+}
+
+/** New dates for a trip (its edge dragged on the calendar), checked for clashes first. */
+export async function resizeTrip(
+  tripId: string,
+  startsOn: string,
+  endsOn: string,
+  keep = false,
+): Promise<GuardedResult> {
+  const parsed = z
+    .object({ id: z.uuid(), starts_on: day, ends_on: day })
+    .refine((t) => t.ends_on >= t.starts_on)
+    .safeParse({ id: tripId, starts_on: startsOn, ends_on: endsOn });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { id, starts_on, ends_on } = parsed.data;
+  const data = await myPlan(starts_on, ends_on);
+  const trip = data.trips.find((t) => t.id === id);
+  if (!trip) return { ok: false, error: "invalid" };
+  const draft: Draft = {
+    kind: "trip",
+    trip: { ...trip, startsOn: starts_on, endsOn: ends_on },
+    place: data.tripPlaces[id],
+  };
+  const result = await guard(data, draft, keep, async () => {
+    const { supabase } = await requireUserClient();
+    const { error } = await supabase.from("trips").update({ starts_on, ends_on }).eq("id", id);
+    return error ? undefined : id;
+  });
+  if (result.ok) refreshTripPages();
+  return result;
 }
 
 /** Puts a travel day back on the day her games call for. */

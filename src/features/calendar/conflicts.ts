@@ -55,13 +55,21 @@ const TRAVEL_MORNING = "06:00";
 /** How long an event lasts when she gives a start but no end. All-day events have no time to clash. */
 const EVENT_MINUTES: Record<UserEvent["type"], number> = {
   interview: 60,
+  // A shootaround or a team's practice: about two hours.
+  practice: 120,
+  // A game she goes to without covering it: tip-off to the final horn.
+  other_game: 180,
   personal: 60,
+  other: 60,
   travel: 180,
   key: 0,
 };
 
-/** Events that are work at a game (an interview before tip-off) fit around it; others need the whole visit. */
-const AROUND_GAMES = new Set<UserEvent["type"]>(["interview"]);
+/**
+ * Events that are work at a game (an interview, a shootaround the morning of it) fit around it; others need the
+ * whole visit.
+ */
+const AROUND_GAMES = new Set<UserEvent["type"]>(["interview", "practice"]);
 
 export interface PlanInput {
   /** The games she covers. */

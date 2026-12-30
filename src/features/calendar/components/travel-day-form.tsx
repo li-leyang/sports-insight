@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useI18n } from "@/i18n/client";
 import { formatDay } from "@/lib/format";
-import { moveTravelDay, resetTravelDay } from "../actions";
+import { moveTravelDay, resetTravelDay, saveTravelDay } from "../actions";
 import { findConflicts, newConflicts } from "../conflicts";
 import { planOf, withDraft, type PlanData } from "../plan-data";
 import { legOf, type TravelDay } from "../stays";
@@ -16,11 +16,22 @@ import { ConflictCard, partyLabel } from "./conflict-card";
  * on the day her games call for. Shows what the new day would clash with before she saves it. The keyboard's
  * way to do what dragging a stay's edge does.
  */
-export function TravelDayForm({ travel, plan, onDone }: { travel: TravelDay; plan?: PlanData; onDone: () => void }) {
+export function TravelDayForm({
+  travel,
+  initialDay,
+  plan,
+  onDone,
+}: {
+  travel: TravelDay;
+  /** Where a dragged travel day landed, to look at before saving; else the day it is on. */
+  initialDay?: string;
+  plan?: PlanData;
+  onDone: () => void;
+}) {
   const { locale, t } = useI18n();
   const leg = legOf(travel);
   const planned = travel.planned ?? travel.day;
-  const [day, setDay] = useState(travel.day);
+  const [day, setDay] = useState(initialDay ?? travel.day);
   const [pending, start] = useTransition();
   const stay = leg.leg === "in" ? travel.to! : travel.from!;
   // To a stay: by its first game day; away from one: from its last game day on.
@@ -55,7 +66,11 @@ export function TravelDayForm({ travel, plan, onDone }: { travel: TravelDay; pla
           ))}
         </div>
       )}
-      <Button size="lg" disabled={pending || !day} onClick={() => run(() => moveTravelDay(leg.stayId, leg.leg, day))}>
+      <Button
+        size="lg"
+        disabled={pending || !day}
+        onClick={() => run(async () => void (await saveTravelDay(leg.stayId, leg.leg, day, clashes.length > 0)))}
+      >
         {clashes.length ? t("calendar.conflicts.saveAnyway") : t("calendar.travelDay.save")}
       </Button>
       <div className="flex flex-wrap gap-2">
