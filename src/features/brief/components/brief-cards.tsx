@@ -18,7 +18,12 @@ import { InjuryText, StoryList } from "./story-list";
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const playerLink = "font-semibold text-white hover:text-court-300";
 
-const headlineOf = (s: StoryView) => s.zh?.title ?? s.headline;
+/**
+ * What the folded top stories say after their count: in Chinese the digest's first bullet, else the first story's
+ * Chinese headline, else its English one; in English its headline.
+ */
+const foldedLead = (first: StoryView, digest: DigestView | undefined, locale: Locale) =>
+  locale === "zh" ? (digest?.bullets[0]?.text ?? first.zh?.title ?? first.headline) : first.headline;
 
 /** 今日要点: the top stories. */
 export function TopStoriesCard({
@@ -49,7 +54,7 @@ export function TopStoriesCard({
       fold={foldOf(
         "top-stories",
         folded,
-        stories.length ? [t("fold.stories", { n: stories.length }), headlineOf(stories[0])] : [],
+        stories.length ? [t("fold.stories", { n: stories.length }), foldedLead(stories[0], digest, locale)] : [],
       )}
       title={t("brief.topStories")}
       icon={<Newspaper className="size-4" />}
