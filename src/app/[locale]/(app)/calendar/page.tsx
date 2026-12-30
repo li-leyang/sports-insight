@@ -5,9 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar, getStayWeather, getTravelWeather, type StayWeather } from "@/features/calendar/api";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
-import { AddEventButton } from "@/features/calendar/components/add-event-button";
+import { AddToCalendarButtons, CalendarRequests } from "@/features/calendar/components/calendar-requests";
 import { GamePicker } from "@/features/calendar/components/game-picker";
-import { tripSpan } from "@/features/calendar/day-tile";
 import { dayIn, monthRange } from "@/features/calendar/model";
 import { getMyGameRefs, getMyGames } from "@/features/calendar/my-games";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
@@ -24,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CalendarPage({ searchParams }: PageProps<"/[locale]/calendar">) {
   const t = await getT();
   return (
-    <>
+    // The header's Add event and Add trip open the calendar's own forms, which check her plans for clashes.
+    <CalendarRequests>
       <PageHeader
         title={t("calendar.title")}
         subtitle={t("calendar.subtitle")}
@@ -37,17 +37,17 @@ export default async function CalendarPage({ searchParams }: PageProps<"/[locale
       <Suspense fallback={<Skeleton className="h-[560px]" />}>
         <RequireUser>{(user) => <CalendarContent userId={user.id} searchParams={searchParams} />}</RequireUser>
       </Suspense>
-    </>
+    </CalendarRequests>
   );
 }
 
-/** Adding to the calendar: events of her own, and games she covers. */
+/** Adding to the calendar: events of her own, trips, and games she covers. */
 async function Picker() {
   const tz = await getTimeZone(); // request time, so the clock can be read
   const [teams, games] = await Promise.all([getTeams(), getMyGames()]);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <AddEventButton defaultDay={dayIn(new Date().toISOString(), tz)} />
+      <AddToCalendarButtons defaultDay={dayIn(new Date().toISOString(), tz)} />
       <GamePicker teams={teams} myGames={games} />
     </div>
   );
@@ -70,8 +70,14 @@ async function CalendarContent({
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const [{ items, stays }, teams, scores, refs] = await Promise.all([
-    getCalendar(from, to, { home: profile.home, holidays: ["us", "cn"], teams: profile.calendarTeams, trips }),
+  const [{ items, stays, plan }, teams, scores, refs] = await Promise.all([
+    getCalendar(from, to, {
+      home: profile.home,
+      holidays: ["us", "cn"],
+      teams: profile.calendarTeams,
+      trips,
+      withPlan: true,
+    }),
     getTeams(),
     // Today's games as the scoreboard has them, live scores included; only a month with today needs them.
     today.startsWith(month)
@@ -97,7 +103,8 @@ async function CalendarContent({
       stays={stays}
       weather={weather}
       travelWeather={travelWeather}
-      trips={trips.map(tripSpan)}
+      trips={trips}
+      plan={plan}
       homeCity={profile.home.name}
       scores={scores}
       myTeams={myTeams}

@@ -9,37 +9,16 @@ import type { Game, SeasonDate } from "@/lib/nba/types";
 import { getOfficialAlerts, type OfficialAlert } from "@/lib/nws/client";
 import { getForecast } from "@/lib/open-meteo/client";
 import type { DayForecast, Forecast } from "@/lib/open-meteo/types";
-import { createClient } from "@/lib/supabase/server";
-import { destinationOf } from "./day-tile";
+import { destinationOf, tripSpan } from "./day-tile";
 import { holidaysBetween, type HolidayRegion } from "./holidays";
 import { curatedKeyDates, type KeyDate } from "./key-dates";
-import { buildCalendar, seasonEndYear, type CalendarItem, type UserEvent } from "./model";
+import { buildCalendar, seasonEndYear, zonedInstant, type CalendarItem } from "./model";
+import type { HomeCity } from "@/features/profile/api";
 import { getMyGames } from "./my-games";
 import { gamePlace } from "./places";
+import { getEvents, getTravelMoves, loadPlanData } from "./plan";
+import type { PlanData } from "./plan-data";
 import { addDays, buildStays, travelDays, type Stay } from "./stays";
-
-/** Her events overlapping [from, to] (inclusive `YYYY-MM-DD`). */
-async function getEvents(from: string, to: string): Promise<UserEvent[]> {
-  const supabase = await createClient();
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from("events")
-    .select("id, title, type, starts_on, start_time, ends_on, location, notes")
-    .lte("starts_on", to)
-    .or(`ends_on.gte.${from},and(ends_on.is.null,starts_on.gte.${from})`)
-    .order("starts_on");
-  if (error) throw new Error(`Could not load events: ${error.message}`);
-  return data.map((e) => ({
-    id: e.id,
-    title: e.title,
-    type: e.type,
-    startsOn: e.starts_on,
-    startTime: e.start_time?.slice(0, 5) ?? undefined,
-    endsOn: e.ends_on ?? undefined,
-    location: e.location ?? undefined,
-    notes: e.notes ?? undefined,
-  }));
-}
 
 /** League dates for the seasons touching [from, to]: curated key dates, else ESPN's season phases. */
 async function getLeagueDates(from: string, to: string): Promise<{ keyDates: KeyDate[]; seasonDates: SeasonDate[] }> {
@@ -62,17 +41,21 @@ export interface Calendar {
   stays: Stay[];
   /** All the games she covers, so the picker can show what's already added. */
   games: Game[];
+  /** Her plans around the range, for the clash checks, when asked for. */
+  plan?: PlanData;
 }
 
 export interface CalendarOptions {
   /** Her home city; games near it need no travel. */
-  home?: { lat: number; lon: number };
+  home?: HomeCity;
   /** Which countries' holidays to show. */
   holidays?: HolidayRegion[];
   /** Teams whose whole schedules to show (ESPN ids). */
   teams?: string[];
   /** Her trips, whose flights are travel days. */
   trips?: Trip[];
+  /** Also load her plans for the clash checks (needs `home`). */
+  withPlan?: boolean;
 }
 
 /**
@@ -80,19 +63,22 @@ export interface CalendarOptions {
  * games of the teams she follows on the calendar (which plan no travel).
  */
 export async function getCalendar(from: string, to: string, options: CalendarOptions = {}): Promise<Calendar> {
-  const [games, events, league, teamGames] = await Promise.all([
+  const [games, events, league, teamGames, plan] = await Promise.all([
     getMyGames(),
     getEvents(from, to),
     getLeagueDates(from, to),
     Promise.all((options.teams ?? []).map((id) => getTeamSchedule(id).catch(() => [] as Game[]))),
+    options.withPlan && options.home
+      ? loadPlanData(from, to, { home: options.home, trips: options.trips ?? [] })
+      : Promise.resolve(undefined),
   ]);
-  const stays = buildStays(games, gamePlace, options.home);
+  const stays = buildStays(games, gamePlace, options.home, (options.trips ?? []).map(tripSpan));
   const items = buildCalendar({
     games: stays.flatMap((s) => s.games),
     teamGames: teamGames.flat(),
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
-    travel: travelDays(stays),
+    travel: travelDays(stays, plan?.moves ?? (await getTravelMoves())),
     trips: options.trips,
     holidays: holidaysBetween(from, to, options.holidays ?? []),
     ...league,
@@ -101,6 +87,7 @@ export async function getCalendar(from: string, to: string, options: CalendarOpt
     items: items.filter((i) => i.day >= from && i.day <= to),
     stays: stays.filter((s) => s.weatherFrom <= to && s.weatherTo >= from),
     games,
+    plan,
   };
 }
 
@@ -127,31 +114,14 @@ export async function getStayWeather(stay: Stay, today: string): Promise<StayWea
   if (!forecast) return { status: "unavailable" };
   const days = forecast.days.filter((d) => d.date >= stay.weatherFrom && d.date <= stay.weatherTo);
   // Official alerts in effect at some point during the window, in the arena's time zone.
-  const windowStart = zonedMidnight(stay.weatherFrom, stay.place.timeZone);
-  const windowEnd = zonedMidnight(addDays(stay.weatherTo, 1), stay.place.timeZone);
+  const windowStart = zonedInstant(stay.weatherFrom, "00:00", stay.place.timeZone);
+  const windowEnd = zonedInstant(addDays(stay.weatherTo, 1), "00:00", stay.place.timeZone);
   return {
     status: "ok",
     days,
     alerts: forecastAlerts(days),
     official: official.filter((a) => Date.parse(a.starts) < windowEnd && (!a.ends || Date.parse(a.ends) > windowStart)),
   };
-}
-
-/** Epoch ms of the midnight that starts `day` in a time zone. */
-function zonedMidnight(day: string, timeZone: string): number {
-  const utc = Date.parse(`${day}T00:00:00Z`);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date(utc));
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
-  return utc - (local - utc);
 }
 
 /**

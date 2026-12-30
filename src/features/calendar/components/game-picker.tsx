@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronLeft, Plus } from "lucide-react";
+import { CalendarX2, Check, ChevronLeft, Plus } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,13 @@ import { cn } from "@/lib/cn";
 import { formatBeijingTime, formatGameTime } from "@/lib/format";
 import type { Game, Team } from "@/lib/nba/types";
 import { addMyGame, listUpcomingGames, removeMyGame } from "../actions";
+import type { Conflict } from "../conflicts";
+import { ConflictCard } from "./conflict-card";
 
 /**
  * "Add games": pick a team, then tap the games she covers. Each tap saves right away, so the calendar
- * behind the sheet fills in as she goes.
+ * behind the sheet fills in as she goes. A game that clashes with her plans says so before she taps it, and a
+ * tap shows why and what she could do instead; it is added only when she says "Add anyway".
  */
 export function GamePicker({ teams, myGames }: { teams: Team[]; myGames: Game[] }) {
   const { locale, t } = useI18n();
@@ -101,13 +104,20 @@ function TeamGames({
 }) {
   const { locale, t } = useI18n();
   const [games, setGames] = useState<Game[] | null>(null);
+  const [clashes, setClashes] = useState<Record<string, Conflict[]>>({});
   const [failed, setFailed] = useState(false);
-  const [, startTransition] = useTransition();
+  // The game whose clashes are showing, refused until she adds it anyway.
+  const [refused, setRefused] = useState<{ id: string; conflicts: Conflict[] }>();
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     let live = true;
     listUpcomingGames(team.id).then(
-      (list) => live && setGames(list),
+      (list) => {
+        if (!live) return;
+        setGames(list.games);
+        setClashes(list.conflicts);
+      },
       () => live && setFailed(true),
     );
     return () => {
@@ -115,12 +125,24 @@ function TeamGames({
     };
   }, [team.id]);
 
-  const onToggle = (game: Game) =>
+  const add = (game: Game, keep: boolean) =>
     startTransition(async () => {
-      const adding = !selected.has(game.id);
       toggle(game.id);
-      await (adding ? addMyGame(game.id, team.id) : removeMyGame(game.id));
+      const result = await addMyGame(game.id, team.id, keep);
+      // Refused: the optimistic tick goes with the transition, and the clashes show under the game.
+      setRefused(result.ok ? undefined : { id: game.id, conflicts: result.conflicts ?? [] });
     });
+
+  const onToggle = (game: Game) => {
+    if (selected.has(game.id)) {
+      startTransition(async () => {
+        toggle(game.id);
+        await removeMyGame(game.id);
+      });
+    } else if (clashes[game.id]?.length) {
+      setRefused(refused?.id === game.id ? undefined : { id: game.id, conflicts: clashes[game.id] });
+    } else add(game, false);
+  };
 
   return (
     <div className="grid grid-cols-1 gap-3">
@@ -148,6 +170,8 @@ function TeamGames({
             const opponent = game.home.team.id === team.id ? game.away.team : game.home.team;
             const when = formatGameTime(game.date, locale, gameTimeZone(game));
             const on = selected.has(game.id);
+            const clash = !on && Boolean(clashes[game.id]?.length);
+            const showing = refused?.id === game.id && !on ? refused : undefined;
             const detail = [
               when.time,
               formatBeijingTime(game.date, locale, true),
@@ -161,10 +185,14 @@ function TeamGames({
                 <button
                   type="button"
                   aria-pressed={on}
+                  aria-expanded={clash ? Boolean(showing) : undefined}
+                  data-game={game.id}
+                  data-clash={clash || undefined}
                   onClick={() => onToggle(game)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition",
                     on ? "bg-court-400/12 ring-1 ring-court-400/40" : "bg-white/[0.04] hover:bg-white/8",
+                    showing && "rounded-b-none",
                   )}
                 >
                   <span className="w-14 shrink-0 text-xs leading-tight font-medium text-white/55">{when.date}</span>
@@ -177,6 +205,13 @@ function TeamGames({
                       <SiteBadge site={site} t={t} />
                     </span>
                     <span className="block truncate text-sm text-white/55">{detail}</span>
+                    {clash && (
+                      <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-rose-300">
+                        <CalendarX2 aria-hidden className="size-3.5 shrink-0" />
+                        <span className="truncate sm:hidden">{t("calendar.conflicts.badge")}</span>
+                        <span className="hidden truncate sm:inline">{t("calendar.conflicts.willClash")}</span>
+                      </span>
+                    )}
                   </span>
                   <span
                     className={cn(
@@ -188,6 +223,25 @@ function TeamGames({
                     {on ? t("calendar.added") : t("calendar.addGame")}
                   </span>
                 </button>
+                {showing && (
+                  <div
+                    role="alert"
+                    className="grid gap-2 rounded-b-2xl bg-white/[0.04] p-2.5 pt-1 ring-1 ring-white/5 ring-inset"
+                  >
+                    <p className="text-sm font-medium text-rose-300">{t("calendar.conflicts.refused")}</p>
+                    {showing.conflicts.map((c) => (
+                      <ConflictCard key={c.key} conflict={c} />
+                    ))}
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => add(game, true)}>
+                        {t("calendar.conflicts.addAnyway")}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setRefused(undefined)}>
+                        {t("calendar.conflicts.cancel")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}

@@ -1,6 +1,20 @@
 "use client";
 
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, House, Plane, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarPlus,
+  CalendarX2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  House,
+  Luggage,
+  Pencil,
+  Plane,
+  PlaneTakeoff,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
@@ -8,6 +22,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { setCalendarTeams, setHolidays } from "@/features/profile/actions";
+import { deleteTripItem } from "@/features/trips/actions";
+import { FlightForm } from "@/features/trips/components/trip-forms";
+import type { Flight, Trip } from "@/features/trips/types";
 import { useLiveScores } from "@/features/today/live-scores";
 import type { ScoreRow } from "@/features/today/scoreboard";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
@@ -21,17 +38,35 @@ import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import type { Game, Team } from "@/lib/nba/types";
 import type { DayForecast } from "@/lib/open-meteo/types";
-import { addMyGame, removeMyGame } from "../actions";
+import type { EventType } from "@/lib/supabase/database.types";
+import {
+  addMyGame,
+  deleteEvent,
+  keepConflict,
+  moveTravelDay,
+  removeMyGame,
+  resetTravelDay,
+  setTripDates,
+  splitTrip,
+  unkeepConflict,
+} from "../actions";
 import type { StayWeather } from "../api";
-import { dayMarks, dayTile, destinationOf, gameView, type GameView, type TripSpan } from "../day-tile";
+import { conflictsByDay, findConflicts, type Conflict, type Resolution } from "../conflicts";
+import { dayMarks, dayTile, destinationOf, gameView, tripSpan, type GameView } from "../day-tile";
 import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
-import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem } from "../model";
-import type { Stay } from "../stays";
+import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem, type UserEvent } from "../model";
+import { planOf, type PlanData } from "../plan-data";
+import { buildStays, legKey, travelDays, type Stay, type TravelDay } from "../stays";
+import { gamePlace } from "../places";
+import { useCalendarRequest } from "./calendar-requests";
 import { CalendarItemRow } from "./calendar-item-row";
+import { ConflictCard, conflictReason } from "./conflict-card";
 import { EventForm } from "./event-form";
 import { StayCard } from "./stay-card";
 import { TeamSchedulePicker } from "./team-schedule-picker";
+import { CalendarTripForm } from "./trip-form";
+import { TravelDayForm } from "./travel-day-form";
 
 type AlertLevel = "severe" | "warning";
 
@@ -70,6 +105,22 @@ const blockOrder: Record<CalendarItem["kind"], number> = {
 /** How long the day card takes to fade in and out, in ms; in step with its `duration-*` class. */
 const FADE_MS = 200;
 
+/** What a dialog over the calendar is for. */
+type Editing =
+  | { kind: "add"; day: string }
+  | { kind: "event"; event?: UserEvent; type?: EventType; day: string }
+  | { kind: "trip"; trip?: Trip; day: string }
+  | { kind: "flight"; trip: Trip; flight?: Flight; day: string }
+  | { kind: "travelDay"; travel: TravelDay };
+
+/** The worst clash of a day, for its block: one she can't do, one worth a look, or only kept ones. */
+function worstOf(list: Conflict[] | undefined): "hard" | "soft" | "kept" | undefined {
+  if (!list?.length) return undefined;
+  const open = list.filter((c) => !c.kept);
+  if (!open.length) return "kept";
+  return open.some((c) => c.severity === "hard") ? "hard" : "soft";
+}
+
 /**
  * Full-size month calendar with big game cards, and smaller ones for the games of the teams she follows. A
  * day's details show in a card beside it on hover (a click holds it open), fading in and out, and in a sheet
@@ -83,6 +134,7 @@ export function CalendarView({
   weather,
   travelWeather = {},
   trips = [],
+  plan,
   homeCity,
   scores = [],
   myTeams = {},
@@ -98,8 +150,10 @@ export function CalendarView({
   weather: Record<string, StayWeather>;
   /** That day's weather where a travel day takes her, by item key, where her stays' weather doesn't say. */
   travelWeather?: Record<string, DayForecast>;
-  /** Her trips, from the day she leaves to the day she is back: trip days, like the days on the road for her games. */
-  trips?: TripSpan[];
+  /** Her trips: their days, from the day she leaves to the day she is back, are trip days, like her days on the road. */
+  trips?: Trip[];
+  /** Her plans, for the clash checks; without them, no clashes show. */
+  plan?: PlanData;
   /** Her home city's English name, where the last travel day of a trip takes her. */
   homeCity: string;
   /** Today's games on the league scoreboard, kept live while one of the month's games is on. */
@@ -121,7 +175,36 @@ export function CalendarView({
   }));
   const [following, setFollowing] = useOptimistic(followed, (_, next: string[]) => next);
   const [adding, add] = useOptimistic(new Set<string>(), (current, id: string) => new Set(current).add(id));
-  const [, startTransition] = useTransition();
+  // Clashes kept or put back, before the server says so.
+  const [keptNow, setKept] = useOptimistic(new Map<string, boolean>(), (current, [key, kept]: [string, boolean]) =>
+    new Map(current).set(key, kept),
+  );
+  const [resolving, startTransition] = useTransition();
+  const spans = useMemo(() => trips.map(tripSpan), [trips]);
+  // Her plans as they are on screen (games just removed are gone), and their clashes.
+  const conflicts = useMemo(() => {
+    if (!plan) return [];
+    const acks = new Set(plan.acks);
+    for (const [key, kept] of keptNow) {
+      if (kept) acks.add(key);
+      else acks.delete(key);
+    }
+    return findConflicts(planOf({ ...plan, games: plan.games.filter((g) => !removed.has(g.id)), acks: [...acks] }));
+  }, [plan, removed, keptNow]);
+  const clashesByDay = useMemo(() => conflictsByDay(conflicts), [conflicts]);
+  const monthClashes = useMemo(
+    () => conflicts.filter((c) => !c.kept && c.days.some((d) => d.startsWith(month))),
+    [conflicts, month],
+  );
+  // Travel days she dropped, on the day her games called for, so she can put them back.
+  const dropped = useMemo(() => {
+    if (!plan) return [];
+    const stays = buildStays(plan.games, gamePlace, plan.home, plan.trips.map(tripSpan));
+    const off = new Set(plan.moves.filter((m) => m.day === null).map(legKey));
+    return travelDays(stays).filter((t) =>
+      off.has(legKey(t.to ? { stayId: t.to.id, leg: "in" } : { stayId: t.from!.id, leg: "out" })),
+    );
+  }, [plan]);
   const visible = useMemo(
     () =>
       items.filter(
@@ -137,8 +220,9 @@ export function CalendarView({
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
   const { working, away } = useMemo(
-    () => dayMarks({ stays, travel: visible.flatMap((i) => (i.travel ? [i.travel] : [])), trips, items: visible }),
-    [stays, visible, trips],
+    () =>
+      dayMarks({ stays, travel: visible.flatMap((i) => (i.travel ? [i.travel] : [])), trips: spans, items: visible }),
+    [stays, visible, spans],
   );
   // Today's scores, checked again every 20 seconds while one of this month's games on the calendar is on.
   const shownGameIds = useMemo(() => new Set(visible.flatMap((i) => (i.game ? [i.game.id] : []))), [visible]);
@@ -180,17 +264,27 @@ export function CalendarView({
     };
   }, [stays, weather, travelWeather]);
   // The day whose details are showing: in a card beside it with a mouse (on hover, or held open by a click),
-  // in a sheet on a touch screen. `selected` stays the last one shown, the day new events default to.
-  const [selected, setSelected] = useState(today.startsWith(month) ? today : `${month}-01`);
+  // in a sheet on a touch screen.
   const [shownDay, setShownDay] = useState<{ day: string; anchor: DOMRect; held: boolean; sheet: boolean }>();
-  const [editing, setEditing] = useState<CalendarItem | "new" | null>(null);
-  const close = useCallback(() => setEditing(null), []);
+  const [editingHere, setEditing] = useState<Editing | null>(null);
+  // "Add event" and "Add trip" in the page header open here, where her plans are; closing the dialog takes both.
+  const { request, done } = useCalendarRequest();
+  const editing: Editing | null =
+    editingHere ??
+    (request
+      ? request.kind === "trip"
+        ? { kind: "trip", day: request.day }
+        : { kind: "event", day: request.day }
+      : null);
+  const close = useCallback(() => {
+    setEditing(null);
+    done?.();
+  }, [done]);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pointer = useRef<string>("mouse");
   const popover = useRef<HTMLDivElement>(null);
   const show = (day: string, cell: HTMLElement, held: boolean) => {
     clearTimeout(hoverTimer.current);
-    setSelected(day);
     setShownDay({ day, anchor: cell.getBoundingClientRect(), held, sheet: pointer.current === "touch" });
   };
   // A hovered card waits a moment before opening and closing, so passing over days doesn't flash them.
@@ -282,38 +376,89 @@ export function CalendarView({
       await setHolidays(region, on);
     });
 
+  const eventById = (id: string) => plan?.events.find((e) => e.id === id);
+  /** Does what a clash's button says. */
+  const onResolve = (r: Resolution, c: Conflict) => {
+    if (r.kind === "editEvent") {
+      const event = eventById(r.eventId);
+      if (event) setEditing({ kind: "event", event, day: event.startsOn });
+      return;
+    }
+    if (r.kind === "deleteEvent" && !confirm(t("calendar.confirmDelete"))) return;
+    startTransition(async () => {
+      switch (r.kind) {
+        case "removeGame":
+          remove(r.gameId);
+          return removeMyGame(r.gameId);
+        case "deleteEvent":
+          return deleteEvent(r.eventId);
+        case "moveTravel":
+          return moveTravelDay(r.stayId, r.leg, r.day);
+        case "setTripDates":
+          return setTripDates(r.tripId, r.startsOn, r.endsOn);
+        case "splitTrip":
+          return splitTrip(r.tripId, r.travelDay, r.city, r.part);
+        case "keep":
+          setKept([c.key, true]);
+          return keepConflict(c.key);
+      }
+    });
+  };
+  const onUndoKeep = (c: Conflict) =>
+    startTransition(async () => {
+      setKept([c.key, false]);
+      await unkeepConflict(c.key);
+    });
+  const onEditItem = (item: CalendarItem) => {
+    if (item.event) setEditing({ kind: "event", event: eventById(item.event.id) ?? item.event, day: item.day });
+    else if (item.travel) setEditing({ kind: "travelDay", travel: item.travel });
+    else if (item.flight) {
+      const trip = trips.find((tr) => tr.id === item.flight!.trip.id);
+      if (trip) setEditing({ kind: "flight", trip, flight: item.flight.flight, day: item.day });
+    }
+  };
+  const tripsOn = (day: string) =>
+    trips.filter((trip) => {
+      const span = tripSpan(trip);
+      return span.startsOn <= day && span.endsOn >= day;
+    });
+
   /**
-   * A day's games, events and stays, with "Add" for a new event on it: beside the title in the card, at the
-   * bottom of the sheet (which has the title in its own header). A day she is away offers nothing to add, not
-   * an event and not a game: her trip already fills it.
+   * A day's clashes first, then its games, events, trips and stays, with "Add" for something new on it: beside
+   * the title in the card, at the bottom of the sheet (which has the title in its own header). Any day takes
+   * more: an event on a travel day moves the travel out of its way (see EventForm).
    */
   const dayDetails = (day: string, inSheet = false) => {
     const list = byDay.get(day) ?? [];
-    const canAdd = !away.has(day);
     const dayStays = stays.filter(
       (st) => st.weatherFrom <= day && st.weatherTo >= day && !st.games.every((g) => removed.has(g.id)),
     );
+    const clashes = clashesByDay.get(day) ?? [];
+    const dayTrips = tripsOn(day);
+    const droppedHere = dropped.filter((d) => d.day === day);
     const add = (size: "sm" | "md") => (
       <Button
         size={size}
         variant="secondary"
         onClick={() => {
-          setSelected(day);
-          setEditing("new");
+          setEditing({ kind: "add", day });
         }}
       >
         <Plus className="size-4" /> {t("common.add")}
       </Button>
     );
     return (
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {!inSheet && (
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{formatDay(day, locale, { weekday: "long" })}</h2>
-            {canAdd && add("sm")}
+            {add("sm")}
           </div>
         )}
-        {list.length ? (
+        {clashes.map((c) => (
+          <ConflictCard key={c.key} conflict={c} pending={resolving} onResolve={onResolve} onUndo={onUndoKeep} />
+        ))}
+        {list.length || droppedHere.length ? (
           <ul className="grid grid-cols-1 gap-1">
             {list.map((item) => (
               <li key={item.key}>
@@ -321,23 +466,73 @@ export function CalendarView({
                   item={item}
                   forecast={forecastFor(item)}
                   unit={unit}
-                  onEdit={setEditing}
+                  onEdit={onEditItem}
                   onRemove={onRemove}
-                  onAdd={!canAdd || adding.has(item.game?.id ?? "") ? undefined : onAdd}
+                  onAdd={adding.has(item.game?.id ?? "") ? undefined : onAdd}
                 />
+              </li>
+            ))}
+            {droppedHere.map((travel) => (
+              <li
+                key={`dropped-${travel.day}`}
+                className="flex items-center gap-3 rounded-2xl p-2.5 text-sm text-white/55"
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/[0.05]">
+                  <Plane aria-hidden className="size-5 opacity-50" />
+                </span>
+                <span className="min-w-0 flex-1">{t("calendar.travelDay.dropped")}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={resolving}
+                  onClick={() =>
+                    startTransition(() => resetTravelDay(travel.to?.id ?? travel.from!.id, travel.to ? "in" : "out"))
+                  }
+                >
+                  {t("calendar.travelDay.reset", { day: formatDay(travel.day, locale) })}
+                </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="py-4 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
+          !dayTrips.length && <p className="py-4 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
         )}
+        {dayTrips.map((trip) => (
+          <TripRow
+            key={trip.id}
+            trip={trip}
+            onEdit={() => setEditing({ kind: "trip", trip, day })}
+            onAddFlight={() => setEditing({ kind: "flight", trip, day })}
+            onDelete={() => {
+              if (!confirm(t("calendar.trip.confirmDelete"))) return;
+              startTransition(() => deleteTripItem("trips", trip.id));
+            }}
+          />
+        ))}
         {dayStays.map((stay) => (
           <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={day} />
         ))}
-        {inSheet && canAdd && add("md")}
+        {inSheet && add("md")}
       </div>
     );
   };
+
+  const editingTitle = (() => {
+    switch (editing?.kind) {
+      case "add":
+        return t("calendar.addTo", { day: formatDay(editing.day, locale) });
+      case "event":
+        return editing.event ? t("calendar.editEvent") : t("calendar.addEvent");
+      case "trip":
+        return editing.trip ? t("calendar.trip.edit") : t("calendar.addTrip");
+      case "flight":
+        return editing.flight ? t("calendar.trip.editFlight") : t("calendar.trip.addFlight");
+      case "travelDay":
+        return t("calendar.travelDay.title");
+      default:
+        return "";
+    }
+  })();
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -406,6 +601,45 @@ export function CalendarView({
           </div>
         </div>
 
+        {monthClashes.length > 0 && (
+          <section
+            aria-label={
+              monthClashes.length === 1
+                ? t("calendar.conflicts.one")
+                : t("calendar.conflicts.many", { n: monthClashes.length })
+            }
+            data-month-conflicts
+            className="mx-1 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-rose-500/10 px-3 py-2.5 ring-1 ring-rose-400/40 ring-inset sm:mb-4"
+          >
+            <span className="flex items-center gap-2 font-semibold text-rose-300">
+              <CalendarX2 aria-hidden className="size-4 shrink-0" />
+              {monthClashes.length === 1
+                ? t("calendar.conflicts.one")
+                : t("calendar.conflicts.many", { n: monthClashes.length })}
+            </span>
+            <ul className="flex min-w-0 flex-wrap gap-1.5">
+              {monthClashes.map((c) => {
+                const day = c.days.find((d) => d.startsWith(month)) ?? c.days[0];
+                return (
+                  <li key={c.key} className="min-w-0">
+                    <button
+                      type="button"
+                      title={conflictReason(c, locale, t)}
+                      onClick={() => {
+                        const cell = document.querySelector<HTMLElement>(`[data-day="${day}"]`);
+                        if (cell) show(day, cell, true);
+                      }}
+                      className="flex max-w-full items-center gap-1.5 rounded-full bg-ink-900/60 px-2.5 py-1 text-sm font-medium hover:bg-white/10"
+                    >
+                      <span className="text-white/60 tabular">{formatDay(day, locale, { weekday: undefined })}</span>
+                      <span className="truncate">{t(`calendar.conflicts.kinds.${c.kind}`)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <div className="grid grid-cols-7 text-center text-xs font-medium text-white/40 sm:text-sm">
           {weekdays.map((d, i) => (
             <div key={i} className="truncate py-2">
@@ -424,6 +658,7 @@ export function CalendarView({
                 const isToday = day === today;
                 const isWorkDay = working.has(day);
                 const alert = alerts.get(day);
+                const clash = worstOf(clashesByDay.get(day));
                 // Two games share the block; more than that are counted, like what doesn't fit beside a game.
                 const shownGames = tile.games.slice(0, 2);
                 // Beside a game or a flight, her first own event still shows (wider than a phone) under it; a
@@ -457,7 +692,8 @@ export function CalendarView({
                     data-work-day={isWorkDay || undefined}
                     data-away={away.has(day) || undefined}
                     data-layout={tile.layout}
-                    aria-label={dayLabel(day, list, alert, locale, t)}
+                    data-conflict={clash}
+                    aria-label={dayLabel(day, list, alert, clash, locale, t)}
                     className={cn(
                       // Every block the same size, whatever is on the day; what doesn't fit is counted.
                       "relative flex h-[5.5rem] min-w-0 flex-col gap-0.5 overflow-hidden rounded-xl p-0.5 text-left align-top transition sm:h-[7.5rem] sm:gap-1 sm:rounded-2xl sm:p-1.5 lg:h-[9rem]",
@@ -488,6 +724,22 @@ export function CalendarView({
                       <span className="ml-auto flex shrink-0 items-center gap-0.5">
                         {tile.games.some((i) => homeGames.has(i.game!.id)) && (
                           <House aria-hidden data-home-game className="hidden size-3.5 sm:block lg:size-4" />
+                        )}
+                        {clash && (
+                          <span
+                            aria-hidden
+                            data-clash-badge
+                            className={cn(
+                              "grid size-3.5 place-items-center rounded-full sm:size-5",
+                              clash === "hard"
+                                ? "bg-rose-500 text-snow"
+                                : clash === "soft"
+                                  ? "bg-gold-400 text-night"
+                                  : "text-current opacity-55",
+                            )}
+                          >
+                            <CalendarX2 strokeWidth={2.5} className="size-2.5 sm:size-3.5" />
+                          </span>
                         )}
                         {alert && (
                           <AlertTriangle
@@ -534,6 +786,7 @@ export function CalendarView({
                     ))}
                     {tile.layout === "travel" && tile.travel && (
                       <TravelTile
+                        compact={chips.length > 0}
                         destination={placeName(tile.travel)}
                         forecast={forecastFor(tile.travel)}
                         unit={unit}
@@ -595,6 +848,12 @@ export function CalendarView({
             <AlertTriangle className="size-3.5 text-rose-400" />
             {t("calendar.alertsLabel")}
           </li>
+          <li className="flex items-center gap-1.5">
+            <span className="grid size-3.5 place-items-center rounded-full bg-rose-500 text-snow">
+              <CalendarX2 strokeWidth={2.5} className="size-2.5" />
+            </span>
+            {t("calendar.conflicts.badge")}
+          </li>
         </ul>
         {!hasGames && <p className="mt-3 px-1 text-sm text-white/50">{t("calendar.emptyMonth")}</p>}
       </Card>
@@ -633,16 +892,54 @@ export function CalendarView({
         {shownDay && dayDetails(shownDay.day, true)}
       </Dialog>
 
-      <Dialog
-        open={editing !== null}
-        onClose={close}
-        title={editing === "new" ? t("calendar.addEvent") : t("calendar.editEvent")}
-      >
-        <EventForm
-          event={editing && editing !== "new" ? editing.event : undefined}
-          defaultDay={selected}
-          onDone={close}
-        />
+      <Dialog open={editing !== null} onClose={close} title={editingTitle}>
+        {editing?.kind === "add" && (
+          <AddMenu
+            trips={tripsOn(editing.day)}
+            onPick={(kind, trip) =>
+              setEditing(
+                kind === "trip"
+                  ? { kind: "trip", day: editing.day }
+                  : kind === "flight"
+                    ? { kind: "flight", trip: trip!, day: editing.day }
+                    : { kind: "event", type: kind === "travel" ? "travel" : undefined, day: editing.day },
+              )
+            }
+          />
+        )}
+        {editing?.kind === "event" && (
+          <EventForm
+            event={editing.event}
+            defaultDay={editing.day}
+            defaultType={editing.type}
+            plan={plan}
+            onDone={close}
+          />
+        )}
+        {editing?.kind === "trip" && (
+          <CalendarTripForm trip={editing.trip} defaultDay={editing.day} plan={plan} onDone={close} />
+        )}
+        {editing?.kind === "flight" && (
+          <div className="grid gap-4">
+            <FlightForm tripId={editing.trip.id} flight={editing.flight} defaultDay={editing.day} onDone={close} />
+            {editing.flight && (
+              <Button
+                variant="danger"
+                disabled={resolving}
+                onClick={() => {
+                  if (!confirm(t("calendar.trip.confirmDeleteFlight"))) return;
+                  startTransition(async () => {
+                    await deleteTripItem("flights", editing.flight!.id);
+                    close();
+                  });
+                }}
+              >
+                <Trash2 className="size-4" /> {t("calendar.trip.deleteFlight")}
+              </Button>
+            )}
+          </div>
+        )}
+        {editing?.kind === "travelDay" && <TravelDayForm travel={editing.travel} plan={plan} onDone={close} />}
       </Dialog>
     </div>
   );
@@ -918,14 +1215,28 @@ function Temps({ forecast, unit }: { forecast: DayForecast; unit: TempUnit }) {
 }
 
 /** A travel day with no game: a big plane in the middle, where she's going under it, and the weather there. */
-function TravelTile({ destination, forecast, unit }: { destination?: string; forecast?: DayForecast; unit: TempUnit }) {
+function TravelTile({
+  destination,
+  forecast,
+  unit,
+  compact = false,
+}: {
+  destination?: string;
+  forecast?: DayForecast;
+  unit: TempUnit;
+  /** An event shares the block: a smaller plane, so where to still fits. */
+  compact?: boolean;
+}) {
   return (
     <span
       aria-hidden
       data-tile="travel"
       className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-center text-on-trip sm:gap-1"
     >
-      <Plane strokeWidth={2.25} className="size-6 shrink-0 sm:size-9 lg:size-12" />
+      <Plane
+        strokeWidth={2.25}
+        className={cn("shrink-0", compact ? "size-5 sm:size-6 lg:size-8" : "size-6 sm:size-9 lg:size-12")}
+      />
       {destination && (
         <span
           data-destination
@@ -1018,10 +1329,121 @@ function Block({
   );
 }
 
+/** What to add to a day: an event, a travel day, a trip, or a flight on a trip that day. */
+function AddMenu({
+  trips,
+  onPick,
+}: {
+  trips: Trip[];
+  onPick: (kind: "event" | "travel" | "trip" | "flight", trip?: Trip) => void;
+}) {
+  const { t } = useI18n();
+  const option =
+    "flex h-14 w-full items-center gap-3 rounded-2xl bg-white/[0.04] px-4 text-left font-medium transition hover:bg-white/8";
+  return (
+    <ul className="grid gap-2">
+      <li>
+        <button type="button" className={option} onClick={() => onPick("event")}>
+          <CalendarPlus aria-hidden className="size-5 text-violet-400" /> {t("calendar.addKinds.event")}
+        </button>
+      </li>
+      <li>
+        <button type="button" className={option} onClick={() => onPick("travel")}>
+          <Plane aria-hidden className="size-5 text-sky-400" /> {t("calendar.addKinds.travel")}
+        </button>
+      </li>
+      <li>
+        <button type="button" className={option} onClick={() => onPick("trip")}>
+          <Luggage aria-hidden className="size-5 text-court-300" /> {t("calendar.addKinds.trip")}
+        </button>
+      </li>
+      {trips.map((trip) => (
+        <li key={trip.id}>
+          <button type="button" className={option} onClick={() => onPick("flight", trip)}>
+            <PlaneTakeoff aria-hidden className="size-5 text-sky-400" />
+            <span className="truncate">{t("calendar.addKinds.flight", { trip: trip.name })}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A trip on a day's details: its name, city and days, with edit, add flight and delete. */
+function TripRow({
+  trip,
+  onEdit,
+  onAddFlight,
+  onDelete,
+}: {
+  trip: Trip;
+  onEdit: () => void;
+  onAddFlight: () => void;
+  onDelete: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const span = tripSpan(trip);
+  const icon =
+    "grid size-10 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white";
+  return (
+    <section
+      aria-label={trip.name}
+      data-trip={trip.id}
+      className="flex min-w-0 items-center gap-3 rounded-2xl bg-white/[0.04] p-2.5"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-trip text-on-trip">
+        <Luggage aria-hidden className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{trip.name}</span>
+        <span className="block truncate text-sm text-white/55">
+          {[
+            trip.city && cityName(trip.city, locale),
+            t("calendar.stayDays", {
+              from: formatDay(span.startsOn, locale, { weekday: undefined }),
+              to: formatDay(span.endsOn, locale, { weekday: undefined }),
+            }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onAddFlight}
+        aria-label={t("calendar.trip.addFlight")}
+        title={t("calendar.trip.addFlight")}
+        className={icon}
+      >
+        <PlaneTakeoff className="size-[18px]" />
+      </button>
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={t("calendar.trip.edit")}
+        title={t("calendar.trip.edit")}
+        className={icon}
+      >
+        <Pencil className="size-[18px]" />
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={t("calendar.trip.delete")}
+        title={t("calendar.trip.delete")}
+        className={icon}
+      >
+        <Trash2 className="size-[18px]" />
+      </button>
+    </section>
+  );
+}
+
 function dayLabel(
   day: string,
   items: CalendarItem[],
   alert: AlertLevel | undefined,
+  clash: "hard" | "soft" | "kept" | undefined,
   locale: Locale,
   t: Translate,
 ): string {
@@ -1035,6 +1457,7 @@ function dayLabel(
   if (items.some((i) => i.keyDate || i.season)) parts.push(t("calendar.types.key"));
   for (const h of items.filter((i) => i.holiday)) parts.push(h.holiday![locale]);
   if (alert) parts.push(t("calendar.alertsLabel"));
+  if (clash && clash !== "kept") parts.push(t("calendar.conflicts.badge"));
   return parts.join(", ");
 }
 

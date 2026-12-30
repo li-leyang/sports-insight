@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/35 transition outline-none focus:border-court-400/70 focus:bg-white/8";
+  "w-full min-w-0 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/35 transition outline-none focus:border-court-400/70 focus:bg-white/8";
 
 export function Field({
   label,

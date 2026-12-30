@@ -20,6 +20,8 @@ export interface UserEvent {
   startsOn: string;
   /** `HH:mm`, or undefined for all-day. */
   startTime?: string;
+  /** `HH:mm`; undefined means the type's usual length (see conflicts.ts). */
+  endTime?: string;
   /** Inclusive last day for multi-day events. */
   endsOn?: string;
   location?: string;
@@ -69,6 +71,35 @@ export function daysAnywhere(now: Date): string[] {
     h === 0 ? "UTC" : `Etc/GMT${h > 0 ? "-" : "+"}${Math.abs(h)}`,
   );
   return [...new Set(zones.map((zone) => dayIn(now.toISOString(), zone)))].sort();
+}
+
+/** Minutes a time zone is ahead of UTC at an instant (-420 for Pacific daylight time). */
+function offsetMinutes(at: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(at));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return (Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute")) - at) / 60_000;
+}
+
+/**
+ * Epoch ms of a wall-clock time on a day in a time zone, e.g. 19:30 on 2027-01-05 in Los Angeles. A time the
+ * clocks skip when they go forward (02:30) is the moment they jump to.
+ */
+export function zonedInstant(day: string, time: string, timeZone: string): number {
+  const wall = Date.parse(`${day}T${time}:00Z`);
+  const first = wall - offsetMinutes(wall, timeZone) * 60_000;
+  const second = wall - offsetMinutes(first, timeZone) * 60_000;
+  const reads = (at: number) => at + offsetMinutes(at, timeZone) * 60_000 === wall;
+  if (reads(second)) return second;
+  if (reads(first)) return first;
+  return Math.max(first, second);
 }
 
 function timeIn(iso: string, timeZone: string): string {

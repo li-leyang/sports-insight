@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Plus, X } from "lucide-react";
+import { MapPin, Pencil, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -23,8 +23,9 @@ function formatClock(hhmm: string, locale: "en" | "zh"): string {
 }
 
 /**
- * One line in a day's agenda. Tapping an editable event calls `onEdit`; games she covers get a remove
- * button when `onRemove` is given, and games of a team she follows an add button when `onAdd` is.
+ * One line in a day's agenda. Tapping an event, a flight or a travel day her games call for calls `onEdit`;
+ * games she covers get a remove button when `onRemove` is given, and games of a team she follows an add button
+ * when `onAdd` is.
  */
 export function CalendarItemRow({
   item,
@@ -90,8 +91,9 @@ export function CalendarItemRow({
         : to
           ? t("calendar.travelTo", { city: city(to) })
           : t("calendar.travelFrom", { city: city(from!) });
-    detail =
-      to && to.firstDay === item.day
+    detail = item.travel.planned
+      ? t("calendar.travelDay.movedFrom", { day: formatDay(item.travel.planned, locale) })
+      : to && to.firstDay === item.day
         ? t("calendar.travelSameDay")
         : to
           ? [
@@ -190,6 +192,22 @@ export function CalendarItemRow({
           <action.Icon className="size-[18px]" />
         </button>
       </div>
+    );
+  }
+  if (onEdit && (item.travel || item.flight)) {
+    // A travel day or a flight: tap to change it, with a pencil saying so.
+    const label = item.travel ? t("calendar.travelDay.change") : t("calendar.trip.editFlight");
+    return (
+      <button
+        type="button"
+        onClick={() => onEdit(item)}
+        aria-label={`${title}, ${label}`}
+        title={label}
+        className={cn(className, "hover:bg-white/6")}
+      >
+        {content}
+        <Pencil aria-hidden className="size-4 shrink-0 text-white/40" />
+      </button>
     );
   }
   return item.event && onEdit ? (

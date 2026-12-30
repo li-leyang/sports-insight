@@ -40,10 +40,32 @@ export interface TravelDay {
   day: string;
   from?: Stay;
   to?: Stay;
+  /** The day worked out from her games, when she moved it to `day`. */
+  planned?: string;
 }
 
+/**
+ * Which travel day this is: the one that takes her to a stay ("in", also the one between two stays), or the
+ * one that takes her away from the last stay of a run ("out"). Her changes are saved by it.
+ */
+export interface TravelLeg {
+  stayId: string;
+  leg: "in" | "out";
+}
+
+/** Her change to a travel day: travel on another day instead, or (null) no travel day at all. */
+export interface TravelMove extends TravelLeg {
+  day: string | null;
+}
+
+export function legOf(travel: TravelDay): TravelLeg {
+  return travel.to ? { stayId: travel.to.id, leg: "in" } : { stayId: travel.from!.id, leg: "out" };
+}
+
+export const legKey = (leg: TravelLeg) => `${leg.stayId}:${leg.leg}`;
+
 /** Arenas closer than this are the same city (the Lakers and the Clippers in Inglewood are 14 km apart). */
-const SAME_CITY_KM = 50;
+export const SAME_CITY_KM = 50;
 /**
  * Games in the same city stay together when at most this many days apart (Monday and Friday: yes).
  * Further apart, she goes home in between, so they are two stays.
@@ -73,6 +95,8 @@ export function buildStays(
   games: Game[],
   placeOf: (game: Game) => GamePlace | undefined,
   home?: { lat: number; lon: number },
+  /** Her booked trips: games in one city on one trip are one stay however far apart, she doesn't go home between. */
+  trips: readonly { startsOn: string; endsOn: string }[] = [],
 ): Stay[] {
   const stays: Stay[] = [];
   const sorted = [...new Map(games.map((g) => [g.id, g])).values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -87,7 +111,8 @@ export function buildStays(
       last &&
       !last.atHome &&
       distanceKm(last.place, place) < SAME_CITY_KM &&
-      daysBetween(last.lastDay, day) <= MAX_DAYS_BETWEEN_GAMES
+      (daysBetween(last.lastDay, day) <= MAX_DAYS_BETWEEN_GAMES ||
+        trips.some((t) => t.startsOn <= last.lastDay && day <= t.endsOn))
     ) {
       last.games.push(game);
       last.gameDays.push(day);
@@ -116,7 +141,7 @@ export function buildStays(
  * game is the very next day, she travels that morning. Home games need no travel, but she can't leave
  * before one: with a home game the day before, she flies on game day.
  */
-export function travelDays(stays: Stay[]): TravelDay[] {
+export function travelDays(stays: Stay[], moves: readonly TravelMove[] = []): TravelDay[] {
   const days: TravelDay[] = [];
   const joined = (a: Stay | undefined, b: Stay | undefined) =>
     a && b && !a.atHome && !b.atHome && daysBetween(a.lastDay, b.firstDay) <= 2;
@@ -133,7 +158,15 @@ export function travelDays(stays: Stay[]): TravelDay[] {
     }
     if (!joined(stay, next)) days.push({ day: addDays(stay.lastDay, 1), from: stay });
   });
-  return days;
+  if (!moves.length) return days;
+  // Her own changes win: a moved travel day keeps the planned one to go back to, a dropped one is gone.
+  const byLeg = new Map(moves.map((m) => [legKey(m), m]));
+  return days.flatMap((travel) => {
+    const move = byLeg.get(legKey(legOf(travel)));
+    if (!move) return [travel];
+    if (move.day === null) return [];
+    return move.day === travel.day ? [travel] : [{ ...travel, day: move.day, planned: travel.day }];
+  });
 }
 
 /**
@@ -144,8 +177,9 @@ export function roadDays(stays: Stay[], travel: TravelDay[]): Set<string> {
   const days = new Set<string>();
   for (const stay of stays) {
     if (stay.atHome) continue;
-    const start = travel.find((t) => t.to?.id === stay.id)?.day ?? stay.firstDay;
-    const end = travel.find((t) => t.from?.id === stay.id)?.day ?? stay.lastDay;
+    // A travel day she moved past a game day still leaves the stay's own days on the road.
+    const start = [travel.find((t) => t.to?.id === stay.id)?.day ?? stay.firstDay, stay.firstDay].sort()[0];
+    const end = [travel.find((t) => t.from?.id === stay.id)?.day ?? stay.lastDay, stay.lastDay].sort()[1];
     for (let day = start; day <= end; day = addDays(day, 1)) days.add(day);
   }
   return days;

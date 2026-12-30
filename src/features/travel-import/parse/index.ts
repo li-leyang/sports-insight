@@ -6,7 +6,7 @@
 import type { Extraction, ImportPayload, InboundMessage, ParseOutcome, ParsedFlight, ParsedHotel } from "../types";
 import { brandOf, type Brand } from "./brands";
 import { extractJsonLd, extractMicrodata, htmlToLines, textToLines } from "./html";
-import { airportCity } from "./places";
+import { airportCity } from "@/lib/airports";
 import { fromSchemaOrg } from "./schema-org";
 import { codeAfter } from "./text";
 
