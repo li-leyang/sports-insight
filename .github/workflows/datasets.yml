@@ -3,7 +3,7 @@
 # supabase/migrations/0017_datasets.sql). Pages read the newer of that copy and the committed file (src/lib/datasets.ts)
 # and show its age; a failed sync is recorded, so its stamp turns amber instead of passing old data off as fresh.
 # Needs the repository secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATASET_WRITE_TOKEN.
-# See README, Data freshness.
+# See docs/data.md, Datasets table.
 name: Datasets
 
 on:
@@ -59,7 +59,7 @@ jobs:
           esac
           # Salaries are not here: ESPN sends GitHub's runners an empty page, so they are synced from a home
           # connection (npm run sync:salaries, then node scripts/publish-datasets.mjs data/salaries/*.json).
-          # The files each script writes; salaries and transactions write one per season or year.
+          # The files each script writes; transactions writes one per year.
           files() {
             case "$1" in
               records) echo data/nba-records.json ;;
@@ -68,7 +68,6 @@ jobs:
               history) echo data/team-history.json ;;
               coaches) echo data/team-coaches.json ;;
               owners) echo data/team-owners.json ;;
-              salaries) ls data/salaries/*.json ;;
               transactions) ls data/transactions/*.json ;;
               *) echo "::error::No dataset named $1" >&2; return 1 ;;
             esac

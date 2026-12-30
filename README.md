@@ -122,7 +122,7 @@ Each job's own route stays for manual runs and the GitHub Actions fallback; a ne
 
 | Workflow                                               | When                               | What it does                                                                        |
 | ------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| [CI](.github/workflows/ci.yml)                         | Pull requests and pushes to main   | Lint, formatting, typecheck, unit tests, and E2E on a local Supabase                |
+| [CI](.github/workflows/ci.yml)                         | Pull requests and pushes to main   | Lint, unused code, formatting, typecheck, unit tests, and E2E on a local Supabase   |
 | [Release](.github/workflows/release.yml)               | Pushes to main                     | Tags the next patch release, publishes it, deploys it to Vercel and checks the site |
 | [Datasets](.github/workflows/datasets.yml)             | Daily 10:30 UTC, Mondays 11:30 UTC | Reruns the sync scripts and stores the files in the `datasets` table                |
 | [Takes](.github/workflows/takes.yml)                   | Hourly at :35                      | Has Gemini digest new podcast episodes into commentator takes                       |

@@ -1,6 +1,6 @@
 # A fallback for Vercel Schedules (vercel.json): runs Today's brief jobs from GitHub Actions instead.
 # Off unless the repository variable BRIEF_SCHEDULE_FALLBACK is "true"; needs the secrets BRIEF_SITE_URL (the
-# site address, https://...) and CRON_SECRET (the same as on Vercel). See README, Daily brief.
+# site address, https://...) and CRON_SECRET (the same as on Vercel). See docs/operations.md, Vercel.
 name: Brief schedule
 
 on:
