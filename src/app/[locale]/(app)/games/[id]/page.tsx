@@ -1,4 +1,4 @@
-import { ArrowRight, Mic, PlugZap } from "lucide-react";
+import { ArrowRight, Mic, MicVocal, PlugZap } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -100,16 +100,26 @@ async function Prep({
         : `/prep?game=${game.id}`;
   return (
     <div className="grid grid-cols-1 gap-3">
-      {inTab && (
+      <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
         <Link
-          href={localePath(locale, inTab)}
-          className="hover:text-court-200 flex w-fit items-center gap-1.5 justify-self-end text-sm font-medium text-court-300 transition"
+          href={localePath(locale, `/games/${game.id}/postgame`)}
+          className="hover:text-court-200 flex h-9 items-center gap-1.5 text-sm font-medium text-court-300 transition"
         >
-          <Mic className="size-4" />
-          {t("prepTab.openInTab")}
+          <MicVocal className="size-4" />
+          {t("postgame.open")}
           <ArrowRight className="size-4" />
         </Link>
-      )}
+        {inTab && (
+          <Link
+            href={localePath(locale, inTab)}
+            className="hover:text-court-200 flex h-9 items-center gap-1.5 text-sm font-medium text-court-300 transition"
+          >
+            <Mic className="size-4" />
+            {t("prepTab.openInTab")}
+            <ArrowRight className="size-4" />
+          </Link>
+        )}
+      </div>
       <PrepWorkbench
         key={data.open?.id ?? "new"}
         gameId={game.id}

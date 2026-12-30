@@ -26,6 +26,17 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Finished games' preps are in the archive, searchable by team and read only.
 - Details in [prep.md](prep.md).
 
+## Post-game interviews
+
+- Each game's **Post-game** page (from the game page or the Prep tab's next-game card) works from tip-off to after the interview, phone first.
+- Shortlist up to 3 players per team for PR, and jot sideline notes, stamped with the game clock, from the box that stays on top.
+- As the game reaches the end of Q3, 5:00 and 3:00 left in Q4, overtime and the final, 5 or 6 tailored questions are written for each shortlisted player, plus a team fallback set.
+- A close, late game prepares both teams; after the final only the winner shows.
+- When PR confirms a player, his latest set shows at once and is refreshed; tick the questions to ask and copy them.
+- Paste or record the answer for a natural Chinese translation, paragraph by paragraph next to the English.
+- Your own interview style, with examples, is set in **Profile**.
+- Details in [postgame.md](postgame.md).
+
 ## Players, teams and stats
 
 - Search any player or team in English or Chinese, including nicknames and Hong Kong and Taiwan team names.

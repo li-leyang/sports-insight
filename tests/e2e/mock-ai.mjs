@@ -8,6 +8,11 @@
 // free tier, a request with Google Search is refused for quota (unless the prompt contains E2E_SEARCH_OK,
 // when it is answered with grounding metadata whose links are redirects this server follows); a prompt with
 // E2E_FREE_QUOTA is refused for the daily free quota, and one with E2E_BUSY is answered "busy" (503).
+// Post-game (src/features/postgame): POST /v1beta/models/<model>:generateContent answers a question request
+// with a set per player in its <players> block and the team set, and a recording with a transcript; a streamed
+// request with numbered paragraphs gets them back "translated", one to one (E2E_COUNT_MISMATCH drops one).
+// GET /espn/summary?event=<id> stands in for ESPN's live game (ESPN_LIVE_BASE_URL): a game a test scripted with
+// PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
 // the tests to check what the app sent (tests run side by side, so each marks its own).
 //
@@ -292,11 +297,84 @@ async function streamGemini(res, body, model, base) {
   res.end();
 }
 
+/** The post-game questions for one team: a set per player in the prompt's <players> block, then the team's. */
+function postgameAnswer(user) {
+  const players = [...(user.split("<players>")[1]?.split("</players>")[0] ?? "").matchAll(/- id (\d+): (.+)/g)];
+  const note = user.match(/<sideline_notes>\n- \[[^\]]*\] (.+)/)?.[1];
+  const moment = user.match(/Moment: (.+)\./)?.[1] ?? "";
+  const set = (who) =>
+    [1, 2, 3, 4, 5, 6].map((n) => ({
+      question:
+        n === 1 && note
+          ? `${who}, we saw this from the sideline: ${note.slice(0, 80)}. What was going on?`
+          : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
+      intent: n === 1 && note ? "Draws on the sideline note." : `Angle ${n}: the moment and the momentum.`,
+    }));
+  return {
+    sets: [
+      ...players.map(([, id, name]) => ({ scenario: "player", playerId: id, questions: set(name) })),
+      { scenario: "team", playerId: "", questions: set("Team").slice(0, 5) },
+    ],
+  };
+}
+
+/** A "translation" of numbered paragraphs, one to one: each paragraph's words marked as Chinese. */
+function translation(user) {
+  const paragraphs = [...user.matchAll(/\[\[(\d+)\]\] (.+)/g)].map((m) => [Number(m[1]), m[2]]);
+  const kept = user.includes("E2E_COUNT_MISMATCH") ? paragraphs.slice(0, -1) : paragraphs;
+  return kept.map(([n, en]) => `[[${n}]] 译文${n}：${en}`).join("\n\n");
+}
+
+async function generateGemini(res, body, model) {
+  const user = geminiText(body);
+  if (user.includes("E2E_BUSY")) {
+    return geminiError(res, 503, "UNAVAILABLE", "This model is currently experiencing high demand.");
+  }
+  if (user.includes("E2E_FREE_QUOTA")) {
+    return geminiError(res, 429, "RESOURCE_EXHAUSTED", "You exceeded your current quota.", [
+      {
+        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }],
+      },
+    ]);
+  }
+  const audio = body.contents?.[0]?.parts?.some((p) => p.inlineData);
+  // Long enough to see the page say it is writing.
+  await sleep(audio ? 300 : 900);
+  const text = audio
+    ? "Um, yeah, it was a big win for us tonight.\n\nYou know, the guys stepped up when it mattered, man."
+    : JSON.stringify(postgameAnswer(user));
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      modelVersion: model,
+      candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP", index: 0 }],
+      usageMetadata: { promptTokenCount: 4000, candidatesTokenCount: 1300, totalTokenCount: 5300 },
+    }),
+  );
+}
+
+async function streamTranslation(res, body, model) {
+  const text = translation(geminiText(body));
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const send = (chunk) => res.write(`data: ${JSON.stringify({ modelVersion: model, ...chunk })}\r\n\r\n`);
+  for (let i = 0; i < text.length; i += 12) {
+    send({ candidates: [{ content: { role: "model", parts: [{ text: text.slice(i, i + 12) }] }, index: 0 }] });
+    await sleep(15);
+  }
+  send({ candidates: [{ content: { role: "model", parts: [{ text: "" }] }, finishReason: "STOP", index: 0 }] });
+  res.end();
+}
+
+const ESPN_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary";
+
 const REDIRECTS = { preview: SEARCH_URL, injuries: FETCH_URL };
 
 /** Starts the stand-in on a port (0 for any free one); resolves to its server once it listens. */
 export function startMock(port) {
   const requests = [];
+  /** Live games the tests scripted, by ESPN event id. */
+  const live = new Map();
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -311,12 +389,42 @@ export function startMock(port) {
       res.end("ok");
       return;
     }
+    const scripted = url.pathname.match(/^\/_test\/live\/(\d+)$/);
+    if (scripted && req.method === "PUT") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        live.set(scripted[1], JSON.parse(raw));
+        res.end("ok");
+      });
+      return;
+    }
+    if (scripted && req.method === "DELETE") {
+      live.delete(scripted[1]);
+      res.end("ok");
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/espn/summary") {
+      const event = url.searchParams.get("event") ?? "";
+      if (live.has(event)) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(live.get(event)));
+        return;
+      }
+      fetch(`${ESPN_SUMMARY}?event=${encodeURIComponent(event)}`, { headers: { accept: "application/json" } })
+        .then(async (r) => {
+          res.writeHead(r.status, { "content-type": "application/json" });
+          res.end(await r.text());
+        })
+        .catch(() => res.writeHead(502).end());
+      return;
+    }
     const redirect = url.pathname.match(/^\/grounding-api-redirect\/(\w+)$/);
     if (redirect) {
       res.writeHead(302, { location: REDIRECTS[redirect[1]] ?? "https://www.espn.com/" }).end();
       return;
     }
-    const gemini = url.pathname.match(/^\/v1(?:beta)?\/models\/([^/:]+):streamGenerateContent$/);
+    const gemini = url.pathname.match(/^\/v1(?:beta)?\/models\/([^/:]+):(streamGenerateContent|generateContent)$/);
     if (req.method === "POST" && (url.pathname === "/v1/messages" || gemini)) {
       let raw = "";
       req.on("data", (chunk) => (raw += chunk));
@@ -331,7 +439,13 @@ export function startMock(port) {
           prompt,
         });
         if (requests.length > 50) requests.shift();
-        const run = gemini ? streamGemini(res, body, gemini[1], base) : streamClaude(res, body);
+        const run = !gemini
+          ? streamClaude(res, body)
+          : gemini[2] === "generateContent"
+            ? generateGemini(res, body, gemini[1])
+            : /\[\[1\]\]/.test(prompt)
+              ? streamTranslation(res, body, gemini[1])
+              : streamGemini(res, body, gemini[1], base);
         run.catch(() => res.end());
       });
       return;

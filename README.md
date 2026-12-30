@@ -51,9 +51,11 @@ Only the Supabase values are required; a feature whose variables are missing is 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                           | .env.local, Vercel                 | Gmail OAuth for the travel import                                       |
 | `GMAIL_TOKEN_KEY`                                                    | .env.local, Vercel                 | Encrypts stored Gmail refresh tokens                                    |
 | `TRAVEL_SYNC_TOKEN`                                                  | .env.local, Vercel                 | Lets the app call the Gmail sync's database functions                   |
-| `GEMINI_API_KEY`                                                     | .env.local, Vercel, GitHub secrets | Pregame prep, Trade take cards and commentator takes (free tier)        |
+| `GEMINI_API_KEY`                                                     | .env.local, Vercel, GitHub secrets | Prep, post-game, Trade take cards and commentator takes (free tier)     |
 | `ANTHROPIC_API_KEY`                                                  | .env.local, Vercel                 | Pregame prep with Claude                                                |
 | `PREP_MODEL_PROVIDER`, `PREP_*_MODEL`                                | .env.local, Vercel                 | Which provider and models write the prep ([docs/prep.md](docs/prep.md)) |
+| `POSTGAME_*_MODEL`                                                   | .env.local, Vercel                 | Post-game interview models ([docs/postgame.md](docs/postgame.md))       |
+| `ESPN_LIVE_BASE_URL`                                                 | Tests only                         | The live game's source; the E2E tests point it at their stand-in        |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | .env.local, Vercel                 | Web Push keys and contact address                                       |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`                           | .env.local, Vercel                 | r/nba on Trending                                                       |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                 | GitHub secrets                     | Deploys each release from the Release workflow                          |

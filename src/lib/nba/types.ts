@@ -421,3 +421,64 @@ export interface InjuryReport {
   /** ISO, when ESPN last updated the entry. */
   date?: string;
 }
+
+/** One play of a game being played (or just over), as the post-game interview tools read it. */
+export interface LivePlay {
+  period: number;
+  /** Time left in the period as ESPN shows it: "11:43", or "45.2" in the last minute. */
+  clock: string;
+  homeScore: number;
+  awayScore: number;
+  /** The team the play is credited to. */
+  teamId?: TeamId;
+  /** ESPN's type: "Jump Shot", "Substitution", "End Period"… */
+  type: string;
+  text: string;
+  scoring: boolean;
+  points: number;
+  /** The players in it, the one who made it first (the shooter, then an assister or a blocker). */
+  playerIds: PlayerId[];
+}
+
+/** A player's line in a game being played. */
+export interface LivePlayerLine extends BoxLine {
+  id: PlayerId;
+  name: string;
+  jersey?: string;
+  position?: string;
+  headshot?: string;
+  starter: boolean;
+  min: number;
+  pm: number;
+}
+
+export interface LiveSide {
+  teamId: TeamId;
+  abbreviation: string;
+  name: string;
+  home: boolean;
+  score: number;
+  /** Set once the game is over. */
+  winner?: boolean;
+  /** Points in each period so far. */
+  periods: number[];
+  /** Those who have played, in ESPN's order (starters first). */
+  players: LivePlayerLine[];
+}
+
+/** A game as it stands right now: status, score, every player's line and the play-by-play so far. */
+export interface LiveGame {
+  id: GameId;
+  state: GameState;
+  /** ESPN's words for the status: "1:31 - 4th Quarter", "End of 3rd Quarter", "Final/OT". */
+  statusDetail: string;
+  /** While on and after: the period, 5 and up for overtimes. */
+  period?: number;
+  /** Time left in the period: "5:21", "0.0" between periods. */
+  clock?: string;
+  /** Between periods (the clock has run out and the next hasn't started). */
+  betweenPeriods: boolean;
+  home: LiveSide;
+  away: LiveSide;
+  plays: LivePlay[];
+}
