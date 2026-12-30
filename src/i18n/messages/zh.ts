@@ -295,6 +295,7 @@ export const zh: Messages = {
     allTrending: "查看全部热搜",
     none: "暂无通知",
     unread: "未读",
+    markAllRead: "全部已读",
   },
   owners: {
     label: "球队老板",

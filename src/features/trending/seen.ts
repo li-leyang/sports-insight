@@ -1,13 +1,12 @@
 /**
  * What the reader has already seen of the hot lists, kept in this browser: the entries shown on the Trending
- * page (`seen`), those read in the notifications panel (`read`), and those a toast has already announced
- * (`announced`), so nothing is announced twice. Keys are dropped after three days; by then an entry is long
+ * page (`seen`) and those a toast has already announced (`announced`), so nothing is announced twice. What she
+ * read in the notifications panel is kept per person on the server (src/features/notifications). Keys are dropped after three days; by then an entry is long
  * off its list.
  */
-export type SeenStore = "seen" | "read" | "announced";
+export type SeenStore = "seen" | "announced";
 
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
-const EVENT = "trending-seen";
 const storageKey = (store: SeenStore) => `trending:${store}`;
 
 function read(store: SeenStore): Record<string, number> | undefined {
@@ -39,15 +38,4 @@ export function remember(store: SeenStore, keys: string[]) {
   } catch {
     // Private mode or a full store: alerts just come back next time.
   }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-/** Calls `onChange` when the stores change, in this tab or another. */
-export function subscribe(onChange: () => void): () => void {
-  window.addEventListener(EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
 }

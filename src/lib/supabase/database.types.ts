@@ -150,6 +150,8 @@ export interface Database {
         team_id: string;
         added_at: string;
       }>;
+      /** Notifications she has read (src/features/notifications), by the notification's key. */
+      notification_reads: Row<{ user_id: string; key: string; read_at: string }>;
       pregame_preps: Row<{
         id: string;
         user_id: string;
