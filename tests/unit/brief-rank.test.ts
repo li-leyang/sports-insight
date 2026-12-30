@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { NewsItem, Story } from "@/features/brief/model";
-import { kindScore, liveScore, MY_GAMES_BOOST, type RankContext, storyScore } from "@/features/brief/rank";
+import {
+  CREDIT_BONUS,
+  creditBonus,
+  kindScore,
+  liveScore,
+  MY_GAMES_BOOST,
+  pinned,
+  rankForReader,
+  type RankContext,
+  storyScore,
+} from "@/features/brief/rank";
 
 const ctx = (over: Partial<RankContext> = {}): RankContext => ({
   fame: (id) => ({ "3975": 78, "4433247": 21 })[id] ?? 0,
@@ -76,5 +86,57 @@ describe("liveScore", () => {
 
   it("does not grow for a story from the future", () => {
     expect(liveScore({ ...s, lastAt: "2026-12-28T13:00:00Z" }, now, new Set())).toBe(10);
+  });
+});
+
+describe("who broke it", () => {
+  it("adds most for Shams, less for the other top insiders, a little for anyone credited", () => {
+    const base = storyScore(story({ topic: "trade", status: "report" }), items("yahoo"), ctx()).score;
+    const by = (firstReporter: string) =>
+      storyScore(story({ topic: "trade", status: "report", firstReporter }), items("yahoo"), ctx()).score - base;
+    expect(by("Shams Charania")).toBeCloseTo(CREDIT_BONUS.lead, 5);
+    expect(by("Marc Stein")).toBeCloseTo(CREDIT_BONUS.top, 5);
+    expect(by("ESPN")).toBeCloseTo(CREDIT_BONUS.outlet, 5);
+    expect(CREDIT_BONUS.lead).toBeGreaterThan(CREDIT_BONUS.top);
+    // A column quoting him isn't his scoop.
+    expect(creditBonus({ topic: "other", firstReporter: "Shams Charania" })).toBe(0);
+  });
+
+  const now = new Date("2026-12-29T22:00:00Z").getTime();
+  const row = (id: string, over: Partial<Story>) => ({
+    id,
+    score: 10,
+    teams: [] as string[],
+    topic: "other" as Story["topic"],
+    outlets: 3,
+    firstAt: "2026-12-29T21:00:00Z",
+    lastAt: "2026-12-29T21:00:00Z",
+    ...over,
+  });
+
+  it("puts a trade or signing Shams broke in the last day above everything", () => {
+    const shams = row("shams", {
+      topic: "trade",
+      score: 12,
+      firstReporter: "Shams Charania",
+      firstAt: "2026-12-29T09:00:00Z",
+      lastAt: "2026-12-29T09:00:00Z",
+    });
+    const injury = row("injury", { topic: "injury", score: 18 });
+    const mine = row("mine", { topic: "game", score: 15, teams: ["9"] });
+    const stein = row("stein", { topic: "trade", score: 12, firstReporter: "Marc Stein" });
+    const ranked = rankForReader([injury, mine, stein, shams], now, new Set(["9"])).map((s) => s.id);
+    expect(ranked[0]).toBe("shams");
+    expect(ranked.slice(1)).toEqual(["injury", "mine", "stein"]);
+  });
+
+  it("pins it for a day, official or not, and not a release or a column", () => {
+    const base = { topic: "trade" as const, firstReporter: "Shams Charania", firstAt: "2026-12-29T09:00:00Z" };
+    expect(pinned(base, now)).toBe(true);
+    expect(pinned({ ...base, topic: "signing" }, now)).toBe(true);
+    expect(pinned({ ...base, firstAt: "2026-12-28T21:00:00Z" }, now)).toBe(false);
+    expect(pinned({ ...base, topic: "release" }, now)).toBe(false);
+    expect(pinned({ ...base, topic: "other" }, now)).toBe(false);
+    expect(pinned({ ...base, firstReporter: "Chris Haynes" }, now)).toBe(false);
   });
 });

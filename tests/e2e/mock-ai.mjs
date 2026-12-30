@@ -57,6 +57,8 @@ function prep(user, links = "claude") {
   const length = all ? null : (user.match(/独白目标时长：(\d:\d\d)/)?.[1] ?? "2:30");
   const types = Object.keys(WHO).filter((k) => user.split("受访对象类型：")[1]?.split("\n")[0]?.includes(k));
   const notes = user.match(/<first_hand_notes>\n([\s\S]*?)\n<\/first_hand_notes>/)?.[1];
+  // The site's data lists a recent move (src/features/prep/grounding.ts): analyze the first one, as the prompt asks.
+  const move = user.match(/### 1\. (\S+) · (.+?) · 首次报道 (\S+)\n- 涉及球队：(.+)\n- 标题：(.+)/);
   return [
     "# 赛前深度研究简报",
     "",
@@ -64,6 +66,19 @@ function prep(user, links = "claude") {
     `- 主队近 10 场 7 胜 3 负，进攻效率排进联盟前五；核心后卫最近五场场均 28.6 分，三分命中率四成以上${cite("ESPN", SEARCH_URL)}。`,
     "- 客队近期客场 1 胜 4 负，第四节净效率明显下滑，替补得分是联盟后段。",
     "",
+    ...(move
+      ? [
+          "## 近期交易分析",
+          "",
+          `### ${move[4]}的${move[1]}（${move[2].replace(/（.*$/, "")}）`,
+          `1. **交易内容**（事实）：${move[5]}（${move[2].replace(/（.*$/, "")}，${move[3]}）。选秀权保护条款：待确认。`,
+          "2. **交易评级**（观点）：两队各 B，理由是各取所需。",
+          "3. **动机与目的**（观点）：一方冲击季后赛，一方为下赛季腾出薪资空间。",
+          "4. **核心风险**（观点）：新援磨合需要时间；伤病史。",
+          "5. **对本场的影响**：新援能否出战以官方为准。",
+          "",
+        ]
+      : []),
     "## 伤病报告与出战状态",
     `- 主队核心赛前投篮热身正常，预计出战${cite("ESPN", SEARCH_URL)}。`,
     `- 官方伤病报告暂无新增${cite("NBA", FETCH_URL)}。`,
@@ -95,10 +110,14 @@ function prep(user, links = "claude") {
     ...types.flatMap((t) => [
       `## ${WHO[t]}`,
       "",
-      ...[1, 2, 3, 4, 5].flatMap((n) => [
-        `${n}. What's the mood in the locker room after the last game? (${t} ${n})`,
-        `   意图：了解球队士气 ${n}。`,
-      ]),
+      ...[1, 2, 3, 4, 5].flatMap((n) =>
+        move && n === 1
+          ? [`${n}. How does the new trade change the rotation tonight? (${t} ${n})`, `   意图：了解交易对轮换的影响。`]
+          : [
+              `${n}. What's the mood in the locker room after the last game? (${t} ${n})`,
+              `   意图：了解球队士气 ${n}。`,
+            ],
+      ),
       "",
     ]),
   ].join("\n");

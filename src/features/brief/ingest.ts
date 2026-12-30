@@ -21,11 +21,13 @@ import { lexicon, type Lexicon } from "@/features/trending/match";
 import type { PlatformId } from "@/features/trending/platforms";
 import { getAllPlayers, getArticle, getInjuries, getNews, getScoreboard } from "@/lib/espn/client";
 import { readFeed } from "@/lib/feeds/client";
+import { plainText } from "@/lib/feeds/parse";
 import { dayInZone } from "@/lib/format";
 import type { Game, NewsArticle } from "@/lib/nba/types";
-import { creditOf, topicOf, topicOfTransaction } from "./classify";
+import { topicOf, topicOfTransaction } from "./classify";
 import { clusterItems } from "./cluster";
 import { injuryChanges, injuryItem, injuryRow } from "./injuries";
+import { bylineCredit, creditOf } from "./insiders";
 import type { Heat, MediaEpisode, NewsItem, Performance } from "./model";
 import { type RankContext, storyScore } from "./rank";
 import { MEDIA_SOURCES, NEWS_SOURCES, RSS_SOURCES, sourceOf } from "./sources";
@@ -36,6 +38,7 @@ import {
   claimRun,
   finishRun,
   prune,
+  readBriefAsWriter,
   readIngestState,
   replaceStories,
   saveEpisodes,
@@ -47,6 +50,7 @@ import {
   type Writer,
 } from "./store";
 import { tagItem } from "./tag";
+import { writeTradeCard } from "./trade-card-job";
 
 const HOUR = 3_600_000;
 /** Stories are made again from the last three days of items. */
@@ -84,7 +88,7 @@ export async function runJob(job: Job, trigger: Trigger, now = new Date()): Prom
   try {
     const state = await readIngestState(w, new Date(now.getTime() - WINDOW).toISOString());
     last = state.runs[job]?.detail ?? {};
-    if (job === "news") stories = await news(w, state, last, sources, now);
+    if (job === "news") stories = await news(w, state, last, sources, now, trigger);
     else await media(w, last, sources, now);
     ok = Object.values(sources).every((s) => s.ok);
   } finally {
@@ -165,6 +169,7 @@ async function news(
   last: Record<string, SourceRun>,
   sources: Record<string, SourceRun>,
   now: Date,
+  trigger: Trigger,
 ): Promise<number> {
   const since = now.getTime() - WINDOW;
   const { lex, teamOf } = await names();
@@ -209,6 +214,8 @@ async function news(
         }
         // Keep an earlier run's credit when this one has no text to read it from.
         item.reporter ??= known.get(item.id)?.reporter;
+        // Shams writes up his own scoops: his byline credits him when the text names no one.
+        item.reporter ??= bylineCredit(item.byline, item.topic);
       }
       fresh.push(...items);
       return { value: undefined, count: items.length };
@@ -271,7 +278,10 @@ async function news(
               url: e.url,
               publishedAt: e.published,
               byline: e.author?.replace(/^\S+@\S+\s*\((.*)\)$/, "$1"),
-              reporter: creditOf(e.summary ?? "", source.paywalled ? "" : e.html),
+              // The whole public text: "As was first reported by ESPN's Shams Charania" is often past the dek.
+              reporter: source.paywalled
+                ? creditOf(e.summary ?? "")
+                : creditOf([e.summary ?? "", plainText(e.html ?? "")].join(" "), e.html),
               paywalled: source.paywalled,
               players: tags.players,
               teams: tags.teams,
@@ -362,6 +372,25 @@ async function news(
     },
     true,
   );
+  // A short take on a fresh big trade: one Gemini request a trade, when it is first seen. Last, as it may take a
+  // minute: the notifications don't wait for it.
+  // Scheduled runs only: a refresh on open has a minute, and a card can take most of one.
+  if (trigger === "schedule")
+    await step(
+      "trade-card",
+      last,
+      sources,
+      now,
+      async () => {
+        const cards = (await readBriefAsWriter(w, { stories: now.toISOString(), changes: now.toISOString() }))
+          .tradeCards;
+        const rows = stories.map((s) => ({ ...s, itemRows: s.items.flatMap((id) => byId.get(id) ?? []) }));
+        const wrote = await writeTradeCard(w, rows, cards, ctx.fame, etDay(0), now);
+        return { value: undefined, count: wrote ? 1 : 0 };
+      },
+      true,
+    );
+
   return stories.length;
 }
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   birthdayNear,
+  contractLine,
   easternDay,
   type GameFacts,
   groundingText,
+  type MoveFacts,
+  moveStatusZh,
   type TeamFacts,
   tipOffLine,
 } from "@/features/prep/grounding";
@@ -53,6 +56,7 @@ const facts: GameFacts = {
   }),
   away: team({ id: "10", name: "Houston Rockets", zh: "休斯顿火箭", abbreviation: "HOU" }),
   series: [{ day: "2026-11-02", home: "休斯顿火箭", away: "洛杉矶湖人", score: "101-99" }],
+  moves: [],
   milestones: ["勒布朗·詹姆斯（LeBron James）生涯得分 43,000，再有 100 就超越 某某，升至历史第 1"],
   missing: ["近5场数据"],
 };
@@ -99,5 +103,82 @@ describe("prep grounding", () => {
     expect(birthdayNear("1990-12-25", facts.date)).toBe("4 天前刚过生日");
     expect(birthdayNear("1990-06-01", facts.date)).toBeUndefined();
     expect(tipOffLine(facts.date)).toMatch(/^美东时间 2026年12月29日周二 22:30/);
+  });
+});
+
+describe("prep grounding: recent moves", () => {
+  // The Anthony Davis trade of 29 December 2026, as the brief had it before ESPN's transactions listed it.
+  const trade: MoveFacts = {
+    topic: "trade",
+    status: "insider",
+    reporter: "Shams Charania",
+    day: "2026-12-29",
+    teams: ["金州勇士", "华盛顿奇才"],
+    headline: "Sources: Warriors land Anthony Davis, ship Draymond Green to Wizards",
+    players: [
+      {
+        name: "Anthony Davis",
+        zh: "安东尼·戴维斯",
+        team: "华盛顿奇才",
+        salary: 54126450,
+        later: [{ end: 2028, salary: 58456566, option: "player" }],
+        season: { games: 27, min: 34.5, pts: 25.2, reb: 11.4, ast: 3.1 },
+      },
+      { name: "Moses Moody", team: "金州勇士", salary: 11574075 },
+    ],
+    sources: [
+      {
+        outlet: "Hoops Rumors",
+        day: "2026-12-29",
+        title: "Wizards To Trade Anthony Davis To Warriors",
+        reporter: "Shams Charania",
+        text: "The Wizards are trading Anthony Davis to Golden State, reports Shams Charania of ESPN (Twitter link).",
+      },
+    ],
+  };
+  const text = groundingText({
+    ...facts,
+    moves: [trade, { ...trade, topic: "signing", status: "rumor", reporter: undefined, players: [], sources: [] }],
+    cap: {
+      lines: { season: "2026-27", cap: 164961000, tax: 200428000, firstApron: 209015000, secondApron: 221686000 },
+      teams: [{ team: "金州勇士", payroll: 212000000, over: "第一土豪线", next: { line: "第二土豪线", by: 9686000 } }],
+    },
+  });
+
+  it("says how sure each move is: Shams's report is not a rumor, and not official either", () => {
+    expect(text).toContain("## 近期交易与签约（近 14 天；ESPN 官方交易记录常滞后一两天");
+    expect(text).toContain(
+      "### 1. 交易 · Shams Charania 报道（ESPN 首席 NBA 内幕记者首发，视为已达成，不是传闻；尚待官方确认） · 首次报道 2026-12-29",
+    );
+    expect(text).toContain("### 2. 签约 · 传闻（未注明信源）");
+    expect(moveStatusZh({ status: "official" })).toContain("官方");
+    expect(moveStatusZh({ status: "reported", reporter: "Marc Stein" })).toBe("据 Marc Stein 报道（尚待官方确认）");
+  });
+
+  it("gives the outlets' own words, and each player's team, contract and season", () => {
+    expect(text).toContain("- 涉及球队：金州勇士、华盛顿奇才");
+    expect(text).toContain(
+      "  - 安东尼·戴维斯（Anthony Davis） | ESPN 名单当前球队：华盛顿奇才 | 合同：本赛季 $54,126,450；2027-28 $58,456,566（球员选项） | 本赛季：27场 34.5分钟 25.2分 11.4板 3.1助",
+    );
+    expect(text).toContain("  - Moses Moody | ESPN 名单当前球队：金州勇士 | 合同：本赛季 $11,574,075（本赛季后到期）");
+    expect(text).toContain(
+      "  - Hoops Rumors（2026-12-29，Shams Charania）《Wizards To Trade Anthony Davis To Warriors》：The Wizards are trading",
+    );
+  });
+
+  it("puts the payrolls against the cap lines", () => {
+    expect(text).toContain(
+      "- 2026-27 赛季工资帽线：工资帽 $164,961,000，奢侈税线 $200,428,000，第一土豪线 $209,015,000，第二土豪线 $221,686,000",
+    );
+    expect(text).toContain("- 金州勇士：总薪资 $212,000,000，已超过第一土豪线，距第二土豪线还有 $9,686,000");
+    expect(text).not.toMatch(/\n\n\n/);
+  });
+
+  it("writes no moves section without moves", () => {
+    expect(groundingText(facts)).not.toContain("近期交易与签约");
+    expect(contractLine({})).toBeUndefined();
+    expect(
+      contractLine({ salary: 1000, later: [{ end: 2028, salary: 2000, option: "team", guarantee: "none" }] }),
+    ).toBe("本赛季 $1,000；2027-28 $2,000（球队选项，非保障）");
   });
 });

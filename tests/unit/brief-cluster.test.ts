@@ -83,6 +83,54 @@ describe("clusterItems", () => {
     expect(s.status).toBe("report");
   });
 
+  it("makes a move official when an outlet says the team announced it", () => {
+    const [s] = cluster([
+      item({
+        source: "hoopsrumors",
+        topic: "trade",
+        players: ["6583"],
+        teams: ["27", "9"],
+        reporter: "Shams Charania",
+        title: "Wizards To Trade Anthony Davis To Warriors",
+      }),
+      item({
+        source: "hoopsrumors",
+        topic: "trade",
+        players: ["6583"],
+        teams: ["9", "27"],
+        publishedAt: at(20),
+        title: "Warriors Officially Acquire Anthony Davis From Wizards",
+      }),
+    ]);
+    expect(s).toMatchObject({
+      status: "official",
+      firstReporter: "Shams Charania",
+      items: [expect.any(String), expect.any(String)],
+    });
+  });
+
+  it("keeps the first reporter as later outlets confirm, and gives a bare ESPN credit to Shams", () => {
+    const base = { topic: "trade" as const, players: ["6583"], teams: ["27", "9"] };
+    const [s] = cluster([
+      item({ ...base, source: "realgm", reporter: "ESPN", title: "Wizards Trade Anthony Davis To Warriors" }),
+      item({
+        ...base,
+        source: "espn",
+        reporter: "Shams Charania",
+        publishedAt: at(1),
+        title: "Sources: Wizards trade Anthony Davis to Warriors",
+      }),
+      item({
+        ...base,
+        source: "athletic",
+        reporter: "The Athletic",
+        publishedAt: at(2),
+        title: "Wizards trade Anthony Davis to Warriors: Sources",
+      }),
+    ]);
+    expect(s).toMatchObject({ status: "report", outlets: 3, firstReporter: "Shams Charania" });
+  });
+
   it("keeps two moves of the same player apart when they are different kinds", () => {
     const p = { players: ["3978"], teams: ["7"] };
     const stories = cluster([

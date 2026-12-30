@@ -1,344 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import { isLocalSupabase } from "./auth";
+import { seedBrief } from "./brief-seed";
 
 /**
- * Today's brief, from rows written the way the ingest writes them (through the token-checked functions), so no
- * test reads a real feed. The page only ever reads stored rows; the refresh it starts on open is stubbed here.
+ * Today's brief, from rows written the way the ingest writes them (tests/e2e/brief-seed.ts), so no test reads a
+ * real feed. The page only ever reads stored rows; the refresh it starts on open is stubbed here.
  */
-
-// The writer seeded by supabase/seed.sql, on the local Supabase only.
-const TOKEN = process.env.E2E_BRIEF_WRITE_TOKEN ?? "local-brief-token";
-const HOUR = 3_600_000;
-
-async function seedBrief() {
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { persistSession: false },
-  });
-  const now = Date.now();
-  const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
-  const call = async (fn: string, args: Record<string, unknown>) => {
-    const { data, error } = await db.rpc(fn, { token: TOKEN, ...args });
-    if (error) throw new Error(`${fn}: ${JSON.stringify(error)}`);
-    return data;
-  };
-  const changeAt = ago(0.5);
-  const item = (over: Record<string, unknown>) => ({
-    kind: "news",
-    summary: null,
-    byline: null,
-    reporter: null,
-    paywalled: false,
-    game_id: null,
-    body: null,
-    ...over,
-  });
-  await call("add_news_items", {
-    items: [
-      item({
-        id: "e2e:athletic:derozan",
-        source: "athletic",
-        topic: "release",
-        title: "DeMar DeRozan, Nuggets agree to part ways after less than half a season together: Sources",
-        url: "https://www.nytimes.com/athletic/7894516/2026/12/28/demar-derozan-released-denver-nuggets-nba/",
-        published_at: ago(3),
-        reporter: "Shams Charania",
-        paywalled: true,
-        players: ["3978"],
-        teams: ["7"],
-      }),
-      item({
-        id: "e2e:hr:derozan",
-        source: "hoopsrumors",
-        topic: "release",
-        title: "Nuggets Waive DeMar DeRozan",
-        url: "https://www.hoopsrumors.com/2026/12/nuggets-waive-demar-derozan.html",
-        published_at: ago(2.5),
-        players: ["3978"],
-        teams: ["7"],
-      }),
-      item({
-        id: "txn:e2e:derozan",
-        source: "espn-transactions",
-        kind: "transaction",
-        topic: "release",
-        title: "Waived G DeMar DeRozan.",
-        url: "https://www.espn.com/nba/transactions",
-        published_at: ago(2),
-        players: ["3978"],
-        teams: ["7"],
-        body: JSON.stringify([{ date: ago(2).slice(0, 10), teamId: "7", note: "Waived G DeMar DeRozan." }]),
-      }),
-      item({
-        id: "e2e:hr:kuminga",
-        source: "hoopsrumors",
-        topic: "trade",
-        title: "Warriors, Hawks Discussing Jonathan Kuminga Trade",
-        url: "https://www.hoopsrumors.com/2026/12/warriors-hawks-discussing-jonathan-kuminga-trade.html",
-        published_at: ago(1),
-        reporter: "Marc Stein",
-        players: ["4433247"],
-        teams: ["9", "1"],
-      }),
-      item({
-        id: "e2e:espn:curry",
-        source: "espn",
-        topic: "injury",
-        title: "Warriors' Stephen Curry to have MRI on hyperextended knee",
-        url: "https://www.espn.com/nba/story/_/id/50905088/warriors-stephen-curry-mri",
-        published_at: ago(0.7),
-        players: ["3975"],
-        teams: ["9"],
-      }),
-      item({
-        id: `injury:3975:${changeAt}`,
-        source: "espn-injuries",
-        kind: "injury",
-        topic: "injury",
-        title: "Stephen Curry (Knee): Not listed -> Day-To-Day",
-        url: "https://www.espn.com/nba/player/_/id/3975",
-        published_at: changeAt,
-        players: ["3975"],
-        teams: ["9"],
-      }),
-    ],
-  });
-  const story = (over: Record<string, unknown>) => ({
-    status: "official",
-    game_id: null,
-    first_reporter: null,
-    heat: {},
-    ...over,
-  });
-  await call("replace_stories", {
-    since: ago(72),
-    stories: [
-      story({
-        id: "e2e:athletic:derozan",
-        topic: "release",
-        headline_id: "e2e:athletic:derozan",
-        players: ["3978"],
-        teams: ["7"],
-        first_at: ago(3),
-        last_at: ago(2),
-        first_reporter: "Shams Charania",
-        outlets: 3,
-        score: 30,
-        items: ["e2e:athletic:derozan", "e2e:hr:derozan", "txn:e2e:derozan"],
-      }),
-      story({
-        id: "e2e:hr:kuminga",
-        topic: "trade",
-        status: "report",
-        headline_id: "e2e:hr:kuminga",
-        players: ["4433247"],
-        teams: ["9", "1"],
-        first_at: ago(1),
-        last_at: ago(1),
-        first_reporter: "Marc Stein",
-        outlets: 1,
-        score: 25,
-        items: ["e2e:hr:kuminga"],
-      }),
-      story({
-        id: "e2e:espn:curry",
-        topic: "injury",
-        headline_id: "e2e:espn:curry",
-        players: ["3975"],
-        teams: ["9"],
-        first_at: ago(0.7),
-        last_at: changeAt,
-        outlets: 2,
-        score: 28,
-        items: ["e2e:espn:curry", `injury:3975:${changeAt}`],
-      }),
-    ],
-  });
-  await call("save_injuries", {
-    snapshot: [
-      { player_id: "3975", team_id: "9", name: "Stephen Curry", status: "Day-To-Day", injury: "Knee" },
-      { player_id: "4433247", team_id: "9", name: "Jonathan Kuminga", status: "Out", injury: "Shoulder" },
-    ],
-    changes: [
-      {
-        player_id: "3975",
-        team_id: "9",
-        name: "Stephen Curry",
-        from_status: null,
-        to_status: "Day-To-Day",
-        injury: "Knee",
-        changed_at: changeAt,
-      },
-    ],
-  });
-  const line = (pts: number, won: boolean) => ({
-    pts,
-    reb: 6,
-    ast: 9,
-    stl: 1,
-    blk: 0,
-    fgm: 15,
-    fga: 26,
-    tpm: 5,
-    tpa: 11,
-    ftm: 10,
-    fta: 12,
-    tov: 3,
-    min: 37,
-    score: won ? [121, 115] : [115, 121],
-    won,
-  });
-  await call("save_performances", {
-    perfs: [
-      {
-        game_id: "401999001",
-        player_id: "3945274",
-        team_id: "13",
-        opponent_id: "2",
-        played_at: ago(20),
-        line: line(45, true),
-        game_score: 34.1,
-        flags: ["40pts"],
-      },
-      {
-        game_id: "401999001",
-        player_id: "4065648",
-        team_id: "2",
-        opponent_id: "13",
-        played_at: ago(20),
-        line: line(31, false),
-        game_score: 22.4,
-        flags: [],
-      },
-    ],
-  });
-  await call("add_media_episodes", {
-    episodes: [
-      {
-        id: "e2e:zach-lowe:1",
-        source: "zach-lowe",
-        kind: "podcast",
-        title: "E2E: Knicks Extend KAT, and the Unsung Heroes of the Season",
-        url: "https://example.com/e2e/zach-lowe-1.mp3",
-        published_at: ago(5),
-        duration_seconds: 5354,
-        players: [],
-        teams: ["18"],
-      },
-    ],
-  });
-  await seedTakes(call, ago);
-  await call("set_brief_state", {
-    key: "x-trends",
-    value: {
-      fetchedAt: ago(0.1),
-      items: [{ title: "Steph", url: "https://x.com/search?q=Steph", rank: 3, players: ["3975"], teams: ["9"] }],
-    },
-  });
-  // Just brought up to date, so opening Today doesn't refresh it (tests that want that move the clock).
-  await call("claim_brief_run", { job: "news", min_gap_seconds: 0, stale_seconds: 0 });
-  await call("finish_brief_run", { job: "news", ok: true, detail: {} });
-}
-
-/**
- * Two digested episodes, as the takes job writes them (scripts/digest-takes.mts): First Take with Stephen A. Smith
- * and a guest the audio didn't name, and The Hoop Collective with Brian Windhorst. From real digests, shortened.
- */
-async function seedTakes(
-  call: (fn: string, args: Record<string, unknown>) => Promise<unknown>,
-  ago: (hours: number) => string,
-) {
-  await call("add_media_episodes", {
-    episodes: [
-      {
-        id: "e2e:first-take:1",
-        source: "first-take",
-        kind: "podcast",
-        title: "E2E: What have you seen from LeBron with the 76ers so far?",
-        url: "https://example.com/e2e/first-take-1.mp3",
-        published_at: ago(6),
-        duration_seconds: 2800,
-        players: ["1966"],
-        teams: ["20"],
-      },
-      {
-        id: "e2e:hoop-collective:1",
-        source: "hoop-collective",
-        kind: "podcast",
-        title: "E2E: KAT Extension Huge For Knicks",
-        url: "https://example.com/e2e/hoop-collective-1.mp3?updated=1",
-        published_at: ago(9),
-        duration_seconds: 3899,
-        players: ["3136195"],
-        teams: ["18"],
-      },
-    ],
-  });
-  const take = (over: Record<string, unknown>) => ({
-    players: [],
-    teams: [],
-    names: [],
-    strong: false,
-    check: "quote",
-    ...over,
-  });
-  await call("save_episode_takes", {
-    episode_id: "e2e:first-take:1",
-    model: "gemini-helium",
-    players: ["1966", "3059318"],
-    teams: ["20"],
-    takes: [
-      take({
-        speaker: "Stephen A. Smith",
-        players: ["1966"],
-        teams: ["20"],
-        names: ["LeBron James", "Philadelphia 76ers"],
-        zh: "Stephen A. Smith 称 LeBron James 为“长青史上最佳”，指出从未有人在如此漫长的职业生涯中保持如此巅峰状态。",
-        en: "Stephen A. Smith calls LeBron James the GOAT of longevity: no one has been this great for this long.",
-        quote: "There is no one who has been this great for this long.",
-        at: 1115,
-      }),
-      take({
-        speaker: "Stephen A. Smith",
-        players: ["3059318"],
-        teams: ["20"],
-        names: ["Joel Embiid", "Philadelphia 76ers"],
-        zh: "Stephen A. Smith 担心 76ers 的阵容深度，但预测只要 Joel Embiid 恢复七成状态，76ers 就能夺冠。",
-        en: "Stephen A. Smith worries about the 76ers' depth but predicts a title if Joel Embiid gets back to 70 percent.",
-        at: 1185,
-        strong: true,
-        check: "subject",
-      }),
-      take({
-        zh: "嘉宾认为 76ers 拥有联盟最佳首发五人组。",
-        en: "A guest says the 76ers have the best starting five in the league.",
-        teams: ["20"],
-        names: ["Philadelphia 76ers"],
-        at: 1076,
-      }),
-    ],
-  });
-  await call("save_episode_takes", {
-    episode_id: "e2e:hoop-collective:1",
-    model: "gemini-helium",
-    players: ["3136195"],
-    teams: ["18"],
-    takes: [
-      take({
-        speaker: "Brian Windhorst",
-        players: ["3136195"],
-        teams: ["18"],
-        names: ["Karl-Anthony Towns", "New York Knicks"],
-        zh: "Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约，因为 Towns 的身价只升不降。",
-        en: "Brian Windhorst argues the Knicks had to accept Karl-Anthony Towns' extension because his value only rose.",
-        quote: "With all due respect, the Knicks had to accept this deal.",
-        at: 218,
-      }),
-    ],
-  });
-  await call("claim_brief_run", { job: "takes", min_gap_seconds: 0, stale_seconds: 0 });
-  await call("finish_brief_run", { job: "takes", ok: true, detail: {} });
-}
 
 /** Stubs the refresh the page asks for, recording what it sent. */
 async function stubRefresh(page: Page, answer: Record<string, unknown> = { ran: true, ok: true }, delayMs = 600) {
@@ -355,43 +22,63 @@ test.describe("today's brief", () => {
   test.skip(!isLocalSupabase, "seeds the brief through the local Supabase's test writer");
   test.beforeAll(seedBrief);
 
-  test("top stories: one headline per story with every outlet, reports marked 传闻 until official", async ({
+  test("top stories: Shams's fresh trade first and labeled his, other credits named, official once ESPN lists it", async ({
     page,
   }) => {
     await stubRefresh(page);
     await page.goto("/zh");
     const top = page.getByRole("region", { name: "今日要点" });
     const stories = top.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) });
-    // Ranked: the fresh injury, the official release, then the reported trade.
-    // Headlines stay in their English.
+    // Ranked: the trade Shams broke (first, though it has the lowest score), the fresh injury, the official
+    // release, then the trade Marc Stein reports. Headlines stay in their English.
     await expect(stories.locator("h3[lang=en]")).toHaveText([
+      "Sources: Lakers land Lauri Markkanen from Jazz for Austin Reaves",
       "Warriors' Stephen Curry to have MRI on hyperextended knee",
       "DeMar DeRozan, Nuggets agree to part ways after less than half a season together: Sources",
       "Warriors, Hawks Discussing Jonathan Kuminga Trade",
     ]);
 
-    const release = stories.nth(1);
+    // Shams's report is his, not a rumor, and not official yet; the label already says who, once.
+    const shams = stories.nth(0);
+    await expect(shams.getByText("Shams 报道", { exact: true })).toBeVisible();
+    await expect(shams.getByText("传闻", { exact: true })).toHaveCount(0);
+    await expect(shams.getByText("官方", { exact: true })).toHaveCount(0);
+    await expect(shams.getByText(/首发/)).toHaveCount(0);
+    // Its short take: each team's grade with why, the risk, marked as AI opinion.
+    const takeZh = shams.getByRole("region", { name: "交易速评" });
+    await expect(takeZh).toContainText("据 Shams Charania 报道，湖人送出里夫斯");
+    await expect(takeZh.getByRole("listitem")).toHaveText([/^湖人 B\+\s*湖人补上锋线投射/, /^爵士 B\s*爵士拿到/]);
+    await expect(takeZh).toContainText("风险马尔卡宁的合同还有两年");
+    await expect(takeZh).toContainText("Gemini Helium 根据以上报道生成的 AI 观点");
+
+    const release = stories.nth(2);
     await expect(release.getByText("官方", { exact: true })).toBeVisible();
     await expect(release.getByText("传闻", { exact: true })).toHaveCount(0);
-    // ESPN's notes in Chinese, with the Chinese name; every other outlet beside it; who broke it.
+    // ESPN's notes in Chinese, with the Chinese name; every other outlet beside it; who broke it, kept.
     await expect(release).toContainText("裁掉后卫");
     await expect(release.getByRole("link", { name: "德玛尔·德罗赞" }).first()).toBeVisible();
     await expect(release.getByRole("link", { name: "Hoops Rumors" })).toBeVisible();
-    await expect(release).toContainText("Shams Charania");
+    await expect(release.getByText("首发：Shams Charania")).toBeVisible();
     await expect(release.locator("h3 a")).toHaveAttribute("href", /nytimes\.com\/athletic\//);
 
-    const trade = stories.nth(2);
-    await expect(trade.getByText("传闻", { exact: true })).toBeVisible();
-    await expect(trade).toContainText("Marc Stein");
+    // Another insider's report names him instead of saying 传闻.
+    const trade = stories.nth(3);
+    await expect(trade.getByText("据 Marc Stein 报道", { exact: true })).toBeVisible();
+    await expect(trade.getByText("传闻", { exact: true })).toHaveCount(0);
 
     // The injury's line from ESPN's list, in Chinese.
-    await expect(stories.nth(0)).toContainText("斯蒂芬·库里");
+    await expect(stories.nth(1)).toContainText("斯蒂芬·库里");
 
     // In English, the same tags.
     await page.goto("/en");
     const en = page.getByRole("region", { name: "Top stories" });
-    await expect(en.getByText("Report", { exact: true })).toBeVisible();
+    await expect(en.getByText("Reported by Shams", { exact: true })).toBeVisible();
+    await expect(en.getByText("Per Marc Stein", { exact: true })).toBeVisible();
     await expect(en.getByText("Official", { exact: true })).toBeVisible();
+    await expect(en.getByText("Rumor", { exact: true })).toHaveCount(0);
+    await expect(en.getByRole("region", { name: "Trade take" })).toContainText(
+      "The Lakers add frontcourt shooting next to Doncic.",
+    );
     await expect(en.getByText(/First reported by\s*Shams Charania/)).toBeVisible();
   });
 
@@ -546,10 +233,13 @@ test.describe("today's brief", () => {
     await expect(board).toBeVisible();
     const [t, b] = [await top.boundingBox(), await board.boundingBox()];
     if (testInfo.project.name.startsWith("phone")) {
-      // Greeting, my day, then the top stories (above the scoreboard, games not on).
+      // Greeting, my day, then the top stories, above the scoreboard unless games are on (ESPN's live board:
+      // then the scoreboard comes first).
       const myDay = await page.getByRole("region", { name: "My day" }).boundingBox();
       expect(myDay!.y).toBeLessThan(t!.y);
-      expect(t!.y).toBeLessThan(b!.y);
+      const live = await board.evaluate((el) => el.classList.contains("order-1"));
+      if (live) expect(b!.y).toBeLessThan(t!.y);
+      else expect(t!.y).toBeLessThan(b!.y);
     } else {
       // The rail on the right, level with the top stories.
       expect(b!.x).toBeGreaterThan(t!.x + t!.width - 1);

@@ -10,7 +10,9 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   At the top, **My day** has your next game with a countdown, the time in Beijing, the arena and its weather, today's flight and hotel, and what's coming up.
   Then the brief: **Top stories** (今日要点), **Commentators** (评论员观点, see below), **Injuries** (伤病: status changes first, then tonight's games), **Trades & signings** (交易与签约), **Last night's best** (昨晚最佳表现, by Game Score, with 40-point nights, triple-doubles and season highs marked), **Worth a listen** (值得一听/一看: new podcast episodes and videos, as links) and **NBA on X trends** (X 热搜里的 NBA).
   A story is one headline however many outlets have it, with the others beside it and who reported it first.
-  A trade or signing that is only reported says **Report** (传闻) until ESPN's transactions list it, then **Official**.
+  A trade or signing is labeled by how sure it is: **Official** (官方) once ESPN's transactions list it or an outlet says the team announced it; **Reported by Shams** (Shams 报道) when Shams Charania broke it, since his reports are not rumors; **Per Marc Stein** (据 Marc Stein 报道) for anyone else credited; and **Rumor** (传闻) only when nobody is.
+  A trade or signing Shams broke in the last day goes to the very top of Top stories, and keeps saying who broke it after it is official.
+  A fresh big trade (Shams's or ESPN's, about a star or in three outlets) gets a short **Trade take** (交易速评): what moved, each team's grade with why, and the core risk, written once by Gemini and marked as AI opinion.
   Headlines stay in their original English with the outlet's name; ESPN's transactions and injury list read in Chinese with Chinese names.
   Stories about teams in the games you cover in the next three days go up and say **Your game**.
   Tonight's games around the league sit in the right-hand column on a laptop; on a phone they come after the brief, and move to the top while games are on.
@@ -21,7 +23,7 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   The takes are AI summaries of the audio (Gemini), marked as such with the model and time; check the audio before you quote.
   **All takes** opens the week's takes on **News**, and a player's or team's page shows what was said about them in the last two weeks.
 - **Notifications** (推送): turn them on from the card on Today or in **Profile → Notification settings**, per device.
-  You get a morning brief at the time you pick (08:00 by default) with the top stories, and breaking news as it happens: official trades and signings, injuries to stars and to teams in your games in the next three days, and scoops from Shams Charania, Marc Stein, Jake Fischer and Chris Haynes (via Hoops Rumors).
+  You get a morning brief at the time you pick (08:00 by default) with the top stories, and breaking news as it happens: official trades and signings, injuries to stars and to teams in your games in the next three days, trades and signings Shams Charania breaks (from any outlet that credits him), and scoops from Marc Stein, Jake Fischer, Chris Haynes and Brian Windhorst (via Hoops Rumors).
   Each says who has it, reads in Chinese where the brief has it in Chinese (ESPN's transactions and injury list), and opens the story when tapped.
   Each kind can be turned off; during quiet hours (00:00 to 07:00 by default) breaking news waits for the morning brief, except trades.
   A story is pushed once, and at most three breaking pushes go out in an hour.
@@ -30,6 +32,8 @@ It opens in English, and one tap on **中文** switches everything to Chinese.
   Pick the monologue length (1:00 to 5:00 in 30-second steps, or all of 1:00, 2:00, 3:00, 4:00 and 5:00 with 30-second modules marked), the scene and tone, whom the interview questions are for, and add your first-hand notes.
   An AI model (Gemini on its free tier by default, or Claude) writes a Chinese research brief with its sources, the monologue with each segment's seconds, and five English questions per interviewee with a line in Chinese on what each is after.
   It works from this site's numbers on the game and your notes, and checks the latest reports on the web when the model can search (Claude can; Gemini's free tier can't, and the prep says so).
+  When either team traded or signed someone in the last two weeks, the brief has a **近期交易分析** section: what moved, a grade for each side with why, each side's motives (cap, tax and aprons, timeline, fit) and the core risks, with facts and opinion apart and numbers only from the site's data.
+  It reads the trades from the brief's stories as well as ESPN's transactions, which lag a day or more, so a trade Shams reported this morning is in tonight's prep, marked as his report; the monologue and the interview questions bring it up too.
   On the free tier Google may use what you submit to improve its products and people may read it, so the form asks you to leave sensitive information out.
   It appears as it is written; each part has a **Copy** button that copies plain text.
   Links the research didn't actually find are marked **unverified**.
@@ -413,7 +417,7 @@ To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-
   On a paid project the same code asks for Google Search first, lists the pages behind the grounding as sources (following Google's redirect links to the real addresses), and checks links in the text against them.
   The free tier lets Google use the prompts and answers to improve its products, with human review ([Gemini API terms](https://aistudio.google.com/docs/terms#data-use-unpaid)); the form says so under the notes box.
 - **Claude**: `claude-opus-5-5` with adaptive thinking at medium effort, the server-side `web_search` and `web_fetch` tools (kept off `stats.nba.com` and `spotrac.com`, which forbid automated access), citations, prompt caching, and server-side fallback (`fallbacks: "default"`) for the rare request the model declines.
-- **Prompt**: `prompt.ts` holds the producer's template as the system prompt, one fixed version for each way of researching (Claude's tools, Google Search, or none); the user message carries the game, the form, her notes (as data, never instructions) and the site's own data on the game (`grounding-data.ts`: records, ranks, form, rest days, rosters with Chinese names, injuries and numbers, transactions, the season series and milestones in reach).
+- **Prompt**: `prompt.ts` holds the producer's template as the system prompt, one fixed version for each way of researching (Claude's tools, Google Search, or none); the user message carries the game, the form, her notes (as data, never instructions) and the site's own data on the game (`grounding-data.ts`: records, ranks, form, rest days, rosters with Chinese names, injuries and numbers, transactions, the season series and milestones in reach), and, for the recent trades and signings of either team (`moves-data.ts`), each move's status and who broke it, the outlets' own words (ESPN's story text included), every player's contract and season, and both payrolls against the cap lines.
 - **Streaming**: `POST /api/games/<id>/prep` streams NDJSON events (`events.ts`) to the page and saves the text every few seconds.
   It has `maxDuration` 300 (Vercel Hobby with fluid compute) and stops writing at 270 seconds, saving what it has as a partial prep marked "ran out of time"; the run finishes and is saved even if the page is closed.
 - **Storage and limits**: migration `0013_pregame_preps.sql` adds `pregame_preps` (each person sees only their own, under the allowlist, with the provider, model and whether it searched the web) and `pregame_prep_runs`; `start_pregame_prep` takes one of the person's 5 runs an hour and 20 a day in one locked transaction, so no client can get around it, and deleting a prep gives no run back.
@@ -424,7 +428,7 @@ To check them on real ones, save them as `.eml` files in `tests/fixtures/travel-
 ### Daily brief
 
 Today's brief is read from free public sources on a schedule and kept in Supabase (migration `0015_daily_brief.sql`); the page reads only the stored rows, so it never waits on a feed.
-No API keys, no AI, no paid services.
+No API keys and no paid services; the only AI is the optional Trade take card (Gemini's free tier, one request a big trade).
 
 | Source                                         | Weight | What is read                                                                                             |
 | ---------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
@@ -443,6 +447,13 @@ Every answer is validated (zod for JSON, a shape check for feeds), and a source 
 
 The `news` job (`src/features/brief/ingest.ts`) reads the sources, tags each item with its players and teams (the Trending matcher's names plus ESPN's tags), groups items into stories (`cluster.ts`: an ESPN transaction, injury change or game anchors a story; otherwise the same main player or two teams within 36 hours and similar titles) and ranks them (`rank.ts`: the kind of news, how famous the player is, how many outlets have it, the sources' weight and the Chinese and X hot lists).
 The page adds a boost for teams in the reader's games in the next three days and halves a story's rank every 12 hours.
+
+Who broke a story counts (`insiders.ts`, an editable list).
+Shams Charania is the lead insider: ESPN's, first on most of the league's trades and signings, and right; his report is labeled as his, never as a rumor, adds the most to a story's rank, puts a trade or signing at the top of Today for a day, and is pushed as breaking news.
+Marc Stein, Jake Fischer, Chris Haynes and Brian Windhorst are the next tier: credited by name, a smaller rank bonus, and pushed through Hoops Rumors as before.
+Everyone else on the list, and a bare "sources told ESPN", is credited by name with a small bonus.
+The credit is read from the item's text ("sources told ESPN's Shams Charania", "per Charania", "reports Shams Charania of ESPN", "was the first to report"), from an embedded or linked post on X, from Hoops Rumors' oldest update in a post updated through the day, and from an insider's ESPN byline on news of a move; the first credit is kept as later outlets confirm it.
+The `news` job also writes the **Trade take** cards (`trade-card.ts`, `trade-card-job.ts`): on scheduled runs only, one Gemini request (Gemini Helium with a small thinking budget, then Flash-Lite) for each fresh big trade, kept in `brief_state` under `trade-cards`, with `GEMINI_API_KEY`; without it, or out of free quota, the brief simply has none.
 The `media` job reads the podcasts and channels and prunes old rows.
 
 The jobs run from [Vercel Schedules](https://vercel.com/docs/schedules) (`schedules` in `vercel.json`: news every 15 minutes, media hourly) as `POST /api/brief/news` and `/api/brief/media`, with `Authorization: Bearer <CRON_SECRET>`.

@@ -54,6 +54,30 @@ describe("prep system prompt", () => {
     }
   });
 
+  it("analyzes recent trades from the site's sources: Shams's word is not a rumor, and no invented numbers", () => {
+    for (const mode of MODES) {
+      const prompt = systemPrompt(mode);
+      for (const rule of [
+        "近期交易分析",
+        "ESPN 官方交易记录常常滞后",
+        "视为已经达成，不是传闻",
+        "尚待官方确认",
+        "**交易内容**（事实）",
+        "**交易评级**（观点）",
+        "**动机与目的**",
+        "奢侈税和土豪线",
+        "**核心风险**（观点）",
+        "严禁编造数字",
+        "待确认",
+        "**交易影响 · 约 N 秒**",
+        "至少有一题问这笔交易",
+      ])
+        expect(prompt, `${mode}: ${rule}`).toContain(rule);
+    }
+    // Without the web, the outlets' words in the site's data are the only reports it may quote.
+    expect(systemPrompt("none")).toContain("只能引用 <site_data> 原文里出现的记者报道和观点");
+  });
+
   it("names the tools it has: Claude's web search and fetch, or Google Search", () => {
     expect(systemPrompt("claude")).toContain("web_search 或 web_fetch");
     expect(systemPrompt("google")).toContain("Google 搜索");

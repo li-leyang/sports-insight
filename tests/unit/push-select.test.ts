@@ -124,6 +124,56 @@ describe("breakingNews", () => {
   });
 });
 
+describe("scoops", () => {
+  it("pushes a trade Shams broke from any outlet that credits him, timed by a well-dated one", () => {
+    const trade = story({
+      topic: "trade",
+      status: "report",
+      firstReporter: "Shams Charania",
+      itemRows: [
+        // Yahoo's partners' dates can be hours off.
+        item({ source: "yahoo", reporter: "Shams Charania", topic: "trade", publishedAt: ny("05:34").toISOString() }),
+        item({ source: "espn", reporter: "Shams Charania", topic: "trade", publishedAt: ny("13:35").toISOString() }),
+        item({ source: "realgm", reporter: "ESPN", topic: "trade", publishedAt: ny("13:54").toISOString() }),
+      ],
+    });
+    expect(breakingNews([trade]).map((b) => [b.category, b.at])).toEqual([["scoops", ny("13:35").toISOString()]]);
+    const yahooOnly = story({
+      topic: "signing",
+      status: "report",
+      firstReporter: "Shams Charania",
+      itemRows: [item({ source: "yahoo", reporter: "Shams Charania", topic: "signing" })],
+    });
+    expect(breakingNews([yahooOnly]).map((b) => b.category)).toEqual(["scoops"]);
+  });
+
+  it("needs Hoops Rumors for the other top insiders, and for Shams's news that isn't a move", () => {
+    const stein = story({
+      topic: "trade",
+      status: "report",
+      firstReporter: "Marc Stein",
+      itemRows: [item({ source: "realgm", reporter: "Marc Stein", topic: "trade" })],
+    });
+    const windhorst = story({
+      topic: "trade",
+      status: "report",
+      firstReporter: "Brian Windhorst",
+      itemRows: [item({ source: "hoopsrumors", reporter: "Brian Windhorst", topic: "trade" })],
+    });
+    const column = story({
+      topic: "other",
+      firstReporter: "Shams Charania",
+      itemRows: [item({ source: "yahoo", reporter: "Shams Charania" })],
+    });
+    expect(breakingNews([stein, windhorst, column]).map((b) => b.story.id)).toEqual([windhorst.id]);
+  });
+
+  it("pushes a move the team announced as official", () => {
+    const announced = story({ topic: "signing", itemRows: [item({ source: "hoopsrumors", topic: "signing" })] });
+    expect(breakingNews([announced]).map((b) => b.category)).toEqual(["moves"]);
+  });
+});
+
 describe("breakingFor", () => {
   const reader = (over: Partial<Reader> = {}): Reader => ({
     settings: { ...DEFAULT_SETTINGS, timeZone: NY },

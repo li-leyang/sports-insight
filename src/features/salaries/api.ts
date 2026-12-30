@@ -15,6 +15,8 @@ import capData from "../../../data/cap-levels.json";
 import contractsData from "../../../data/contracts.json";
 import {
   type CapLevels,
+  capPosition,
+  type CapPosition,
   type Contract,
   contractsIn,
   currentSalaries,
@@ -228,4 +230,30 @@ export async function teamPayrolls(
     return payroll ? [{ end: s.end, payroll }] : [];
   });
   return { seasons, sources: all.find((s) => s.end === currentSeasonEnd(today))?.sources ?? {} };
+}
+
+/** A player's contract this season, as data/contracts.json has it: his salary and the seasons after. */
+export function currentContract(playerId: string, today: string): Contract | undefined {
+  return seasonContracts(currentSeasonEnd(today))?.find((c) => c.id === playerId && !c.former);
+}
+
+/**
+ * Where teams' payrolls sit this season against the cap lines (the payrolls follow ESPN's rosters), and the lines.
+ * For a prep weighing a trade.
+ */
+export async function capStanding(
+  teamIds: string[],
+  today: string,
+): Promise<{ end: number; levels?: CapLevels; teams: { team: string; payroll: number; position?: CapPosition }[] }> {
+  const end = currentSeasonEnd(today);
+  const levels = seasonCapLevels(end);
+  const season = await seasonSalaries(end, today);
+  return {
+    end,
+    levels,
+    teams: teamIds.flatMap((id) => {
+      const t = season.teams.find((p) => p.team === id);
+      return t ? [{ team: id, payroll: t.payroll, position: levels && capPosition(t.payroll, levels) }] : [];
+    }),
+  };
 }

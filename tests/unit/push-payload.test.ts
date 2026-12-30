@@ -5,7 +5,6 @@ import { breakingPayload, morningPayload, storyUrl, testPayload } from "@/featur
 const view = (over: Partial<StoryView>): StoryView => ({
   id: "https://www.hoopsrumors.com/?p=1",
   topic: "other",
-  report: false,
   headline: "Headline",
   source: { name: "Hoops Rumors" },
   sources: [{ name: "Hoops Rumors" }],

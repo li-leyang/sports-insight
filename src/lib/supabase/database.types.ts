@@ -58,6 +58,42 @@ export type MarriottStatus = "member" | "silver" | "gold" | "platinum" | "titani
 export interface Database {
   public: {
     Tables: {
+      /** The Today brief's items and stories (migration 0015); readers read them directly for a prep's moves. */
+      news_items: Row<{
+        id: string;
+        source: string;
+        kind: string;
+        topic: string;
+        title: string;
+        summary: string | null;
+        url: string | null;
+        published_at: string;
+        byline: string | null;
+        reporter: string | null;
+        paywalled: boolean;
+        players: string[];
+        teams: string[];
+        game_id: string | null;
+        body: string | null;
+        added_at: string;
+      }>;
+      stories: Row<{
+        id: string;
+        topic: string;
+        status: string;
+        headline_id: string;
+        players: string[];
+        teams: string[];
+        game_id: string | null;
+        first_at: string;
+        last_at: string;
+        first_reporter: string | null;
+        outlets: number;
+        score: number;
+        heat: Json;
+        updated_at: string;
+      }>;
+      story_items: Row<{ story_id: string; item_id: string }>;
       /** Synced data files (migration 0017, src/lib/datasets.ts). */
       datasets: Row<{
         key: string;

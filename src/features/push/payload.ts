@@ -76,7 +76,7 @@ export function breakingPayload(b: Pick<Breaking, "category">, s: StoryView, loc
     const who = injury?.player.name ?? s.players[0]?.name;
     title = zh ? `伤病：${who ?? "伤病更新"}` : `Injury: ${who ?? "update"}`;
     if (injury) line = injuryText(injury, locale);
-  } else title = zh ? `${s.credit} 爆料` : `${s.credit} reports`;
+  } else title = zh ? `${s.credit} 报道` : `${s.credit} reports`;
   // The outlet with it; for a scoop, the title already says who.
   const source = b.category === "scoops" ? s.source.name : (s.credit ?? s.source.name);
   return {

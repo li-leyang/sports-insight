@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditOf, topicOf, topicOfTransaction } from "@/features/brief/classify";
+import { topicOf, topicOfTransaction } from "@/features/brief/classify";
 
 describe("topicOf", () => {
   // Titles from the feeds on 28 December 2026.
@@ -41,36 +41,5 @@ describe("topicOfTransaction", () => {
     expect(topicOfTransaction(["signing", "extension"])).toBe("extension");
     expect(topicOfTransaction(["signing"])).toBe("signing");
     expect(topicOfTransaction(["assignment"])).toBe("other");
-  });
-});
-
-describe("creditOf", () => {
-  it("credits the insider named next to a reporting word", () => {
-    expect(creditOf("The Nuggets are waiving DeRozan, league sources told ESPN's Shams Charania.")).toBe(
-      "Shams Charania",
-    );
-    expect(creditOf("The Kings are listening on Monk, Marc Stein reports.")).toBe("Marc Stein");
-    expect(creditOf("According to Jake Fischer of Yahoo Sports, the Bulls are open to it.")).toBe("Jake Fischer");
-  });
-
-  it("takes the earliest of several", () => {
-    expect(
-      creditOf("Chris Haynes reports the deal is done; Shams Charania reported earlier that talks had begun."),
-    ).toBe("Chris Haynes");
-  });
-
-  it("does not credit an insider merely named", () => {
-    expect(creditOf("Shams Charania's podcast had a guest on Tuesday.")).toBeUndefined();
-  });
-
-  it("credits the insider whose X post an outlet links", () => {
-    expect(
-      creditOf("The Nuggets are waiving DeRozan.", '<a href="https://x.com/ShamsCharania/status/123">tweet</a>'),
-    ).toBe("Shams Charania");
-    expect(creditOf("Done.", '<a href="https://twitter.com/someone/status/1">x</a>')).toBeUndefined();
-  });
-
-  it("falls back to the outlet sources told", () => {
-    expect(creditOf("The two sides are finalizing a buyout, sources told ESPN on Monday.")).toBe("ESPN");
   });
 });

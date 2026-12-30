@@ -877,6 +877,8 @@ test.describe("salaries everywhere", () => {
   }
 
   test("team and player pages show the Salaries page's numbers", async ({ page }) => {
+    // About twenty page loads, each from ESPN's live rosters.
+    test.slow();
     const listed = await salariesPage(page, "9");
     await page.goto("/zh/teams/9");
     const roster = page.getByRole("region", { name: "阵容" });

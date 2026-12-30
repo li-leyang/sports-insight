@@ -5,8 +5,10 @@ import { Pieces } from "@/features/transactions/components/transaction-list";
 import type { Locale } from "@/i18n/config";
 import { localePath } from "@/i18n/paths";
 import type { Translate } from "@/i18n/translator";
+import { modelName } from "@/lib/ai/model-name";
 import { cn } from "@/lib/cn";
 import type { InjuryLine, SourceChip, StoryView } from "../api";
+import { type MoveLabel, shortName } from "../insiders";
 import { storyAnchor } from "../model";
 import { Tag } from "./section";
 
@@ -27,6 +29,56 @@ function Chip({ source, t }: { source: SourceChip; t: Translate }) {
     </a>
   ) : (
     <span className={style}>{body}</span>
+  );
+}
+
+/**
+ * How sure a move is: official (ESPN lists it, or the team announced it), Shams's report, another named
+ * insider's or outlet's ("据 Marc Stein 报道"), or a rumor nobody is credited with.
+ */
+export function MoveTag({ label, t }: { label: MoveLabel; t: Translate }) {
+  switch (label.kind) {
+    case "official":
+      return <Tag className="bg-mint-400/15 text-mint-400">{t("brief.official")}</Tag>;
+    case "insider":
+      return (
+        <Tag className="bg-violet-400/15 text-violet-400">{t("brief.insider", { name: shortName(label.by) })}</Tag>
+      );
+    case "reported":
+      return <Tag className="bg-sky-400/15 text-sky-400">{t("brief.reportedBy", { name: label.by })}</Tag>;
+    case "rumor":
+      return <Tag className="bg-gold-400/15 text-gold-400">{t("brief.rumor")}</Tag>;
+  }
+}
+
+/** A fresh big trade's short take: what moved, each team's grade with why, the core risk; marked as AI opinion. */
+function TradeTake({ analysis, t }: { analysis: NonNullable<StoryView["analysis"]>; t: Translate }) {
+  return (
+    <section
+      aria-label={t("brief.tradeTake")}
+      className="grid gap-2 rounded-xl bg-violet-400/[0.07] px-3 py-2.5 text-sm leading-relaxed text-white/80"
+    >
+      <p>
+        <span className="mr-1.5 font-semibold text-violet-400">{t("brief.tradeTake")}</span>
+        {analysis.summary}
+      </p>
+      {/* One column for the teams, as wide as the longest name and grade, so the reasons line up. */}
+      <ul className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
+        {analysis.grades.map((g) => (
+          <li key={g.team} className="col-span-2 grid grid-cols-subgrid">
+            <span className="font-medium whitespace-nowrap text-white">
+              {g.name} <span className="font-semibold text-violet-400 tabular-nums">{g.grade}</span>
+            </span>
+            <span>{g.reason}</span>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <span className="mr-1.5 font-medium text-white">{t("brief.tradeRisk")}</span>
+        {analysis.risk}
+      </p>
+      <p className="text-xs text-white/45">{t("brief.tradeTakeNote", { model: modelName(analysis.model) })}</p>
+    </section>
   );
 }
 
@@ -61,11 +113,7 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
             )}
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/50">
-              {s.report ? (
-                <Tag className="bg-amber-400/15 text-amber-300">{t("brief.report")}</Tag>
-              ) : s.topic === "trade" || s.topic === "signing" || s.topic === "release" || s.topic === "extension" ? (
-                <Tag className="bg-emerald-400/15 text-emerald-300">{t("brief.official")}</Tag>
-              ) : null}
+              {s.label && <MoveTag label={s.label} t={t} />}
               {s.mine && <Tag className="bg-court-500/15 text-court-300">{t("brief.forYou")}</Tag>}
               <span className="font-medium text-white/65">{s.source.name}</span>
               <span aria-hidden>·</span>
@@ -98,6 +146,7 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
                 )}
               </p>
             )}
+            {s.analysis && <TradeTake analysis={s.analysis} t={t} />}
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/50">
               {s.players.map((p) => (
                 <Link
@@ -117,7 +166,8 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
                   {others.length > 5 && <span>+{others.length - 5}</span>}
                 </>
               )}
-              {s.credit && (
+              {/* A report's label already names who has it. */}
+              {s.credit && (s.label?.kind === "official" || s.label?.kind === "rumor" || !s.label) && (
                 <span className="basis-full sm:basis-auto">{t("brief.firstReported", { name: s.credit })}</span>
               )}
             </div>

@@ -15,7 +15,6 @@ import { injuryPartName, injuryStatusName, teamExtra, teamName } from "@/i18n/na
 import { playerEnName, playerName, playerZhName } from "@/i18n/player-names";
 import type { Game, Transaction } from "@/lib/nba/types";
 import {
-  MOVES,
   type InjuryChange,
   type InjuryRow,
   type MediaEpisode,
@@ -23,11 +22,14 @@ import {
   type Performance,
   type Story,
 } from "./model";
+import { moveLabel, type MoveLabel } from "./insiders";
+import { moveReport, movesForPrep, type MoveReport } from "./moves";
+import { EMPTY_CARDS, type TradeCard, type TradeCardText } from "./trade-card";
 import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
 import { STATUS_ORDER } from "./injuries";
 import { standouts } from "./standouts";
-import { readBrief, readTakes, type StoredBrief } from "./store";
+import { readBrief, readMoves, readTakes, type StoredBrief } from "./store";
 import { groupTakes, linkAt } from "./takes/group";
 import { formatTimestamp } from "./takes/schema";
 
@@ -47,7 +49,16 @@ export const storedBrief = cache(async (): Promise<StoredBrief & { failed?: bool
     return await readBrief({ stories: iso(48), changes: iso(36), performances: iso(40), media: iso(7 * 24) });
   } catch (error) {
     console.error("Brief: reading the stored brief failed", error);
-    return { stories: [], injuries: [], changes: [], performances: [], media: [], runs: {}, failed: true };
+    return {
+      stories: [],
+      injuries: [],
+      changes: [],
+      performances: [],
+      media: [],
+      runs: {},
+      tradeCards: EMPTY_CARDS,
+      failed: true,
+    };
   }
 });
 
@@ -83,8 +94,18 @@ export interface Person {
 export interface StoryView {
   id: string;
   topic: Story["topic"];
-  /** A roster move nobody has made official yet. */
-  report: boolean;
+  /**
+   * For a roster move: official, Shams's report, another named credit's ("per Marc Stein"), or a rumor nobody is
+   * credited with (insiders.ts, moveLabel).
+   */
+  label?: MoveLabel;
+  /** A fresh big trade's short take, written by Gemini (trade-card.ts): opinion, labeled as AI. */
+  analysis?: {
+    model: string;
+    summary: string;
+    grades: (TradeCardText["grades"][number] & { name: string })[];
+    risk: string;
+  };
   /** The heaviest source's headline, in its own English. */
   headline: string;
   url?: string;
@@ -150,6 +171,17 @@ export async function topStories(locale: Locale, n: number): Promise<StoryView[]
   return Promise.all(ranked.map((s) => storyView(s, locale, mine, brief)));
 }
 
+function analysisOf(card: TradeCard | undefined, locale: Locale): StoryView["analysis"] {
+  if (!card) return undefined;
+  const text = card[locale];
+  return {
+    model: card.model,
+    summary: text.summary,
+    grades: text.grades.map((g) => ({ ...g, name: shortTeam(g.team, locale) })),
+    risk: text.risk,
+  };
+}
+
 /** A story as the brief shows it (and its notifications say it), in her language. */
 export async function storyView(
   s: StoredBrief["stories"][number],
@@ -180,12 +212,17 @@ export async function storyView(
   return {
     id: s.id,
     topic: s.topic,
-    report: s.status === "report" && MOVES.includes(s.topic),
+    label: moveLabel(s),
+    analysis: analysisOf(
+      brief.tradeCards.cards.find((c) => c.storyId === s.id),
+      locale,
+    ),
     headline: headline.title,
     url: headline.url,
     source: chip(headline, locale),
     sources,
-    credit: s.firstReporter ?? (first && (sourceOf(first.source)?.name ?? first.source)),
+    // No credit: the first outlet, in her language.
+    credit: s.firstReporter ?? (first && chip(first, locale).name),
     structured,
     players: s.players.slice(0, 3).map((id) => person(id, locale)),
     mine: s.teams.some((t) => mine.has(t)),
@@ -435,4 +472,17 @@ export async function updatedTimes() {
     running: Boolean(brief.runs.news?.startedAt && !brief.runs.news?.finishedAt),
     failed: brief.failed,
   };
+}
+
+export type { MoveReport, MoveSource } from "./moves";
+
+/**
+ * Trades and signings about any of `teams` since then, reported or official, most important first, with what each
+ * outlet wrote: a pregame prep's recent moves (ESPN's transactions list lags; these don't). Empty when the brief
+ * isn't set up.
+ */
+export async function recentMoves(teams: string[], since: string): Promise<MoveReport[]> {
+  const stories = await readMoves(teams, since);
+  const outlets = { weight: (id: string) => sourceOf(id)?.weight ?? 1, name: (id: string) => sourceOf(id)?.name ?? id };
+  return movesForPrep(stories.map((s) => moveReport(s, outlets)));
 }
