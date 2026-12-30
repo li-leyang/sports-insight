@@ -1489,7 +1489,7 @@ export const en = {
     copied: "Copied",
     notes: {
       label: "Sideline note",
-      placeholder: "What you see courtside: bench, body language, a huddle…",
+      placeholder: "What you see courtside…",
       save: "Save the note",
       hint: "Notes are stamped with the game clock and weigh most in the questions.",
       count: "Notes · {n}",

@@ -15,8 +15,12 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* In the installed app the page runs under the status bar; the bar's backdrop fills that strip. */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-ink-950/60 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl lg:hidden">
+        {/*
+          In the installed app the page runs under the status bar; the bar fills that strip. It is opaque: the
+          cards scrolling under it carry their own backdrop blur, which a see-through bar's blur doesn't soften,
+          so their text would read through it.
+        */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-ink-950 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:hidden">
           <Brand compact />
           <div className="flex shrink-0 items-center gap-2">
             <Alert />

@@ -267,7 +267,7 @@ test("shortlists up to 3, stamps notes with the clock, and writes a checkpoint's
 
   // A sideline note, saved with Enter and stamped with the game's clock and score.
   const marker = `E2E ${device} bench on its feet after the and-one`;
-  const notes = page.getByPlaceholder("What you see courtside: bench, body language, a huddle…");
+  const notes = page.getByPlaceholder("What you see courtside…");
   await notes.fill(marker);
   await notes.press("Enter");
   await expect(notes).toHaveValue("");
@@ -394,7 +394,7 @@ test("fits a phone in one hand: notes on top while scrolling, big tap targets, n
 }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
   await page.goto(`/en/games/${gameId}/postgame`);
-  const notes = page.getByPlaceholder("What you see courtside: bench, body language, a huddle…");
+  const notes = page.getByPlaceholder("What you see courtside…");
   await expect(notes).toBeVisible();
   await page.mouse.wheel(0, 2500);
   await expect(notes).toBeInViewport();

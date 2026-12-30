@@ -1447,7 +1447,7 @@ export const zh: Messages = {
     copied: "已复制",
     notes: {
       label: "场边笔记",
-      placeholder: "场边看到的：替补席、肢体语言、单独交流、暂停围圈……",
+      placeholder: "场边所见：替补席、肢体语言",
       save: "保存笔记",
       hint: "笔记会记下当时的比赛时间和比分，生成问题时权重最高。",
       count: "笔记 · {n}",

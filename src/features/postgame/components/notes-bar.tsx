@@ -46,7 +46,7 @@ export function NotesBar({
   };
 
   return (
-    <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-20 -mx-4 bg-ink-950/80 px-4 pt-1 pb-2 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
+    <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-20 -mx-4 bg-ink-950 px-4 pt-1 pb-2 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 lg:pt-3">
       <form
         onSubmit={(e) => {
           e.preventDefault();
