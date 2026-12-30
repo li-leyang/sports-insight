@@ -24,7 +24,7 @@ test.describe("installable app", () => {
   test("links a manifest in the page's language, with its icons", async ({ page, request }) => {
     for (const [locale, today] of [
       ["en", "Today"],
-      ["zh", "今天"],
+      ["zh", "今日速览"],
     ]) {
       await page.goto(`/${locale}/login`);
       const href = await page.locator('link[rel="manifest"]').getAttribute("href");

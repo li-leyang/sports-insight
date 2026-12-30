@@ -18,7 +18,7 @@ export default async function ExplorePage() {
   return (
     <div className="grid gap-10">
       <div>
-        <PageHeader title={t("explore.title")} />
+        <PageHeader title={t("explore.title")} subtitle={t("explore.subtitle")} />
         <SearchBox />
       </div>
       <section>

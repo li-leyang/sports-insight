@@ -232,6 +232,7 @@ export const en = {
   },
   explore: {
     title: "Players & Teams",
+    subtitle: "Search player and team pages, including every retired player.",
     searchPlaceholder: "Search a player or team",
     teams: "All teams",
     noResults: "No players or teams match “{q}”",
@@ -549,6 +550,8 @@ export const en = {
   },
   calendar: {
     title: "Calendar",
+    subtitle:
+      "Manage your trips and the games you cover. You can also see all 30 teams' schedules, the NBA's key dates and holidays.",
     today: "Today",
     addEventButton: "Add event",
     addEvent: "Add to calendar",
@@ -1190,7 +1193,8 @@ export const en = {
     kind: "Type",
     allKinds: "All",
     title: "Transactions",
-    subtitle: "Signings, waivers, trades and G League moves, as the teams announce them.",
+    subtitle:
+      "Signings, waivers, trades and G League moves as the teams announce them, per ESPN, which runs behind. Scoops from insiders like Shams aren't here yet; that's coming.",
     filters: "Filter transactions",
     year: "Year",
     month: "Month",
@@ -1225,13 +1229,15 @@ export const en = {
   },
   rankings: {
     title: "Rankings",
-    subtitle: "This season's players and teams, over any stretch of games or the playoffs",
+    subtitle:
+      "Every stat, advanced numbers included, for all 30 teams and every player this season, or over the last few games or the playoffs.",
     teams: "Teams",
     players: "Players",
   },
   prepTab: {
     title: "Pregame prep",
-    subtitle: "Built around your next game. Preps for games that are over are archived and kept.",
+    subtitle:
+      "Built around your next game: the pregame stand-up, pregame expert interviews and possible fan interviews. When the game is over, the prep is archived and kept.",
     views: "Pregame prep views",
     next: "Next game",
     archive: "Archive",
@@ -1677,7 +1683,8 @@ export const en = {
   },
   postgameTab: {
     title: "Post-game",
-    subtitle: "The games you cover: from tip-off, pick players, write questions and translate answers.",
+    subtitle:
+      "The games you cover: open one from tip-off and pick players. Questions can follow the game automatically or target one player; in a close game, prepare both teams' players; if you only learn who is coming at the last moment, use the general questions.",
     views: "Post-game views",
     now: "Now",
     archive: "Done",
