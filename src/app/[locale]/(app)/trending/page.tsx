@@ -6,8 +6,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { allTimePlayer } from "@/features/players/all-time";
+import { ShowMore } from "@/components/ui/show-more";
 import { getStories, getTrending, type PlatformTrends, type Story, type TrendItem } from "@/features/trending/api";
+import { type TopTrendRow, TopTrends } from "@/features/trending/components/top-trends";
 import { type TrendRow, TrendRows, TrendingSeen } from "@/features/trending/components/trend-rows";
+import type { StoredDigest, StoredTrend } from "@/features/trending/digest";
+import { storedDigest } from "@/features/trending/digest-store";
 import { PLATFORMS, platformOrder } from "@/features/trending/platforms";
 import type { Locale } from "@/i18n/config";
 import { teamName, venueLine } from "@/i18n/names";
@@ -17,6 +21,7 @@ import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translator";
 import { getAllPlayers, getTeams } from "@/lib/espn/client";
 import { gameTimeZone } from "@/features/games/time";
+import { modelName } from "@/lib/ai/model-name";
 import { formatCompact, formatGameTime } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 
@@ -44,37 +49,48 @@ export default async function TrendingPage() {
   );
 }
 
+/** Each list's first entries; the rest behind "show more". */
+const FIRST_ROWS = 5;
+
 async function Trending() {
-  const [locale, t, teams, rostered] = await Promise.all([getLocale(), getT(), getTeams(), getAllPlayers()]);
+  const [locale, t, teams, rostered, digest] = await Promise.all([
+    getLocale(),
+    getT(),
+    getTeams(),
+    getAllPlayers(),
+    storedDigest(),
+  ]);
   // Platforms with no NBA story right now, or that can't be read, have no card.
   const lists = (await getTrending(platformOrder(locale))).filter((l) => l.items.length > 0);
   const stories = await getStories(lists);
   const teamById = new Map(teams.map((x) => [x.id, x]));
   const names = new Map(rostered.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? allTimePlayer(id)?.en;
+  const tags = (teamIds: string[], playerIds: string[]) => [
+    ...teamIds.flatMap((id) => {
+      const team = teamById.get(id);
+      return team
+        ? [{ href: localePath(locale, `/teams/${id}`), label: teamName(team, locale, true), logo: team.logo }]
+        : [];
+    }),
+    ...playerIds.flatMap((id) => {
+      const name = nameOf(id);
+      return name ? [{ href: localePath(locale, `/players/${id}`), label: playerName({ id, name }, locale) }] : [];
+    }),
+  ];
   const row = (list: PlatformTrends, item: TrendItem): TrendRow => ({
     key: item.key,
     rank: item.rank,
     title: item.title,
     url: item.url,
-    heat: heat(list, item, locale, t),
+    heat: heat(list.platform, item, locale, t),
     story: story(stories.get(item.key), nameOf, locale, t),
     detail: item.detail,
-    tags: [
-      ...item.teams.flatMap((id) => {
-        const team = teamById.get(id);
-        return team
-          ? [{ href: localePath(locale, `/teams/${id}`), label: teamName(team, locale, true), logo: team.logo }]
-          : [];
-      }),
-      ...item.players.flatMap((id) => {
-        const name = nameOf(id);
-        return name ? [{ href: localePath(locale, `/players/${id}`), label: playerName({ id, name }, locale) }] : [];
-      }),
-    ],
+    tags: tags(item.teams, item.players),
   });
   return (
     <TrendingSeen keys={lists.flatMap((l) => l.items.map((i) => i.key))}>
+      {digest && <Digest digest={digest} tags={tags} locale={locale} t={t} />}
       {/* Lists differ in length (Hupu's 20 threads, Baidu's none), so cards stack in two columns without gaps. */}
       <div className="gap-6 lg:columns-2 [&>*]:mb-6 [&>*]:break-inside-avoid">
         {lists.map((list) => (
@@ -131,10 +147,79 @@ function story(
   };
 }
 
-function heat(list: PlatformTrends, item: TrendItem, locale: Locale, t: Translate): string | undefined {
+/**
+ * The trends that matter, as the news job last ranked and explained them: the first few, then the rest behind
+ * "show more", each on every list it is on, with what happened.
+ */
+function Digest({
+  digest,
+  tags,
+  locale,
+  t,
+}: {
+  digest: StoredDigest;
+  tags: (teams: string[], players: string[]) => TopTrendRow["tags"];
+  locale: Locale;
+  t: Translate;
+}) {
+  const row = (trend: StoredTrend): TopTrendRow => {
+    const [lead] = trend.entries;
+    const name = (p: StoredTrend["entries"][number]["platform"]) => PLATFORMS[p].name[locale];
+    // One place per list: its best rank there, with its heat.
+    const places = trend.entries.filter((e, i, all) => all.findIndex((o) => o.platform === e.platform) === i);
+    return {
+      id: trend.id,
+      title: lead.title,
+      url: lead.url,
+      places: places.map((e) => {
+        const h = heat(e.platform, e, locale, t);
+        const count = trend.entries.filter((o) => o.platform === e.platform).length;
+        return {
+          key: e.key,
+          label: [
+            t("trending.top.place", { platform: name(e.platform), rank: e.rank }),
+            count > 1 ? t("trending.top.threads", { n: count }) : h,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          color: PLATFORMS[e.platform].color,
+        };
+      }),
+      also: trend.entries.slice(1).map((e) => ({
+        key: e.key,
+        title: e.title,
+        url: e.url,
+        platform: name(e.platform),
+        color: PLATFORMS[e.platform].color,
+      })),
+      summary: trend.summary && {
+        text: locale === "zh" ? trend.summary.zh : trend.summary.en,
+        model: modelName(trend.summary.model),
+      },
+      unclear: !trend.summary && (!trend.anchor || trend.unclear),
+      tags: tags(trend.teams.slice(0, 2), trend.players.slice(0, 3)),
+      low: trend.low,
+    };
+  };
+  return (
+    <TopTrends
+      top={digest.trends.filter((x) => x.top).map(row)}
+      rest={digest.trends.filter((x) => !x.top).map(row)}
+      at={digest.at}
+      t={t}
+    />
+  );
+}
+
+function heat(
+  platform: PlatformTrends["platform"],
+  item: { heat?: number; heatPlus?: boolean },
+  locale: Locale,
+  t: Translate,
+): string | undefined {
   if (item.heat === undefined) return undefined;
   const n = formatCompact(item.heat, locale) + (item.heatPlus ? "+" : "");
-  const kind = PLATFORMS[list.platform].heat;
+  const kind = PLATFORMS[platform].heat;
   return kind && kind !== "score" ? t(`trending.heat.${kind}`, { n }) : n;
 }
 
@@ -154,7 +239,11 @@ function PlatformCard({
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: platform.color }} />
+          <span
+            aria-hidden
+            className="size-2.5 shrink-0 rounded-full ring-1 ring-white/15"
+            style={{ backgroundColor: platform.color }}
+          />
           {platform.name[locale]}
         </h2>
         <a
@@ -182,7 +271,15 @@ function PlatformCard({
       ) : rows.length === 0 ? (
         <Quiet icon={<CircleSlash />} title={t("trending.none")} body={t("trending.noneBody", { total: list.total })} />
       ) : (
-        <TrendRows rows={rows} />
+        <ShowMore
+          rest={rows.length > FIRST_ROWS ? <TrendRows rows={rows.slice(FIRST_ROWS)} /> : undefined}
+          more={t("common.showAllCount", { n: rows.length })}
+          less={t("common.showLess")}
+          gap="gap-0"
+          className="[&>button]:mt-3"
+        >
+          <TrendRows rows={rows.slice(0, FIRST_ROWS)} />
+        </ShowMore>
       )}
     </Card>
   );

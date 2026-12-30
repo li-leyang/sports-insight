@@ -57,6 +57,7 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 - NBA entries on the hot lists of Hupu, Douyin, Baidu, Toutiao, Bilibili, X (US), Google Trends (US) and Bluesky, plus r/nba when a Reddit app is set.
 - Entries are tagged with the teams and players they name; the flame counts new NBA entries on the general lists.
+- **Top trends** comes first: the trends that matter across all lists, the same story on several lists as one row, the first 10 shown (at most 4 from Hupu alone) and the rest behind "show more", each with an AI summary of what happened from the site's own news, injury, transaction and box score data ([data.md](data.md#top-trends)).
 - Weibo, Zhihu, Kuaishou, Xiaohongshu, Threads and X's own trends API aren't included (sign-in only, paid or no public list).
 
 ## Calendar and trips

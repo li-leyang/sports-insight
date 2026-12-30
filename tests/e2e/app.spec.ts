@@ -1109,16 +1109,22 @@ test.describe("trending", () => {
     await page.getByRole("dialog", { name: "通知" }).getByRole("link", { name: "查看全部热搜" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
     // Chinese lists first for Chinese readers; a list with no NBA story right now, or that can't be read, has no card.
-    const cards = page.getByRole("heading", { level: 2 });
-    // The lists are read live from each site; Hupu's, served from China, takes about 5 seconds.
+    // The lists are read live from each site; Hupu's, served from China, takes about 5 seconds. Its card comes
+    // first, after the top trends (when the news job has ranked them).
+    const cards = page.getByRole("heading", { level: 2 }).filter({ hasNotText: "重点热搜" });
     await expect(cards.first()).toHaveText("虎扑 NBA", { timeout: 30_000 });
     await expect(page.getByText("此刻榜单上没有 NBA 话题")).toHaveCount(0);
     await expect(page.getByText("暂时读不到这个榜单")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 2, name: "未收录" })).toBeVisible();
 
     // Hupu's NBA board: its most discussed threads, linking out, tagged with our team and player pages.
-    const hupu = page.locator("li").filter({ has: page.locator('a[href^="https://bbs.hupu.com/"]') });
+    // Its first five, the rest behind "show all".
+    const card = page.locator(".glass").filter({ has: page.getByRole("heading", { level: 2, name: "虎扑 NBA" }) });
+    const hupu = card.locator("li").filter({ has: page.locator('a[href^="https://bbs.hupu.com/"]') });
     await expect(hupu).toHaveCount(20);
+    await expect(hupu.filter({ visible: true })).toHaveCount(5);
+    await card.getByRole("button", { name: "展开全部（20）" }).click();
+    await expect(hupu.filter({ visible: true })).toHaveCount(20);
     await expect(page.locator('ol a[href*="/zh/teams/"], ol a[href*="/zh/players/"]').first()).toBeVisible();
     // Who, and for a game story when, where and how.
     await expect(page.locator("dt").filter({ hasText: /^谁$/ }).first()).toBeVisible();

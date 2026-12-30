@@ -424,6 +424,8 @@ export interface StoredBrief {
   media: MediaEpisode[];
   /** When each job last finished well (ISO), e.g. runs.news. */
   runs: Record<string, { finishedAt?: string; lastSuccessAt?: string; startedAt?: string }>;
+  /** The hot lists' trends, ranked and explained (trend-job.ts), as stored. */
+  trendState?: unknown;
   xTrends?: XTrends & { updatedAt: string };
   /** Short takes on fresh big trades (trade-card.ts), written by the news job. */
   tradeCards: TradeCards;
@@ -595,6 +597,7 @@ function parseBrief(raw: unknown): StoredBrief {
         { finishedAt: r.finished_at, lastSuccessAt: r.last_success_at, startedAt: r.started_at },
       ]),
     ),
+    trendState: v.state["trend-digest"]?.value,
     xTrends: x?.success ? { ...x.data, updatedAt: trends!.updated_at } : undefined,
     tradeCards: readTradeCards(v.state["trade-cards"]?.value),
     translateState: v.state["news-zh"]?.value,

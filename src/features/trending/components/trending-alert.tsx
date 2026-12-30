@@ -156,7 +156,7 @@ export function NotificationBell() {
                         <span className="flex items-center gap-1.5 text-xs text-white/50">
                           <span
                             aria-hidden
-                            className="size-1.5 shrink-0 rounded-full"
+                            className="size-1.5 shrink-0 rounded-full ring-1 ring-white/15"
                             style={{ backgroundColor: platform?.color }}
                           />
                           {t("notifications.trending", { platform: platform?.name[locale] ?? item.platform })}

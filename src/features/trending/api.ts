@@ -14,6 +14,7 @@ import { playerZhName } from "@/i18n/player-names";
 import { getAllPlayers, getBoxScore, getScoreboard, getTeams } from "@/lib/espn/client";
 import { dayInZone } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
+import { quoteOf } from "./digest";
 import { lexicon, matchNba, type Term } from "./match";
 import { PLATFORMS, type PlatformId } from "./platforms";
 import { readable, readHotList, type HotEntry } from "./sources";
@@ -25,6 +26,8 @@ export interface TrendItem extends HotEntry {
   key: string;
   teams: string[];
   players: string[];
+  /** Players named only as who is speaking ("麦迪：库里从未有过..."): the entry quotes them, it isn't about them. */
+  speakers?: string[];
 }
 
 export interface PlatformTrends {
@@ -87,7 +90,12 @@ async function nbaEntries(platform: PlatformId): Promise<Required<PlatformTrends
   const onBoard = Boolean(PLATFORMS[platform].nbaBoard);
   const items = list.entries.flatMap((entry) => {
     const found = matchNba(entry.title, lex, onBoard, [entry.detail, entry.context].filter(Boolean).join(" | "));
-    return found ? [{ ...entry, key: `${platform}:${entry.title}`, ...found }] : [];
+    if (!found) return [];
+    // Who speaks isn't who it is about: "麦迪：库里从未有过浓眉这样的内线" is about Curry and Davis.
+    const quote = quoteOf(entry.title);
+    const said = quote.speaker ? matchNba(quote.said, lex, true) : undefined;
+    const speakers = said ? found.players.filter((p) => !said.players.includes(p)) : [];
+    return [{ ...entry, key: `${platform}:${entry.title}`, ...found, ...(speakers.length && { speakers }) }];
   });
   return { platform, fetchedAt: list.fetchedAt, total: list.entries.length, items };
 }

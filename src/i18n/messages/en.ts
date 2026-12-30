@@ -1082,6 +1082,17 @@ export const en = {
       x: "X: its own trends need the paid API; the X list here comes from trends24.in.",
       others: "Kuaishou, Xiaohongshu and Threads: no public hot list.",
     },
+    top: {
+      title: "Top trends",
+      note: "Ranked by heat, who it's about and what happened; the same story on several lists is one row. Summaries are written by AI from the site's news, injury, transaction and box score data.",
+      none: "Nothing on the lists is big news right now.",
+      more: "Show the other {n}",
+      place: "{platform} #{rank}",
+      threads: "{n} entries",
+      ai: "AI summary",
+      unclear: "The site's sources have nothing on this yet, so why it is trending is unclear.",
+      also: "{n} more on the lists",
+    },
     alert: {
       more: "and {n} more",
       dismiss: "Dismiss",

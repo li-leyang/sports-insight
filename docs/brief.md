@@ -70,7 +70,7 @@ Gemini digests new episodes of the podcasts with `takes: true` in `src/features/
 
 ## Live windows
 
-While she covers a game, the trade cards, the Chinese headlines and the commentator takes leave the shared Gemini free tier to the [post-game tool](postgame.md), since free quotas are per model and per project and both use the same models.
+While she covers a game, the trade cards, the Chinese headlines, the trend summaries ([data.md](data.md#trend-summaries)) and the commentator takes leave the shared Gemini free tier to the [post-game tool](postgame.md), since free quotas are per model and per project and both use the same models.
 
 - A window runs from 30 minutes before tip-off until 2 hours after the final, for every game anyone on the allowlist covers (`my_games`, the games the Prep tab lists).
 - Set `LIVE_WINDOW_BEFORE_MINUTES` and `LIVE_WINDOW_AFTER_MINUTES` on Vercel to change it.
