@@ -12,7 +12,7 @@
  * Run `npm run icons` after changing the mark, the brand colors or the list of iPhone screens.
  */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 import { SPLASH_SCREENS } from "../src/features/pwa/splash-screens.ts";
 
 const ROOT = new URL("../", import.meta.url);
