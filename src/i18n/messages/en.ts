@@ -30,6 +30,7 @@ export const en = {
     glossaryShort: "Terms",
     more: "More",
     social: "Social",
+    roadmap: "Coming next",
     language: "Language",
     toLightTheme: "Switch to the light theme",
     toDarkTheme: "Switch to the dark theme",
@@ -762,6 +763,49 @@ export const en = {
       kept: "Kept your edits",
       outdated: "Older email, skipped",
       not_found: "Not in Trips",
+    },
+  },
+  roadmap: {
+    title: "Coming next",
+    subtitle: "Features on the way.",
+    planned: "Planned",
+    items: {
+      interview: {
+        title: "One-on-one interviews with players and head coaches",
+        body: "Prepare a formal sit-down: an outline, background and follow-up angles.",
+      },
+      live: {
+        title: "Chinese live hits",
+        body: "Prepare for Chinese live segments such as 有求必应: topics, key points and the questions you may get.",
+      },
+      travel: {
+        title: "Travel",
+        body: "Flights and hotels synced automatically, a more detailed game-day schedule, and a guide to each destination, such as the city's best restaurants that deliver.",
+      },
+      trends: {
+        title: "Better trending",
+        body: "Weibo trends, plus the first reports from the reporters and experts you follow.",
+      },
+      voice: {
+        title: "AI in your own voice",
+        body: "The AI models tuned to your tone and phrasing, so what they write sounds like you.",
+      },
+      app: {
+        title: "A mobile app of its own",
+        body: "A standalone mobile app, smoother to use on the go.",
+      },
+      feedback: {
+        title: "Interview feedback",
+        body: "Notes on interviews already done: what worked and what to change next time.",
+      },
+      players: {
+        title: "Player likes and gossip",
+        body: "Keep track of players' likes, stories and gossip, ready before an interview.",
+      },
+      style: {
+        title: "Outfits",
+        body: "Outfit ideas and a wardrobe for on-camera days.",
+      },
     },
   },
   social: {
