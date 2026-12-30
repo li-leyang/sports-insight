@@ -538,6 +538,41 @@ test.describe("rankings, honors and profile", () => {
       await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
   });
 
+  test("each column reads once: the sorted one right after the name on phones, in its place on desktops", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const headers = page.getByRole("table").getByRole("columnheader");
+    for (const [view, sorted] of [
+      ["teams", "胜率"],
+      ["players", "得分"],
+    ] as const) {
+      await page.goto(`/zh/rankings?view=${view}`);
+      await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible({ timeout: 60_000 });
+      const names = (await headers.allInnerTexts()).map((n) => n.trim());
+      // Hidden copies aren't in the accessibility tree: what she sees, as a screen reader reads it.
+      expect(new Set(names).size, names.join(" | ")).toBe(names.length);
+      const sortedHeader = page.getByRole("columnheader", { name: sorted, exact: true });
+      await expect(sortedHeader).toHaveCount(1);
+      await expect(sortedHeader).toHaveAttribute("aria-sort", "descending");
+      // On phones it sits next to the name, visible without scrolling; on desktops, in its column's place.
+      const index = names.indexOf(sorted);
+      if (phone) expect(index).toBe(1);
+      else expect(index).toBeGreaterThan(1);
+      await expect(sortedHeader).toBeInViewport();
+      // Each row has as many cells shown as there are headers shown.
+      const cells = await page
+        .getByRole("table")
+        .getByRole("row")
+        .nth(1)
+        .evaluate((row) => [...row.children].filter((c) => getComputedStyle(c).display !== "none").length);
+      expect(cells).toBe(names.length);
+      // Sorting the other way from the pinned header turns the same column around.
+      await sortedHeader.getByRole("button").click();
+      await expect(sortedHeader).toHaveAttribute("aria-sort", "ascending");
+    }
+  });
+
   test("all-time records show career leaders, this season's climbs and single-game records", async ({
     page,
   }, testInfo) => {
