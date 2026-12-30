@@ -19,21 +19,33 @@ import type { DayForecast } from "@/lib/open-meteo/types";
 import { Countdown } from "./countdown";
 
 const chip = "flex min-w-0 items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-xs text-white/70";
+/**
+ * The weather chip is read after the strip (src/app/[locale]/(app)/page.tsx) and keeps one width, loaded or
+ * not, so the chips after it never move or wrap when it comes in. Wide enough for "-12° / -20°".
+ */
+const weatherChip = `${chip} w-[6.5rem] shrink-0 justify-center whitespace-nowrap`;
+
+/** The forecast high and low where the game is played. */
+export function WeatherChip({ weather, unit }: { weather: DayForecast; unit: TempUnit }) {
+  return (
+    <span className={weatherChip}>
+      <WeatherIcon condition={weather.condition} className="size-3.5 shrink-0" />
+      {formatTemp(weather.maxC, unit)} / {formatTemp(weather.minC, unit)}
+    </span>
+  );
+}
+
+/** The weather chip's place while the forecast is read. */
+export function WeatherChipPlaceholder() {
+  return (
+    <span aria-hidden className={weatherChip}>
+      <span className="h-4 w-full animate-pulse rounded-full bg-white/[0.08]" />
+    </span>
+  );
+}
 
 /** Her next game, in a line: who, when (and in Beijing), how long to go, where, the weather and its pregame prep. */
-function NextGame({
-  game,
-  weather,
-  unit,
-  locale,
-  t,
-}: {
-  game: Game;
-  weather?: DayForecast;
-  unit: TempUnit;
-  locale: Locale;
-  t: Translate;
-}) {
+function NextGame({ game, weather, locale, t }: { game: Game; weather?: ReactNode; locale: Locale; t: Translate }) {
   const { date, time } = formatGameTime(game.date, locale, gameTimeZone(game));
   const side = (s: Game["home"]) => (
     <Link href={localePath(locale, `/teams/${s.team.id}`)} className="hover:text-court-300">
@@ -54,7 +66,13 @@ function NextGame({
           ))}
         </span>
         <div className="grid min-w-0 flex-1 leading-tight">
-          <span className="text-xs font-semibold tracking-wide text-white/50 uppercase">{t("brief.nextGame")}</span>
+          {/* Phones put the countdown on this line, so the teams and the time keep the width they need. */}
+          <span className="flex items-baseline justify-between gap-2 text-xs font-semibold tracking-wide text-white/50 uppercase">
+            <span className="truncate">{t("brief.nextGame")}</span>
+            <span className="shrink-0 tracking-normal text-court-300 normal-case sm:hidden">
+              <Countdown iso={game.date} />
+            </span>
+          </span>
           <span className="truncate font-semibold">
             {side(game.away)} <span className="text-white/40">@</span> {side(game.home)}
           </span>
@@ -62,7 +80,7 @@ function NextGame({
             {date} · {time}
           </span>
         </div>
-        <span className="shrink-0 text-right text-sm font-semibold text-court-300">
+        <span className="shrink-0 text-right text-sm font-semibold text-court-300 max-sm:hidden">
           <Countdown iso={game.date} />
         </span>
       </div>
@@ -80,12 +98,7 @@ function NextGame({
             <span className="truncate">{venueLine(game.venue, locale)}</span>
           </span>
         )}
-        {weather && (
-          <span className={chip}>
-            <WeatherIcon condition={weather.condition} className="size-3.5" />
-            {formatTemp(weather.maxC, unit)} / {formatTemp(weather.minC, unit)}
-          </span>
-        )}
+        {weather}
         {game.broadcasts[0] && (
           <span className={`${chip} max-sm:hidden`}>
             <Tv className="size-3.5 text-white/50" /> {game.broadcasts.slice(0, 2).join(", ")}
@@ -118,7 +131,6 @@ function NextGame({
 export function MyDayStrip({
   game,
   weather,
-  unit,
   travel,
   trips,
   upcoming,
@@ -128,8 +140,8 @@ export function MyDayStrip({
   t,
 }: {
   game?: Game;
-  weather?: DayForecast;
-  unit: TempUnit;
+  /** The next game's weather chip (`WeatherChip`, or its placeholder while the forecast is read). */
+  weather?: ReactNode;
   /** Travel days worked out from her games, for today. */
   travel: CalendarItem[];
   trips: Trip[];
@@ -153,7 +165,7 @@ export function MyDayStrip({
       </div>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {game ? (
-          <NextGame game={game} weather={weather} unit={unit} locale={locale} t={t} />
+          <NextGame game={game} weather={weather} locale={locale} t={t} />
         ) : (
           <p className="flex items-center self-stretch rounded-2xl bg-white/[0.04] p-3 text-sm text-white/55 max-sm:hidden">
             {t("today.noNextGameBody")}
