@@ -44,7 +44,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Every test that didn't run is listed at the end with why (tests/e2e/skipped-reporter.ts).
+  reporter: process.env.CI
+    ? [["github"], ["./tests/e2e/skipped-reporter.ts"], ["html", { open: "never" }]]
+    : [["list"], ["./tests/e2e/skipped-reporter.ts"]],
   use: { baseURL, trace: "retain-on-failure", proxy },
   // The pages render on the server from ESPN's live API: with every worker busy, a page or a router.refresh()
   // can take more than the default 5 seconds.

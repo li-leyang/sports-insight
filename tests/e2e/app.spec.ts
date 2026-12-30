@@ -1,6 +1,19 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, devices, expect, type Page, test } from "@playwright/test";
 import { E2E_EMAIL } from "./auth";
 import { test as ownTest } from "./own-account";
+
+/** The league's time zone: its day (ESPN's scoreboard date) runs from midnight Eastern to after the last game. */
+const LEAGUE_ZONE = "America/New_York";
+
+/**
+ * Reads the site as a reader in New York, whose "today" is the league's: on a day with games, one is still to
+ * come or on from midnight until the last ends. A reader in UTC (CI's runners) or Asia has finished games only
+ * for most of the day, so tests that need a game not over yet would skip most runs. Pair with
+ * `test.use({ timezoneId: LEAGUE_ZONE })`, so the device agrees with the saved zone.
+ */
+async function leagueDay(context: BrowserContext, baseURL: string) {
+  await context.addCookies([{ name: "si-tz", value: LEAGUE_ZONE, url: baseURL }]);
+}
 
 test.describe("signed-in app", () => {
   test("opens in English by default and remembers 中文", async ({ page, context }) => {
@@ -1026,46 +1039,56 @@ test.describe("today", () => {
     });
   });
 
-  test("live scores update in place, the clock under the quarter, lined up from game to game", async ({ page }) => {
-    // Today's real games, turned live with the widest statuses there are, as the scoreboard's next check returns.
-    const { rows } = (await (await page.request.get("/api/scoreboard?locale=zh")).json()) as {
-      rows: { state: string; start: string; status: string; sides: { score?: string }[] }[];
-    };
-    test.skip(!rows.some((r) => r.state !== "post"), "No game still to come or on today");
-    const statuses = [
-      { status: "第1节", clock: "10:49" },
-      { status: "第2个加时", clock: "4:59" },
-      { status: "中场休息" },
-      { status: "第4节结束" },
-    ];
-    const live = rows.map((r, i) => ({
-      ...r,
-      // A game still to come carries its tip-off's time zone; a game on shows none.
-      zone: undefined,
-      state: "in",
-      ...statuses[i % statuses.length],
-      sides: r.sides.map((s, j) => ({ ...s, score: String(100 + 10 * i + j) })),
-    }));
-    await page.route("**/api/scoreboard?*", (route) => route.fulfill({ json: { rows: live } }));
-    // Past every tip-off, so a game still listed as to come is due and the scoreboard checks at once.
-    await page.clock.install({ time: Math.max(Date.now(), ...rows.map((r) => Date.parse(r.start))) + 60_000 });
-    await page.goto("/zh");
-    const board = page.getByRole("region", { name: "今日联盟赛况" });
-    await expect(board.getByRole("listitem").first()).toBeVisible();
-    await page.clock.runFor(1_000);
-    const games = board.getByRole("listitem");
-    await expect(games.first().locator("> div:last-child")).toHaveText("第1节10:49");
-    await expect(board.getByText("100", { exact: true })).toBeVisible();
-    // Each part on one line, and the status column the same width in every game, so the scores line up.
-    for (const part of await games.locator("> div:last-child > span").all()) {
-      const { height, line } = await part.evaluate((el) => ({
-        height: el.getBoundingClientRect().height,
-        line: parseFloat(getComputedStyle(el).lineHeight),
+  // In the league's own day, so there is a game not over yet whenever there are games today (see leagueDay).
+  test.describe("in New York", () => {
+    test.use({ timezoneId: LEAGUE_ZONE });
+
+    test("live scores update in place, the clock under the quarter, lined up from game to game", async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await leagueDay(context, baseURL!);
+      // Today's real games, turned live with the widest statuses there are, as the scoreboard's next check returns.
+      const { rows } = (await (await page.request.get("/api/scoreboard?locale=zh")).json()) as {
+        rows: { state: string; start: string; status: string; sides: { score?: string }[] }[];
+      };
+      test.skip(!rows.some((r) => r.state !== "post"), "No game still to come or on today");
+      const statuses = [
+        { status: "第1节", clock: "10:49" },
+        { status: "第2个加时", clock: "4:59" },
+        { status: "中场休息" },
+        { status: "第4节结束" },
+      ];
+      const live = rows.map((r, i) => ({
+        ...r,
+        // A game still to come carries its tip-off's time zone; a game on shows none.
+        zone: undefined,
+        state: "in",
+        ...statuses[i % statuses.length],
+        sides: r.sides.map((s, j) => ({ ...s, score: String(100 + 10 * i + j) })),
       }));
-      expect(height, (await part.textContent()) ?? "").toBeLessThan(line * 1.5);
-    }
-    const widths = await games.evaluateAll((items) => items.map((li) => li.lastElementChild!.clientWidth));
-    expect(new Set(widths).size).toBe(1);
+      await page.route("**/api/scoreboard?*", (route) => route.fulfill({ json: { rows: live } }));
+      // Past every tip-off, so a game still listed as to come is due and the scoreboard checks at once.
+      await page.clock.install({ time: Math.max(Date.now(), ...rows.map((r) => Date.parse(r.start))) + 60_000 });
+      await page.goto("/zh");
+      const board = page.getByRole("region", { name: "今日联盟赛况" });
+      await expect(board.getByRole("listitem").first()).toBeVisible();
+      await page.clock.runFor(1_000);
+      const games = board.getByRole("listitem");
+      await expect(games.first().locator("> div:last-child")).toHaveText("第1节10:49");
+      await expect(board.getByText("100", { exact: true })).toBeVisible();
+      // Each part on one line, and the status column the same width in every game, so the scores line up.
+      for (const part of await games.locator("> div:last-child > span").all()) {
+        const { height, line } = await part.evaluate((el) => ({
+          height: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+        }));
+        expect(height, (await part.textContent()) ?? "").toBeLessThan(line * 1.5);
+      }
+      const widths = await games.evaluateAll((items) => items.map((li) => li.lastElementChild!.clientWidth));
+      expect(new Set(widths).size).toBe(1);
+    });
   });
 });
 
@@ -1546,46 +1569,52 @@ test.describe("home city and holidays", () => {
     },
   );
 
-  ownTest(
-    "a game on now shows its live score and the quarter and clock, checked again while it's on",
-    async ({ page, account }) => {
-      // Today's real games, turned live, as the scoreboard's next check returns.
-      const { rows } = (await (await page.request.get("/api/scoreboard?locale=en")).json()) as {
-        rows: { id: string; state: string; start: string; sides: { id: string; score?: number }[] }[];
-      };
-      const game = rows.find((r) => r.state !== "post");
-      test.skip(!game, "No game still to come or on today");
-      await account.setProfile({ calendar_team_ids: [game!.sides[1].id] });
-      const live = rows.map((r) => ({
-        ...r,
-        state: "in",
-        status: "Q1",
-        clock: "10:49",
-        sides: r.sides.map((s, j) => ({ ...s, score: 100 + j })),
-      }));
-      let checks = 0;
-      await page.route("**/api/scoreboard?*", (route) => {
-        checks++;
-        return route.fulfill({ json: { rows: live } });
-      });
-      // Past its tip-off, so a game still listed as to come is due and the calendar checks at once.
-      await page.clock.install({ time: Math.max(Date.now(), Date.parse(game!.start)) + 60_000 });
-      await page.goto("/en/calendar");
-      const tile = page.locator(`[data-tile="game"][data-game="${game!.id}"]`);
-      await expect(tile).toBeVisible();
-      await page.clock.runFor(1_000);
-      await expect(tile).toHaveAttribute("data-status", "live");
-      await expect(tile.locator("[data-score]").filter({ visible: true })).toHaveText(["100", "101"]);
-      // A phone's tile has room for the running clock only.
-      await expect(tile.locator("[data-clock]")).toHaveText(/^(Q1\s*)?10:49$/, { useInnerText: true });
-      expect(await tileClashes(page)).toEqual([]);
-      expect(checks).toBeGreaterThan(0);
-      // Every 20 seconds while it's on.
-      const before = checks;
-      await page.clock.runFor(20_000);
-      await expect.poll(() => checks).toBeGreaterThan(before);
-    },
-  );
+  // In the league's own day, so there is a game not over yet whenever there are games today (see leagueDay).
+  ownTest.describe("in New York", () => {
+    ownTest.use({ timezoneId: LEAGUE_ZONE });
+
+    ownTest(
+      "a game on now shows its live score and the quarter and clock, checked again while it's on",
+      async ({ page, context, baseURL, account }) => {
+        await leagueDay(context, baseURL!);
+        // Today's real games, turned live, as the scoreboard's next check returns.
+        const { rows } = (await (await page.request.get("/api/scoreboard?locale=en")).json()) as {
+          rows: { id: string; state: string; start: string; sides: { id: string; score?: number }[] }[];
+        };
+        const game = rows.find((r) => r.state !== "post");
+        test.skip(!game, "No game still to come or on today");
+        await account.setProfile({ calendar_team_ids: [game!.sides[1].id] });
+        const live = rows.map((r) => ({
+          ...r,
+          state: "in",
+          status: "Q1",
+          clock: "10:49",
+          sides: r.sides.map((s, j) => ({ ...s, score: 100 + j })),
+        }));
+        let checks = 0;
+        await page.route("**/api/scoreboard?*", (route) => {
+          checks++;
+          return route.fulfill({ json: { rows: live } });
+        });
+        // Past its tip-off, so a game still listed as to come is due and the calendar checks at once.
+        await page.clock.install({ time: Math.max(Date.now(), Date.parse(game!.start)) + 60_000 });
+        await page.goto("/en/calendar");
+        const tile = page.locator(`[data-tile="game"][data-game="${game!.id}"]`);
+        await expect(tile).toBeVisible();
+        await page.clock.runFor(1_000);
+        await expect(tile).toHaveAttribute("data-status", "live");
+        await expect(tile.locator("[data-score]").filter({ visible: true })).toHaveText(["100", "101"]);
+        // A phone's tile has room for the running clock only.
+        await expect(tile.locator("[data-clock]")).toHaveText(/^(Q1\s*)?10:49$/, { useInnerText: true });
+        expect(await tileClashes(page)).toEqual([]);
+        expect(checks).toBeGreaterThan(0);
+        // Every 20 seconds while it's on.
+        const before = checks;
+        await page.clock.runFor(20_000);
+        await expect.poll(() => checks).toBeGreaterThan(before);
+      },
+    );
+  });
 
   ownTest(
     "a trip's days share one bright color through the flight home; its flights show a plane, where to and the weather",
