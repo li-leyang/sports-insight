@@ -1798,6 +1798,40 @@ test.describe("glossary", () => {
 });
 
 test.describe("layout", () => {
+  test("a card's title, update stamp and link share a line where they fit; else the stamp goes under the title", async ({
+    page,
+  }) => {
+    for (const [path, card, link] of [
+      ["/en/news", "Trades & signings", "All transactions"],
+      ["/zh/news", "交易与签约", "全部动态"],
+    ] as const) {
+      await page.goto(path);
+      const region = page.getByRole("region", { name: card, exact: true });
+      const title = region.getByRole("heading", { level: 2, name: card });
+      const stamp = region.locator("[data-freshness]");
+      const all = region.getByRole("link", { name: link });
+      await expect(stamp).toHaveCount(1);
+      await expect(stamp).toBeVisible();
+      const [t, s, a] = await Promise.all([title, stamp, all].map(async (l) => (await l.boundingBox())!));
+      const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+      // The link always stays on the title's line, at the right.
+      expect(Math.abs(middle(a) - middle(t)), `${path}: link beside the title`).toBeLessThan(3);
+      expect(a.x).toBeGreaterThan(t.x + t.width);
+      const oneLine = Math.abs(middle(s) - middle(t)) < 3;
+      if (oneLine) {
+        // Between them, nothing overlapping.
+        expect(s.x).toBeGreaterThan(t.x + t.width);
+        expect(s.x + s.width).toBeLessThan(a.x);
+      } else {
+        // Under the title, starting where it does, and above the card's content.
+        expect(s.y, `${path}: stamp under the title`).toBeGreaterThanOrEqual(t.y + t.height - 1);
+        expect(Math.abs(s.x - t.x)).toBeLessThan(2);
+      }
+      // Its text whole, never cut off.
+      expect(await stamp.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+  });
+
   test("Today doesn't move while it loads, in either language", async ({ page }) => {
     // Every shift not caused by a tap, added up (the Cumulative Layout Shift). Her day may have a game or not and
     // games may be on or not (other tests add games to this account): the first screen must hold still either way.
