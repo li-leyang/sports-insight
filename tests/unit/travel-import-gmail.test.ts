@@ -13,7 +13,10 @@ describe("sealed refresh tokens", () => {
     expect(open(sealed, key)).toBe("1//refresh-token");
     expect(() => open(sealed, Buffer.alloc(32, 8))).toThrow();
     const [v, iv, tag, body] = sealed.split(".");
-    const flipped = `${v}.${iv}.${tag}.${body.slice(0, -2)}${body.endsWith("A") ? "B" : "A"}${body.slice(-1)}`;
+    // Flip one bit of the decoded body (editing a base64 letter could leave the bytes as they were).
+    const bytes = Buffer.from(body, "base64url");
+    bytes[0] ^= 1;
+    const flipped = `${v}.${iv}.${tag}.${bytes.toString("base64url")}`;
     expect(() => open(flipped, key)).toThrow();
   });
 
