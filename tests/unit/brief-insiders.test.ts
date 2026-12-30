@@ -6,9 +6,11 @@ import {
   creditTier,
   firstCredit,
   moveLabel,
+  newsCredit,
   PUSHED_INSIDERS,
   shortName,
 } from "@/features/brief/insiders";
+import { topicOf } from "@/features/brief/classify";
 
 describe("creditOf", () => {
   it("credits the insider named next to a reporting word", () => {
@@ -83,6 +85,81 @@ describe("creditOf", () => {
 
   it("falls back to the outlet sources told", () => {
     expect(creditOf("The two sides are finalizing a buyout, sources told ESPN on Monday.")).toBe("ESPN");
+  });
+});
+
+describe("newsCredit", () => {
+  /** An item as ingest reads it: its topic from the title and dek, its credit from the dek and the text. */
+  const credit = (title: string, summary: string, text = "", html = "") =>
+    newsCredit(topicOf(title, summary), [summary, text].join(" "), html);
+
+  // Each from a real item of December 2026 that was credited to Shams Charania (news_items.reporter).
+  it("credits no one for a game preview that embeds an insider's post", () => {
+    expect(
+      credit(
+        "Nets begin four-game West Coast trip in Portland",
+        "Nets look to regain momentum on the road.",
+        "The Nets now head out West with an opportunity to complete a season sweep of the Portland Trail Blazers. " +
+          "UPDATE: Portland Trail Blazers star Damian Lillard announces he has cleared the NBA's fitness to play panel " +
+          "and will return against the Brooklyn Nets tonight. pic.twitter.com/D6toyx3bLx — Shams Charania (@ShamsCharania) December 29, 2026",
+        '<blockquote class="twitter-tweet"><a href="https://x.com/ShamsCharania/status/2137966433426432296">December 29, 2026</a></blockquote>',
+      ),
+    ).toBeUndefined();
+  });
+
+  it("credits no one for trade ideas, landing spots and fantasy notes that cite him", () => {
+    for (const [title, summary, text] of [
+      [
+        "Could Draymond Green find his way to the Celtics?",
+        "Those 2022 Finals memories have come racing back.",
+        "According to ESPN's Shams Charania, if the Wizards can't find a trade partner to re-route Draymond Green, Washington could buy out the four-time champion.",
+      ],
+      [
+        "The Pistons should sign Draymond Green if he’s bought out",
+        "Get Draymond home.",
+        "Draymond Green is on his way to the nation's capital, for now. Per Shams Charania, the Golden State Warriors acquired Anthony Davis.",
+      ],
+      [
+        "Draymond Green landing spots: Best fits after huge Anthony Davis trade",
+        "The Anthony Davis trade provides a backdrop for examining Draymond Green's potential destinations.",
+        "He could land with the Lakers as a free agent if he were bought out by Washington, ESPN's Shams Charania reported.",
+      ],
+      [
+        "Dynasty Basketball Stock Watch: Baba Miller rises, Michael Porter Jr. falls",
+        "DeMar DeRozan's dynasty value is fading following his pending release from Denver.",
+        "DeMar DeRozan and the Denver Nuggets are parting ways via contract release, sources tell ESPN. pic.twitter.com/TZdde8TSov — Shams Charania (@ShamsCharania) December 28, 2026",
+      ],
+      [
+        "Anthony Davis trade grades for Warriors and Wizards after blockbuster deal for Draymond Green",
+        "Let’s grade the Anthony Davis trade for the Warriors and Wizards.",
+        "The Warriors acquired Anthony Davis from the Washington Wizards on Tuesday, according to ESPN's Shams Charania.",
+      ],
+    ])
+      expect(credit(title, summary, text), title).toBeUndefined();
+  });
+
+  it("still credits him for news he broke, however an outlet says so", () => {
+    expect(
+      credit(
+        "Wolves’ Kuminga To Miss 3-4 Weeks With Shoulder Sprain",
+        "Timberwolves forward Jonathan Kuminga is expected to miss three-to-four weeks after being diagnosed with an AC joint sprain in his right shoulder, league sources tell Shams Charania of ESPN (Twitter link).",
+      ),
+    ).toBe("Shams Charania");
+    expect(
+      credit(
+        "Wizards To Trade Anthony Davis To Warriors",
+        "The Wizards are trading Anthony Davis to Golden State, reports Shams Charania of ESPN (Twitter link).",
+      ),
+    ).toBe("Shams Charania");
+    // News of a move that embeds his post as its source.
+    expect(
+      credit(
+        "Nuggets Waive DeMar DeRozan",
+        "The Nuggets have released DeMar DeRozan.",
+        "",
+        '<a href="https://x.com/ShamsCharania/status/2137627353291395558">post</a>',
+      ),
+    ).toBe("Shams Charania");
   });
 });
 

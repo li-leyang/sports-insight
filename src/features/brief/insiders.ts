@@ -7,7 +7,7 @@
  * here is credited by name. Edit the list to add, drop or reweigh an insider; the X handle is how an outlet's
  * link to his post credits him.
  */
-import { MOVES, type Story } from "./model";
+import { MOVES, type Story, type Topic } from "./model";
 
 /** lead: Shams. top: the other insiders a push credits. reporter: anyone else named. outlet: "sources told ESPN". */
 export type CreditTier = "lead" | "top" | "reporter" | "outlet";
@@ -149,11 +149,27 @@ export function creditOf(text: string, html = ""): string | undefined {
 }
 
 /**
+ * Whether an item of this topic is news someone breaks: a move, an injury or a suspension. Previews, recaps,
+ * columns, grades, trade ideas, landing spots and fantasy notes ("game" and "other") cite the insider who broke
+ * the news and embed his posts for what is already known, but the reporting isn't theirs: a Nets preview with
+ * Shams's post on Lillard embedded, or a fan's "the Celtics should sign Draymond, per Shams", is not his report.
+ */
+export const isNews = (topic: Topic) => MOVES.includes(topic) || topic === "injury" || topic === "suspension";
+
+/**
+ * Who broke an item, as `creditOf` reads it, when the item is news (`isNews`); undefined for commentary, which
+ * credits no one, so it can't lend a story an insider's label or rank.
+ */
+export function newsCredit(topic: Topic, text: string, html?: string): string | undefined {
+  return isNews(topic) ? creditOf(text, html) : undefined;
+}
+
+/**
  * An insider's byline on ESPN news of a move (Shams writes up his own scoops): his credit, when the text names no
- * one. Columns and recaps aren't scoops, so only news of a move, an injury or a suspension.
+ * one. Columns and recaps aren't scoops, so only news (`isNews`).
  */
 export function bylineCredit(byline: string | undefined, topic: Story["topic"]): string | undefined {
-  if (!byline || !(MOVES.includes(topic) || topic === "injury" || topic === "suspension")) return undefined;
+  if (!byline || !isNews(topic)) return undefined;
   const named = INSIDERS.filter(
     (i) => i.tier !== "reporter" && new RegExp(String.raw`\b${i.name}\b`, "i").test(byline),
   );
