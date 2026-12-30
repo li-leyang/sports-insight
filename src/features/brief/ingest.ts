@@ -28,7 +28,7 @@ import type { Game, NewsArticle } from "@/lib/nba/types";
 import { topicOf, topicOfTransaction } from "./classify";
 import { clusterItems } from "./cluster";
 import { injuryChanges, injuryItem, injuryRow } from "./injuries";
-import { bylineCredit, creditOf } from "./insiders";
+import { bylineCredit, isNews, newsCredit } from "./insiders";
 import type { Heat, MediaEpisode, NewsItem, Performance } from "./model";
 import { type RankContext, storyScore } from "./rank";
 import { MEDIA_SOURCES, RSS_SOURCES, sourceOf } from "./sources";
@@ -146,17 +146,18 @@ function espnItem(
   const kind = a.type === "Recap" ? "recap" : a.type === "Preview" ? "preview" : a.type === "Media" ? "video" : "news";
   const tags = tag({ title: a.headline, summary: a.description }, { players: a.athletes, teams: a.teams });
   if (!tags) return undefined;
+  const topic = topicOf(a.headline, a.description, a.type);
   return {
     id: `espn:${a.id}`,
     source: "espn",
     kind,
-    topic: topicOf(a.headline, a.description, a.type),
+    topic,
     title: a.headline,
     summary: a.description,
     url: a.url,
     publishedAt: a.published,
     byline: a.byline,
-    reporter: creditOf(a.description ?? ""),
+    reporter: newsCredit(topic, a.description ?? ""),
     players: tags.players,
     teams: tags.teams,
     gameId: a.gameId,
@@ -212,10 +213,10 @@ async function news(
         const text = texts.get(item.id);
         if (text) {
           item.body = text;
-          item.reporter ??= creditOf(text.split("\n\n").slice(0, 3).join(" "));
+          item.reporter ??= newsCredit(item.topic, text.split("\n\n").slice(0, 3).join(" "));
         }
-        // Keep an earlier run's credit when this one has no text to read it from.
-        item.reporter ??= known.get(item.id)?.reporter;
+        // Keep an earlier run's credit when this one has no text to read it from; news only, as newsCredit.
+        if (isNews(item.topic)) item.reporter ??= known.get(item.id)?.reporter;
         // Shams writes up his own scoops: his byline credits him when the text names no one.
         item.reporter ??= bylineCredit(item.byline, item.topic);
       }
@@ -268,12 +269,13 @@ async function news(
             source.nbaOnly,
           );
           if (!tags) return [];
+          const topic = topicOf(e.title, e.summary);
           return [
             {
               id: `${source.id}:${e.id}`.slice(0, 300),
               source: source.id,
               kind: "news",
-              topic: topicOf(e.title, e.summary),
+              topic,
               title: e.title,
               // The Athletic's dek is all that is public; never more.
               summary: e.summary?.slice(0, source.paywalled ? 400 : 1200),
@@ -282,8 +284,8 @@ async function news(
               byline: e.author?.replace(/^\S+@\S+\s*\((.*)\)$/, "$1"),
               // The whole public text: "As was first reported by ESPN's Shams Charania" is often past the dek.
               reporter: source.paywalled
-                ? creditOf(e.summary ?? "")
-                : creditOf([e.summary ?? "", plainText(e.html ?? "")].join(" "), e.html),
+                ? newsCredit(topic, e.summary ?? "")
+                : newsCredit(topic, [e.summary ?? "", plainText(e.html ?? "")].join(" "), e.html),
               paywalled: source.paywalled,
               players: tags.players,
               teams: tags.teams,
