@@ -290,10 +290,10 @@ test.describe("signed-in app", () => {
     await expect(page.getByText(/^Last 10: \d+-\d+$/)).toBeVisible();
     await expect(page.getByText("Payroll", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Payroll by season")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
-
-    // The roster by position, forwards, centers, then guards, each starting with its starters.
+    // The roster by position, forwards, centers, then guards, each starting with its starters. (Luka may also be
+    // tagged in a commentator's take on the page, so he is looked for in the roster.)
     const roster = page.getByRole("region", { name: "Roster" });
+    await expect(roster.getByRole("link", { name: /Luka Doncic/ })).toBeVisible();
     const groups = roster.getByRole("columnheader").filter({ hasText: /^(Forwards|Centers|Guards|Others) · \d+$/ });
     await expect(groups.first()).toBeVisible();
     const order = (await groups.allInnerTexts()).map((g) => g.split(" ·")[0]);
@@ -1067,6 +1067,33 @@ test.describe("trending", () => {
 
     // Seeing the page leaves nothing unread.
     await expect(page.getByRole("button", { name: /条未读/ })).toHaveCount(0);
+  });
+
+  test("on Trending nothing stays unread, even an entry the page's own read of the lists missed", async ({ page }) => {
+    // The alert and the page read the lists at different moments: here the alert finds one the page doesn't list.
+    let checks = 0;
+    await page.route("**/api/trending", (route) => {
+      checks++;
+      return route.fulfill({
+        json: { items: [{ key: "douyin:e2e-not-on-page", platform: "douyin", title: "E2E 页面上没有的话题" }] },
+      });
+    });
+    await page.goto("/zh/calendar");
+    await page.evaluate(() => {
+      localStorage.setItem("trending:seen", "{}");
+      localStorage.setItem("trending:read", "{}");
+      localStorage.setItem("trending:announced", "{}");
+    });
+    await page.goto("/zh/trending");
+    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+    await expect.poll(() => checks).toBeGreaterThan(0);
+    const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+    await expect(bell).toHaveAccessibleName("通知");
+    // And it stays read elsewhere.
+    await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/zh\/calendar$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(bell).toHaveAccessibleName("通知");
   });
 
   test("new entries are notifications that say what they are, and the toast goes once the reader opens Trending", async ({
