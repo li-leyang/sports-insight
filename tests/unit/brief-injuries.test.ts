@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  changeKind,
+  coveredForToday,
   injuryChanges,
   injuryItem,
   lastReported,
+  netChanges,
   orderInjuryTeams,
   reporterOfComment,
 } from "@/features/brief/injuries";
-import type { InjuryRow } from "@/features/brief/model";
+import type { InjuryChange, InjuryRow } from "@/features/brief/model";
 
 const row = (playerId: string, status: string, over: Partial<InjuryRow> = {}): InjuryRow => ({
   playerId,
@@ -125,5 +128,85 @@ describe("the injury list's order", () => {
       ]),
     ).toBe("2026-12-30T06:25:00.000Z");
     expect(lastReported([{}])).toBeUndefined();
+  });
+});
+
+describe("netChanges", () => {
+  const change = (
+    playerId: string,
+    from: string | undefined,
+    to: string | undefined,
+    at: string,
+    over: Partial<InjuryChange> = {},
+  ): InjuryChange => ({
+    playerId,
+    teamId: "9",
+    name: `Player ${playerId}`,
+    from,
+    to,
+    at: `2026-12-29T${at}:00.000Z`,
+    ...over,
+  });
+
+  it("nets each player's changes from his first status to his last, newest first", () => {
+    const net = netChanges([
+      change("1", "Day-To-Day", "Out", "02:31"),
+      change("1", "Out", "Day-To-Day", "06:46"),
+      change("2", "Questionable", "Doubtful", "03:00"),
+      change("2", "Doubtful", "Out", "05:00", { injury: "Knee", comment: "Ruled out." }),
+      change("3", undefined, "Day-To-Day", "04:00", { injury: "Ankle" }),
+      change("4", "Out", undefined, "01:00", { injury: "Calf" }),
+    ]);
+    // Player 1 went Out and back to Day-To-Day: no change.
+    expect(net.map((c) => [c.playerId, c.from, c.to, c.kind])).toEqual([
+      ["2", "Questionable", "Out", "worse"],
+      ["3", undefined, "Day-To-Day", "listed"],
+      ["4", "Out", undefined, "cleared"],
+    ]);
+    expect(net[0]).toMatchObject({ injury: "Knee", comment: "Ruled out.", at: "2026-12-29T05:00:00.000Z" });
+  });
+
+  it("drops a player listed and taken off again, whatever order the changes come in", () => {
+    expect(
+      netChanges([change("5", "Day-To-Day", undefined, "03:16"), change("5", undefined, "Day-To-Day", "03:01")]),
+    ).toEqual([]);
+  });
+
+  it("keeps the injury a player came off the list with", () => {
+    const [net] = netChanges([
+      change("6", undefined, "Out", "01:00", { injury: "Hamstring" }),
+      change("6", "Out", "Day-To-Day", "02:00"),
+    ]);
+    expect(net).toMatchObject({ from: undefined, to: "Day-To-Day", injury: "Hamstring", kind: "listed" });
+  });
+});
+
+describe("changeKind", () => {
+  it("tells worse from better by how long a status keeps him off", () => {
+    expect(changeKind("Day-To-Day", "Out")).toBe("worse");
+    expect(changeKind("Out", "Questionable")).toBe("better");
+    expect(changeKind("Out For Season", "Out")).toBe("better");
+    expect(changeKind(undefined, "Out")).toBe("listed");
+    expect(changeKind("Out", undefined)).toBe("cleared");
+  });
+});
+
+describe("coveredForToday", () => {
+  const game = (id: string, date: string) => ({ id, date });
+  const now = Date.parse("2026-12-30T18:00:00Z");
+
+  it("takes her games of today, in her time zone, and the next one after", () => {
+    const games = [
+      game("late", "2027-01-02T00:30:00Z"),
+      game("next", "2026-12-31T03:00:00Z"),
+      game("tonight", "2026-12-31T01:00:00Z"),
+      game("yesterday", "2026-12-29T03:00:00Z"),
+      game("after", "2027-01-01T03:00:00Z"),
+    ];
+    // In Los Angeles, 01:00Z and 03:00Z on the 31st are the 30th's evening: both today; the next is the 31st's.
+    expect(coveredForToday(games, now, "America/Los_Angeles").map((g) => g.id)).toEqual(["tonight", "next", "after"]);
+    // In UTC both are tomorrow's: no game today, and only the first one after counts.
+    expect(coveredForToday(games, now, "UTC").map((g) => g.id)).toEqual(["tonight"]);
+    expect(coveredForToday([], now, "UTC")).toEqual([]);
   });
 });

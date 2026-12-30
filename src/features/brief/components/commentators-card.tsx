@@ -8,7 +8,7 @@ import type { Translate } from "@/i18n/translator";
 import { modelName } from "@/lib/ai/model-name";
 import { cn } from "@/lib/cn";
 import type { CommentatorsView, RunStamp, TakeView } from "../api";
-import { BriefSection } from "./section";
+import { BriefSection, foldOf } from "./section";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -91,6 +91,7 @@ export function CommentatorsCard({
   more = true,
   title,
   id = "commentators",
+  folded,
   className,
 }: {
   view: CommentatorsView;
@@ -100,8 +101,11 @@ export function CommentatorsCard({
   more?: boolean;
   title?: string;
   id?: string;
+  /** Foldable (Today), and whether she left it folded. */
+  folded?: boolean;
   className?: string;
 }) {
+  const takes = view.groups.reduce((n, g) => n + g.takes.length, 0);
   const time =
     view.generatedAt &&
     new Intl.DateTimeFormat(intlLocale[locale], {
@@ -114,6 +118,19 @@ export function CommentatorsCard({
     <BriefSection
       id={id}
       className={className}
+      fold={foldOf(
+        id,
+        folded,
+        takes
+          ? [
+              t("fold.takes", { n: takes }),
+              view.groups
+                .map((g) => g.person)
+                .slice(0, 3)
+                .join(", "),
+            ]
+          : [],
+      )}
       title={title ?? t("brief.commentators")}
       icon={<MessageSquareQuote className="size-4" />}
       updatedAt={updatedAt}

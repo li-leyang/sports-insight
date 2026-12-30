@@ -99,6 +99,18 @@ export interface Database {
         updated_at: string;
       }>;
       story_items: Row<{ story_id: string; item_id: string }>;
+      /** Every change between two reads of ESPN's injury list (migration 0015), kept 60 days. */
+      injury_changes: Row<{
+        id: number;
+        player_id: string;
+        team_id: string;
+        name: string;
+        from_status: string | null;
+        to_status: string | null;
+        injury: string | null;
+        comment: string | null;
+        changed_at: string;
+      }>;
       /** Synced data files (migration 0017, src/lib/datasets.ts). */
       datasets: Row<{
         key: string;

@@ -85,6 +85,9 @@
   --color-fuchsia-400: #c026d3;
   --color-rose-400: #e11d48;
   --color-rose-300: #be123c;
+  /* Statuses (questionable, upgraded) read on white: Tailwind's 700s. */
+  --color-amber-300: #b45309;
+  --color-emerald-300: #047857;
   --color-red-400: #dc2626;
   --color-indigo-300: #4f46e5;
 
