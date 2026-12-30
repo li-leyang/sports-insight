@@ -46,6 +46,9 @@ export async function runPrep(options: RunOptions): Promise<void> {
   const known = new Set<string>();
   const cited = new Map<string, Source>();
   let lastSave = Date.now();
+  // Saves run one after another, and the end waits for them: a slow save of what was written so far must
+  // never land after the finished prep and cut its end off.
+  let saving: Promise<void> = Promise.resolve();
   let writing = false;
   const addKnown = (url: string) => {
     if (!known.has(url)) {
@@ -64,7 +67,10 @@ export async function runPrep(options: RunOptions): Promise<void> {
       emit({ type: "text", text: delta });
       if (Date.now() - lastSave > SAVE_EVERY_MS) {
         lastSave = Date.now();
-        void saveProgress(supabase, prepId, { ...progress });
+        const snapshot = { ...progress };
+        saving = saving
+          .then(() => saveProgress(supabase, prepId, snapshot))
+          .catch((error: unknown) => console.error(`Saving prep ${prepId} failed`, error));
       }
     },
     reset: () => {
@@ -129,6 +135,7 @@ export async function runPrep(options: RunOptions): Promise<void> {
     webSearch: result.webSearch,
     usage: result.usage,
   };
+  await saving;
   if (outcome.status === "failed") {
     if (outcome.code === "provider_quota" || outcome.code === "provider_busy") {
       // The provider turned it away before writing anything (Gemini's free quota is shared by the whole
