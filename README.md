@@ -61,6 +61,7 @@ Only the Supabase values are required; a feature whose variables are missing is 
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`                           | .env.local, Vercel                 | r/nba on Trending                                                       |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                 | GitHub secrets                     | Deploys each release from the Release workflow                          |
 | `BRIEF_SITE_URL`                                                     | GitHub secrets                     | Site address for the fallback brief schedule                            |
+| `GITHUB_DISPATCH_TOKEN`                                              | Vercel (Production)                | Lets the tick start the Takes and Datasets workflows                    |
 | `HTTPS_PROXY`                                                        | Shell                              | Proxy for the scripts and the latency measurement                       |
 
 The takes job also reads optional repository variables such as `TAKES_PER_RUN` (see [docs/brief.md](docs/brief.md#commentator-takes)).
@@ -110,13 +111,14 @@ One-time setup of Supabase, Gmail, Vercel and releases is in [docs/operations.md
 That is about 2,976 runs a month, inside Vercel Hobby's [5,000 schedule runs per billing period](https://vercel.com/docs/schedules/limits) (manual runs count too; over the limit, Vercel skips every scheduled run until the next period).
 Each tick (`src/features/schedule`) runs the jobs that are due side by side, each within its own budget, so one failing or timing out never stops the others (the live windows are described in [docs/brief.md](docs/brief.md#live-windows)):
 
-| Job                                   | When                                                | Budget |
-| ------------------------------------- | --------------------------------------------------- | ------ |
-| Gmail sync (`/api/travel/gmail/sync`) | Every tick                                          | 60 s   |
-| Brief news (`/api/brief/news`)        | Every tick                                          | 120 s  |
-| Brief media (`/api/brief/media`)      | Once its last success in `brief_runs` is 50 min old | 120 s  |
-| Cache warming (`/api/warm`)           | Ticks in the quarter hours from :00 and :30         | 120 s  |
-| Live windows (`/api/live-windows`)    | Every tick                                          | 60 s   |
+| Job                                   | When                                                 | Budget |
+| ------------------------------------- | ---------------------------------------------------- | ------ |
+| Gmail sync (`/api/travel/gmail/sync`) | Every tick                                           | 60 s   |
+| Brief news (`/api/brief/news`)        | Every tick                                           | 120 s  |
+| Brief media (`/api/brief/media`)      | Once its last success in `brief_runs` is 50 min old  | 120 s  |
+| Cache warming (`/api/warm`)           | Ticks in the quarter hours from :00 and :30          | 120 s  |
+| Live windows (`/api/live-windows`)    | Every tick                                           | 60 s   |
+| Workflow dispatch (Takes, Datasets)   | Every tick; each workflow on its first tick per slot | 30 s   |
 
 Hobby may start a run anywhere in its 15 minutes, so nothing depends on the exact minute.
 The tick logs each job's outcome and answers 500 when any failed, so the schedule's history shows it.
@@ -124,13 +126,16 @@ Each job's own route stays for manual runs and the GitHub Actions fallback; a ne
 
 ### GitHub Actions workflows
 
-| Workflow                                               | When                               | What it does                                                                        |
-| ------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| [CI](.github/workflows/ci.yml)                         | Pull requests and pushes to main   | Lint, unused code, formatting, typecheck, unit tests, and E2E on a local Supabase   |
-| [Release](.github/workflows/release.yml)               | Pushes to main                     | Tags the next patch release, publishes it, deploys it to Vercel and checks the site |
-| [Datasets](.github/workflows/datasets.yml)             | Daily 10:30 UTC, Mondays 11:30 UTC | Reruns the sync scripts and stores the files in the `datasets` table                |
-| [Takes](.github/workflows/takes.yml)                   | Hourly at :35                      | Has Gemini digest new podcast episodes, except while a covered game is on           |
-| [Brief schedule](.github/workflows/brief-schedule.yml) | Every 15 minutes, when enabled     | Fallback for Vercel Schedules: calls the brief's routes (`BRIEF_SCHEDULE_FALLBACK`) |
+| Workflow                                   | When                               | What it does                                                                        |
+| ------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------- |
+| [CI](.github/workflows/ci.yml)             | Pull requests and pushes to main   | Lint, unused code, formatting, typecheck, unit tests, and E2E on a local Supabase   |
+| [Release](.github/workflows/release.yml)   | Pushes to main                     | Tags the next patch release, publishes it, deploys it to Vercel and checks the site |
+| [Datasets](.github/workflows/datasets.yml) | Daily 10:30 UTC, Mondays 11:30 UTC | Reruns the sync scripts and stores the files in the `datasets` table                |
+| [Takes](.github/workflows/takes.yml)       | Hourly at :35                      | Has Gemini digest new podcast episodes, except while a covered game is on           |
+
+The tick starts Datasets and Takes itself through `workflow_dispatch` (`GITHUB_DISPATCH_TOKEN`), since GitHub's own schedule often starts late or not at all; their `schedule:` lines stay as a backup.
+See [docs/operations.md](docs/operations.md#workflow-dispatch).
+| [Brief schedule](.github/workflows/brief-schedule.yml) | Every 15 minutes, when enabled | Fallback for Vercel Schedules: calls the brief's routes (`BRIEF_SCHEDULE_FALLBACK`) |
 
 ### Sync scripts
 

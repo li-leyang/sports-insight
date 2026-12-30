@@ -4,10 +4,15 @@
 # and show its age; a failed sync is recorded, so its stamp turns amber instead of passing old data off as fresh.
 # Needs the repository secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and DATASET_WRITE_TOKEN.
 # See docs/data.md, Datasets table.
+# Started by the site's schedule (/api/tick, src/features/schedule/dispatch.ts) through workflow_dispatch, daily with
+# "daily" and on Mondays with "weekly", since GitHub's own schedule often starts late or not at all; the `schedule:`
+# lines below stay as a backup. A second run of the same set waits for the first and only reads the sources again.
+# See docs/operations.md, Workflow dispatch.
 name: Datasets
 
 on:
   schedule:
+    # Backups for the tick's dispatch, at the same times.
     # Daily at 10:30 UTC (2:30 AM Pacific), after the night's games: records and team records.
     - cron: "30 10 * * *"
     # Weekly on Mondays at 11:30 UTC: honors, playoff history, coaching staffs, owners, past transactions.
@@ -18,8 +23,10 @@ on:
         description: Which to refresh (space-separated script names, "daily" or "weekly")
         default: daily
 
+# One group per set: the daily and weekly sets write different files, so they may run side by side, and a third
+# trigger of one set replaces only that set's waiting run.
 concurrency:
-  group: datasets
+  group: datasets-${{ inputs.datasets || (github.event.schedule == '30 11 * * 1' && 'weekly') || 'daily' }}
   cancel-in-progress: false
 
 permissions:

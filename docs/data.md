@@ -15,7 +15,8 @@
 ## Datasets table
 
 - The [Datasets workflow](../.github/workflows/datasets.yml) reruns sync scripts on GitHub Actions and stores each file in the `datasets` table (migration `0017`) with `scripts/publish-datasets.mjs`.
-- Daily: records and team records; weekly: honors, playoff history, coaching staffs, owners and past transactions.
+- Daily at 10:30 UTC: records and team records; Mondays at 11:30 UTC: honors, playoff history, coaching staffs, owners and past transactions.
+  The schedule's tick starts both ([Workflow dispatch](operations.md#workflow-dispatch)), with GitHub's own `schedule:` as a backup.
 - Pages read the newer of the stored and the committed copy (`src/lib/datasets.ts`), so a job that is down only makes the data older; a failed sync is recorded and its stamp turns amber.
 - Salaries are synced by hand from a home connection, since ESPN sends GitHub's runners an empty page, and are labeled as updated by hand.
 - Basketball-Reference's contracts and the cap lines stay hand-synced, since there is no source the app may read on its own.

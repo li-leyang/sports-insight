@@ -44,6 +44,7 @@ The page reads only the stored rows, so it never waits on a feed.
 Gemini digests new episodes of the podcasts with `takes: true` in `src/features/brief/sources.ts` (code in `src/features/brief/takes`, `scripts/digest-takes.mts`, migration `0018_commentator_takes.sql`).
 
 - It runs hourly at :35 on GitHub Actions ([takes.yml](../.github/workflows/takes.yml)), not on Vercel, since an episode is 30 to 120 MB.
+  The schedule's tick starts it on its first tick at or after :35 ([Workflow dispatch](operations.md#workflow-dispatch)), with GitHub's own `schedule:` as a backup.
 - The job takes the newest undigested episodes of the last three days (`takes_queue`), uploads each to the Gemini Files API and asks Gemini Helium for 3 to 6 takes in a JSON schema (`schema.ts`), validated with zod.
 - Each take's moment is cut from the MP3 (`mp3.ts`) and transcribed separately by Gemini Transcribe 1; a quote is kept only if heard there, and a take whose quote and subject are both missing is dropped (`verify.ts`).
 - Only the digest is stored, with the model and time; no transcript is kept, and the upload is deleted at once.

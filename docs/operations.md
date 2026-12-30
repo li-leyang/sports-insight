@@ -37,6 +37,32 @@ This page has the one-time setup and the longer procedures.
 Schedules: `vercel.json` has the single `tick` schedule, described in the [README](../README.md#vercel-schedule).
 If Schedules isn't available, set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true` with the secrets `BRIEF_SITE_URL` and `CRON_SECRET`, and [brief-schedule.yml](../.github/workflows/brief-schedule.yml) calls the brief's routes and `/api/live-windows` instead.
 
+## Workflow dispatch
+
+GitHub starts scheduled workflows late, or skips them, when its runners are busy: the Takes run once went five hours without starting.
+So the site's schedule starts the Takes and Datasets workflows itself, through GitHub's [workflow_dispatch API](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) (`src/features/schedule/dispatch.ts`, the tick's `dispatch` job).
+
+- Takes: hourly, on the first tick at or after :35.
+- Datasets: daily on the first tick at or after 10:30 UTC with `daily`, and on Mondays at or after 11:30 UTC with `weekly`.
+- Each dispatch is a run in `brief_runs` (`dispatch-takes`, `dispatch-datasets`, `dispatch-weekly`): its last success says whether the latest slot was dispatched, so an early or late tick never dispatches a slot twice, and its lock keeps two ticks at once from both dispatching.
+- A slot that was missed (GitHub down, no token yet, the first run) is made up once on the next tick, not once per missed slot.
+- A refused or failed call (bad token, rate limit, GitHub down) is recorded with GitHub's status in the tick's answer, the logs and `brief_runs.detail`, and tried again 10 minutes later at the earliest; it never stops the other jobs, but the tick answers 500 so the schedule's history shows it.
+- Without `GITHUB_DISPATCH_TOKEN` nothing is dispatched, and the tick's `dispatch` job says `GITHUB_DISPATCH_TOKEN is not set`.
+
+The workflows keep their `schedule:` lines as a backup, so a slot may start twice; that is harmless.
+Each workflow has a concurrency group, so a second run waits for the first.
+A second Takes run skips if one started under 5 minutes ago (the `takes` run lock), and otherwise only finds the episodes still waiting, so it costs no Gemini quota the first run would not have spent.
+A second Datasets run of the same set only reads Wikipedia, Wikidata and ESPN again; the daily and weekly sets have their own groups, so neither cancels the other.
+
+The token:
+
+1. On github.com: profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. Resource owner `li-leyang`, expiration one year, **Only select repositories**: `li-leyang/sports-insight`.
+3. **Repository permissions** → **Actions**: **Read and write** (Metadata read-only comes with it); nothing else.
+4. Add it to Vercel's Production environment as `GITHUB_DISPATCH_TOKEN` (sensitive), and redeploy.
+   Only production should have it: a local or preview copy would dispatch too.
+5. Renew it before it expires; until then, the tick reports `GitHub answered 401`.
+
 ## Versions, releases and deploys
 
 - The app shows its version (for example `v0.1.3`) beside the logo, and `/api/version` returns `version`, `commit` and `builtAt`, never cached.
