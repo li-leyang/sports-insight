@@ -1,8 +1,9 @@
 import "server-only";
 
 import { runJob } from "@/features/brief/ingest";
-import { briefWriter, lastSuccessAt } from "@/features/brief/store";
+import { briefWriter, claimRun, finishRun, lastSuccessAt, readIngestState } from "@/features/brief/store";
 import { gmailSetup, syncAll } from "@/features/travel-import/gmail/sync";
+import { type Dispatch, runDispatches } from "./dispatch";
 import { updateLiveWindows } from "./live";
 import { BUDGET_MS, type TickJob, tickJobs } from "./tick";
 import { warmCaches } from "./warm";
@@ -21,7 +22,7 @@ export interface TickResult {
 }
 
 /** Each job, run as its own route would run it; `ok: false` when it reports a failure. */
-const RUNS: Record<TickJob, () => Promise<{ ok: boolean; detail: unknown }>> = {
+const RUNS: Record<TickJob, (now: Date) => Promise<{ ok: boolean; detail: unknown }>> = {
   gmail: async () => {
     const setup = gmailSetup();
     if (!setup) return { ok: true, detail: { accounts: 0, skipped: "Gmail sync is not set up" } };
@@ -41,11 +42,31 @@ const RUNS: Record<TickJob, () => Promise<{ ok: boolean; detail: unknown }>> = {
     return { ok: result.ok, detail: { ran: result.ran, failed: failedSources(result.sources) } };
   },
   live: async () => ({ ok: true, detail: await updateLiveWindows(briefWriter()) }),
+  dispatch: (now) =>
+    runDispatches(
+      {
+        token: process.env.GITHUB_DISPATCH_TOKEN || undefined,
+        lastSuccess: async () => {
+          // Items since now: none, so this reads little more than the runs.
+          const { runs } = await readIngestState(briefWriter(), new Date().toISOString());
+          return Object.fromEntries(
+            Object.entries(runs).flatMap(([job, r]) => (r.last_success_at ? [[job, new Date(r.last_success_at)]] : [])),
+          ) as Partial<Record<Dispatch["job"], Date>>;
+        },
+        claim: (job) => claimRun(briefWriter(), job, DISPATCH_RETRY_SECONDS, 60),
+        finish: (job, ok, error) =>
+          finishRun(briefWriter(), job, ok, { github: { at: new Date().toISOString(), ok, error } }),
+      },
+      now,
+    ),
   warm: async () => {
     const result = await warmCaches();
     return { ok: result.ok, detail: { warmed: result.warmed, failed: result.failed } };
   },
 };
+
+/** Between two tries of one dispatch: two ticks at once dispatch once, and the next tick or the one after retries a failure. */
+const DISPATCH_RETRY_SECONDS = 600;
 
 function failedSources(sources: Record<string, { ok: boolean; error?: string }>) {
   return Object.fromEntries(Object.entries(sources).flatMap(([id, s]) => (s.ok ? [] : [[id, s.error]])));
@@ -80,7 +101,7 @@ export async function runTick(now = new Date()): Promise<TickResult> {
   const settled = await Promise.allSettled(
     due.map(async (job) => {
       const t = Date.now();
-      const { ok, detail } = await within(job, BUDGET_MS[job], RUNS[job]());
+      const { ok, detail } = await within(job, BUDGET_MS[job], RUNS[job](now));
       return { ok, ms: Date.now() - t, detail };
     }),
   );

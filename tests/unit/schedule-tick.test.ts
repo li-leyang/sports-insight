@@ -5,7 +5,7 @@ const at = (iso: string) => new Date(iso);
 const minutesBefore = (d: Date, m: number) => new Date(d.getTime() - m * 60_000);
 
 describe("tickJobs", () => {
-  it("syncs Gmail, reads the news and works out the live windows every tick", () => {
+  it("syncs Gmail, reads the news, works out the live windows and dispatches the workflows every tick", () => {
     for (const iso of [
       "2026-12-29T10:00:00Z",
       "2026-12-29T10:16:00Z",
@@ -13,7 +13,7 @@ describe("tickJobs", () => {
       "2026-12-29T10:59:00Z",
     ]) {
       const now = at(iso);
-      expect(tickJobs(now, minutesBefore(now, 5)).slice(0, 3)).toEqual(["gmail", "news", "live"]);
+      expect(tickJobs(now, minutesBefore(now, 5)).slice(0, 4)).toEqual(["gmail", "news", "live", "dispatch"]);
     }
   });
 
@@ -63,6 +63,7 @@ describe("tickJobs", () => {
 describe("runTick", () => {
   it("runs every due job even when one throws, and reports each", async () => {
     vi.resetModules();
+    vi.stubEnv("GITHUB_DISPATCH_TOKEN", "");
     vi.doMock("@/features/brief/store", () => ({
       briefWriter: () => ({}),
       lastSuccessAt: async () => undefined,
@@ -88,11 +89,13 @@ describe("runTick", () => {
     const { runTick } = await import("@/features/schedule/run");
     const result = await runTick(at("2026-12-29T10:05:00Z"));
     expect(result.ok).toBe(false);
-    expect(Object.keys(result.jobs).sort()).toEqual(["gmail", "live", "media", "news", "warm"]);
+    expect(Object.keys(result.jobs).sort()).toEqual(["dispatch", "gmail", "live", "media", "news", "warm"]);
     expect(result.jobs.news).toMatchObject({ ok: false, detail: "Error: ESPN is down" });
     expect(result.jobs.gmail?.ok).toBe(true);
     expect(result.jobs.media?.ok).toBe(true);
     expect(result.jobs.warm?.ok).toBe(true);
     expect(result.jobs.live).toMatchObject({ ok: true, detail: { windows: 1 } });
+    expect(result.jobs.dispatch).toMatchObject({ ok: true, detail: { skipped: "GITHUB_DISPATCH_TOKEN is not set" } });
+    vi.unstubAllEnvs();
   });
 });
