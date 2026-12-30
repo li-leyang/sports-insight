@@ -62,6 +62,15 @@ export function dayIn(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
 }
 
+/** Every day (`YYYY-MM-DD`, in order) it is somewhere on Earth at an instant, from UTC-12 to UTC+14: two or three. */
+export function daysAnywhere(now: Date): string[] {
+  // IANA's Etc zones have the sign flipped: Etc/GMT-14 is UTC+14.
+  const zones = Array.from({ length: 27 }, (_, i) => i - 12).map((h) =>
+    h === 0 ? "UTC" : `Etc/GMT${h > 0 ? "-" : "+"}${Math.abs(h)}`,
+  );
+  return [...new Set(zones.map((zone) => dayIn(now.toISOString(), zone)))].sort();
+}
+
 function timeIn(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
     new Date(iso),

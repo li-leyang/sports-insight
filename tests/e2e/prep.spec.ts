@@ -248,7 +248,11 @@ test("when the shared free quota runs out, says when to come back and doesn't co
   await page.getByPlaceholder(/What you saw or heard/).fill(`E2E_FREE_QUOTA ${device}`);
   await page.getByRole("button", { name: "Write the prep" }).click();
   const alert = page.locator("p[role=alert]");
-  await expect(alert).toContainText("The free Gemini quota, shared by everyone on this site, has run out.");
+  // Before asking the model the server reads the game's data from ESPN, which on a cold CI runner can take as long
+  // as a whole prep does in the tests above.
+  await expect(alert).toContainText("The free Gemini quota, shared by everyone on this site, has run out.", {
+    timeout: 60_000,
+  });
   await expect(alert).toContainText(/Try again at \d{1,2}:\d\d [AP]M\. This didn't count against your runs\./);
   await expect(page.getByText("5 of 5 left this hour · 20 today")).toBeVisible();
   await expect(page).not.toHaveURL(/\?prep=/);

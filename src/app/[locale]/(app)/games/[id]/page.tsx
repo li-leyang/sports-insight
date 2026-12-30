@@ -123,7 +123,8 @@ function PrepSkeleton() {
 function GameSkeleton() {
   return (
     <div className="grid gap-6">
-      <Skeleton className="h-72 rounded-[2rem]" />
+      {/* As tall as the game's hero. */}
+      <Skeleton className="h-[358px] rounded-[2rem]" />
       <PrepSkeleton />
     </div>
   );

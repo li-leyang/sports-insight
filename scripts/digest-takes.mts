@@ -42,7 +42,10 @@ const DEFAULT_CHECK_MODEL = "gemini-transcribe-1";
 
 const setting = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
 const number = (name: string, fallback: number) => {
-  const n = Number(process.env[name]);
+  // An unset repository variable reaches the job as "", which Number() reads as 0.
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 

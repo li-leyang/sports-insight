@@ -17,6 +17,8 @@ declare global {
 }
 
 interface State {
+  /** False on the server and while hydrating, before the browser has been asked. */
+  known: boolean;
   mode: InstallMode;
   /** The card on Today is up. */
   card: boolean;
@@ -24,7 +26,7 @@ interface State {
 
 let offer: BeforeInstallPromptEvent | undefined;
 let installed = false;
-let state: State = { mode: "none", card: false };
+let state: State = { known: true, mode: "none", card: false };
 const listeners = new Set<() => void>();
 
 function dismissed(): boolean {
@@ -46,7 +48,7 @@ function compute() {
     ios: isIosBrowser(navigator.userAgent, navigator.maxTouchPoints),
   });
   const card = showInstallCard(mode, dismissed());
-  if (mode !== state.mode || card !== state.card) state = { mode, card };
+  if (mode !== state.mode || card !== state.card) state = { known: true, mode, card };
   listeners.forEach((listener) => listener());
 }
 
@@ -74,14 +76,14 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-const HIDDEN: State = { mode: "none", card: false };
+const UNKNOWN: State = { known: false, mode: "none", card: false };
 
-/** How the app can be installed here, and whether the card is up. Nothing on the server. */
+/** How the app can be installed here, and whether the card is up. Unknown on the server and while hydrating. */
 export function useInstall(): State {
   return useSyncExternalStore(
     subscribe,
     () => state,
-    () => HIDDEN,
+    () => UNKNOWN,
   );
 }
 

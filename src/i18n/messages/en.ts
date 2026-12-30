@@ -24,6 +24,7 @@ export const en = {
     trips: "Trips",
     glossary: "Glossary",
     glossaryShort: "Terms",
+    more: "More",
     social: "Social",
     language: "Language",
     toLightTheme: "Switch to the light theme",

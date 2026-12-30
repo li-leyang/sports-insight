@@ -537,8 +537,12 @@ test.describe("rankings, honors and profile", () => {
       await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
   });
 
-  test("all-time records show career leaders, this season's climbs and single-game records", async ({ page }) => {
+  test("all-time records show career leaders, this season's climbs and single-game records", async ({
+    page,
+  }, testInfo) => {
     await page.goto("/en/rankings");
+    // Phones reach Records under More in the tab bar.
+    if (testInfo.project.name === "phone") await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("link", { name: "Records" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/en\/records$/);
     await expect(page.getByRole("link", { name: "Player records", exact: true })).toHaveAttribute(
@@ -877,7 +881,7 @@ test.describe("salaries everywhere", () => {
   }
 
   test("team and player pages show the Salaries page's numbers", async ({ page }) => {
-    // About twenty page loads, each from ESPN's live rosters.
+    // About twenty page loads, each to its last streamed card: more than the default 30 s allows on a busy run.
     test.slow();
     const listed = await salariesPage(page, "9");
     await page.goto("/zh/teams/9");
@@ -1869,5 +1873,47 @@ test.describe("install the app", () => {
     await expect(page.getByRole("complementary", { name: "Install the app" })).toHaveCount(0);
     await page.getByLabel("e2e@example.test").filter({ visible: true }).click();
     await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  });
+});
+
+test.describe("phone tab bar", () => {
+  test("every page in the sidebar can be reached from the tab bar, and every tab fits", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "the tab bar is for phones");
+    await page.goto("/zh");
+    const bar = page.getByRole("navigation", { name: "Main" });
+    const width = page.viewportSize()!.width;
+    // Each tab is fully on screen and wide enough to tap.
+    for (const link of await bar.getByRole("link").all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.width).toBeGreaterThanOrEqual(60);
+    }
+    // The pages that don't have a tab of their own are one tap away, under More.
+    const pages = [
+      "今天",
+      "日程",
+      "球员与球队",
+      "排行榜",
+      "记录",
+      "交易动态",
+      "薪资",
+      "热搜",
+      "行程",
+      "篮球术语",
+      "社交",
+    ];
+    await bar.getByRole("button", { name: "更多" }).click();
+    const sheet = page.getByRole("dialog", { name: "更多" });
+    for (const name of pages) {
+      const inBar = bar.getByRole("link", { name, exact: true });
+      const inSheet = sheet.getByRole("link", { name, exact: true });
+      await expect(inBar.or(inSheet).first()).toBeVisible();
+    }
+    await sheet.getByRole("link", { name: "薪资", exact: true }).click();
+    await expect(page).toHaveURL(/\/zh\/salaries$/);
+    await expect(sheet).toBeHidden();
+    // On a page under More, More is the highlighted tab.
+    await expect(bar.getByRole("button", { name: "更多" })).toHaveAttribute("data-active", "true");
   });
 });

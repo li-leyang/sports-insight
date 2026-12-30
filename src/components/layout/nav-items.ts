@@ -20,25 +20,25 @@ export interface NavItem {
   /** Shorter label for the phone tab bar. */
   shortLabel?: MessageKey;
   icon: LucideIcon;
-  /** Sidebar only: the phone tab bar has no room; phones reach it from Today and team pages. */
-  sidebarOnly?: boolean;
+  /** Has a tab of its own in the phone tab bar; the rest are under its More tab. */
+  tab?: boolean;
 }
 
 export const navItems: NavItem[] = [
-  { path: "/", label: "nav.today", icon: House },
-  { path: "/calendar", label: "nav.calendar", icon: CalendarDays },
-  { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
-  { path: "/rankings", label: "nav.rankings", shortLabel: "nav.rankingsShort", icon: ChartNoAxesColumnIncreasing },
-  { path: "/records", label: "nav.records", icon: Medal },
+  { path: "/", label: "nav.today", icon: House, tab: true },
+  { path: "/calendar", label: "nav.calendar", icon: CalendarDays, tab: true },
+  { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search, tab: true },
   {
-    path: "/transactions",
-    label: "nav.transactions",
-    icon: ArrowLeftRight,
-    sidebarOnly: true,
+    path: "/rankings",
+    label: "nav.rankings",
+    shortLabel: "nav.rankingsShort",
+    icon: ChartNoAxesColumnIncreasing,
+    tab: true,
   },
-  { path: "/salaries", label: "nav.salaries", icon: BadgeDollarSign, sidebarOnly: true },
-  // Phones reach it from the flame button in the top bar.
-  { path: "/trending", label: "nav.trending", icon: Flame, sidebarOnly: true },
+  { path: "/records", label: "nav.records", icon: Medal },
+  { path: "/transactions", label: "nav.transactions", icon: ArrowLeftRight },
+  { path: "/salaries", label: "nav.salaries", icon: BadgeDollarSign },
+  { path: "/trending", label: "nav.trending", icon: Flame },
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },

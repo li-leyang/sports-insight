@@ -308,6 +308,10 @@ It shows when the numbers were read from their source, not when the page was dra
 A card built from several sources shows the oldest of their reads.
 Data older than its refresh schedule allows, or whose latest refresh failed, shows amber; snapshots copied by hand say so ("Basketball-Reference, by hand").
 
+The numbers that take longest to work out from nothing are kept warm in the shared cache by a schedule (`warm-cache` in `vercel.json`, `POST /api/warm` every 30 minutes with `Authorization: Bearer <CRON_SECRET>`): the league's numbers behind Rankings and the team rosters, the player profiles, the Records boards, this season's salaries, the standings and the search index.
+They are kept for minutes to hours and then expire, so without it the first reader after a quiet night or a deploy waited seconds on ESPN and a season of box scores.
+A warm entry that is only stale is served at once and refreshed in the background, so the stamps still say when each source was read.
+
 The generated files whose sources the app may read on its own are kept fresh without a deploy: the [Datasets workflow](.github/workflows/datasets.yml) reruns their sync scripts on GitHub Actions (records and team records daily; honors, playoff history, coaching staffs, owners and past transactions weekly) and stores each file in the `datasets` table (migration `0017`) with `scripts/publish-datasets.mjs`.
 Salaries are the exception: ESPN sends GitHub's runners an empty salaries page, so they are refreshed from a home connection with `npm run sync:salaries` and then `node scripts/publish-datasets.mjs data/salaries/*.json` (with `DATASET_WRITE_TOKEN` from `.env.local`), and the page labels them as updated by hand.
 Pages read the newer of the stored and the committed copy (`src/lib/datasets.ts`), so the app works the same before the migration is applied or when the job is down; a failed sync is recorded and its stamp turns amber.
@@ -557,17 +561,30 @@ Until all three exist, the workflow still tags and publishes each release, and n
 
 ### Measuring page speed
 
-`scripts/measure-latency.mjs` signs in as the e2e user (the "sign in" Playwright project, so `.env.local` needs `SUPABASE_SECRET_KEY`) and loads every tab, plus a team and a player page, on desktop and phone:
+`scripts/measure-latency.mjs` signs in as the e2e user (the "sign in" Playwright project, so `.env.local` needs `SUPABASE_SECRET_KEY`) and loads every tab, the second Records view, the profile, and a team, a player and a game page, on desktop and phone:
 
 ```sh
-node scripts/measure-latency.mjs --base https://sports-insight-delta.vercel.app --label prod
-node scripts/measure-latency.mjs --base http://localhost:3500 --label local --runs 5
+node scripts/measure-latency.mjs --base https://sports-insight-delta.vercel.app --label prod --runs 3 --pause 3000
+node scripts/measure-latency.mjs --base http://localhost:3500 --label local --runs 5 --nav
 ```
 
-For each page it records, from the Navigation Timing and Paint APIs, TTFB, the server's response time (request to first byte), FCP, LCP, the load event, and "content ready": the first frame with no loading skeleton left in the main area, which is when the streamed data has arrived.
+For each page it records, from the Navigation Timing and Paint APIs, TTFB, the server's response time (request to first byte), FCP (the prerendered shell's first paint), LCP, the load event, "content ready" (the first frame with no loading skeleton left in the main area, which is when the streamed data has arrived) and layout shift (CLS), and from the DevTools protocol the bytes transferred (all, JavaScript, HTML).
+The phone runs on DevTools' "Fast 4G" network with a 4x slower CPU (`--phone-throttle none` turns that off); desktop runs unthrottled.
 The first pass opens each page once (a cold load after a deploy or a long idle), then each page loads `--runs` more times and the median is kept.
-The raw numbers are written to `/tmp/perf/<label>.json`; `--viewports`, `--cold-viewport` and `--routes` narrow a run.
+`--nav` also times client-side navigation: from Today, a click on each tab in the sidebar or tab bar, to the tab's first frame and to its content.
+The raw numbers are written to `/tmp/perf/<label>.json`; `--viewports`, `--cold-viewport` and `--routes` narrow a run, and `--table <file>` and `--compare <before> <after>` print them as Markdown tables.
+Vercel's firewall answers a quick series of loads with a security checkpoint (403), which stops the run: space the loads out on production with `--pause <ms>`.
 Behind a proxy, set `HTTPS_PROXY`: the browser and the sign-in use it, and localhost bypasses it.
+
+To see what the server fetches for each page, start a local production build with `scripts/lib/fetch-log.mjs` preloaded and pass its log to the run, which adds each cold load's requests (how many to ESPN and Supabase, the slowest, the bytes read):
+
+```sh
+npm run build
+FETCH_LOG=/tmp/perf/fetches.jsonl NODE_OPTIONS="--import ./scripts/lib/fetch-log.mjs" npx next start --port 3500
+node scripts/measure-latency.mjs --base http://localhost:3500 --label local --fetch-log /tmp/perf/fetches.jsonl
+```
+
+Only real requests are logged (cache hits never reach it), with their host and path, never the query or headers.
 
 ## Checks
 
