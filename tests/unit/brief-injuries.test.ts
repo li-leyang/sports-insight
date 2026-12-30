@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { injuryChanges, injuryItem, reporterOfComment } from "@/features/brief/injuries";
+import {
+  injuryChanges,
+  injuryItem,
+  lastReported,
+  orderInjuryTeams,
+  reporterOfComment,
+} from "@/features/brief/injuries";
 import type { InjuryRow } from "@/features/brief/model";
 
 const row = (playerId: string, status: string, over: Partial<InjuryRow> = {}): InjuryRow => ({
@@ -86,5 +92,38 @@ describe("reporterOfComment", () => {
     ["Curry is listed as day-to-day.", undefined],
   ])("%s", (comment, who) => {
     expect(reporterOfComment(comment)).toBe(who);
+  });
+});
+
+describe("the injury list's order", () => {
+  const team = (id: string, name: string, updatedAt?: string) => ({ id, name, updatedAt });
+
+  it("puts her teams first, then the most recently updated, then by name", () => {
+    const teams = [
+      team("1", "Hawks", "2026-12-29T10:00:00.000Z"),
+      team("2", "Celtics", "2026-12-30T06:00:00.000Z"),
+      team("9", "Warriors", "2026-12-28T10:00:00.000Z"),
+      team("3", "Nets"),
+      team("4", "Bulls"),
+    ];
+    expect(orderInjuryTeams(teams, new Set(["9"]), "en").map((t) => t.name)).toEqual([
+      "Warriors",
+      "Celtics",
+      "Hawks",
+      "Bulls",
+      "Nets",
+    ]);
+  });
+
+  it("dates a team by its latest entry, skipping entries without a readable date", () => {
+    expect(
+      lastReported([
+        { reportedAt: "2026-12-29T10:00:00+00:00" },
+        { reportedAt: "2026-12-30T06:25:00+00:00" },
+        { reportedAt: "soon" },
+        {},
+      ]),
+    ).toBe("2026-12-30T06:25:00.000Z");
+    expect(lastReported([{}])).toBeUndefined();
   });
 });

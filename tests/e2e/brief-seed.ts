@@ -195,10 +195,40 @@ export async function seedBrief() {
       }),
     ],
   });
+  // The news job's Chinese for one headline (migration 0022): News and Today show it, the English a tap away.
+  await call("save_news_translations", {
+    rows: [
+      {
+        id: "e2e:espn:curry",
+        title: "Warriors' Stephen Curry to have MRI on hyperextended knee",
+        title_zh: "勇士斯蒂芬·库里将接受膝盖核磁共振检查",
+        summary_zh: "E2E-ZH-SUMMARY：库里在对阵太阳的比赛中膝盖超伸，伤情要等核磁共振结果。",
+        model: "gemini-3.5-flash-lite",
+      },
+    ],
+  });
+  // Five teams, eleven players: News shows the first few and folds the rest.
+  const listed = (player_id: string, team_id: string, name: string, status: string, injury: string, hours: number) => ({
+    player_id,
+    team_id,
+    name,
+    status,
+    injury,
+    reported_at: ago(hours),
+  });
   await call("save_injuries", {
     snapshot: [
-      { player_id: "3975", team_id: "9", name: "Stephen Curry", status: "Day-To-Day", injury: "Knee" },
-      { player_id: "4433247", team_id: "9", name: "Jonathan Kuminga", status: "Out", injury: "Shoulder" },
+      listed("3975", "9", "Stephen Curry", "Day-To-Day", "Knee", 0.5),
+      listed("4433247", "9", "Jonathan Kuminga", "Out", "Shoulder", 0.5),
+      listed("3945274", "13", "Luka Doncic", "Day-To-Day", "Quadriceps", 2),
+      listed("4066457", "13", "Austin Reaves", "Out", "Calf", 2),
+      listed("1966", "20", "LeBron James", "Day-To-Day", "Foot", 5),
+      listed("3917376", "20", "Jaylen Brown", "Out", "Hamstring", 5),
+      listed("3059318", "20", "Joel Embiid", "Out", "Knee", 5),
+      listed("4065648", "2", "Jayson Tatum", "Out", "Achilles", 30),
+      listed("4066336", "26", "Lauri Markkanen", "Day-To-Day", "Back", 50),
+      listed("4432171", "26", "Isaiah Collier", "Out", "Hamstring", 50),
+      listed("5104157", "26", "Walter Clayton Jr.", "Out", "Ankle", 50),
     ],
     changes: [
       {

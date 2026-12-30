@@ -91,6 +91,7 @@ export function CommentatorsCard({
   more = true,
   title,
   id = "commentators",
+  className,
 }: {
   view: CommentatorsView;
   updatedAt?: RunStamp;
@@ -99,6 +100,7 @@ export function CommentatorsCard({
   more?: boolean;
   title?: string;
   id?: string;
+  className?: string;
 }) {
   const time =
     view.generatedAt &&
@@ -111,10 +113,14 @@ export function CommentatorsCard({
   return (
     <BriefSection
       id={id}
+      className={className}
       title={title ?? t("brief.commentators")}
       icon={<MessageSquareQuote className="size-4" />}
       updatedAt={updatedAt}
       cadence="hours"
+      // The hourly job looks for new episodes and often finds none: "checked 10 min ago · latest episode 5 hr ago".
+      verb="checked"
+      latest={view.latestEpisodeAt ? { at: view.latestEpisodeAt, label: "brief.latestEpisode" } : undefined}
       more={more ? { href: localePath(locale, "/news#commentators"), label: t("brief.allTakes") } : undefined}
     >
       {view.groups.length ? (

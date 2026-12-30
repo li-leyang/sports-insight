@@ -24,16 +24,19 @@ export function TopStoriesCard({
   locale,
   t,
   more = true,
+  className,
 }: {
   stories: StoryView[];
   updatedAt?: RunStamp;
   locale: Locale;
   t: Translate;
   more?: boolean;
+  className?: string;
 }) {
   return (
     <BriefSection
       id="top-stories"
+      className={className}
       title={t("brief.topStories")}
       icon={<Newspaper className="size-4" />}
       updatedAt={updatedAt}
@@ -42,7 +45,11 @@ export function TopStoriesCard({
       {stories.length ? (
         <>
           <StoryList stories={stories} locale={locale} t={t} />
-          {locale === "zh" && <p className="mt-4 text-xs text-white/40">{t("brief.englishHeadlines")}</p>}
+          {locale === "zh" && (
+            <p className="mt-4 text-xs text-white/40">
+              {t(stories.some((s) => s.zh) ? "brief.translatedNote" : "brief.englishHeadlines")}
+            </p>
+          )}
         </>
       ) : (
         <EmptyState icon={<Newspaper />} title={t("brief.noStories")} body={t("brief.noStoriesBody")} />

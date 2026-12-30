@@ -206,6 +206,66 @@ describe("clusterItems", () => {
       }),
     ]);
     expect(stories).toHaveLength(2);
+    // After the game, its recap heads it, not the preview from before.
+    const celtics = stories.find((s) => s.gameId === "401910208")!;
+    expect(celtics.headlineId).toBe(celtics.items[1]);
+  });
+
+  it("ends a story 36 hours after its first item, however many items keep coming", () => {
+    // An item every 10 hours, each close to the one before: counted from the last item, this was one story of
+    // 50 hours, its first headline leading the brief the whole time.
+    const p = { players: ["6583"], teams: ["9"], topic: "other" as const, source: "espn" };
+    const stories = cluster(
+      [0, 10, 20, 30, 40, 50].map((h) =>
+        item({ ...p, title: `Anthony Davis trade reaction day ${h}`, publishedAt: at(h) }),
+      ),
+    );
+    expect(stories.map((s) => s.items.length)).toEqual([4, 2]);
+    for (const s of stories) expect(Date.parse(s.lastAt) - Date.parse(s.firstAt)).toBeLessThanOrEqual(36 * 3_600_000);
+  });
+
+  it("heads a story that moved on with its latest news, and a move with its first report", () => {
+    const curry = { players: ["3975"], teams: ["9"], topic: "injury" as const };
+    const [injury] = cluster([
+      item({ ...curry, source: "espn", title: "Stephen Curry to have MRI on hyperextended knee" }),
+      item({ ...curry, source: "yahoo", title: "Stephen Curry knee MRI: day-to-day", publishedAt: at(14) }),
+      item({ ...curry, source: "yahoo", title: "Stephen Curry knee: will sit vs. Rockets", publishedAt: at(26) }),
+    ]);
+    // ESPN's is the heavier source, but a day old: the latest news heads the story.
+    expect(injury.headlineId).toBe(injury.items[1]);
+    const ad = { players: ["6583"], teams: ["9", "27"], topic: "trade" as const };
+    const [trade] = cluster([
+      item({ ...ad, source: "athletic", title: "Wizards trade Anthony Davis to Warriors: Sources" }),
+      item({
+        ...ad,
+        source: "yahoo",
+        title: "Anthony Davis trade to Warriors waits for a third team",
+        publishedAt: at(20),
+      }),
+    ]);
+    expect(trade.headlineId).toBe(trade.items[0]);
+  });
+
+  it("joins an injury change only to a story mainly about its player", () => {
+    const stories = cluster([
+      item({
+        players: ["3975", "3213"],
+        teams: ["9"],
+        topic: "injury",
+        source: "hoopsrumors",
+        title: "Stephen Curry day-to-day with bone bruise; Al Horford rests",
+      }),
+      item({
+        players: ["3213"],
+        teams: ["9"],
+        topic: "injury",
+        source: "espn-injuries",
+        kind: "injury",
+        title: "Al Horford (Rest): Out -> Day-To-Day",
+        publishedAt: at(2),
+      }),
+    ]);
+    expect(stories).toHaveLength(2);
   });
 
   it("starts a new story once the last item is too old", () => {

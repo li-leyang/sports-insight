@@ -56,6 +56,10 @@ const itemRow = z.object({
   teams: z.array(z.string()).default([]),
   game_id: nullable(z.string()),
   body: nullable(z.string()),
+  // Migration 0022; absent before it is applied.
+  title_zh: nullable(z.string()),
+  summary_zh: nullable(z.string()),
+  zh_model: nullable(z.string()),
 });
 
 const toItem = (r: z.infer<typeof itemRow>): NewsItem => ({
@@ -74,6 +78,7 @@ const toItem = (r: z.infer<typeof itemRow>): NewsItem => ({
   teams: r.teams,
   gameId: r.game_id,
   body: r.body,
+  zh: r.title_zh ? { title: r.title_zh, summary: r.summary_zh, model: r.zh_model ?? "" } : undefined,
 });
 
 const injuryRowSchema = z.object({
@@ -188,6 +193,27 @@ export async function saveItems(w: Writer, items: NewsItem[]): Promise<void> {
         })),
       }),
     );
+}
+
+/** Stores translations (translate.ts), each only while its item still has the title that was translated. */
+export async function saveTranslations(
+  w: Writer,
+  rows: { id: string; title: string; titleZh: string; summaryZh?: string; model: string }[],
+): Promise<number> {
+  if (!rows.length) return 0;
+  return call(
+    "save_news_translations",
+    w.db.rpc("save_news_translations", {
+      token: w.token,
+      rows: rows.map((r) => ({
+        id: r.id,
+        title: r.title.slice(0, 500),
+        title_zh: r.titleZh,
+        summary_zh: r.summaryZh ?? "",
+        model: r.model,
+      })),
+    }),
+  );
 }
 
 export async function replaceStories(w: Writer, since: string, stories: Story[]): Promise<void> {
@@ -401,6 +427,8 @@ export interface StoredBrief {
   xTrends?: XTrends & { updatedAt: string };
   /** Short takes on fresh big trades (trade-card.ts), written by the news job. */
   tradeCards: TradeCards;
+  /** Where the news job's translations are (translate.ts), as stored. */
+  translateState?: unknown;
 }
 
 const EMPTY: StoredBrief = {
@@ -569,6 +597,7 @@ function parseBrief(raw: unknown): StoredBrief {
     ),
     xTrends: x?.success ? { ...x.data, updatedAt: trends!.updated_at } : undefined,
     tradeCards: readTradeCards(v.state["trade-cards"]?.value),
+    translateState: v.state["news-zh"]?.value,
   };
 }
 

@@ -30,13 +30,15 @@ test.describe("today's brief", () => {
     const top = page.getByRole("region", { name: "今日要点" });
     const stories = top.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) });
     // Ranked: the trade Shams broke (first, though it has the lowest score), the fresh injury, the official
-    // release, then the trade Marc Stein reports. Headlines stay in their English.
-    await expect(stories.locator("h3[lang=en]")).toHaveText([
+    // release, then the trade Marc Stein reports. Headlines the news job translated are in Chinese, the others
+    // in their English.
+    await expect(stories.locator("h3")).toHaveText([
       "Sources: Lakers land Lauri Markkanen from Jazz for Austin Reaves",
-      "Warriors' Stephen Curry to have MRI on hyperextended knee",
+      "勇士斯蒂芬·库里将接受膝盖核磁共振检查",
       "DeMar DeRozan, Nuggets agree to part ways after less than half a season together: Sources",
       "Warriors, Hawks Discussing Jonathan Kuminga Trade",
     ]);
+    await expect(stories.locator("h3[lang=en]")).toHaveCount(3);
 
     // Shams's report is his, not a rumor, and not official yet; the label already says who, once.
     const shams = stories.nth(0);
@@ -179,9 +181,11 @@ test.describe("today's brief", () => {
     await expect(
       section.getByRole("region", { name: "Brian Windhorst" }).getByRole("link", { name: "从 3:38 开始听" }),
     ).toHaveAttribute("href", "https://example.com/e2e/hoop-collective-1.mp3?updated=1#t=218");
-    // Marked as AI-generated, with the model; when the job last ran.
+    // Marked as AI-generated, with the model; when the job last looked for episodes, and the newest it found
+    // (a look that finds nothing new is still a fresh look, not new takes).
     await expect(section).toContainText("Gemini Helium 根据节目音频生成的 AI 摘要");
-    await expect(section.getByText(/更新/).filter({ visible: true })).toBeVisible();
+    await expect(section.getByText(/(刚刚|分钟前)核对 · 最新一期 \d+小时前/).filter({ visible: true })).toBeVisible();
+    await expect(section.getByText(/更新/).filter({ visible: true })).toHaveCount(0);
 
     // In English, the English summaries.
     await page.goto("/en");
@@ -245,6 +249,94 @@ test.describe("today's brief", () => {
       expect(b!.x).toBeGreaterThan(t!.x + t!.width - 1);
       expect(Math.abs(b!.y - t!.y)).toBeLessThan(2);
     }
+  });
+});
+
+test.describe("News", () => {
+  test.skip(!isLocalSupabase, "seeds the brief through the local Supabase's test writer");
+  test.beforeAll(seedBrief);
+
+  test("in Chinese, a translated headline with its summary, marked as AI, the English a tap away", async ({ page }) => {
+    await page.goto("/zh/news");
+    const top = page.getByRole("region", { name: "今日要点" });
+    const curry = top.getByRole("listitem").filter({ hasText: "勇士斯蒂芬·库里将接受膝盖核磁共振检查" });
+    await expect(curry.locator("h3[lang=zh-CN] a")).toHaveAttribute("href", /espn\.com\/nba\/story/);
+    await expect(curry).toContainText("E2E-ZH-SUMMARY：库里在对阵太阳的比赛中膝盖超伸");
+    const original = curry.getByText("Warriors' Stephen Curry to have MRI on hyperextended knee");
+    await expect(original).toBeHidden();
+    await curry.getByText("AI 翻译").click();
+    await expect(original).toBeVisible();
+    await expect(curry.getByText("收起原文")).toBeVisible();
+    // Not translated yet: in English, as before.
+    await expect(
+      top.locator("h3[lang=en]").filter({ hasText: "Warriors, Hawks Discussing Jonathan Kuminga Trade" }),
+    ).toBeVisible();
+    await expect(top).toContainText("中文标题和摘要为 AI 翻译");
+
+    // In English, the English headline only.
+    await page.goto("/en/news");
+    const en = page.getByRole("region", { name: "Top stories" });
+    await expect(
+      en.locator("h3").filter({ hasText: "Warriors' Stephen Curry to have MRI on hyperextended knee" }),
+    ).toBeVisible();
+    await expect(en).not.toContainText("勇士");
+    await expect(en.getByText("AI translation")).toHaveCount(0);
+  });
+
+  test("contents jump to each section, with counts, clear of the sticky bars", async ({ page }, testInfo) => {
+    await page.goto("/zh/news");
+    const contents = page.getByRole("navigation", { name: "本页目录" });
+    const chips = contents.getByRole("link");
+    await expect(chips).toHaveText([/^新闻\s*\d+$/, /^评论员\s*4$/, /^伤病\s*11$/, /^交易签约/, /^节目\s*\d+$/]);
+    // Every section streamed in, so none moves the others once a jump lands.
+    for (const id of ["top-stories", "commentators", "injuries", "moves", "listen"])
+      await expect(page.locator(`#${id}`)).toBeVisible();
+    const phone = testInfo.project.name.startsWith("phone");
+    for (const [chip, id] of [
+      ["伤病", "injuries"],
+      ["交易签约", "moves"],
+      ["评论员", "commentators"],
+      ["节目", "listen"],
+      ["新闻", "top-stories"],
+    ] as const) {
+      await contents.getByRole("link", { name: new RegExp(`^${chip}`) }).click();
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+      const section = page.locator(`#${id}`);
+      await expect(section).toBeInViewport();
+      const top = (await section.boundingBox())!.y;
+      if (phone && id !== "listen") {
+        // On phones the row stays under the top bar, and the section stops just below it.
+        const bar = (await contents.boundingBox())!;
+        expect(bar.y).toBeGreaterThanOrEqual(0);
+        expect(top).toBeGreaterThanOrEqual(bar.y + bar.height);
+        expect(top).toBeLessThan(bar.y + bar.height + 40);
+        await expect(contents.getByRole("link", { name: new RegExp(`^${chip}`) })).toHaveAttribute(
+          "aria-current",
+          "location",
+        );
+      } else if (id !== "listen") expect(top).toBeLessThan(60);
+    }
+    // A phone's row scrolls sideways instead of overflowing the page.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+  });
+
+  test("the injury list shows the first teams, the rest behind 展开全部, and folds again", async ({ page }) => {
+    await page.goto("/zh/news");
+    const injuries = page.getByRole("region", { name: "伤病名单" });
+    const players = injuries.getByRole("link", { name: /·/ });
+    // The section streams in after the page: count once it is there.
+    await expect(injuries.getByRole("button", { name: "展开全部（11）" })).toBeVisible();
+    const shown = await players.filter({ visible: true }).count();
+    expect(shown).toBeGreaterThanOrEqual(6);
+    expect(shown).toBeLessThan(11);
+    await injuries.getByRole("button", { name: "展开全部（11）" }).click();
+    await expect(players.filter({ visible: true })).toHaveCount(11);
+    await expect(injuries.getByRole("button", { name: "收起" })).toHaveAttribute("aria-expanded", "true");
+    await injuries.getByRole("button", { name: "收起" }).click();
+    await expect(players.filter({ visible: true })).toHaveCount(shown);
+    await expect(injuries.getByRole("button", { name: "展开全部（11）" })).toBeInViewport();
   });
 });
 

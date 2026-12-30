@@ -2,6 +2,7 @@ import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ShowMore } from "@/components/ui/show-more";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { dayIn } from "@/features/calendar/model";
 import { getLocale, getT } from "@/i18n/server";
@@ -24,6 +25,8 @@ export async function TransactionsCard({
   days,
   title: heading,
   shown: firstShown = SHOWN,
+  id,
+  className,
 }: {
   team?: string;
   count?: number;
@@ -32,6 +35,9 @@ export async function TransactionsCard({
   title?: string;
   /** Entries shown before "show all", for a stretch of days. */
   shown?: number;
+  /** For a link to the card (the News page's contents). */
+  id?: string;
+  className?: string;
 }) {
   await connection(); // "latest" depends on the current date
   const [tz, teams, locale, t] = await Promise.all([getTimeZone(), getTeams(), getLocale(), getT()]);
@@ -59,7 +65,7 @@ export async function TransactionsCard({
     heading ??
     (since ? t("transactions.recent", { n: days! }) : t(team ? "transactions.teamTitle" : "transactions.latest"));
   return (
-    <Card role="region" aria-label={title}>
+    <Card id={id} role="region" aria-label={title} className={className}>
       <CardHeader
         title={title}
         icon={<ArrowLeftRight className="size-4" />}
@@ -76,6 +82,8 @@ export async function TransactionsCard({
           </div>
         }
       />
+      {/* On phones the header has no room for it: under the title, as the brief's sections have it. */}
+      {stamp("-mt-2 mb-4 flex sm:hidden")}
       {items.length ? (
         (() => {
           const list = (part: typeof items) => (
@@ -90,18 +98,18 @@ export async function TransactionsCard({
             />
           );
           if (!since || items.length <= firstShown) return list(items);
-          // The rest behind a toggle that works without JavaScript; a day split across the two keeps one heading.
+          // The rest behind "show all"; a day split across the two keeps one heading.
           const cut = items.findIndex((item, i) => i >= firstShown && item.date !== items[firstShown - 1].date);
           if (cut === -1) return list(items);
           return (
-            <div className="group grid gap-5">
+            <ShowMore
+              rest={list(items.slice(cut))}
+              more={t("common.showAllCount", { n: items.length })}
+              less={t("common.showLess")}
+              gap="gap-5"
+            >
               {list(items.slice(0, cut))}
-              <div className="hidden group-has-[:checked]:block">{list(items.slice(cut))}</div>
-              <label className="flex h-10 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 select-none group-has-[:checked]:hidden hover:bg-white/10 hover:text-white">
-                <input type="checkbox" className="sr-only" />
-                {t("transactions.showAll", { n: items.length })}
-              </label>
-            </div>
+            </ShowMore>
           );
         })()
       ) : (
@@ -109,8 +117,6 @@ export async function TransactionsCard({
           {t(since ? "transactions.noneRecent" : "transactions.none", { n: days ?? 0 })}
         </p>
       )}
-      {/* On phones the header has no room for it: under the list, as the brief's sections have it. */}
-      {stamp("mt-4 sm:hidden")}
     </Card>
   );
 }
