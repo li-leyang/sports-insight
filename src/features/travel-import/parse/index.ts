@@ -4,7 +4,7 @@
  * Pure: no network and no clock, so every collector and every test gets the same answer for the same email.
  */
 import type { Extraction, ImportPayload, InboundMessage, ParseOutcome, ParsedFlight, ParsedHotel } from "../types";
-import { BRANDS, brandOf, type Brand } from "./brands";
+import { brandOf, type Brand } from "./brands";
 import { extractJsonLd, extractMicrodata, htmlToLines, textToLines } from "./html";
 import { airportCity } from "./places";
 import { fromSchemaOrg } from "./schema-org";
@@ -20,7 +20,7 @@ function joinMeridiems(lines: string[]): string[] {
   return out;
 }
 
-export function messageLines(message: Pick<InboundMessage, "html" | "text">): string[] {
+function messageLines(message: Pick<InboundMessage, "html" | "text">): string[] {
   const fromHtml = message.html ? htmlToLines(message.html) : [];
   const fromText = message.text ? textToLines(message.text) : [];
   // Some emails' HTML is just images and a link; their text part then has the itinerary.
@@ -77,12 +77,7 @@ function tripOf(flights: ParsedFlight[], hotels: ParsedHotel[]): ImportPayload["
 const upper = (v?: string) => v?.toUpperCase().replace(/\s+/g, "").slice(0, 40) || undefined;
 
 /** Groups what was read by booking (confirmation code) into the database function's shape. */
-export function toPayload(
-  parser: string,
-  extraction: Extraction,
-  cancelled: boolean,
-  kind?: Brand["kind"],
-): ImportPayload {
+function toPayload(parser: string, extraction: Extraction, cancelled: boolean, kind?: Brand["kind"]): ImportPayload {
   const bookings = new Map<string, ImportPayload["bookings"][number]>();
   const booking = (prefix: "flight" | "hotel", confirmation?: string) => {
     const key = confirmation ? `${prefix}:${confirmation}` : `${prefix}:-`;
@@ -174,5 +169,3 @@ export function parseMessage(message: InboundMessage): ParseOutcome {
       : "not_travel";
   return { status, parser, brand: brand?.id, payload };
 }
-
-export { BRANDS };

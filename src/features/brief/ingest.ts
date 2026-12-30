@@ -31,7 +31,7 @@ import { injuryChanges, injuryItem, injuryRow } from "./injuries";
 import { bylineCredit, creditOf } from "./insiders";
 import type { Heat, MediaEpisode, NewsItem, Performance } from "./model";
 import { type RankContext, storyScore } from "./rank";
-import { MEDIA_SOURCES, NEWS_SOURCES, RSS_SOURCES, sourceOf } from "./sources";
+import { MEDIA_SOURCES, RSS_SOURCES, sourceOf } from "./sources";
 import { performancesOf, recapCareerHigh } from "./standouts";
 import { deliverPushes } from "@/features/push/deliver";
 import {
@@ -75,7 +75,7 @@ export interface RunResult {
 }
 
 /** Why a trigger may start a run: how long since the last one started it waits for. */
-export const MIN_GAP_SECONDS = { schedule: 60, open: 5 * 60, manual: 60 } as const;
+const MIN_GAP_SECONDS = { schedule: 60, open: 5 * 60, manual: 60 } as const;
 export type Trigger = keyof typeof MIN_GAP_SECONDS;
 
 /** Runs `job` unless one is going or started less than the trigger's gap ago. */
@@ -468,6 +468,3 @@ async function media(
   await saveEpisodes(w, episodes);
   await prune(w);
 }
-
-/** For tests and the README: the sources and their weights. */
-export const SOURCE_WEIGHTS = Object.fromEntries(Object.values(NEWS_SOURCES).map((s) => [s.id, s.weight]));

@@ -24,7 +24,7 @@ export interface TeamRecordHolder {
   overtimes?: number;
 }
 
-export interface TeamRecord {
+interface TeamRecord {
   en: string;
   zh: string;
   holders: TeamRecordHolder[];

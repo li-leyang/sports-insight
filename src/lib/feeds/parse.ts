@@ -6,7 +6,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 
-export interface FeedEntry {
+interface FeedEntry {
   /** The guid (RSS) or id (Atom), else the link. */
   id: string;
   title: string;

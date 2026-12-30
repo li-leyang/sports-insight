@@ -8,7 +8,7 @@
  * next to a second, different term, and at least one of them must name a team or player.
  */
 
-export interface Entity {
+interface Entity {
   kind: "team" | "player";
   id: string;
 }

@@ -120,7 +120,6 @@ const AIRPORTS: Record<string, [city: string, timeZone: string]> = {
 
 export const airportCity = (code?: string) => (code ? AIRPORTS[code.toUpperCase()]?.[0] : undefined);
 export const airportTimeZone = (code?: string) => (code ? AIRPORTS[code.toUpperCase()]?.[1] : undefined);
-export const isKnownAirport = (code: string) => code.toUpperCase() in AIRPORTS;
 
 /** Airline names by IATA code, as the Trips page shows them. */
 const AIRLINES: Record<string, string> = {

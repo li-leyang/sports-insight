@@ -89,7 +89,7 @@ function mapVenue(
   return { name: venueName(raw.fullName), city: raw.address?.city ?? "", region: raw.address?.state };
 }
 
-export function mapTeam(raw: RawTeamBase): Team {
+function mapTeam(raw: RawTeamBase): Team {
   return {
     id: raw.id,
     abbreviation: raw.abbreviation,
@@ -130,7 +130,7 @@ export function mapTeamDetail(raw: z.infer<typeof rawTeamResponse>): TeamDetail 
   };
 }
 
-export function mapContract(raw: RawRosterAthlete): Contract | undefined {
+function mapContract(raw: RawRosterAthlete): Contract | undefined {
   const history = [...raw.contracts]
     .map((c) => ({ seasonYear: c.season.year, salary: c.salary }))
     .sort((a, b) => b.seasonYear - a.seasonYear);
@@ -147,7 +147,7 @@ function formatBirthPlace(bp: RawRosterAthlete["birthPlace"]): string | undefine
   return parts.length ? parts.join(", ") : undefined;
 }
 
-export function mapRosterAthlete(raw: RawRosterAthlete, teamId: string): PlayerSummary {
+function mapRosterAthlete(raw: RawRosterAthlete, teamId: string): PlayerSummary {
   return {
     id: raw.id,
     name: raw.fullName,
@@ -222,7 +222,7 @@ const STAT_KEYS: Record<string, keyof StatLine> = {
 };
 
 /** Zips ESPN's parallel `names` / `stats` arrays into a StatLine. */
-export function toStatLine(names: string[], values: string[]): StatLine {
+function toStatLine(names: string[], values: string[]): StatLine {
   const line: StatLine = {};
   names.forEach((name, i) => {
     const key = STAT_KEYS[name];
@@ -315,7 +315,7 @@ export function mapCareer(raw: RawAthleteStats): { averages?: StatLine; totals?:
 }
 
 /** Extra numbers for one season (shooting made-attempted, starts, double-doubles) to merge into the summary. */
-export function seasonExtras(raw: RawAthleteStats, year: number): StatLine {
+function seasonExtras(raw: RawAthleteStats, year: number): StatLine {
   const line: StatLine = {};
   for (const name of ["averages", "miscellaneous"]) {
     const category = raw.categories.find((c) => c.name === name);
@@ -389,7 +389,7 @@ function mapNews(overview: RawAthleteOverview): NewsItem[] {
 }
 
 /** ESPN's "28/2/1999" (day/month/year) to ISO "1999-02-28". */
-export function parseDisplayDob(dob: string | undefined): string | undefined {
+function parseDisplayDob(dob: string | undefined): string | undefined {
   const m = dob && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dob);
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : undefined;
 }
@@ -497,7 +497,7 @@ function mapSide(c: RawEvent["competitions"][number]["competitors"][number]): Ga
   };
 }
 
-export function mapEvent(raw: RawEvent): Game | undefined {
+function mapEvent(raw: RawEvent): Game | undefined {
   const c = raw.competitions[0];
   const home = c.competitors.find((x) => x.homeAway === "home");
   const away = c.competitors.find((x) => x.homeAway === "away");

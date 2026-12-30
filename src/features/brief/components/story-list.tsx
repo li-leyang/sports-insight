@@ -36,7 +36,7 @@ function Chip({ source, t }: { source: SourceChip; t: Translate }) {
  * How sure a move is: official (ESPN lists it, or the team announced it), Shams's report, another named
  * insider's or outlet's ("据 Marc Stein 报道"), or a rumor nobody is credited with.
  */
-export function MoveTag({ label, t }: { label: MoveLabel; t: Translate }) {
+function MoveTag({ label, t }: { label: MoveLabel; t: Translate }) {
   switch (label.kind) {
     case "official":
       return <Tag className="bg-mint-400/15 text-mint-400">{t("brief.official")}</Tag>;

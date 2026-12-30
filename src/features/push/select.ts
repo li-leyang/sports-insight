@@ -15,7 +15,7 @@ import { creditTier, PUSHED_INSIDERS } from "@/features/brief/insiders";
 import { MOVES, type NewsItem, type Story } from "@/features/brief/model";
 import { STAR_FAME } from "@/features/brief/rank";
 
-export type PushCategory = "morning" | "moves" | "injuries" | "scoops";
+type PushCategory = "morning" | "moves" | "injuries" | "scoops";
 
 export interface PushSettings {
   morning: boolean;
@@ -42,11 +42,11 @@ export const DEFAULT_SETTINGS: PushSettings = {
 
 export const MAX_BREAKING_PER_HOUR = 3;
 /** The morning brief goes out within this long after her time (the schedule runs every 15 minutes, give or take). */
-export const MORNING_WINDOW_MINUTES = 90;
+const MORNING_WINDOW_MINUTES = 90;
 /** Breaking news is news for this long; older, it waits for the morning brief. */
-export const BREAKING_WINDOW_MS = 3 * 3_600_000;
+const BREAKING_WINDOW_MS = 3 * 3_600_000;
 /** Stories in the morning brief. */
-export const MORNING_STORIES = 4;
+const MORNING_STORIES = 4;
 
 const HOUR = 3_600_000;
 
@@ -143,7 +143,7 @@ const DATED = new Set(["espn", "hoopsrumors", "realgm", "athletic", "cbs"]);
  * each insider carefully, so it is enough for any of them. A move Shams broke counts from any outlet that credits
  * him: the earliest well-dated one, else the earliest.
  */
-export function scoopItem(story: StoryWithItems): NewsItem | undefined {
+function scoopItem(story: StoryWithItems): NewsItem | undefined {
   const by = story.firstReporter;
   if (!by || !PUSHED_INSIDERS.has(by)) return undefined;
   const credited = story.itemRows.filter((i) => i.reporter === by);

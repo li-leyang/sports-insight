@@ -19,7 +19,7 @@ export type Destination = { kind: "city"; name: string } | { kind: "home" } | { 
  * How a day block is laid out: one game fills it, two or more share it, a travel day shows a big plane, a
  * game on a travel day keeps the game in the block and the travel in its top line, and anything else lists.
  */
-export type TileLayout = "game" | "games" | "travel" | "gameTravel" | "plain";
+type TileLayout = "game" | "games" | "travel" | "gameTravel" | "plain";
 
 export interface DayTile {
   layout: TileLayout;
@@ -34,7 +34,7 @@ export interface DayTile {
 /** The travel item that speaks for a day: a flight she booked, else a travel day from her games, else an event. */
 const travelRank = (i: CalendarItem) => (i.flight ? 0 : i.travel ? 1 : 2);
 
-export function isTravel(item: CalendarItem): boolean {
+function isTravel(item: CalendarItem): boolean {
   return item.kind === "travel";
 }
 
@@ -116,7 +116,7 @@ export function dayMarks(input: {
   return { working, away };
 }
 
-export interface SideView {
+interface SideView {
   score?: number;
   /** Set once the game is over. */
   winner?: boolean;

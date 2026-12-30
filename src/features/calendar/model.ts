@@ -30,7 +30,7 @@ export interface UserEvent {
  * A flight from one of her trips. `leg` says where it takes her: "out" to the trip's city, "onward" to another
  * airport on the way, "home" back home (the last flight of a trip with more than one).
  */
-export interface TripFlight {
+interface TripFlight {
   flight: Flight;
   trip: Pick<Trip, "id" | "name" | "city">;
   leg: "out" | "onward" | "home";

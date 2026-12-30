@@ -1,6 +1,6 @@
 /** The color theme, kept in a cookie for a year. Dark unless she picks light. */
 export type Theme = "dark" | "light";
-export const THEME_COOKIE = "si-theme";
+const THEME_COOKIE = "si-theme";
 
 /** The browser bar's color in each theme: the page's own background. */
 export const THEME_COLOR: Record<Theme, string> = { dark: "#05070f", light: "#f3f5fa" };
@@ -9,7 +9,7 @@ export const THEME_COLOR: Record<Theme, string> = { dark: "#05070f", light: "#f3
  * The installed iPhone app's status bar: see-through with white text over the dark page, or the system's own
  * bar with dark text over the light one, where white text wouldn't show. iOS reads it as the app opens.
  */
-export const STATUS_BAR_STYLE: Record<Theme, string> = { dark: "black-translucent", light: "default" };
+const STATUS_BAR_STYLE: Record<Theme, string> = { dark: "black-translucent", light: "default" };
 
 /**
  * Run in the page's head, before anything paints: puts the saved theme on <html>, so a light page never

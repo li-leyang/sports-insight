@@ -185,7 +185,7 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
   return out;
 }
 
-export interface SeasonStatus {
+interface SeasonStatus {
   /** Finished games in the season so far, and how many of them are saved. */
   finished: number;
   saved: number;

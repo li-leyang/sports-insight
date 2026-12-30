@@ -8,7 +8,7 @@ export const windowLabel = (window: StatWindow, t: Translate) =>
   window === "season" ? t("statsView.season") : t("statsView.last", { n: window });
 
 /** `?part=playoffs&last=10` (or `part=all`) with the other query parameters kept; defaults are left out. */
-export function statsQuery(params: Record<string, string | undefined>, part: SeasonPart, window: StatWindow): string {
+function statsQuery(params: Record<string, string | undefined>, part: SeasonPart, window: StatWindow): string {
   const query = new URLSearchParams(
     Object.entries(params).filter(
       (e): e is [string, string] => e[1] !== undefined && e[0] !== "part" && e[0] !== "last",

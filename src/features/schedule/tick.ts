@@ -8,7 +8,7 @@
 
 export type TickJob = "gmail" | "news" | "media" | "warm";
 
-export const TICK_MINUTES = 15;
+const TICK_MINUTES = 15;
 
 /**
  * The media job is due once its last successful run is this old. Ticks come about every 15 minutes, but any

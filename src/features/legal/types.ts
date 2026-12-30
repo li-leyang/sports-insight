@@ -4,7 +4,7 @@
  */
 export type LegalBlock = string | { list: string[] };
 
-export interface LegalSection {
+interface LegalSection {
   /** The heading's anchor, e.g. "gmail" for /privacy#gmail. */
   id: string;
   title: string;

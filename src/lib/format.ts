@@ -34,10 +34,6 @@ export function formatWeight(display: string, locale: Locale): string {
 }
 
 /** Full amount, e.g. "$49,500,000". */
-export function formatMoneyFull(usd: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(usd);
-}
-
 export function formatCompact(n: number, locale: Locale): string {
   return new Intl.NumberFormat(intlLocale[locale], { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }

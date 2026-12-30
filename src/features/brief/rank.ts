@@ -90,7 +90,7 @@ export function liveScore(
 
 /** The moves that lead the brief for a day when Shams breaks them. */
 const PINNED_TOPICS: readonly Topic[] = ["trade", "signing", "extension"];
-export const PIN_HOURS = 24;
+const PIN_HOURS = 24;
 
 /** A trade, signing or extension Shams Charania broke in the last day (reported or since made official). */
 export function pinned(story: Pick<Story, "topic" | "firstReporter" | "firstAt">, now: number): boolean {

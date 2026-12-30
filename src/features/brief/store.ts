@@ -14,7 +14,7 @@ import { storedTakes, type StoredTake } from "./takes/schema";
 import { EMPTY_CARDS, readTradeCards, type TradeCards } from "./trade-card";
 
 /** The token that may write the brief; without it the server can read but not ingest. */
-export const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
+const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
 
 function writer() {
   const env = getSupabaseEnv();
@@ -366,7 +366,7 @@ const episodeRow = z.object({
   teams: z.array(z.string()),
 });
 
-export const xTrendsState = z.object({
+const xTrendsState = z.object({
   fetchedAt: z.string().optional(),
   items: z.array(
     z.object({
@@ -378,7 +378,7 @@ export const xTrendsState = z.object({
     }),
   ),
 });
-export type XTrends = z.infer<typeof xTrendsState>;
+type XTrends = z.infer<typeof xTrendsState>;
 
 const view = z.object({
   stories: z.array(storyRow),

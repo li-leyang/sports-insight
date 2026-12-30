@@ -38,7 +38,7 @@ const rawAlerts = z.object({
   ),
 });
 
-export function mapAlerts(raw: z.infer<typeof rawAlerts>): OfficialAlert[] {
+function mapAlerts(raw: z.infer<typeof rawAlerts>): OfficialAlert[] {
   return raw.features.flatMap(({ properties: p }) =>
     p.status === "Actual" && (p.severity === "Extreme" || p.severity === "Severe" || p.severity === "Moderate")
       ? [
@@ -74,5 +74,3 @@ export async function getOfficialAlerts(lat: number, lon: number): Promise<Offic
     return [];
   }
 }
-
-export { rawAlerts };

@@ -130,7 +130,7 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
   };
 }
 
-export async function readQuota(supabase: Client): Promise<Quota | "not_set_up"> {
+async function readQuota(supabase: Client): Promise<Quota | "not_set_up"> {
   const { data, error } = await supabase.rpc("pregame_prep_quota").single();
   if (isMissingSchema(error)) return "not_set_up";
   if (error || !data) throw new Error(`Reading the prep quota failed: ${error?.message}`);

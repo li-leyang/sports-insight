@@ -22,7 +22,7 @@ import {
   type Pass,
 } from "./model";
 
-export type SingleGameKey = "points" | "rebounds" | "assists" | "steals" | "blocks" | "threePointers";
+type SingleGameKey = "points" | "rebounds" | "assists" | "steals" | "blocks" | "threePointers";
 
 export interface SingleGame extends RecordGame {
   active: boolean;
@@ -65,7 +65,7 @@ export const CAREER_KEYS: CareerKey[] = [
   "technicalFouls",
   "flagrantFouls",
 ];
-export const SINGLE_GAME_KEYS: SingleGameKey[] = ["points", "rebounds", "assists", "threePointers", "steals", "blocks"];
+const SINGLE_GAME_KEYS: SingleGameKey[] = ["points", "rebounds", "assists", "threePointers", "steals", "blocks"];
 
 /**
  * ESPN's live career total for a board. Technical fouls are left out: the board counts the playoffs too,

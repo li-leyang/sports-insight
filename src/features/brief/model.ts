@@ -3,7 +3,7 @@
  * items from the sources, the stories they make, the injury list and its changes, last night's lines, episodes.
  */
 
-export type ItemKind = "news" | "recap" | "preview" | "video" | "transaction" | "injury";
+type ItemKind = "news" | "recap" | "preview" | "video" | "transaction" | "injury";
 
 export type Topic =
   "trade" | "signing" | "release" | "extension" | "injury" | "suspension" | "offcourt" | "game" | "other";
@@ -33,7 +33,7 @@ export interface NewsItem {
   body?: string;
 }
 
-export type StoryStatus = "report" | "official";
+type StoryStatus = "report" | "official";
 
 /** The element id of a story in a list: a notification about it opens News at it. */
 export const storyAnchor = (id: string) => `story-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -104,7 +104,7 @@ export interface Performance {
   flags: PerformanceFlag[];
 }
 
-export interface PerformanceLine {
+interface PerformanceLine {
   pts: number;
   reb: number;
   ast: number;

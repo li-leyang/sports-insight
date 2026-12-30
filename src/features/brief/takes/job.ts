@@ -55,7 +55,7 @@ const RETRY_MS = 2 * 3_600_000;
 /** An episode that can't ever be digested (too long) is not tried again. */
 const NEVER = "9999-01-01T00:00:00Z";
 
-export interface EpisodeResult {
+interface EpisodeResult {
   id: string;
   ok: boolean;
   takes?: number;

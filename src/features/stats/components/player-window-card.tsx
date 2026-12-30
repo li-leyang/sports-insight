@@ -13,7 +13,7 @@ import { windowLabel, WindowPicker } from "./window-picker";
 const one = (v: number | undefined) => (v === undefined ? undefined : v.toFixed(1));
 
 /** Box score averages in the shape the stat tiles show. */
-export function toStatLine(s: PlayerStats): StatLine {
+function toStatLine(s: PlayerStats): StatLine {
   return {
     gamesPlayed: String(s.games),
     gamesStarted: String(s.starts),

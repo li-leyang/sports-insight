@@ -27,7 +27,7 @@ interface OwnSession {
 }
 
 /** Accounts made here start with this. */
-export const OWN_ACCOUNT_PREFIX = "e2e-own-";
+const OWN_ACCOUNT_PREFIX = "e2e-own-";
 
 /** This checkout, so two worktrees running the suite at once don't share accounts. */
 const checkout = createHash("sha256").update(process.cwd()).digest("hex").slice(0, 8);

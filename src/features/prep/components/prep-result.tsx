@@ -25,7 +25,7 @@ export function loadPrepMarkdown() {
   void import("./prep-markdown");
 }
 
-export type ResultPhase = "grounding" | "researching" | "writing" | "done" | "partial" | "failed";
+type ResultPhase = "grounding" | "researching" | "writing" | "done" | "partial" | "failed";
 
 export interface ResultView {
   content: string;

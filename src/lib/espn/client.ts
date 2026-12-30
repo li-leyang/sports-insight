@@ -222,7 +222,6 @@ async function cachedBoxScore(gameId: string): Promise<Fetched<BoxScore | undefi
   return fetchedNow(box);
 }
 
-export const getBoxScoreFetched = cachedBoxScore;
 export async function getBoxScore(gameId: string): Promise<BoxScore | undefined> {
   return (await cachedBoxScore(gameId)).data;
 }
@@ -276,7 +275,6 @@ async function cachedScoreboard(day: string): Promise<Fetched<Game[]>> {
   return fetchedNow(await locateNeutralVenues(mapSchedule(raw)));
 }
 
-export const getScoreboardFetched = cachedScoreboard;
 export async function getScoreboard(day: string): Promise<Game[]> {
   return (await cachedScoreboard(day)).data;
 }
@@ -294,9 +292,6 @@ async function cachedLiveScoreboard(day: string): Promise<Fetched<Game[]>> {
 }
 
 export const getLiveScoreboardFetched = cachedLiveScoreboard;
-export async function getLiveScoreboard(day: string): Promise<Game[]> {
-  return (await cachedLiveScoreboard(day)).data;
-}
 
 async function cachedStandings(): Promise<Fetched<Standings>> {
   "use cache: remote";
@@ -387,12 +382,6 @@ async function cachedCareerTotals(
 }
 
 export const getCareerTotalsFetched = cachedCareerTotals;
-export async function getCareerTotals(
-  playerId: string,
-  seasonYear: number,
-): Promise<{ career?: StatLine; season?: StatLine } | undefined> {
-  return (await cachedCareerTotals(playerId, seasonYear)).data;
-}
 
 /**
  * A player's regular-season games this season, newest first, for dating record passes (career totals are
@@ -407,7 +396,6 @@ async function cachedSeasonGameLog(playerId: string): Promise<Fetched<PlayerGame
   return fetchedNow(raw ? mapGameLog(raw, /regular season/i) : []);
 }
 
-export const getSeasonGameLogFetched = cachedSeasonGameLog;
 export async function getSeasonGameLog(playerId: string): Promise<PlayerGame[]> {
   return (await cachedSeasonGameLog(playerId)).data;
 }
@@ -442,9 +430,6 @@ async function cachedTransactions(year: number, current: boolean): Promise<Fetch
 }
 
 export const getTransactionsFetched = cachedTransactions;
-export async function getTransactions(year: number, current: boolean): Promise<Transaction[]> {
-  return (await cachedTransactions(year, current)).data;
-}
 
 /** League milestones (preseason, regular season, play-in, playoffs) for the season ending in `endYear`. */
 export async function getSeasonDates(endYear: number): Promise<SeasonDate[]> {

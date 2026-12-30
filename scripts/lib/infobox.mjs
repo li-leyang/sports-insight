@@ -6,7 +6,7 @@
  */
 
 /** The `{{Infobox basketball biography ...}}` template, balanced over nested templates. */
-export function infoboxOf(wikitext) {
+function infoboxOf(wikitext) {
   const start = wikitext.search(/\{\{\s*Infobox basketball biography/i);
   if (start === -1) return undefined;
   let depth = 0;
