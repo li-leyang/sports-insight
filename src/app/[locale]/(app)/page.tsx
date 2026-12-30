@@ -1,5 +1,4 @@
 import { Trophy } from "lucide-react";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,15 +31,18 @@ import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
 import { getPushState } from "@/features/push/api";
 import { PushCard } from "@/features/push/components/push-controls";
-import { MyDayStrip } from "@/features/today/components/my-day-strip";
+import { MyDayStrip, WeatherChip, WeatherChipPlaceholder } from "@/features/today/components/my-day-strip";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
 import { leagueToday, leagueTodayFetched, scoreRows } from "@/features/today/scoreboard";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
-import { intlLocale } from "@/i18n/config";
+import type { TempUnit } from "@/features/weather/components/forecast-strip";
+import { intlLocale, type Locale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translator";
 import { getTeams } from "@/lib/espn/client";
+import type { Game } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
 
 /**
@@ -48,6 +50,11 @@ import { getTimeZone } from "@/lib/time-zone";
  * moves, last night's best, new episodes) beside a rail with the league's games and X's NBA trends. On phones it is one column, top
  * stories right under her day; the scoreboard moves up there while games are on. Everything in the brief is read
  * from Supabase, where a schedule keeps it (src/features/brief/ingest.ts).
+ *
+ * The first screen (her day, the top stories and the scoreboard) comes in as one piece, so nothing on it moves:
+ * how tall her day is (a game, travel, or nothing) and whether the scoreboard goes above the top stories are only
+ * known once they are read, and anything shown under them before that would jump. The cards further down come in
+ * on their own, below the screen on phones, and the brief they read is started at once beside the rest.
  */
 export default function TodayPage() {
   return (
@@ -56,15 +63,50 @@ export default function TodayPage() {
         <Greeting />
       </Suspense>
       <InstallCard />
-      {/* As tall as her day with a game coming up (phones show only the game; wider screens what comes next too). */}
-      <Suspense fallback={<Skeleton className="h-[260px] rounded-[var(--radius-card)] sm:h-52 lg:h-[312px]" />}>
-        <RequireUser>{(user) => <MyDay userId={user.id} />}</RequireUser>
+      <Suspense fallback={<FirstScreenSkeleton />}>
+        <RequireUser>{(user) => <FirstScreen userId={user.id} />}</RequireUser>
       </Suspense>
+    </div>
+  );
+}
+
+/** Her day with a game coming up (phones show only the game; wider screens what comes next too) and the brief. */
+function FirstScreenSkeleton() {
+  return (
+    <>
+      <Skeleton className="h-[260px] rounded-[var(--radius-card)] sm:h-52 lg:h-[312px]" />
+      <div className="flex flex-col gap-5 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+        <div className="grid gap-5 sm:gap-6 lg:col-span-8">
+          <Skeleton className="h-[28rem]" />
+          <Skeleton className="h-96" />
+        </div>
+        <div className="grid gap-5 sm:gap-6 lg:col-span-4">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-48" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+async function FirstScreen({ userId }: { userId: string }) {
+  const [tz, t, locale] = await Promise.all([getTimeZone(), getT(), getLocale()]);
+  // Every card of the brief reads the stored brief (once per request): the top stories here, the rest below.
+  const [myDay, board, stories, times] = await Promise.all([
+    myDayData(userId, tz, locale),
+    leagueTodayFetched(tz),
+    topStories(locale, 6),
+    updatedTimes(),
+  ]);
+  const rows = scoreRows(board.data, tz, locale, t);
+  // While games are on, the scoreboard comes first on phones.
+  const live = rows.some((r) => r.state === "in");
+  return (
+    <>
+      <MyDay data={myDay} locale={locale} t={t} />
       <div className="flex flex-col gap-5 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
         <div className="order-2 grid min-w-0 gap-5 sm:gap-6 lg:order-none lg:col-span-8">
-          <Suspense fallback={<Skeleton className="h-[28rem]" />}>
-            <TopStories />
-          </Suspense>
+          <TopStoriesCard stories={stories} updatedAt={times.newsStamp} locale={locale} t={t} />
           <Suspense fallback={<Skeleton className="h-96" />}>
             <Commentators />
           </Suspense>
@@ -83,27 +125,28 @@ export default function TodayPage() {
         </div>
         {/* A rail beside the brief from laptops up; on phones its cards take their own places in the column. */}
         <aside className="contents lg:sticky lg:top-6 lg:order-last lg:col-span-4 lg:grid lg:max-h-[calc(100dvh-3rem)] lg:min-w-0 lg:[scrollbar-width:thin] lg:grid-cols-[minmax(0,1fr)] lg:gap-6 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)]">
-          <Suspense fallback={<Skeleton className="order-3 h-64" />}>
-            <AroundTheLeague />
-          </Suspense>
+          <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
+            <ScoreboardList
+              initial={rows}
+              fetchedAt={board.fetchedAt}
+              heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
+              compact
+            />
+          </Card>
           <Suspense fallback={<Skeleton className="order-4 h-48" />}>
             <XTrends />
           </Suspense>
-          <Suspense fallback={null}>
-            <RequireUser>
-              {() => (
-                <div className="order-5 empty:hidden">
-                  <Notifications />
-                </div>
-              )}
-            </RequireUser>
-          </Suspense>
+          <div className="order-5 empty:hidden">
+            <Suspense fallback={null}>
+              <Notifications />
+            </Suspense>
+          </div>
           <div className="order-6">
             <SearchBox />
           </div>
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -140,7 +183,8 @@ async function Greeting() {
           <span className="text-gradient">.</span>
         </h1>
       </div>
-      <Suspense fallback={<span className="h-8" />}>
+      {/* On phones always on a line of its own, so the header is as tall before and after it is read. */}
+      <Suspense fallback={<span className="h-8 max-sm:basis-full" />}>
         <RequireUser>{() => <Freshness />}</RequireUser>
       </Suspense>
     </header>
@@ -150,43 +194,67 @@ async function Greeting() {
 /** When the brief was read, and the refresh it starts on open when that was more than five minutes ago. */
 async function Freshness() {
   const times = await updatedTimes();
-  return <BriefFreshness updatedAt={times.news} />;
+  // On phones its line starts at the page's edge, the button first, so a longer label never moves the button.
+  return (
+    <BriefFreshness
+      updatedAt={times.news}
+      className="max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-end max-sm:[&>button]:-ml-2 max-sm:[&>span]:text-left"
+    />
+  );
 }
 
-async function MyDay({ userId }: { userId: string }) {
-  const [profile, teams, trips, tz, t, locale] = await Promise.all([
-    getProfile(userId),
-    getTeams(),
-    getTrips(),
-    getTimeZone(),
-    getT(),
-    getLocale(),
-  ]);
+/** What her day shows, without the weather (read after, see `MyDay`). */
+async function myDayData(userId: string, tz: string, locale: Locale) {
   const now = new Date();
   const today = dayIn(now.toISOString(), tz);
   const inTwoWeeks = dayIn(new Date(now.getTime() + 14 * 86_400_000).toISOString(), tz);
-  const { items: upcoming, games } = await getCalendar(today, inTwoWeeks, {
-    home: profile.home,
-    holidays: (["us", "cn"] as const).filter((r) => profile.holidays[r]),
-  });
+  const reading = getProfile(userId);
+  const [profile, teams, trips, { items: upcoming, games }] = await Promise.all([
+    reading,
+    getTeams(),
+    getTrips(),
+    reading.then((p) =>
+      getCalendar(today, inTwoWeeks, { home: p.home, holidays: (["us", "cn"] as const).filter((r) => p.holidays[r]) }),
+    ),
+  ]);
   const nextGame = splitGames(games, now).upcoming[0];
   const travelToday = upcoming.filter((i) => i.travel && i.day === today);
-  const forecast = nextGame ? await getGameForecast(nextGame) : undefined;
-  const gameDay =
-    nextGame && forecast ? forecast.days.find((d) => d.date === dayIn(nextGame.date, forecast.timezone)) : undefined;
+  return {
+    today,
+    teams,
+    trips,
+    games,
+    nextGame,
+    travelToday,
+    upcoming: upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 3),
+    unit: temperatureUnitFor(profile, locale),
+  };
+}
+
+/**
+ * Her day. The next game's weather comes from a forecast that may not be cached yet, so it streams into a chip of
+ * its own, the same size loaded or not: the strip's height is known without it.
+ */
+function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>>; locale: Locale; t: Translate }) {
+  const { nextGame, today } = data;
   return (
     <MyDayStrip
       game={nextGame}
-      weather={gameDay}
-      unit={temperatureUnitFor(profile, locale)}
-      travel={travelToday}
-      trips={trips}
-      upcoming={upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 3)}
+      weather={
+        nextGame && (
+          <Suspense fallback={<WeatherChipPlaceholder />}>
+            <GameWeather game={nextGame} unit={data.unit} />
+          </Suspense>
+        )
+      }
+      travel={data.travelToday}
+      trips={data.trips}
+      upcoming={data.upcoming}
       today={today}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <AddEventButton defaultDay={today} />
-          <GamePicker teams={teams} myGames={games} />
+          <GamePicker teams={data.teams} myGames={data.games} />
         </div>
       }
       locale={locale}
@@ -195,11 +263,11 @@ async function MyDay({ userId }: { userId: string }) {
   );
 }
 
-async function TopStories() {
-  await connection(); // ranks decay with the time
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const [stories, times] = await Promise.all([topStories(locale, 6), updatedTimes()]);
-  return <TopStoriesCard stories={stories} updatedAt={times.newsStamp} locale={locale} t={t} />;
+/** The forecast for the game's day where it is played; nothing when there is none. */
+async function GameWeather({ game, unit }: { game: Game; unit: TempUnit }) {
+  const forecast = await getGameForecast(game);
+  const day = forecast?.days.find((d) => d.date === dayIn(game.date, forecast.timezone));
+  return day ? <WeatherChip weather={day} unit={unit} /> : null;
 }
 
 /** What the commentators said, once the takes job has run (hidden until it is set up). */
@@ -270,25 +338,5 @@ async function XTrends() {
     <div className="order-4">
       <XTrendsCard view={await xTrends(locale)} locale={locale} t={t} />
     </div>
-  );
-}
-
-/** The league's games on the reader's day, in their time zone; live scores keep moving on the page. */
-async function AroundTheLeague() {
-  const tz = await getTimeZone(); // request time, so the clock can be read
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const board = await leagueTodayFetched(tz);
-  const rows = scoreRows(board.data, tz, locale, t);
-  // While games are on, the scoreboard comes first on phones.
-  const live = rows.some((r) => r.state === "in");
-  return (
-    <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
-      <ScoreboardList
-        initial={rows}
-        fetchedAt={board.fetchedAt}
-        heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
-        compact
-      />
-    </Card>
   );
 }

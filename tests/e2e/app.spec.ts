@@ -1768,6 +1768,29 @@ test.describe("glossary", () => {
 });
 
 test.describe("layout", () => {
+  test("Today doesn't move while it loads, in either language", async ({ page }) => {
+    // Every shift not caused by a tap, added up (the Cumulative Layout Shift). Her day may have a game or not and
+    // games may be on or not (other tests add games to this account): the first screen must hold still either way.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number };
+      w.__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[])
+          if (!e.hadRecentInput) w.__cls += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const [path, league] of [
+      ["/en", "Around the league today"],
+      ["/zh", "今日联盟赛况"],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("region", { name: league })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+      expect(cls, path).toBeLessThan(0.05);
+    }
+  });
+
   test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
     // A dozen pages, each loaded in full.
