@@ -233,15 +233,22 @@ async function runs() {
 
 /** Every visible button and link in the page's main part is a thumb's size. */
 async function bigTapTargets(page: Page) {
-  const small = await page.locator("main").evaluate((main) =>
-    [...main.querySelectorAll<HTMLElement>("button, a, input[type=checkbox] + span, select")]
-      // Links inside a sentence are the exception (WCAG 2.5.8).
-      .filter((el) => el.offsetParent !== null && getComputedStyle(el).display !== "inline")
-      .map((el) => ({ el, box: (el.closest("label") ?? el).getBoundingClientRect() }))
-      .filter(({ box }) => box.width > 0 && (box.height < 44 || box.width < 44))
-      .map(({ el, box }) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.width}x${box.height}`),
-  );
-  expect(small).toEqual([]);
+  // Polled: right after a checkpoint the page is still swapping in the new sets, and a half-laid-out button
+  // measured mid-render isn't her page.
+  await expect
+    .poll(() =>
+      page.locator("main").evaluate((main) =>
+        [...main.querySelectorAll<HTMLElement>("button, a, input[type=checkbox] + span, select")]
+          // Links inside a sentence are the exception (WCAG 2.5.8).
+          .filter((el) => el.offsetParent !== null && getComputedStyle(el).display !== "inline")
+          .map((el) => ({ el, box: (el.closest("label") ?? el).getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && (box.height < 44 || box.width < 44))
+          .map(
+            ({ el, box }) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.width}x${box.height}`,
+          ),
+      ),
+    )
+    .toEqual([]);
 }
 
 async function clipboard(page: Page): Promise<string> {
@@ -481,12 +488,15 @@ test("ticks players on both teams without writing anything, then one press write
 
   if (testInfo.project.name.startsWith("phone")) {
     await bigTapTargets(page);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-    // The notes stay on top while scrolling.
-    await page.mouse.wheel(0, 2500);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+      .toBeLessThanOrEqual(0);
+    // The notes stay on top while scrolling: scrolled at once (a wheel only starts a scroll, which a busy page
+    // finishes later), then checked until the page has laid out where it scrolled to.
+    await page.evaluate(() => window.scrollTo({ top: 2500, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect(notes).toBeInViewport();
-    expect((await notes.boundingBox())!.y).toBeLessThan(120);
+    await expect.poll(async () => (await notes.boundingBox())?.y ?? Infinity).toBeLessThan(120);
   }
 });
 
