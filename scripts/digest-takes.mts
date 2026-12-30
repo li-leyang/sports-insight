@@ -12,6 +12,11 @@
  * Needs GEMINI_API_KEY; with the queue also NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and
  * BRIEF_WRITE_TOKEN. Settings: TAKES_PER_RUN, TAKES_PER_DAY, TAKES_MAX_MINUTES, TAKES_GEMINI_MODEL,
  * TAKES_GEMINI_FALLBACK_MODEL ("none" for none), TAKES_CHECK_MODEL ("none" to keep takes unchecked).
+ *
+ * During a live window (a covered game from shortly before tip-off until a while after the final, see
+ * src/features/schedule/live-window.ts) the queue run does nothing and the episodes wait for the first run after
+ * it, so the post-game tool has the free quota. The window comes from `live_busy_until`, which answers only when
+ * the window on now ends.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -159,6 +164,8 @@ async function single(url: string) {
       },
       failed: async (_e, error) => console.error(`Failed: ${error}`),
       teamOf,
+      // One episode by hand: no live window applies.
+      liveUntil: async () => undefined,
       now: Date.now,
       log: (line) => console.log(line),
     },
@@ -182,6 +189,23 @@ async function queued() {
     if (error) throw new Error(`${name} failed: ${JSON.stringify(error)}`);
     return data as T;
   };
+
+  // Unknown counts as no window (as for the trade cards): a missing function or a hiccup never stops the takes.
+  const liveUntil = async () => {
+    try {
+      return (await rpc<string | null>("live_busy_until", {})) ?? undefined;
+    } catch (error) {
+      console.log(`::warning::Reading the live window failed: ${error instanceof Error ? error.message : error}`);
+      return undefined;
+    }
+  };
+  const live = await liveUntil();
+  if (live) {
+    console.log(
+      `A game is on: the takes wait for the live window to end at ${live}, leaving Gemini to the post-game tool.`,
+    );
+    return;
+  }
 
   const { digest, teamOf, models, check } = digester();
   const limits = {
@@ -251,6 +275,7 @@ async function queued() {
         failed: (episode, error, retry) =>
           rpc("episode_takes_failed", { episode_id: episode.id, error, retry_at: retry }),
         teamOf,
+        liveUntil,
         now: Date.now,
         log: (line) => console.log(line),
       },

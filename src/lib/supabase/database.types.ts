@@ -526,6 +526,9 @@ export interface Database {
       push_brief: { Args: { token: string; stories_since: string; changes_since: string }; Returns: Json };
       push_claim: { Args: { token: string; rows: Json }; Returns: Json };
       push_sent: { Args: { token: string; delivered: string[]; gone: string[] }; Returns: undefined };
+      covered_game_refs: { Args: { token: string }; Returns: Json };
+      set_live_windows: { Args: { token: string; windows: Json }; Returns: undefined };
+      live_busy_until: { Args: { token: string }; Returns: string | null };
     };
     Enums: {
       event_type: EventType;

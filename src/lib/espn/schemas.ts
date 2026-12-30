@@ -472,6 +472,35 @@ export const rawLiveSummary = z.object({
 export type RawLiveSummary = z.infer<typeof rawLiveSummary>;
 
 /**
+ * The same `/summary`, only for when a game starts and ends (the live windows): its time and status, and each
+ * play's wall clock time, the last of which is the final buzzer.
+ */
+export const rawGameClock = z.object({
+  header: z.object({
+    competitions: z
+      .array(
+        z.object({
+          date: z.string(),
+          status: z.object({
+            period: z.number().optional().catch(undefined),
+            type: z.object({
+              name: z.string().default(""),
+              state: z.enum(["pre", "in", "post"]),
+              completed: z.boolean().default(false),
+              detail: z.string().default(""),
+            }),
+          }),
+        }),
+      )
+      .min(1),
+  }),
+  plays: z
+    .array(z.object({ wallclock: z.string().optional().catch(undefined) }))
+    .default([])
+    .catch([]),
+});
+
+/**
  * Who plays in a game, from the same `/summary`: enough to find the game in a team's schedule. The rest of the
  * header (time, status, teams and score) is read leniently, for games no current schedule has (an earlier
  * season's): a field ESPN leaves out only loses that fallback, never the game.

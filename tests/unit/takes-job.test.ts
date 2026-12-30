@@ -49,6 +49,7 @@ function deps(episodes: QueuedEpisode[], written = 0, over: Partial<TakesJobDeps
     save: vi.fn(async () => {}),
     failed: vi.fn(async () => {}),
     teamOf: (id: string) => (id === "3136195" ? "18" : undefined),
+    liveUntil: vi.fn(async (): Promise<string | undefined> => undefined),
     now: () => NOW,
     log: () => {},
     ...over,
@@ -121,5 +122,29 @@ describe("the takes job", () => {
     );
     expect(d.digest).toHaveBeenCalledTimes(1);
     expect(result.ok).toBe(true);
+  });
+
+  it("does nothing during a live window: every episode waits, neither done nor failed", async () => {
+    const until = "2026-12-29T14:30:00.000Z";
+    const { d } = deps([episode("a"), episode("long", { durationSeconds: 4 * 3600 })], 0, {
+      liveUntil: vi.fn(async () => until),
+    });
+    const result = await runTakesJob(d);
+    expect(d.download).not.toHaveBeenCalled();
+    expect(d.digest).not.toHaveBeenCalled();
+    expect(d.save).not.toHaveBeenCalled();
+    expect(d.failed).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, episodes: [], liveUntil: until });
+  });
+
+  it("stops before the next episode when a live window starts during the run", async () => {
+    const until = "2026-12-29T14:30:00.000Z";
+    const liveUntil = vi.fn<() => Promise<string | undefined>>().mockResolvedValueOnce(undefined);
+    liveUntil.mockResolvedValue(until);
+    const { d } = deps([episode("a"), episode("b"), episode("c")], 0, { liveUntil });
+    const result = await runTakesJob(d);
+    expect(vi.mocked(d.save).mock.calls.map((c) => c[0].id)).toEqual(["a"]);
+    expect(d.failed).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, episodes: [{ id: "a", ok: true }], liveUntil: until });
   });
 });

@@ -8,8 +8,8 @@ export const maxDuration = 180;
 /**
  * The site's one schedule (`tick` in vercel.json, every 15 minutes): runs the jobs that are due and answers
  * each one's outcome, with a 500 when any failed, so the schedule's history shows it. The jobs' own routes
- * (`/api/travel/gmail/sync`, `/api/brief/news`, `/api/brief/media`, `/api/warm`) stay for manual runs and the
- * GitHub Actions fallback.
+ * (`/api/travel/gmail/sync`, `/api/brief/news`, `/api/brief/media`, `/api/warm`, `/api/live-windows`) stay for
+ * manual runs and the GitHub Actions fallback.
  */
 async function handle(request: Request) {
   await connection();

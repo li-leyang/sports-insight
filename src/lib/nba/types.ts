@@ -241,6 +241,20 @@ export interface Game {
   broadcasts: string[];
 }
 
+/** When a game starts and ends, as the live windows read it (src/features/schedule/live-window.ts). */
+export interface GameClock {
+  id: GameId;
+  /** ISO tip-off time (UTC). */
+  date: string;
+  state: GameState;
+  /** While on and after: the period, 5 and up for overtimes. */
+  period?: number;
+  /** Postponed or canceled: it won't be played at this time (ESPN lists it as over). */
+  calledOff: boolean;
+  /** Once final: when its last play (the end of the game) happened, ISO. */
+  endedAt?: string;
+}
+
 export type SeasonMilestone = "preseasonStart" | "regularSeasonStart" | "playInStart" | "playoffsStart" | "seasonEnd";
 
 /** A league-wide date such as the start of the playoffs. `day` is `YYYY-MM-DD`. */

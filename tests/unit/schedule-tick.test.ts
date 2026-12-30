@@ -5,7 +5,7 @@ const at = (iso: string) => new Date(iso);
 const minutesBefore = (d: Date, m: number) => new Date(d.getTime() - m * 60_000);
 
 describe("tickJobs", () => {
-  it("syncs Gmail and reads the news every tick", () => {
+  it("syncs Gmail, reads the news and works out the live windows every tick", () => {
     for (const iso of [
       "2026-12-29T10:00:00Z",
       "2026-12-29T10:16:00Z",
@@ -13,7 +13,7 @@ describe("tickJobs", () => {
       "2026-12-29T10:59:00Z",
     ]) {
       const now = at(iso);
-      expect(tickJobs(now, minutesBefore(now, 5)).slice(0, 2)).toEqual(["gmail", "news"]);
+      expect(tickJobs(now, minutesBefore(now, 5)).slice(0, 3)).toEqual(["gmail", "news", "live"]);
     }
   });
 
@@ -77,6 +77,9 @@ describe("runTick", () => {
       gmailSetup: () => ({}),
       syncAll: async () => ({ accounts: 2, failed: 0 }),
     }));
+    vi.doMock("@/features/schedule/live", () => ({
+      updateLiveWindows: async () => ({ games: 1, fresh: 1, windows: 1 }),
+    }));
     vi.doMock("@/features/schedule/warm", () => ({
       warmCaches: async () => ({ ok: true, warmed: 3, failed: [], ms: 1 }),
     }));
@@ -85,10 +88,11 @@ describe("runTick", () => {
     const { runTick } = await import("@/features/schedule/run");
     const result = await runTick(at("2026-12-29T10:05:00Z"));
     expect(result.ok).toBe(false);
-    expect(Object.keys(result.jobs).sort()).toEqual(["gmail", "media", "news", "warm"]);
+    expect(Object.keys(result.jobs).sort()).toEqual(["gmail", "live", "media", "news", "warm"]);
     expect(result.jobs.news).toMatchObject({ ok: false, detail: "Error: ESPN is down" });
     expect(result.jobs.gmail?.ok).toBe(true);
     expect(result.jobs.media?.ok).toBe(true);
     expect(result.jobs.warm?.ok).toBe(true);
+    expect(result.jobs.live).toMatchObject({ ok: true, detail: { windows: 1 } });
   });
 });

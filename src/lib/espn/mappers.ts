@@ -12,6 +12,7 @@ import type {
   SeasonDate,
   SeasonMilestone,
   Game,
+  GameClock,
   GameSide,
   HeadCoach,
   LiveGame,
@@ -47,6 +48,7 @@ import type {
   RawTeamBase,
   rawAthleteResponse,
   rawDivisionStandingsResponse,
+  rawGameClock,
   rawGameTeams,
   rawRosterResponse,
   rawScheduleResponse,
@@ -789,5 +791,38 @@ export function mapLiveGame(gameId: string, raw: RawLiveSummary): LiveGame | und
       points: p.scoreValue,
       playerIds: p.participants.map((x) => x.athlete.id),
     })),
+  };
+}
+
+/** ESPN's words for a game that won't be played at its time, in a status's name or detail. */
+const CALLED_OFF = /postpone|cancel/i;
+
+/** When a game starts and ends, from its schedule entry (which has no end time). */
+export function scheduledClock(game: Game): GameClock {
+  return {
+    id: game.id,
+    date: game.date,
+    state: game.state,
+    period: game.period,
+    calledOff: CALLED_OFF.test(game.statusDetail),
+  };
+}
+
+/** When a game starts and ends, from its `/summary`: once final, its last play's wall clock time is the end. */
+export function mapGameClock(gameId: string, raw: z.infer<typeof rawGameClock>): GameClock {
+  const c = raw.header.competitions[0];
+  const { type } = c.status;
+  const calledOff = CALLED_OFF.test(type.name) || CALLED_OFF.test(type.detail);
+  const endedAt =
+    type.state === "post" && type.completed && !calledOff
+      ? raw.plays.findLast((p) => p.wallclock)?.wallclock
+      : undefined;
+  return {
+    id: gameId,
+    date: c.date,
+    state: type.state,
+    period: c.status.period || undefined,
+    calledOff,
+    ...(endedAt && { endedAt }),
   };
 }
