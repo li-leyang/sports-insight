@@ -92,6 +92,17 @@ export function NotificationBell() {
     };
   }, [open, items]);
 
+  // On the Trending page she sees the lists, so nothing stays unread there: the page and this alert read the lists
+  // at different moments, and an entry the alert found that the page's read missed would otherwise keep the badge.
+  const onPage = pathname === href;
+  useEffect(() => {
+    if (onPage && items.length)
+      remember(
+        "read",
+        items.map((i) => i.key),
+      );
+  }, [onPage, items]);
+
   const count = unread.size;
   // Unread first, each group in the lists' order.
   const listed = [...items].sort((a, b) => Number(unread.has(b.key)) - Number(unread.has(a.key)));
