@@ -202,14 +202,12 @@ function Digest({
     };
   };
   return (
-    <div className="mb-6">
-      <TopTrends
-        top={digest.trends.filter((x) => x.top).map(row)}
-        rest={digest.trends.filter((x) => !x.top).map(row)}
-        at={digest.at}
-        t={t}
-      />
-    </div>
+    <TopTrends
+      top={digest.trends.filter((x) => x.top).map(row)}
+      rest={digest.trends.filter((x) => !x.top).map(row)}
+      at={digest.at}
+      t={t}
+    />
   );
 }
 

@@ -40,7 +40,7 @@ export function TopTrends({ top, rest, at, t }: { top: TopTrendRow[]; rest: TopT
     </ol>
   );
   return (
-    <Card aria-labelledby="top-trends" data-testid="top-trends">
+    <Card role="region" aria-labelledby="top-trends" data-testid="top-trends">
       <CardHeader
         title={<span id="top-trends">{t("trending.top.title")}</span>}
         icon={<Flame className="size-4" />}
