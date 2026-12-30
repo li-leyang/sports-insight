@@ -20,6 +20,7 @@ import {
 } from "@/lib/espn/client";
 import type { Game, PlayerSummary, Standings, TeamRank } from "@/lib/nba/types";
 import { easternDay, type GameFacts, type PlayerFacts, type TeamFacts, type TeamStatFacts } from "./grounding";
+import { movesFacts } from "./moves-data";
 
 /** How long the site's own data may take before the run goes ahead without the slow parts. */
 const GROUNDING_TIMEOUT_MS = 20_000;
@@ -235,9 +236,18 @@ export async function gameFacts(game: Game, timeZone: string): Promise<GameFacts
     attempt("历史纪录榜", missing, () => getRecords(today)),
   ]);
   const ctx = { standings, ranks, season, last5, last10, today, missing };
-  const [home, away] = await Promise.all([
+  const [home, away, moves] = await Promise.all([
     teamFacts(game.home.team.id, game, ctx),
     teamFacts(game.away.team.id, game, ctx),
+    // Trades and signings, reported or official: ESPN's transactions list lags, the brief's stories don't.
+    attempt("近期交易与签约（新闻报道）", missing, () =>
+      movesFacts(
+        [game.home.team.id, game.away.team.id],
+        today,
+        (id) => season?.players.find((p) => p.id === id),
+        playerStatFacts,
+      ),
+    ),
   ]);
   const inGame = new Set([...home.facts.players, ...away.facts.players].map((p) => p.id));
   const involved = (m: Milestone) => Boolean(m.player.espnId && inGame.has(m.player.espnId));
@@ -268,6 +278,8 @@ export async function gameFacts(game: Game, timeZone: string): Promise<GameFacts
     home: home.facts,
     away: away.facts,
     series,
+    moves: moves?.moves ?? [],
+    cap: moves?.cap,
     milestones,
     missing,
   };

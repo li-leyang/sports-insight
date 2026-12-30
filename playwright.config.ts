@@ -43,6 +43,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL, trace: "retain-on-failure", proxy },
+  // The pages render on the server from ESPN's live API: with every worker busy, a page or a router.refresh()
+  // can take more than the default 5 seconds.
+  expect: { timeout: 10_000 },
   projects,
   webServer: [
     // Google's OAuth and Gmail APIs, faked (the Gmail link tests).

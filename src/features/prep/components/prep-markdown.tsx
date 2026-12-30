@@ -1,7 +1,7 @@
 "use client";
 
-import { ExternalLink, TriangleAlert } from "lucide-react";
-import { memo } from "react";
+import { TriangleAlert } from "lucide-react";
+import { Children, memo } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/i18n/client";
@@ -29,11 +29,23 @@ export const PrepMarkdown = memo(function PrepMarkdown({
     h3: ({ children }) => <h4 className="mt-4 mb-1.5 font-semibold first:mt-0">{children}</h4>,
     h4: ({ children }) => <h4 className="mt-3 mb-1 font-semibold first:mt-0">{children}</h4>,
     p: ({ children }) => <p className="my-2 leading-7 whitespace-pre-line first:mt-0 last:mb-0">{children}</p>,
-    ul: ({ children }) => <ul className="my-2 list-disc space-y-1.5 pl-5 marker:text-white/35">{children}</ul>,
-    ol: ({ children }) => (
-      <ol className="my-2 list-decimal space-y-3 pl-6 marker:font-semibold marker:text-white/50">{children}</ol>
+    // A list in an item doesn't take on its whitespace-pre-line, or the newlines between its items would open
+    // blank lines.
+    ul: ({ children }) => (
+      <ul className="my-2 list-disc space-y-1.5 pl-5 whitespace-normal marker:text-white/35">{children}</ul>
     ),
-    li: ({ children }) => <li className="pl-1 leading-7 whitespace-pre-line [&>p]:my-1">{children}</li>,
+    ol: ({ children }) => (
+      <ol className="my-2 list-decimal space-y-3 pl-6 whitespace-normal marker:font-semibold marker:text-white/50">
+        {children}
+      </ol>
+    ),
+    // Line breaks inside an item show (a question's "意图：" line); the bare newlines between its paragraphs
+    // and a nested list don't, or they would open blank lines.
+    li: ({ children }) => (
+      <li className="pl-1 leading-7 whitespace-pre-line [&>p]:my-1">
+        {Children.toArray(children).filter((c) => !(typeof c === "string" && c.trim() === ""))}
+      </li>
+    ),
     strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
     blockquote: ({ children }) => (
       <blockquote className="my-3 rounded-r-2xl border-l-2 border-court-400/70 bg-white/[0.04] px-4 py-2 text-white/75">
@@ -57,9 +69,13 @@ export const PrepMarkdown = memo(function PrepMarkdown({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-baseline gap-0.5 font-medium break-all text-sky-400 underline decoration-sky-400/40 underline-offset-2 hover:decoration-sky-400"
+          // All text, no boxes (a flex box or an SVG icon may always break after it): the punctuation after a link
+          // stays on its line, not alone on the next.
+          className="group font-medium wrap-anywhere text-sky-400"
         >
-          {children}
+          <span className="underline decoration-sky-400/40 underline-offset-2 group-hover:decoration-sky-400">
+            {children}
+          </span>
           {unverified ? (
             <span
               title={t("prep.unverifiedLink")}
@@ -69,7 +85,9 @@ export const PrepMarkdown = memo(function PrepMarkdown({
               {t("prep.unverified")}
             </span>
           ) : (
-            <ExternalLink className="size-3 shrink-0 self-center opacity-60" aria-hidden />
+            <span className="ml-0.5 text-[0.8em] opacity-60" aria-hidden>
+              ↗
+            </span>
           )}
         </a>
       );

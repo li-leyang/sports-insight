@@ -71,6 +71,61 @@ export interface TeamFacts {
   transactions: { day: string; note: string }[];
 }
 
+/** One later season of a contract, as data/contracts.json has it. */
+export interface ContractYearFacts {
+  /** The year the season ends: 2028 for 2027-28. */
+  end: number;
+  salary: number;
+  option?: "player" | "team" | "mutual";
+  guarantee?: "none" | "partial";
+}
+
+export interface MovePlayerFacts {
+  name: string;
+  zh?: string;
+  /** His team on ESPN's rosters now (Chinese), which may not show a reported move yet. */
+  team?: string;
+  /** This season's salary and the seasons after, from the site's contracts. */
+  salary?: number;
+  later?: ContractYearFacts[];
+  season?: StatFacts;
+}
+
+/** A recent trade or signing of either team, reported or official, with what the outlets wrote. */
+export interface MoveFacts {
+  topic: "trade" | "signing" | "extension" | "release";
+  /** official: ESPN lists it or the team announced it; insider: Shams Charania reports it; reported: someone else. */
+  status: "official" | "insider" | "reported" | "rumor";
+  /** Who broke it. */
+  reporter?: string;
+  /** First reported, `YYYY-MM-DD` US Eastern. */
+  day: string;
+  /** The teams in it, Chinese. */
+  teams: string[];
+  headline: string;
+  players: MovePlayerFacts[];
+  sources: { outlet: string; day: string; title: string; reporter?: string; text?: string }[];
+}
+
+/** A team's payroll this season against the cap lines (the site's salary data, on ESPN's rosters as they are). */
+export interface CapFacts {
+  team: string;
+  payroll: number;
+  /** The highest line it's over, in Chinese; undefined when under the minimum. */
+  over?: string;
+  next?: { line: string; by: number };
+}
+
+export interface CapLinesFacts {
+  /** "2026-27". */
+  season: string;
+  cap: number;
+  tax: number;
+  firstApron: number;
+  secondApron: number;
+  projected?: boolean;
+}
+
 export interface GameFacts {
   id: string;
   /** ISO tip-off. */
@@ -85,6 +140,10 @@ export interface GameFacts {
   away: TeamFacts;
   /** This season's meetings, oldest first. */
   series: { day: string; home: string; away: string; score?: string }[];
+  /** Trades and signings of either team in the last two weeks, most important first. */
+  moves: MoveFacts[];
+  /** Both teams' payrolls and the season's cap lines, when there are moves to weigh them by. */
+  cap?: { lines?: CapLinesFacts; teams: CapFacts[] };
   /** All-time career milestones near or passed this season by players in the game. */
   milestones: string[];
   /** Data that couldn't be read this time, so the model knows the gap isn't "nothing to report". */
@@ -212,6 +271,89 @@ function teamSection(team: TeamFacts, role: "主队" | "客队", gameIso: string
   return lines.join("\n");
 }
 
+/** "$54,126,450". */
+export const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+const OPTION_ZH = { player: "球员选项", team: "球队选项", mutual: "双方选项" } as const;
+const GUARANTEE_ZH = { none: "非保障", partial: "部分保障" } as const;
+const seasonName = (end: number) => `${end - 1}-${String(end % 100).padStart(2, "0")}`;
+
+/** "本赛季 $54,126,450；2027-28 $58,456,566（球员选项）" */
+export function contractLine(p: Pick<MovePlayerFacts, "salary" | "later">): string | undefined {
+  if (p.salary === undefined) return undefined;
+  const later = (p.later ?? []).map((y) => {
+    const marks = [y.option && OPTION_ZH[y.option], y.guarantee && GUARANTEE_ZH[y.guarantee]].filter(Boolean);
+    return `${seasonName(y.end)} ${dollars(y.salary)}${marks.length ? `（${marks.join("，")}）` : ""}`;
+  });
+  return [`本赛季 ${dollars(p.salary)}`, ...later].join("；") + (later.length ? "" : "（本赛季后到期）");
+}
+
+const MOVE_ZH: Record<MoveFacts["topic"], string> = {
+  trade: "交易",
+  signing: "签约",
+  extension: "续约",
+  release: "裁员/买断",
+};
+
+/** How sure a move is, as the brief must say it. */
+export function moveStatusZh(m: Pick<MoveFacts, "status" | "reporter">): string {
+  switch (m.status) {
+    case "official":
+      return "官方（ESPN 交易记录已列出或球队已官宣）";
+    case "insider":
+      return `${m.reporter} 报道（ESPN 首席 NBA 内幕记者首发，视为已达成，不是传闻；尚待官方确认）`;
+    case "reported":
+      return `据 ${m.reporter} 报道（尚待官方确认）`;
+    case "rumor":
+      return "传闻（未注明信源）";
+  }
+}
+
+function movesSection(moves: MoveFacts[], cap: GameFacts["cap"]): string[] {
+  const lines = [
+    "## 近期交易与签约（近 14 天；ESPN 官方交易记录常滞后一两天，所以这里也列出记者的报道，每条注明状态）",
+  ];
+  moves.forEach((m, i) => {
+    lines.push(`### ${i + 1}. ${MOVE_ZH[m.topic]} · ${moveStatusZh(m)} · 首次报道 ${m.day}`);
+    lines.push(`- 涉及球队：${m.teams.join("、") || "-"}`);
+    lines.push(`- 标题：${m.headline}`);
+    if (m.players.length) {
+      lines.push(`- 涉及球员（合同为本站薪资数据；数据为本赛季常规赛，本站按 ESPN 技术统计汇总）：`);
+      for (const p of m.players) {
+        const contract = contractLine(p);
+        const bits = [
+          p.team && `ESPN 名单当前球队：${p.team}`,
+          contract && `合同：${contract}`,
+          p.season && `本赛季：${statLine(p.season)}`,
+        ].filter(Boolean);
+        lines.push(`  - ${p.zh ? `${p.zh}（${p.name}）` : p.name}${bits.length ? ` | ${bits.join(" | ")}` : ""}`);
+      }
+    }
+    if (m.sources.length) lines.push(`- 各媒体原文（按时间，原文为英文；只能使用这里写到的细节）：`);
+    for (const src of m.sources) {
+      const who = [src.day, src.reporter && src.reporter !== src.outlet ? src.reporter : undefined]
+        .filter(Boolean)
+        .join("，");
+      lines.push(`  - ${src.outlet}（${who}）《${src.title}》${src.text ? `：${src.text}` : ""}`);
+    }
+  });
+  if (cap?.teams.length) {
+    lines.push("", "## 薪资与工资帽（本站薪资数据，按 ESPN 当前名单；交易尚未反映到名单时是交易前的数字）");
+    const l = cap.lines;
+    if (l)
+      lines.push(
+        `- ${l.season} 赛季工资帽线${l.projected ? "（预测）" : ""}：工资帽 ${dollars(l.cap)}，奢侈税线 ${dollars(l.tax)}，第一土豪线 ${dollars(l.firstApron)}，第二土豪线 ${dollars(l.secondApron)}`,
+      );
+    for (const t of cap.teams)
+      lines.push(
+        `- ${t.team}：总薪资 ${dollars(t.payroll)}` +
+          (t.over ? `，已超过${t.over}` : "，低于最低工资线") +
+          (t.next ? `，距${t.next.line}还有 ${dollars(t.next.by)}` : ""),
+      );
+  }
+  return lines;
+}
+
 /** The facts as a Markdown document in Chinese, the language of the brief. */
 export function groundingText(facts: GameFacts): string {
   const where = [facts.venue, facts.city].filter(Boolean).join("，");
@@ -233,6 +375,7 @@ export function groundingText(facts: GameFacts): string {
     for (const g of facts.series)
       lines.push(`- ${g.day} ${g.away} @ ${g.home}${g.score ? `：${g.score}` : "（未赛）"}`);
   }
+  if (facts.moves.length) lines.push("", ...movesSection(facts.moves, facts.cap));
   if (facts.milestones.length) {
     lines.push("", "## 生涯纪录与里程碑（历史榜单，本站按 ESPN 生涯数据实时更新）");
     lines.push(...facts.milestones.map((m) => `- ${m}`));

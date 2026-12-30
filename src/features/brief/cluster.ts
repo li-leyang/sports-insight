@@ -6,9 +6,11 @@
  *    player (or game) and the same kind of thing within 48 hours join it.
  * 2. Otherwise an item joins a story about the same main player (or the same two teams) and the same kind of thing
  *    within 36 hours whose titles are alike enough.
- * 3. A roster move stays a report until an ESPN transaction joins its story.
- * 4. The headline is the heaviest source's title; the first item credits who broke it.
+ * 3. A roster move stays a report until an ESPN transaction joins its story, or an outlet says the team announced it.
+ * 4. The headline is the heaviest source's title; the first credited item says who broke it, and keeps saying so
+ *    as later outlets confirm it (insiders.ts, firstCredit).
  */
+import { announcedOfficially, firstCredit } from "./insiders";
 import { MOVES, type NewsItem, type Story, type Topic } from "./model";
 
 const HOUR = 3_600_000;
@@ -144,7 +146,11 @@ export function clusterItems(
     const story: Omit<Story, "score"> = {
       id: first.id,
       topic: d.topic,
-      status: MOVES.includes(d.topic) && !d.items.some((i) => i.kind === "transaction") ? "report" : "official",
+      status:
+        MOVES.includes(d.topic) &&
+        !d.items.some((i) => i.kind === "transaction" || announcedOfficially(i.title, i.summary))
+          ? "report"
+          : "official",
       headlineId: headline.id,
       players: d.players,
       teams: d.teams,
@@ -152,7 +158,7 @@ export function clusterItems(
       firstAt: new Date(d.firstAt).toISOString(),
       lastAt: new Date(d.lastAt).toISOString(),
       // The earliest credit; the page falls back to the first item's outlet.
-      firstReporter: d.items.find((i) => i.reporter)?.reporter,
+      firstReporter: firstCredit(d.items.map((i) => i.reporter)),
       outlets: new Set(d.items.map((i) => i.source)).size,
       heat: {},
       items: d.items.map((i) => i.id),

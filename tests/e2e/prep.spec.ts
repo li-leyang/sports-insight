@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, mockAiPort, signInPath } from "./auth";
+import { adminClient, ensureAccount, isLocalSupabase, mockAiPort, signInPath } from "./auth";
+import { seedBrief } from "./brief-seed";
 
 /**
  * Pregame broadcast prep, against the stand-in model APIs (tests/e2e/mock-ai.mjs), written with the default
@@ -13,6 +14,11 @@ test.skip(Boolean(process.env.E2E_BASE_URL), "needs the stand-in model APIs, whi
 let email = "";
 let userId = "";
 let device = "";
+
+// The brief's stories, for the prep's recent moves (on the local Supabase, whose test writer may write them).
+test.beforeAll(async () => {
+  if (isLocalSupabase) await seedBrief();
+});
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   device = testInfo.project.name.split(" ")[0];
@@ -102,7 +108,8 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await page.getByRole("button", { name: "Copy the Monologue" }).click();
   expect(await clipboard(page)).toMatch(/^开场钩子 · 约 20 秒\n今晚这场球/);
   await page.getByRole("button", { name: "Copy the Interview questions" }).click();
-  expect(await clipboard(page)).toMatch(/^主队跟队记者\n\n1\. What's the mood/);
+  // With a recent trade in the site's data, each interviewee's first question is about it.
+  expect(await clipboard(page)).toMatch(/^主队跟队记者\n\n1\. How does the new trade change the rotation tonight\?/);
 
   // What the app sent Gemini: the template as the system prompt (for writing without the web), the choices,
   // her notes and the site's data.
@@ -127,6 +134,23 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   expect(user).toContain(`<first_hand_notes>\n${marker}\n</first_hand_notes>`);
   expect(user).toContain(`ESPN 比赛页：https://www.espn.com/nba/game/_/gameId/${gameId}`);
   expect(user).toMatch(/## 主队：.*洛杉矶湖人|## 客队：.*洛杉矶湖人/);
+  if (isLocalSupabase) {
+    // The Lakers' trade Shams broke (tests/e2e/brief-seed.ts), before ESPN lists it: labeled his, with the
+    // outlets' own words, contracts and the cap lines; analyzed in the brief, and asked about.
+    expect(user).toContain("## 近期交易与签约（近 14 天；ESPN 官方交易记录常滞后一两天");
+    expect(user).toContain(
+      "交易 · Shams Charania 报道（ESPN 首席 NBA 内幕记者首发，视为已达成，不是传闻；尚待官方确认）",
+    );
+    expect(user).toContain("E2E-TRADE-TEXT: the pick is top-four protected.");
+    expect(user).toContain("E2E-ESPN-BODY: Utah gets Austin Reaves and a 2031 first-round pick.");
+    expect(user).toMatch(/劳里·马尔卡宁（Lauri Markkanen）.*合同：本赛季 \$46,113,154/);
+    expect(user).toContain("## 薪资与工资帽");
+    expect(system).toContain("# 近期交易分析规则");
+    await expect(brief.getByRole("heading", { name: "近期交易分析" })).toBeVisible();
+    await expect(brief.getByText(/交易评级/)).toBeVisible();
+    await expect(brief.getByText(/Shams Charania 报道/).first()).toBeVisible();
+    await expect(page.getByText("How does the new trade change the rotation tonight? (主队跟队记者 1)")).toBeVisible();
+  }
 
   // Saved: a reload shows the same prep, listed in the history, with the form as it was submitted.
   await page.reload();

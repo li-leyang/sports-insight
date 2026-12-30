@@ -2,8 +2,11 @@ import { connection } from "next/server";
 import { JOBS, type Job, runJob } from "@/features/brief/ingest";
 import { isScheduled } from "@/lib/cron";
 
-/** Long enough for every source to time out once; Vercel Hobby allows up to 300. */
-export const maxDuration = 120;
+/**
+ * Long enough for every source to time out once, and for a trade card (src/features/brief/trade-card-job.ts,
+ * at most a minute and a half); Vercel Hobby allows up to 300.
+ */
+export const maxDuration = 240;
 
 /**
  * Runs one of the brief's jobs ("news" every 15 minutes, "media" hourly). Answers 200 when every source was read

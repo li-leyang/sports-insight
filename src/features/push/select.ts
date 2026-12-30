@@ -4,14 +4,15 @@
  * - The morning brief: once a day, in the 90 minutes from her chosen time (08:00 by default, her time zone): the
  *   top stories in one notification.
  * - Breaking news, as the news job finds it (every 15 minutes): official trades and signings, injury changes for
- *   stars and for teams in her games in the next three days, and the big insiders' scoops (via Hoops Rumors).
+ *   stars and for teams in her games in the next three days, and the big insiders' scoops: a trade or signing
+ *   Shams Charania reports from any outlet that credits him, the other top insiders' via Hoops Rumors.
  * - A story is pushed once; later outlets joining it don't push it again (push_log, claimed before sending).
  * - Quiet hours (00:00 to 07:00 by default): breaking news waits for the morning brief, except a trade.
  * - At most MAX_BREAKING_PER_HOUR breaking pushes an hour; trades go first.
  * - Never anything from before she turned notifications on.
  */
-import { TOP_INSIDERS } from "@/features/brief/classify";
-import type { NewsItem, Story } from "@/features/brief/model";
+import { creditTier, PUSHED_INSIDERS } from "@/features/brief/insiders";
+import { MOVES, type NewsItem, type Story } from "@/features/brief/model";
 import { STAR_FAME } from "@/features/brief/rank";
 
 export type PushCategory = "morning" | "moves" | "injuries" | "scoops";
@@ -117,8 +118,8 @@ const time = (iso: string) => new Date(iso).getTime();
 export function breakingNews(stories: StoryWithItems[]): Breaking[] {
   const out: Breaking[] = [];
   for (const story of stories) {
-    const txn = story.itemRows.find((i) => i.kind === "transaction");
-    if (["trade", "signing", "extension"].includes(story.topic) && story.status === "official" && txn) {
+    // Official: ESPN lists it, or an outlet says the team announced it (src/features/brief/cluster.ts).
+    if (["trade", "signing", "extension"].includes(story.topic) && story.status === "official") {
       // ESPN dates a transaction, not the minute: the story's latest item says when it was news.
       out.push({ story, category: "moves", at: story.lastAt });
       continue;
@@ -128,13 +129,29 @@ export function breakingNews(stories: StoryWithItems[]): Breaking[] {
       out.push({ story, category: "injuries", at: change.publishedAt });
       continue;
     }
-    const scoop =
-      story.firstReporter && TOP_INSIDERS.has(story.firstReporter)
-        ? story.itemRows.find((i) => i.source === "hoopsrumors" && i.reporter === story.firstReporter)
-        : undefined;
+    const scoop = scoopItem(story);
     if (scoop) out.push({ story, category: "scoops", at: scoop.publishedAt });
   }
   return out;
+}
+
+/** Outlets whose feeds date items right: Yahoo's partners' dates can be hours off, so a scoop is timed by these. */
+const DATED = new Set(["espn", "hoopsrumors", "realgm", "athletic", "cbs"]);
+
+/**
+ * The item that makes a story an insider's scoop, if it is one, and says when it broke. Hoops Rumors credits
+ * each insider carefully, so it is enough for any of them. A move Shams broke counts from any outlet that credits
+ * him: the earliest well-dated one, else the earliest.
+ */
+export function scoopItem(story: StoryWithItems): NewsItem | undefined {
+  const by = story.firstReporter;
+  if (!by || !PUSHED_INSIDERS.has(by)) return undefined;
+  const credited = story.itemRows.filter((i) => i.reporter === by);
+  const viaHoopsRumors = credited.find((i) => i.source === "hoopsrumors");
+  if (creditTier(by) !== "lead" || !MOVES.includes(story.topic)) return viaHoopsRumors;
+  const first = (items: NewsItem[]) =>
+    [...items].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))[0] as NewsItem | undefined;
+  return first(credited.filter((i) => DATED.has(i.source))) ?? first(credited);
 }
 
 export interface Reader {

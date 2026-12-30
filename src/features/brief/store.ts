@@ -11,6 +11,7 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { InjuryChange, InjuryRow, MediaEpisode, NewsItem, Performance, Story } from "./model";
 import { storedTakes, type StoredTake } from "./takes/schema";
+import { EMPTY_CARDS, readTradeCards, type TradeCards } from "./trade-card";
 
 /** The token that may write the brief; without it the server can read but not ingest. */
 export const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
@@ -391,9 +392,19 @@ export interface StoredBrief {
   /** When each job last finished well (ISO), e.g. runs.news. */
   runs: Record<string, { finishedAt?: string; lastSuccessAt?: string; startedAt?: string }>;
   xTrends?: XTrends & { updatedAt: string };
+  /** Short takes on fresh big trades (trade-card.ts), written by the news job. */
+  tradeCards: TradeCards;
 }
 
-const EMPTY: StoredBrief = { stories: [], injuries: [], changes: [], performances: [], media: [], runs: {} };
+const EMPTY: StoredBrief = {
+  stories: [],
+  injuries: [],
+  changes: [],
+  performances: [],
+  media: [],
+  runs: {},
+  tradeCards: EMPTY_CARDS,
+};
 
 /** The stored brief as the signed-in reader may see it. Empty when Supabase isn't set up. */
 export async function readBrief(since: {
@@ -414,6 +425,68 @@ export async function readBrief(since: {
     }),
   );
   return parseBrief(raw);
+}
+
+/**
+ * The roster moves about any of `teams` that moved since then, newest first, with every item and its text (ESPN's
+ * story text included, which the brief itself never shows): a prep's recent trades. The signed-in reader's read.
+ */
+export async function readMoves(teams: string[], since: string, limit = 20): Promise<StoredBrief["stories"]> {
+  const db = await createClient();
+  if (!db || teams.length === 0) return [];
+  const stories = await call(
+    "stories",
+    db
+      .from("stories")
+      .select(
+        "id, topic, status, headline_id, players, teams, game_id, first_at, last_at, first_reporter, outlets, score, heat",
+      )
+      .in("topic", ["trade", "signing", "release", "extension"])
+      .overlaps("teams", teams)
+      .gte("last_at", since)
+      .order("first_at", { ascending: false })
+      .limit(limit),
+  );
+  if (!stories.length) return [];
+  const links = await call(
+    "story_items",
+    db
+      .from("story_items")
+      .select("story_id, item_id")
+      .in(
+        "story_id",
+        stories.map((s) => s.id),
+      ),
+  );
+  // In batches: a big trade has dozens of items, and the ids go in the URL.
+  const ids = [...new Set(links.map((l) => l.item_id))];
+  const batches = Array.from({ length: Math.ceil(ids.length / 80) }, (_, i) => ids.slice(i * 80, i * 80 + 80));
+  const items = (
+    await Promise.all(batches.map((batch) => call("news_items", db.from("news_items").select("*").in("id", batch))))
+  ).flat();
+  const byId = new Map(items.map((i) => [i.id, toItem(itemRow.parse(i))]));
+  return stories.map((raw) => {
+    const s = storyRow.omit({ items: true }).parse(raw);
+    const rows = links.flatMap((l) => (l.story_id === s.id && byId.get(l.item_id)) || []);
+    rows.sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+    return {
+      id: s.id,
+      topic: s.topic,
+      status: s.status,
+      headlineId: s.headline_id,
+      players: s.players,
+      teams: s.teams,
+      gameId: s.game_id,
+      firstAt: new Date(s.first_at).toISOString(),
+      lastAt: new Date(s.last_at).toISOString(),
+      firstReporter: s.first_reporter,
+      outlets: s.outlets,
+      score: s.score,
+      heat: s.heat,
+      items: rows.map((i) => i.id),
+      itemRows: rows,
+    };
+  });
 }
 
 /** The stories and injury changes since then, as Today shows them, for the news job's notifications (push_brief). */
@@ -488,6 +561,7 @@ function parseBrief(raw: unknown): StoredBrief {
       ]),
     ),
     xTrends: x?.success ? { ...x.data, updatedAt: trends!.updated_at } : undefined,
+    tradeCards: readTradeCards(v.state["trade-cards"]?.value),
   };
 }
 
