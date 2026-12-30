@@ -152,7 +152,7 @@ const fold = (s: string) =>
     .toLowerCase();
 
 /** Whether `text` has `word` as a whole word. */
-const hasWord = (text: string, word: string) => {
+export const hasWord = (text: string, word: string) => {
   const w = fold(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^|[^a-z0-9])${w}($|[^a-z0-9])`).test(fold(text));
 };

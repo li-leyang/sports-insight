@@ -13,6 +13,7 @@ import {
   fullInjuryList,
   type InjuryTeam,
   newEpisodes,
+  newsDigest,
   topStories,
   updatedTimes,
 } from "@/features/brief/api";
@@ -139,10 +140,11 @@ async function Contents() {
 async function Stories() {
   await connection();
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const [stories, times] = await Promise.all([topStories(locale, STORIES), updatedTimes()]);
+  const [stories, digest, times] = await Promise.all([topStories(locale, STORIES), newsDigest(locale), updatedTimes()]);
   return (
     <TopStoriesCard
       stories={stories}
+      digest={digest}
       updatedAt={times.newsStamp}
       locale={locale}
       t={t}
@@ -228,7 +230,7 @@ async function Injuries() {
       title={t("brief.fullInjuries")}
       icon={<HeartPulse className="size-4" />}
       updatedAt={times.newsStamp}
-      more={{ href: "https://www.espn.com/nba/injuries", label: t("brief.injuryReport"), external: true }}
+      more={{ href: localePath(locale, "/injuries"), label: t("brief.fullListCount", { n: players }) }}
       className={SECTION_SCROLL_MARGIN}
     >
       {list.length ? (

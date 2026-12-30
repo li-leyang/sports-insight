@@ -1,6 +1,7 @@
 import { Trophy } from "lucide-react";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
+import { FoldProvider } from "@/components/ui/fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import {
@@ -8,6 +9,7 @@ import {
   injuries,
   lastNight,
   newEpisodes,
+  newsDigest,
   topStories,
   updatedTimes,
   xTrends,
@@ -33,7 +35,7 @@ import { getPushState } from "@/features/push/api";
 import { PushCard } from "@/features/push/components/push-controls";
 import { MyDayStrip, WeatherChip, WeatherChipPlaceholder } from "@/features/today/components/my-day-strip";
 import { ScoreboardList } from "@/features/today/components/scoreboard-list";
-import { leagueToday, leagueTodayFetched, scoreRows } from "@/features/today/scoreboard";
+import { leagueTodayFetched, scoreRows } from "@/features/today/scoreboard";
 import { TransactionsCard } from "@/features/transactions/components/transactions-card";
 import { getTrips } from "@/features/trips/api";
 import { getGameForecast } from "@/features/weather/api";
@@ -43,6 +45,8 @@ import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translator";
 import { getTeams } from "@/lib/espn/client";
 import type { Game } from "@/lib/nba/types";
+import { cn } from "@/lib/cn";
+import { foldedCards } from "@/lib/folded";
 import { getTimeZone } from "@/lib/time-zone";
 
 /**
@@ -92,11 +96,13 @@ function FirstScreenSkeleton() {
 async function FirstScreen({ userId }: { userId: string }) {
   const [tz, t, locale] = await Promise.all([getTimeZone(), getT(), getLocale()]);
   // Every card of the brief reads the stored brief (once per request): the top stories here, the rest below.
-  const [myDay, board, stories, times] = await Promise.all([
+  const [myDay, board, stories, digest, times, folded] = await Promise.all([
     myDayData(userId, tz, locale),
     leagueTodayFetched(tz),
     topStories(locale, 6),
+    newsDigest(locale),
     updatedTimes(),
+    foldedCards(),
   ]);
   const rows = scoreRows(board.data, tz, locale, t);
   // While games are on, the scoreboard comes first on phones.
@@ -106,34 +112,44 @@ async function FirstScreen({ userId }: { userId: string }) {
       <MyDay data={myDay} locale={locale} t={t} />
       <div className="flex flex-col gap-5 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
         <div className="order-2 grid min-w-0 gap-5 sm:gap-6 lg:order-none lg:col-span-8">
-          <TopStoriesCard stories={stories} updatedAt={times.newsStamp} locale={locale} t={t} />
-          <Suspense fallback={<Skeleton className="h-96" />}>
+          <TopStoriesCard
+            stories={stories}
+            digest={digest}
+            updatedAt={times.newsStamp}
+            locale={locale}
+            t={t}
+            folded={folded.has("top-stories")}
+          />
+          {/* A folded card comes in as short as its skeleton, so nothing below it moves. */}
+          <Suspense fallback={<CardSkeleton folded={folded.has("commentators")} className="h-96" />}>
             <Commentators />
           </Suspense>
-          <Suspense fallback={<Skeleton className="h-72" />}>
+          <Suspense fallback={<CardSkeleton folded={folded.has("injuries")} className="h-72" />}>
             <Injuries />
           </Suspense>
-          <Suspense fallback={<Skeleton className="h-96" />}>
+          <Suspense fallback={<CardSkeleton folded={folded.has("moves")} className="h-96" />}>
             <Moves />
           </Suspense>
-          <Suspense fallback={<Skeleton className="h-64" />}>
+          <Suspense fallback={<CardSkeleton folded={folded.has("last-night")} className="h-64" />}>
             <LastNight />
           </Suspense>
-          <Suspense fallback={<Skeleton className="h-64" />}>
+          <Suspense fallback={<CardSkeleton folded={folded.has("listen")} className="h-64" />}>
             <Listen />
           </Suspense>
         </div>
         {/* A rail beside the brief from laptops up; on phones its cards take their own places in the column. */}
         <aside className="contents lg:sticky lg:top-6 lg:order-last lg:col-span-4 lg:grid lg:max-h-[calc(100dvh-3rem)] lg:min-w-0 lg:[scrollbar-width:thin] lg:grid-cols-[minmax(0,1fr)] lg:gap-6 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)]">
-          <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
-            <ScoreboardList
-              initial={rows}
-              fetchedAt={board.fetchedAt}
-              heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
-              compact
-            />
-          </Card>
-          <Suspense fallback={<Skeleton className="order-4 h-48" />}>
+          <FoldProvider id="scores" folded={folded.has("scores")} title={t("today.aroundLeague")}>
+            <Card role="region" aria-label={t("today.aroundLeague")} className={live ? "order-1" : "order-3"}>
+              <ScoreboardList
+                initial={rows}
+                fetchedAt={board.fetchedAt}
+                heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
+                compact
+              />
+            </Card>
+          </FoldProvider>
+          <Suspense fallback={<CardSkeleton folded={folded.has("x-trends")} className="order-4 h-48" />}>
             <XTrends />
           </Suspense>
           <div className="order-5 empty:hidden">
@@ -148,6 +164,14 @@ async function FirstScreen({ userId }: { userId: string }) {
       </div>
     </>
   );
+}
+
+/**
+ * A card's place while it loads; when she left it folded, as tall as the folded card: its padding, the header
+ * and its margin, and the line under it (src/components/ui/fold.tsx).
+ */
+function CardSkeleton({ folded, className }: { folded: boolean; className: string }) {
+  return <Skeleton className={cn(className, folded && "h-[92px] sm:h-[100px]")} />;
 }
 
 /** The date and greeting lines, as tall as the header (on phones the freshness stamp wraps below them). */
@@ -272,44 +296,57 @@ async function GameWeather({ game, unit }: { game: Game; unit: TempUnit }) {
 
 /** What the commentators said, once the takes job has run (hidden until it is set up). */
 async function Commentators() {
-  const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
+  const [t, locale, times, folded] = await Promise.all([getT(), getLocale(), updatedTimes(), foldedCards()]);
   const view = await commentators(locale, { days: 4, people: 4, perPerson: 2 });
   if (!view.groups.length && !times.takesStamp) return null;
-  return <CommentatorsCard view={view} updatedAt={times.takesStamp} locale={locale} t={t} />;
+  return (
+    <CommentatorsCard
+      view={view}
+      updatedAt={times.takesStamp}
+      locale={locale}
+      t={t}
+      folded={folded.has("commentators")}
+    />
+  );
 }
 
+/** Her games' injuries and the league's latest changes; the whole list is /injuries. */
 async function Injuries() {
   const tz = await getTimeZone();
-  const [t, locale, teams, games, times] = await Promise.all([
+  const [t, locale, teams, times, folded] = await Promise.all([
     getT(),
     getLocale(),
     getTeams(),
-    leagueToday(tz),
     updatedTimes(),
+    foldedCards(),
   ]);
-  const tonight = games
-    .filter((g) => g.state !== "post")
-    .map((g) => ({ id: g.id, teams: [g.away.team.id, g.home.team.id] as [string, string] }));
-  const view = await injuries(locale, tonight);
+  const view = await injuries(locale, tz);
   return (
     <InjuriesCard
       view={view}
-      slateOver={games.length > 0 && tonight.length === 0}
       teams={new Map(teams.map((x) => [x.id, x]))}
       updatedAt={times.newsStamp}
+      timeZone={tz}
       locale={locale}
       t={t}
+      folded={folded.has("injuries")}
     />
   );
 }
 
 async function Moves() {
-  const t = await getT();
-  return <TransactionsCard days={14} shown={5} title={t("brief.moves")} />;
+  const [t, folded] = await Promise.all([getT(), foldedCards()]);
+  return <TransactionsCard id="moves" days={14} shown={5} title={t("brief.moves")} folded={folded.has("moves")} />;
 }
 
 async function LastNight() {
-  const [t, locale, teams, times] = await Promise.all([getT(), getLocale(), getTeams(), updatedTimes()]);
+  const [t, locale, teams, times, folded] = await Promise.all([
+    getT(),
+    getLocale(),
+    getTeams(),
+    updatedTimes(),
+    foldedCards(),
+  ]);
   const list = await lastNight(locale, 6);
   return (
     <LastNightCard
@@ -318,13 +355,22 @@ async function LastNight() {
       updatedAt={times.newsStamp}
       locale={locale}
       t={t}
+      folded={folded.has("last-night")}
     />
   );
 }
 
 async function Listen() {
-  const [t, locale, times] = await Promise.all([getT(), getLocale(), updatedTimes()]);
-  return <ListenCard episodes={await newEpisodes(6)} updatedAt={times.mediaStamp} locale={locale} t={t} />;
+  const [t, locale, times, folded] = await Promise.all([getT(), getLocale(), updatedTimes(), foldedCards()]);
+  return (
+    <ListenCard
+      episodes={await newEpisodes(6)}
+      updatedAt={times.mediaStamp}
+      locale={locale}
+      t={t}
+      folded={folded.has("listen")}
+    />
+  );
 }
 
 /** Notifications on or off for this device (the settings are on the profile). */
@@ -333,10 +379,10 @@ async function Notifications() {
 }
 
 async function XTrends() {
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const [t, locale, folded] = await Promise.all([getT(), getLocale(), foldedCards()]);
   return (
     <div className="order-4">
-      <XTrendsCard view={await xTrends(locale)} locale={locale} t={t} />
+      <XTrendsCard view={await xTrends(locale)} locale={locale} t={t} folded={folded.has("x-trends")} />
     </div>
   );
 }

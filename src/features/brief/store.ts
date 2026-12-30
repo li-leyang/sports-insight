@@ -431,6 +431,8 @@ export interface StoredBrief {
   tradeCards: TradeCards;
   /** Where the news job's translations are (translate.ts), as stored. */
   translateState?: unknown;
+  /** 今日要点's digest and when it was asked for (digest.ts), as stored. */
+  digestState?: unknown;
 }
 
 const EMPTY: StoredBrief = {
@@ -462,6 +464,20 @@ export async function readBrief(since: {
     }),
   );
   return parseBrief(raw);
+}
+
+/** When the injury change history starts (ISO): its oldest change, kept 60 days; undefined with none yet. */
+export async function injuryHistoryStart(): Promise<string | undefined> {
+  const db = await createClient();
+  if (!db) return undefined;
+  const { data, error } = await db
+    .from("injury_changes")
+    .select("changed_at")
+    .order("changed_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Brief: reading when the injury changes start failed: ${error.message}`);
+  return data ? new Date(data.changed_at).toISOString() : undefined;
 }
 
 /**
@@ -601,6 +617,7 @@ function parseBrief(raw: unknown): StoredBrief {
     xTrends: x?.success ? { ...x.data, updatedAt: trends!.updated_at } : undefined,
     tradeCards: readTradeCards(v.state["trade-cards"]?.value),
     translateState: v.state["news-zh"]?.value,
+    digestState: v.state["news-digest"]?.value,
   };
 }
 

@@ -27,13 +27,17 @@ import { moveReport, movesForPrep, type MoveReport } from "./moves";
 import { EMPTY_CARDS, type TradeCard, type TradeCardText } from "./trade-card";
 import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
-import { lastReported, orderInjuryTeams, STATUS_ORDER } from "./injuries";
+import { type ChangeKind, coveredForToday, lastReported, netChanges, orderInjuryTeams, STATUS_ORDER } from "./injuries";
+import { readDigestState } from "./digest";
 import { standouts } from "./standouts";
-import { readBrief, readMoves, readTakes, type StoredBrief } from "./store";
+import { injuryHistoryStart, readBrief, readMoves, readTakes, type StoredBrief } from "./store";
 import { groupTakes, linkAt } from "./takes/group";
 import { formatTimestamp } from "./takes/schema";
 
 const HOUR = 3_600_000;
+
+/** How far back Today and the injury page look for injury changes. */
+const CHANGE_WINDOW_HOURS = 48;
 
 /** A team's short name by ESPN id: "Warriors", "勇士". */
 const shortTeam = (id: string, locale: Locale) =>
@@ -46,7 +50,12 @@ const storedBrief = cache(async (): Promise<StoredBrief & { failed?: boolean }> 
   const now = Date.now();
   const iso = (hoursAgo: number) => new Date(now - hoursAgo * HOUR).toISOString();
   try {
-    return await readBrief({ stories: iso(48), changes: iso(36), performances: iso(40), media: iso(7 * 24) });
+    return await readBrief({
+      stories: iso(48),
+      changes: iso(CHANGE_WINDOW_HOURS),
+      performances: iso(40),
+      media: iso(7 * 24),
+    });
   } catch (error) {
     console.error("Brief: reading the stored brief failed", error);
     return {
@@ -233,11 +242,22 @@ export async function storyView(
   };
 }
 
+/** Changes Today shows; the rest are on the injury page. */
+const TODAY_CHANGES = 6;
+
+export type ChangeLine = InjuryLine & { at: string; kind: ChangeKind };
+
 export interface InjuryView {
-  /** Status changes in the last day, newest first. */
-  changes: (InjuryLine & { at: string })[];
-  /** Tonight's games: who is listed for each team. */
-  games: { gameId: string; teams: { id: string; name: string; rows: InjuryLine[] }[] }[];
+  /** The changes Today shows, the ones that matter most to her first. */
+  changes: ChangeLine[];
+  /** How many changes the window has in all. */
+  changeCount: number;
+  /** Her covered games of today and the next one: who is listed for each team. */
+  games: { gameId: string; date: string; teams: { id: string; name: string; rows: InjuryLine[] }[] }[];
+  /** How many players ESPN lists, for the link to the whole list. */
+  listed: number;
+  /** When the change history starts, when that is inside the window: "changes since ..." instead of none. */
+  historySince?: string;
 }
 
 const statusRank = (status: string) => {
@@ -245,42 +265,64 @@ const statusRank = (status: string) => {
   return i === -1 ? STATUS_ORDER.length : i;
 };
 
-/** Changes first (stars and her teams first among them), then the injury lists of tonight's games. */
-export async function injuries(
-  locale: Locale,
-  tonight: { id: string; teams: [string, string] }[],
-): Promise<InjuryView> {
-  const [brief, mine] = await Promise.all([storedBrief(), myTeamsSoon()]);
-  const now = Date.now();
+const listedOrder = (a: InjuryRow, b: InjuryRow) =>
+  statusRank(a.status) - statusRank(b.status) ||
+  (allTimePlayer(b.playerId)?.fame ?? 0) - (allTimePlayer(a.playerId)?.fame ?? 0);
+
+/** Every change of the window, netted per player (injuries.ts), as lines. */
+const windowChanges = cache(async (): Promise<(InjuryChange & { kind: ChangeKind })[]> => {
+  const brief = await storedBrief();
+  const since = Date.now() - CHANGE_WINDOW_HOURS * HOUR;
+  return netChanges(brief.changes.filter((c) => new Date(c.at).getTime() >= since));
+});
+
+/** When the change history starts, if inside the window (it starts with the first read of ESPN's list). */
+const historySince = cache(async (): Promise<string | undefined> => {
+  const first = await injuryHistoryStart().catch(() => undefined);
+  if (!first) return new Date().toISOString();
+  return Date.now() - new Date(first).getTime() < CHANGE_WINDOW_HOURS * HOUR ? first : undefined;
+});
+
+/**
+ * Today's injuries, focused: who is listed for both teams of her covered games (today's and the next), and the
+ * league's changes of the last two days, her games' teams and stars first.
+ */
+export async function injuries(locale: Locale, tz: string): Promise<InjuryView> {
+  const [brief, mine, mineGames, changes, since] = await Promise.all([
+    storedBrief(),
+    myTeamsSoon(),
+    getMyGames().catch(() => [] as Game[]),
+    windowChanges(),
+    historySince(),
+  ]);
+  const covered = coveredForToday(mineGames, Date.now(), tz);
+  const coveredTeams = new Set(covered.flatMap((g) => [g.home.team.id, g.away.team.id]));
   const weight = (c: InjuryChange) =>
-    (mine.has(c.teamId) ? 100 : 0) +
-    (allTimePlayer(c.playerId)?.fame ?? 0) +
-    (tonight.some((g) => g.teams.includes(c.teamId)) ? 50 : 0);
-  const recent = brief.changes
-    .filter((c) => now - new Date(c.at).getTime() < 24 * HOUR)
-    // A change and its reversal within the day: show the latest only.
-    .filter((c, i, all) => all.findIndex((x) => x.playerId === c.playerId) === i);
-  const changes = recent
+    (coveredTeams.has(c.teamId) ? 200 : 0) + (mine.has(c.teamId) ? 50 : 0) + (allTimePlayer(c.playerId)?.fame ?? 0);
+  const shown = [...changes]
     .sort((a, b) => weight(b) - weight(a) || b.at.localeCompare(a.at))
-    .slice(0, 8)
-    .map((c) => ({ ...injuryLine(c, locale), at: c.at }));
+    .slice(0, TODAY_CHANGES)
+    .map((c) => ({ ...injuryLine(c, locale), at: c.at, kind: c.kind }));
   const byTeam = new Map<string, InjuryRow[]>();
   for (const r of brief.injuries) byTeam.set(r.teamId, [...(byTeam.get(r.teamId) ?? []), r]);
-  const games = tonight.map((g) => ({
+  const games = covered.map((g) => ({
     gameId: g.id,
-    teams: g.teams.map((id) => ({
+    date: g.date,
+    teams: [g.away.team.id, g.home.team.id].map((id) => ({
       id,
       name: shortTeam(id, locale),
-      rows: (byTeam.get(id) ?? [])
-        .sort(
-          (a, b) =>
-            statusRank(a.status) - statusRank(b.status) ||
-            (allTimePlayer(b.playerId)?.fame ?? 0) - (allTimePlayer(a.playerId)?.fame ?? 0),
-        )
+      rows: [...(byTeam.get(id) ?? [])]
+        .sort(listedOrder)
         .map((r) => injuryLine({ ...r, from: undefined, to: r.status }, locale, r.returnDate)),
     })),
   }));
-  return { changes, games };
+  return { changes: shown, changeCount: changes.length, games, listed: brief.injuries.length, historySince: since };
+}
+
+/** The window's changes for the injury page, newest first, with when the history starts. */
+export async function injuryChangeList(locale: Locale): Promise<{ changes: ChangeLine[]; historySince?: string }> {
+  const [changes, since] = await Promise.all([windowChanges(), historySince()]);
+  return { changes: changes.map((c) => ({ ...injuryLine(c, locale), at: c.at, kind: c.kind })), historySince: since };
 }
 
 export interface InjuryTeam {
@@ -483,6 +525,28 @@ export async function commentators(
     generatedAt: newest?.generatedAt,
     latestEpisodeAt,
   };
+}
+
+export interface DigestView {
+  /** When it was written, and by which model. */
+  at: string;
+  model: string;
+  bullets: { storyId: string; text: string }[];
+}
+
+/**
+ * 今日要点's digest as the news job last wrote it (digest.ts), in her language, without bullets about stories the
+ * brief no longer has. Undefined until one is written.
+ */
+export async function newsDigest(locale: Locale): Promise<DigestView | undefined> {
+  const brief = await storedBrief();
+  const d = readDigestState(brief.digestState).digest;
+  if (!d) return undefined;
+  const live = new Set(brief.stories.map((s) => s.id));
+  const bullets = d.bullets
+    .filter((b) => live.has(b.storyId))
+    .map((b) => ({ storyId: b.storyId, text: locale === "zh" ? b.zh : b.en }));
+  return bullets.length ? { at: d.at, model: d.model, bullets } : undefined;
 }
 
 /** When each part was last brought up to date. */
