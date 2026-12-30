@@ -90,6 +90,7 @@ export const test = base.extend<{ account: OwnAccount }, { ownSession: OwnSessio
       "calendar_conflict_acks",
       "social_accounts",
       "profiles",
+      "notification_reads",
     ] as const) {
       expect((await admin.from(table).delete().eq("user_id", id)).error).toBeNull();
     }

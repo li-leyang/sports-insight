@@ -1,5 +1,6 @@
 import { type ReactNode, Suspense } from "react";
-import { NotificationBell, TrendingToast } from "@/features/trending/components/trending-alert";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { TrendingToast } from "@/features/trending/components/trending-alert";
 import { Brand } from "./brand";
 import { LocaleToggle } from "./locale-toggle";
 import { SidebarNav, TabBar } from "./nav-links";

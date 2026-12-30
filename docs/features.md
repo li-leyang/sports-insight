@@ -89,6 +89,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 - **Profile** keeps home city, name, phone, United MileagePlus and Marriott Bonvoy numbers (shown with a copy button in Trips), and the password.
 - **Social** has a card each for Rednote, Instagram, Weibo and TikTok.
+- The bell in the top bar lists what is new, unread first; an item is read once the mouse rests on it, it is tapped, or on a phone it has been in view in the open list for a moment, and **Mark all read** clears the rest.
+  What has been read is kept with the account, so its dot is gone on every device.
 - **Notifications** are turned on per device from Today or **Profile → Notification settings**: a morning brief (08:00 by default) and breaking news, with quiet hours (00:00 to 07:00 by default) that hold everything but trades.
 - A story is pushed once, and at most three breaking pushes go out an hour.
 
