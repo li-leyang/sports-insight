@@ -28,7 +28,7 @@ describe("appManifest", () => {
       ["Calendar", "/calendar"],
       ["Salaries", "/salaries"],
     ]);
-    expect(appManifest("zh").shortcuts?.map((s) => s.name)).toEqual(["今天", "日程", "薪资"]);
+    expect(appManifest("zh").shortcuts?.map((s) => s.name)).toEqual(["今日速览", "日程", "薪资"]);
     expect(appManifest("zh").lang).toBe("zh-CN");
   });
 

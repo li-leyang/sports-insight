@@ -27,6 +27,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/[locale
     <>
       <PageHeader
         title={t("calendar.title")}
+        subtitle={t("calendar.subtitle")}
         action={
           <Suspense fallback={<Skeleton className="h-11 w-36 rounded-full" />}>
             <RequireUser>{() => <Picker />}</RequireUser>

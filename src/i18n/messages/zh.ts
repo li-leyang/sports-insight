@@ -8,7 +8,7 @@ export const zh: Messages = {
     shortName: "NBA Insight",
   },
   nav: {
-    today: "今天",
+    today: "今日速览",
     calendar: "日程",
     prep: "赛前准备",
     prepShort: "赛前准备",
@@ -16,7 +16,7 @@ export const zh: Messages = {
     postgameShort: "赛后采访",
     explore: "球员与球队",
     exploreShort: "球员球队",
-    rankings: "排行榜",
+    rankings: "数据排行",
     rankingsShort: "排行",
     records: "记录",
     transactions: "交易动态",
@@ -74,7 +74,7 @@ export const zh: Messages = {
     somethingWrong: "出了点问题",
     somethingWrongBody: "暂时无法加载，请检查网络后重试。",
     notFound: "找不到这个页面",
-    goHome: "回到今天",
+    goHome: "回到今日速览",
     optional: "选填",
     vs: "vs",
     at: "@",
@@ -141,7 +141,7 @@ export const zh: Messages = {
     injuryReport: "ESPN 伤病报告",
     returns: "预计{date}复出",
     noStandouts: "昨晚没有比赛。",
-    allRankings: "排行榜",
+    allRankings: "数据排行",
     line: "{pts}分 {reb}篮板 {ast}助攻",
     shooting: "投篮{fga}中{fgm}",
     won: "胜 {score}",
@@ -240,6 +240,7 @@ export const zh: Messages = {
   },
   explore: {
     title: "球员与球队",
+    subtitle: "搜索球员和球队主页，也可以查询所有退役球员。",
     searchPlaceholder: "搜索球员或球队",
     teams: "全部球队",
     noResults: "没有找到与“{q}”匹配的球员或球队",
@@ -549,6 +550,7 @@ export const zh: Messages = {
   },
   calendar: {
     title: "日程",
+    subtitle: "管理我的出差和比赛日程，也可以查看 30 支球队的日程、NBA 重要日子和节假日。",
     today: "今天",
     addEventButton: "添加日程",
     addEvent: "添加日程",
@@ -640,6 +642,7 @@ export const zh: Messages = {
   },
   trips: {
     title: "行程",
+    subtitle: "关联邮箱，管理未来的出差行程，可以同步到日历。这个功能还在完善中。",
     addTrip: "新建行程",
     editTrip: "编辑行程",
     noTrips: "还没有行程",
@@ -743,7 +746,8 @@ export const zh: Messages = {
   },
   social: {
     title: "社交",
-    subtitle: "你的账号，一键直达",
+    subtitle:
+      "用来管理你自己的社媒账号，并关注重要同事和记者同行的动态。这些功能目前还不支持，现在可以一键打开你的账号。",
     handle: "账号",
     handlePlaceholder: "@你的名字",
     profileUrl: "主页链接",
@@ -1168,7 +1172,8 @@ export const zh: Messages = {
     kind: "类型",
     allKinds: "全部",
     title: "交易动态",
-    subtitle: "各队官宣的签约、裁员、交易和发展联盟调动。",
+    subtitle:
+      "各队官宣的签约、裁员、交易和发展联盟调动，以 ESPN 为准，会有一定滞后。Shams 等内幕记者第一时间爆出的消息目前还没有收录，后续会支持。",
     filters: "筛选交易动态",
     year: "年份",
     month: "月份",
@@ -1201,14 +1206,14 @@ export const zh: Messages = {
     teams: "球队记录",
   },
   rankings: {
-    title: "排行榜",
-    subtitle: "本赛季球员和球队数据，可选近几场或季后赛",
+    title: "数据排行",
+    subtitle: "查询 30 支球队和所有球员本赛季的各项数据，包括高阶数据，也可以只看近几场或季后赛。",
     teams: "球队",
     players: "球员",
   },
   prepTab: {
     title: "赛前准备",
-    subtitle: "围绕你的下一场比赛准备。比赛结束后，准备稿自动归档保留。",
+    subtitle: "围绕你的下一场比赛准备，包含赛前单边、赛前专家采访和可能的球迷采访。比赛结束后，准备稿自动归档保留。",
     views: "赛前准备视图",
     next: "下一场",
     archive: "已归档",
@@ -1647,7 +1652,8 @@ export const zh: Messages = {
   },
   postgameTab: {
     title: "赛后采访",
-    subtitle: "你负责的比赛：开赛后进入，选球员、生成问题、翻译回答。",
+    subtitle:
+      "你要报道的比赛：开赛后进入，选好球员。问题可以根据比赛进程自动生成，也可以针对某位球员生成；比赛胶着时可以同时准备双方球员的问题；如果最后时刻才知道采访谁，可以用通用问题。",
     views: "赛后采访视图",
     now: "当前",
     archive: "已完成",

@@ -10,7 +10,7 @@ test.describe("signed-in app", () => {
 
     await page.getByRole("radio", { name: "中文" }).click();
     await expect(page).toHaveURL(/\/zh$/);
-    await expect(page.getByRole("link", { name: "今天" }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "今日速览" }).filter({ visible: true }).first()).toBeVisible();
     expect((await context.cookies()).find((c) => c.name === "si-locale")?.value).toBe("zh");
 
     await page.goto("/explore");
@@ -356,7 +356,7 @@ test.describe("signed-in app", () => {
   test("unknown pages show a friendly not-found screen", async ({ page }) => {
     await page.goto("/zh/does-not-exist");
     await expect(page.getByText("找不到这个页面").filter({ visible: true })).toBeVisible();
-    await page.getByRole("link", { name: "回到今天" }).click();
+    await page.getByRole("link", { name: "回到今日速览" }).click();
     await expect(page).toHaveURL(/\/zh$/);
   });
 });
@@ -1945,20 +1945,20 @@ test.describe("phone tab bar", () => {
     }
     // Four tabs, then More; Players & Teams and Rankings are under More.
     expect(await bar.getByRole("link").evaluateAll((links) => links.map((l) => l.getAttribute("aria-label")))).toEqual([
-      "今天",
+      "今日速览",
       "日程",
       "赛前准备",
       "赛后采访",
     ]);
-    await expect(bar.getByRole("link", { name: "排行榜", exact: true })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "数据排行", exact: true })).toHaveCount(0);
     // The pages that don't have a tab of their own are one tap away, under More.
     const pages = [
-      "今天",
+      "今日速览",
       "日程",
       "赛前准备",
       "赛后采访",
       "球员与球队",
-      "排行榜",
+      "数据排行",
       "记录",
       "交易动态",
       "薪资",
