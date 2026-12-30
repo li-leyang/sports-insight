@@ -39,7 +39,9 @@ export function ScoreboardList({
       icon={heading.icon}
       stamp={
         fetchedAt && (
-          <FoldBody secondary>
+          // In Today's narrow rail from laptops up, always under the title: its first, longer wording ("12月30日更新")
+          // and the one after hydration ("刚刚更新") would land on different lines and move the scores.
+          <FoldBody secondary className={compact ? "lg:basis-full" : undefined}>
             <FreshnessStamp at={fetchedAt} cadence={cadence} source={t("sources.espn")} />
           </FoldBody>
         )
