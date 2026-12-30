@@ -1966,6 +1966,7 @@ test.describe("phone tab bar", () => {
       "行程",
       "篮球术语",
       "社交",
+      "后续计划",
     ];
     await bar.getByRole("button", { name: "更多" }).click();
     const sheet = page.getByRole("dialog", { name: "更多" });
@@ -1979,5 +1980,18 @@ test.describe("phone tab bar", () => {
     await expect(sheet).toBeHidden();
     // On a page under More, More is the highlighted tab.
     await expect(bar.getByRole("button", { name: "更多" })).toHaveAttribute("data-active", "true");
+  });
+});
+
+test.describe("coming next", () => {
+  test("lists the features coming next, in English and Chinese", async ({ page }) => {
+    await page.goto("/zh/roadmap");
+    await expect(page.getByRole("heading", { level: 1, name: "后续计划" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "球员和主教练一对一专访" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "穿搭推荐" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(9);
+    await page.goto("/en/roadmap");
+    await expect(page.getByRole("heading", { level: 1, name: "Coming next" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Interview feedback" })).toBeVisible();
   });
 });

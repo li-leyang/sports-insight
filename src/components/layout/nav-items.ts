@@ -10,6 +10,7 @@ import {
   Mic,
   MicVocal,
   Plane,
+  Rocket,
   Search,
   Sparkles,
   type LucideIcon,
@@ -45,4 +46,5 @@ export const navItems: NavItem[] = [
   { path: "/trips", label: "nav.trips", icon: Plane },
   { path: "/glossary", label: "nav.glossary", shortLabel: "nav.glossaryShort", icon: BookOpen },
   { path: "/social", label: "nav.social", icon: Sparkles },
+  { path: "/roadmap", label: "nav.roadmap", icon: Rocket },
 ];

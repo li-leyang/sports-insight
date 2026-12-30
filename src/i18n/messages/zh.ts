@@ -27,6 +27,7 @@ export const zh: Messages = {
     glossaryShort: "术语",
     more: "更多",
     social: "社交",
+    roadmap: "后续计划",
     language: "语言",
     toLightTheme: "切换到浅色主题",
     toDarkTheme: "切换到深色主题",
@@ -727,6 +728,49 @@ export const zh: Messages = {
       kept: "保留了你的修改",
       outdated: "较旧的邮件，已跳过",
       not_found: "行程中没有",
+    },
+  },
+  roadmap: {
+    title: "后续计划",
+    subtitle: "接下来会陆续支持的功能。",
+    planned: "规划中",
+    items: {
+      interview: {
+        title: "球员和主教练一对一专访",
+        body: "为正式的一对一专访做准备：采访提纲、背景资料和追问思路。",
+      },
+      live: {
+        title: "中文连线准备",
+        body: "为《有求必应》等中文直播连线做准备：话题、要点和可能被问到的问题。",
+      },
+      travel: {
+        title: "出差管理",
+        body: "自动同步航班和酒店，更细致的比赛日日程，以及目的地指南，比如当地口碑好、能点外卖的餐厅。",
+      },
+      trends: {
+        title: "热搜和趋势升级",
+        body: "加入微博热搜，并第一时间汇总你关注的记者和专家的报道。",
+      },
+      voice: {
+        title: "专属 AI 口吻",
+        body: "针对你的口吻和表达习惯微调 AI 模型，生成的内容更像你自己写的。",
+      },
+      app: {
+        title: "独立手机 App",
+        body: "做成独立的手机 App，用起来更顺手。",
+      },
+      feedback: {
+        title: "采访复盘",
+        body: "对已经完成的采访记下反馈：哪些问题效果好，下次怎么改进。",
+      },
+      players: {
+        title: "球员喜好和花絮",
+        body: "记录和管理球员的喜好、趣闻和八卦，采访前随时可查。",
+      },
+      style: {
+        title: "穿搭推荐",
+        body: "出镜穿搭的推荐和管理。",
+      },
     },
   },
   social: {
