@@ -39,7 +39,6 @@ export async function POST(request: Request, { params }: RouteContext<"/api/game
   if (!game) return failure("not_found", 404);
 
   const start = await startPrep(supabase, game.id, input.data, choice.provider, choice.models[0]);
-  if (start === "not_set_up") return failure("not_set_up", 503);
   if (!("id" in start)) return failure("rate_limited", 429, { retryAt: start.retryAt });
 
   let open = true;

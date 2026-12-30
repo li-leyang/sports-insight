@@ -1418,8 +1418,6 @@ export const en = {
     writtenBy: "Written by {model}",
     noWebSearch:
       "No web search on the free tier: this prep is built only from this site's ESPN data and your notes. Check injury news before air.",
-    notSetUp: "Pregame prep isn't set up yet.",
-    notSetUpBody: "Run supabase/migrations/0013_pregame_preps.sql in the Supabase SQL Editor (see the README).",
     emptyTitle: "Your prep shows here",
     emptyBody:
       "A Chinese research brief, a monologue timed to the second and English interview questions, built on this site's numbers and your notes, and checked on the web where the model can search.",
@@ -1464,7 +1462,6 @@ export const en = {
     errors: {
       not_configured: "No AI model is set up yet.",
       not_signed_in: "Sign in again to write a prep.",
-      not_set_up: "Pregame prep isn't set up yet (the database migration is missing).",
       invalid: "Check the form and try again.",
       not_found: "This game couldn't be found.",
       rate_limited: "You've used this hour's runs. Try again at {time}.",

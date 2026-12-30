@@ -25,7 +25,7 @@ export async function getPushState(): Promise<PushState> {
       .maybeSingle(),
     supabase.from("push_subscriptions").select("endpoint, device").order("created_at"),
   ]);
-  // Before migration 0016 (or on any error) the controls show the defaults and no devices.
+  // On an error the controls show the defaults and no devices.
   const s = settings.data;
   return {
     publicKey,

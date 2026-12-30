@@ -1,4 +1,4 @@
-import { Archive, CalendarOff, DatabaseZap, PlugZap } from "lucide-react";
+import { Archive, CalendarOff, PlugZap } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -105,13 +105,6 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
       </Card>
     );
   }
-  if (data.library === "not_set_up") {
-    return (
-      <Card>
-        <EmptyState icon={<DatabaseZap />} title={t("prep.notSetUp")} body={t("prep.notSetUpBody")} />
-      </Card>
-    );
-  }
   const { focus } = data;
   if (!focus) {
     return (
@@ -147,7 +140,7 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
 /** Her preps for the game: the one asked for open (else the newest), ready to write again. */
 async function FocusPrep({ game, prep, timeZone }: { game: Game; prep?: string; timeZone: string }) {
   const [data, locale, t] = await Promise.all([loadGamePreps(game.id, prep), getLocale(), getT()]);
-  if (!data || "unavailable" in data) return null;
+  if (!data) return null;
   return (
     <PrepWorkbench
       key={data.open?.id ?? "new"}

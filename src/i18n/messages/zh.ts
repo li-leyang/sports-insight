@@ -1378,8 +1378,6 @@ export const zh: Messages = {
     freeTierTerms: "Gemini API 条款",
     writtenBy: "由 {model} 生成",
     noWebSearch: "免费层不支持联网检索：这份稿件只依据本站的 ESPN 数据和你的一手信息，开播前请再核实伤病消息。",
-    notSetUp: "赛前直播稿尚未启用。",
-    notSetUpBody: "请在 Supabase SQL Editor 中运行 supabase/migrations/0013_pregame_preps.sql（见 README）。",
     emptyTitle: "直播稿会显示在这里",
     emptyBody:
       "中文研究简报、按秒估时的单边独白和英文采访问题，以本站数据和你的一手信息为基础，模型能联网时再经网络信源核实。",
@@ -1424,7 +1422,6 @@ export const zh: Messages = {
     errors: {
       not_configured: "尚未接入 AI 模型。",
       not_signed_in: "请重新登录后再生成。",
-      not_set_up: "赛前直播稿尚未启用（缺少数据库迁移）。",
       invalid: "请检查表单后重试。",
       not_found: "找不到这场比赛。",
       rate_limited: "本小时的次数已用完，{time} 后可再试。",
