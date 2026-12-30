@@ -4,51 +4,130 @@ vi.mock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => undefined }));
 
 describe("reading box scores page by page", () => {
   const timeout = { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => ({ game_id: `40181${String(i).padStart(4, "0")}` }));
+  /** The rows after a game id, as Postgres pages them by `game_id > after order by game_id limit size`. */
+  const after = <T extends { game_id: string }>(rows: T[], last: string | undefined, size: number) =>
+    rows.filter((r) => last === undefined || r.game_id > last).slice(0, size);
 
-  it("reads every page, retrying one that fails", async () => {
+  it("starts each page after the last one's final game id, never at an offset", async () => {
     const { readAll } = await import("@/features/boxscores/store");
-    const rows = Array.from({ length: 5 }, (_, i) => i);
+    const rows = ids(5);
+    const page = vi.fn(async (last: string | undefined, size: number) => ({
+      data: after(rows, last, size),
+      error: null,
+    }));
+    expect(await readAll(page, 2)).toEqual(rows);
+    expect(page.mock.calls).toEqual([
+      [undefined, 2],
+      [rows[1].game_id, 2],
+      [rows[3].game_id, 2],
+    ]);
+  });
+
+  it("asks once more when the last page is full, and stops at an empty one", async () => {
+    const { readAll } = await import("@/features/boxscores/store");
+    const rows = ids(4);
+    const page = vi.fn(async (last: string | undefined, size: number) => ({
+      data: after(rows, last, size),
+      error: null,
+    }));
+    expect(await readAll(page, 2)).toEqual(rows);
+    expect(page).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries a page that fails", async () => {
+    const { readAll } = await import("@/features/boxscores/store");
+    const rows = ids(5);
     let failures = 1;
-    const page = vi.fn(async (from: number, to: number) => {
-      if (from === 2 && failures-- > 0) return timeout;
-      return { data: rows.slice(from, to + 1), error: null };
+    const page = vi.fn(async (last: string | undefined, size: number) => {
+      if (last === rows[1].game_id && failures-- > 0) return timeout;
+      return { data: after(rows, last, size), error: null };
     });
     expect(await readAll(page, 2)).toEqual(rows);
-    // Pages 0-1, 2-3 (failed, then again) and 4.
+    // The first page, the second (failed, then again) and the third.
     expect(page).toHaveBeenCalledTimes(4);
-  });
-
-  it("reads the pages after the first together once the first gives the count", async () => {
-    const { readAll } = await import("@/features/boxscores/store");
-    const rows = Array.from({ length: 9 }, (_, i) => i);
-    let inFlight = 0;
-    let most = 0;
-    const page = vi.fn(async (from: number, to: number) => {
-      inFlight++;
-      most = Math.max(most, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      inFlight--;
-      return { data: rows.slice(from, to + 1), error: null, count: rows.length };
-    });
-    expect(await readAll(page, 2)).toEqual(rows);
-    // The first page, then 2-3, 4-5 and 6-7 at once, then 8.
-    expect(page).toHaveBeenCalledTimes(5);
-    expect(most).toBe(3);
-  });
-
-  it("keeps reading when rows are added after the count", async () => {
-    const { readAll } = await import("@/features/boxscores/store");
-    const rows = Array.from({ length: 5 }, (_, i) => i);
-    // Says 4 rows, but a fifth has been saved by the time the later pages are read.
-    const page = vi.fn(async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null, count: 4 }));
-    expect(await readAll(page, 2)).toEqual(rows);
   });
 
   it("throws rather than return part of a season when a page keeps failing", async () => {
     const { readAll } = await import("@/features/boxscores/store");
-    const page = vi.fn(async (from: number) => (from === 0 ? { data: [1, 2], error: null } : timeout));
+    const rows = ids(2);
+    const page = vi.fn(async (last: string | undefined) =>
+      last === undefined ? { data: rows, error: null } : timeout,
+    );
     await expect(readAll(page, 2)).rejects.toThrow("Reading box scores failed");
     expect(page).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("reading a season's box scores", () => {
+  /** A database of box scores that records each request's filters and paging. */
+  async function store(games: { game_id: string; played_at: string }[]) {
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => ({ url: "http://db.test", key: "k" }) }));
+    const requests: Record<string, unknown>[] = [];
+    vi.doMock("@supabase/supabase-js", () => ({
+      createClient: () => ({
+        from: () => {
+          const request: Record<string, unknown> = {};
+          const query = {
+            select: (columns: string) => ((request.select = columns), query),
+            eq: (column: string, value: unknown) => ((request[column] = value), query),
+            gt: (column: string, value: string) => ((request.after = value), query),
+            order: (column: string) => ((request.order = column), query),
+            limit: (n: number) => ((request.limit = n), query),
+            range: () => {
+              throw new Error("pages by offset");
+            },
+            then: (done: (page: unknown) => void) => {
+              requests.push(request);
+              const after = request.after as string | undefined;
+              const rows = games
+                .filter((g) => after === undefined || g.game_id > after)
+                .slice(0, request.limit as number)
+                .map((g) => ({ ...g, season: 2027, season_type: 2, teams: [] }));
+              // Answered a moment later, as a real request is.
+              setTimeout(() => done({ data: rows, error: null }), 1);
+            },
+          };
+          return query;
+        },
+      }),
+    }));
+    return { requests, ...(await import("@/features/boxscores/store")) };
+  }
+
+  it("pages by game id and lists the games newest first, ties in game id order", async () => {
+    const games = Array.from({ length: 450 }, (_, i) => ({
+      game_id: `4018${String(i).padStart(5, "0")}`,
+      // Two games at each tip-off time, older ids first.
+      played_at: new Date(Date.UTC(2026, 9, 21) + Math.floor(i / 2) * 3_600_000).toISOString(),
+    }));
+    const { requests, seasonGames } = await store(games);
+    const read = await seasonGames(2027, 2);
+    expect(read.map((g) => g.gameId)).toEqual(
+      [...games]
+        .sort((a, b) => b.played_at.localeCompare(a.played_at) || a.game_id.localeCompare(b.game_id))
+        .map((g) => g.game_id),
+    );
+    expect(requests.map((r) => r.after)).toEqual([undefined, games[199].game_id, games[399].game_id]);
+    for (const r of requests) expect(r).toMatchObject({ season: 2027, season_type: 2, order: "game_id", limit: 200 });
+  });
+
+  it("reads a season once for everyone asking at the same time, each with their own list", async () => {
+    const games = [
+      { game_id: "401810001", played_at: "2026-10-21T23:30:00Z" },
+      { game_id: "401810002", played_at: "2026-10-22T23:30:00Z" },
+    ];
+    const { requests, seasonGames } = await store(games);
+    // A prep: the league's numbers over the season, the last 5 and the last 10 games, and the records, at once.
+    const lists = await Promise.all([1, 2, 3, 4].map(() => seasonGames(2027, 2)));
+    expect(requests).toHaveLength(1);
+    expect(lists[0].map((g) => g.gameId)).toEqual(["401810002", "401810001"]);
+    lists[0].reverse();
+    expect(lists[1].map((g) => g.gameId)).toEqual(["401810002", "401810001"]);
+    // Done: the next one reads again, to see games saved since.
+    await seasonGames(2027, 2);
+    expect(requests).toHaveLength(2);
   });
 });
 
@@ -62,8 +141,8 @@ describe("bringing a season up to date", () => {
     vi.stubEnv("BOX_SCORE_TOKEN", "test");
     vi.doMock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => ({ url: "http://db.test", key: "k" }) }));
     const query: Record<string, unknown> = {};
-    for (const step of ["select", "eq", "order", "range", "in", "limit"]) query[step] = () => query;
-    query.then = (done: (page: unknown) => void) => done({ data: [], error: null, count: 0 });
+    for (const step of ["select", "eq", "gt", "order", "in", "limit"]) query[step] = () => query;
+    query.then = (done: (page: unknown) => void) => done({ data: [], error: null });
     vi.doMock("@supabase/supabase-js", () => ({
       createClient: () => ({ from: () => query, rpc: async () => ({ error: null }) }),
     }));

@@ -39,59 +39,76 @@ const toBoxScore = (row: Row): BoxScore => ({
   teams: row.teams,
 });
 
-/** One page of a query's rows, and how many rows it matches in all when the query asks for a count. */
-type Page<T> = { data: T[] | null; error: unknown; count?: number | null };
+/** One page of a query's rows. */
+type Page<T> = { data: T[] | null; error: unknown };
 
 /**
- * Rows `from` to `from + size - 1`. A failed request is tried twice more, then throws: a partial season must
- * never be taken for the whole one, since what is read here goes into the shared cache (and missing games
- * would be fetched and saved again). Thrown errors aren't cached, so the next request tries again.
+ * A page of rows: up to `size` after the game id `after` (from the first when undefined). A failed request is
+ * tried twice more, then throws: a partial season must never be taken for the whole one, since what is read here
+ * goes into the shared cache (and missing games would be fetched and saved again). Thrown errors aren't cached,
+ * so the next request tries again.
  */
 async function readPage<T>(
-  page: (from: number, to: number) => PromiseLike<Page<T>>,
-  from: number,
+  page: (after: string | undefined, size: number) => PromiseLike<Page<T>>,
+  after: string | undefined,
   size: number,
-): Promise<{ rows: T[]; count?: number }> {
+): Promise<T[]> {
   for (let attempt = 1; ; attempt++) {
-    const result = await page(from, from + size - 1);
-    if (!result.error && result.data) return { rows: result.data, count: result.count ?? undefined };
+    const result = await page(after, size);
+    if (!result.error && result.data) return result.data;
     console.error(`Reading box scores failed (attempt ${attempt})`, result.error);
     if (attempt === 3) throw new Error("Reading box scores failed", { cause: result.error });
     await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
   }
 }
 
-/** Pages read at the same time: a whole season's box scores in a few round trips, not one per page. */
-const PARALLEL_PAGES = 3;
-
 /**
- * Every row a query matches, `size` rows per request (Supabase returns at most 1,000). When the query asks
- * for a count (`{ count: "exact" }`), the first page says how many there are and the rest are read a few at
- * a time; otherwise one after another. Exported for tests.
+ * Every row a query matches, in game id order, `size` rows per request (Supabase returns at most 1,000): each
+ * page starts after the last one's final game id. Paging by offset instead made every page cost the whole
+ * season: Postgres reads, decompresses and sorts every row before the offset to find where the page starts, so
+ * a season read in pages of 200 decompressed it about three times over and spilled the sort to disk, and a few
+ * such reads at once ran past the statement timeout (57014). With the index on (season, season_type, game_id)
+ * (migration 0024; the primary key does it more slowly without), a page reads its own rows only. Exported for
+ * tests.
  */
-export async function readAll<T>(page: (from: number, to: number) => PromiseLike<Page<T>>, size = 1000): Promise<T[]> {
-  const first = await readPage(page, 0, size);
-  const rows = [...first.rows];
-  if (first.rows.length < size) return rows;
-  let from = size;
-  if (first.count !== undefined) {
-    const starts: number[] = [];
-    for (; from < first.count; from += size) starts.push(from);
-    const pages = await inBatches(starts, PARALLEL_PAGES, (start) => readPage(page, start, size));
-    for (const p of pages) rows.push(...p.rows);
-    // Done, unless rows were added while reading and the last page came back full.
-    if ((pages.at(-1) ?? first).rows.length < size) return rows;
-  }
-  for (; ; from += size) {
-    const next = await readPage(page, from, size);
-    rows.push(...next.rows);
-    if (next.rows.length < size) return rows;
+export async function readAll<T extends { game_id: string }>(
+  page: (after: string | undefined, size: number) => PromiseLike<Page<T>>,
+  size = 1000,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let after: string | undefined; ;) {
+    const next = await readPage(page, after, size);
+    rows.push(...next);
+    if (next.length < size) return rows;
+    after = next[next.length - 1].game_id;
   }
 }
 
+/** The query's rows after the game id `after` (all of them when undefined), for readAll. */
+function seasonPage<Q extends { gt: (column: "game_id", value: string) => Q }>(query: Q, after: string | undefined) {
+  return after === undefined ? query : query.gt("game_id", after);
+}
+
+/** Reads of a whole season under way on this server instance, by what they read. */
+const reading = new Map<string, Promise<unknown>>();
+
 /**
- * Full box scores per request: each row is a whole game's JSON, so a thousand at once can run past the
- * database's statement timeout when several pages are read at the same time.
+ * One read for everyone who asks for the same thing at the same time: a prep asks for the league's numbers over
+ * three stretches of games and the records, each worked out from the same season of box scores, at once. Each
+ * caller gets its own array. Nothing is kept once the read is done.
+ */
+async function shared<T>(key: string, read: () => Promise<T[]>): Promise<T[]> {
+  let current = reading.get(key) as Promise<T[]> | undefined;
+  if (!current) {
+    current = read().finally(() => reading.delete(key));
+    reading.set(key, current);
+  }
+  return [...(await current)];
+}
+
+/**
+ * Full box scores per request: each row is a whole game's JSON (about 14 KB of it read here), so a page of a
+ * thousand is too much for one statement on a busy database.
  */
 const FULL_ROWS = 200;
 
@@ -99,20 +116,17 @@ const FULL_ROWS = 200;
 export async function seasonGames(season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
   const db = database();
   if (!db) return [];
-  const rows = await readAll(
-    (from, to) =>
-      db
-        .from("box_scores")
-        .select(COLUMNS, { count: "exact" })
-        .eq("season", season)
-        .eq("season_type", seasonType)
-        .order("played_at", { ascending: false })
-        // Many games tip off at the same time; without a unique order, pages could skip or repeat them.
-        .order("game_id")
-        .range(from, to),
-    FULL_ROWS,
-  );
-  return rows.map(toBoxScore);
+  return shared(`games:${season}:${seasonType}`, async () => {
+    const rows = await readAll(
+      (after, size) =>
+        seasonPage(db.from("box_scores").select(COLUMNS).eq("season", season).eq("season_type", seasonType), after)
+          .order("game_id")
+          .limit(size),
+      FULL_ROWS,
+    );
+    // Many games tip off at the same time: the game id keeps the order the same on every read.
+    return rows.map(toBoxScore).sort((a, b) => b.date.localeCompare(a.date) || a.gameId.localeCompare(b.gameId));
+  });
 }
 
 /**
@@ -142,18 +156,23 @@ export async function playerGames(playerId: string, season: number, seasonType: 
 export async function seasonStints(season: number, seasonType: 2 | 3): Promise<Stint[]> {
   const db = database();
   if (!db) return [];
-  const rows = await readAll(
-    (from, to) =>
-      db
-        .from("box_scores")
-        .select("game_id, stints:data->stints", { count: "exact" })
-        .eq("season", season)
-        .eq("season_type", seasonType)
-        .order("game_id")
-        .range(from, to),
-    FULL_ROWS,
-  );
-  return rows.flatMap((r) => (r.stints as Stint[] | null) ?? []);
+  return shared(`stints:${season}:${seasonType}`, async () => {
+    const rows = await readAll(
+      (after, size) =>
+        seasonPage(
+          db
+            .from("box_scores")
+            .select("game_id, stints:data->stints")
+            .eq("season", season)
+            .eq("season_type", seasonType),
+          after,
+        )
+          .order("game_id")
+          .limit(size),
+      FULL_ROWS,
+    );
+    return rows.flatMap((r) => (r.stints as Stint[] | null) ?? []);
+  });
 }
 
 /** Saves box scores through add_box_scores, when this server has a box-score token; how many were saved. */
@@ -210,14 +229,17 @@ async function seasonStatus(season: number, seasonType: 2 | 3, current: boolean)
   const finished = new Map(schedules.flat().map((g) => [g.id, g.date]));
   const db = database();
   const saved = db
-    ? await readAll((from, to) =>
-        db
-          .from("box_scores")
-          .select("game_id, version:data->version")
-          .eq("season", season)
-          .eq("season_type", seasonType)
+    ? await readAll((after, size) =>
+        seasonPage(
+          db
+            .from("box_scores")
+            .select("game_id, version:data->version")
+            .eq("season", season)
+            .eq("season_type", seasonType),
+          after,
+        )
           .order("game_id")
-          .range(from, to),
+          .limit(size),
       )
     : [];
   const known = new Set(saved.map((g) => g.game_id));
