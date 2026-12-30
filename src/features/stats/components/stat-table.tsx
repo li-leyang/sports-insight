@@ -544,6 +544,66 @@ export function StatTable({
     update(
       key === state.sort ? { dir: state.dir === "asc" ? "desc" : "asc" } : { sort: key, dir: defaultDir(columns, key) },
     );
+  /**
+   * The sorted column is drawn twice, each copy on its own screen sizes, so it reads once: `pinned` right after
+   * the name on phones (visible without scrolling), in its place on wider screens.
+   */
+  const place = (c: TableColumn, pinned: boolean) =>
+    pinned ? "sm:hidden" : c === sortColumn ? "max-sm:hidden" : undefined;
+  const cellKey = (c: TableColumn, pinned: boolean) => (pinned ? `pinned:${c.key}` : c.key);
+  /** A column's header, a button that sorts by it. */
+  const headerCell = (c: TableColumn, pinned = false) => {
+    const on = c.key === state.sort;
+    return (
+      <th
+        key={cellKey(c, pinned)}
+        scope="col"
+        aria-sort={on ? (state.dir === "asc" ? "ascending" : "descending") : undefined}
+        className={cn("px-1 py-2 text-right font-medium", place(c, pinned))}
+      >
+        <button
+          type="button"
+          onClick={() => setSort(c.key)}
+          title={t(labelKey(c.key, "long"))}
+          className={cn(
+            "inline-flex items-center gap-0.5 rounded-full px-2 py-1 whitespace-nowrap transition hover:bg-white/10 hover:text-white",
+            on && "bg-court-500/20 text-court-300",
+          )}
+        >
+          {label(c.key)}
+          {on && (state.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+        </button>
+      </th>
+    );
+  };
+  /** A row's value in a column, with its rank among the rows shown. */
+  const valueCell = (row: TableRow, c: TableColumn, pinned = false) => {
+    const v = row.values[columns.indexOf(c)];
+    const rank = rankMaps.get(c.key)?.get(row.id);
+    return (
+      <td
+        key={cellKey(c, pinned)}
+        className={cn(
+          "border-t border-white/5 px-2.5 py-1.5 text-right whitespace-nowrap tabular-nums group-hover:bg-ink-800",
+          c.key === state.sort && "bg-court-500/[0.06]",
+          place(c, pinned),
+        )}
+      >
+        {v === null || v === undefined ? (
+          <span className="text-white/30">-</span>
+        ) : (
+          <>
+            <span className="font-semibold">{formatValue(v, c.format)}</span>
+            {rank !== undefined && !unranked.has(c.key) && (
+              <span className={cn("ml-1.5 inline-block w-6 text-left text-xs", rankTone(rank, filtered.length))}>
+                {rank}
+              </span>
+            )}
+          </>
+        )}
+      </td>
+    );
+  };
 
   return (
     <div className="grid gap-3">
@@ -588,36 +648,8 @@ export function StatTable({
                 <th ref={corner} className="sticky left-0 z-10 bg-ink-900 py-2 pr-3 text-left font-medium">
                   {t(kind === "players" ? "statsView.player" : "statsView.team")}
                 </th>
-                {sortColumn && (
-                  <th aria-hidden className="px-2.5 py-2 text-right font-medium text-court-300 sm:hidden">
-                    {label(sortColumn.key)}
-                  </th>
-                )}
-                {visible.map((c) => {
-                  const on = c.key === state.sort;
-                  return (
-                    <th
-                      key={c.key}
-                      scope="col"
-                      aria-sort={on ? (state.dir === "asc" ? "ascending" : "descending") : undefined}
-                      className="px-1 py-2 text-right font-medium"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSort(c.key)}
-                        title={t(labelKey(c.key, "long"))}
-                        className={cn(
-                          "inline-flex items-center gap-0.5 rounded-full px-2 py-1 whitespace-nowrap transition hover:bg-white/10 hover:text-white",
-                          on && "bg-court-500/20 text-court-300",
-                        )}
-                      >
-                        {label(c.key)}
-                        {on &&
-                          (state.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-                      </button>
-                    </th>
-                  );
-                })}
+                {sortColumn && headerCell(sortColumn, true)}
+                {visible.map((c) => headerCell(c))}
               </tr>
             </thead>
             <tbody>
@@ -666,48 +698,8 @@ export function StatTable({
                         )}
                       </span>
                     </th>
-                    {sortColumn && (
-                      // On phones the sorted value also sits next to the name, visible without scrolling (screen readers get the real column).
-                      <td
-                        aria-hidden
-                        className="border-t border-white/5 bg-court-500/[0.06] px-2.5 py-1.5 text-right font-semibold whitespace-nowrap tabular-nums sm:hidden"
-                      >
-                        {row.values[sortIndex] == null
-                          ? "-"
-                          : formatValue(row.values[sortIndex] as number, sortColumn.format)}
-                      </td>
-                    )}
-                    {visible.map((c) => {
-                      const v = row.values[columns.indexOf(c)];
-                      const rank = rankMaps.get(c.key)?.get(row.id);
-                      return (
-                        <td
-                          key={c.key}
-                          className={cn(
-                            "border-t border-white/5 px-2.5 py-1.5 text-right whitespace-nowrap tabular-nums group-hover:bg-ink-800",
-                            c.key === state.sort && "bg-court-500/[0.06]",
-                          )}
-                        >
-                          {v === null || v === undefined ? (
-                            <span className="text-white/30">-</span>
-                          ) : (
-                            <>
-                              <span className="font-semibold">{formatValue(v, c.format)}</span>
-                              {rank !== undefined && !unranked.has(c.key) && (
-                                <span
-                                  className={cn(
-                                    "ml-1.5 inline-block w-6 text-left text-xs",
-                                    rankTone(rank, filtered.length),
-                                  )}
-                                >
-                                  {rank}
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </td>
-                      );
-                    })}
+                    {sortColumn && valueCell(row, sortColumn, true)}
+                    {visible.map((c) => valueCell(row, c))}
                   </tr>
                 );
               })}
