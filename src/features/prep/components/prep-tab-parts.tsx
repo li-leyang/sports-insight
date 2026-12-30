@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarPlus, ExternalLink, MapPin } from "lucide-react";
+import { ArrowRight, CalendarPlus, ExternalLink, MapPin, MicVocal } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -140,8 +140,15 @@ export function FocusCard({
               </span>
             )}
             <Link
+              href={localePath(locale, `/games/${game.id}/postgame`)}
+              className={cn(chip, "ml-auto shrink-0 font-medium text-court-300 transition hover:bg-black/30")}
+            >
+              <MicVocal className="size-3.5" />
+              <span>{t("postgame.short")}</span>
+            </Link>
+            <Link
               href={localePath(locale, `/games/${game.id}`)}
-              className={cn(chip, "ml-auto shrink-0 font-medium text-white/80 transition hover:bg-black/30")}
+              className={cn(chip, "shrink-0 font-medium text-white/80 transition hover:bg-black/30")}
             >
               <span className="max-sm:sr-only">{t("prepTab.gamePage")}</span>
               <ExternalLink className="size-3.5 text-white/50" />

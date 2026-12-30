@@ -14,6 +14,9 @@ import type {
   Game,
   GameSide,
   HeadCoach,
+  LiveGame,
+  LivePlayerLine,
+  LiveSide,
   NewsItem,
   PlayerDetail,
   PlayerGame,
@@ -35,6 +38,7 @@ import { rawEvent } from "./schemas";
 import type {
   RawAthleteGameLog,
   RawGameSummary,
+  RawLiveSummary,
   RawAthleteOverview,
   RawAthleteSplits,
   RawAthleteStats,
@@ -712,4 +716,78 @@ export function mapTransactions(raw: z.infer<typeof rawTransactionsResponse>): T
     .map((t) => ({ date: t.date.slice(0, 10), teamId: t.team?.id, note: t.description.trim() }))
     .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.note)
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * A game as it stands, from its summary: status, period and clock, each side's score by period, every player's
+ * line so far and the plays. ESPN's header can be ahead of its play-by-play by a play or two; the header's score
+ * and clock are the ones shown.
+ */
+export function mapLiveGame(gameId: string, raw: RawLiveSummary): LiveGame | undefined {
+  const competition = raw.header.competitions[0];
+  const { status } = competition;
+  const sides = competition.competitors.map((c): LiveSide => {
+    const group = raw.boxscore?.players.find((p) => p.team.id === c.id)?.statistics[0];
+    const players = (group?.athletes ?? [])
+      .filter((a) => !a.didNotPlay && a.stats.length === group!.keys.length)
+      .map((a): LivePlayerLine => {
+        const read = (key: string) => a.stats[group!.keys.indexOf(key)];
+        return {
+          id: a.athlete.id,
+          name: a.athlete.displayName,
+          jersey: a.athlete.jersey,
+          position: a.athlete.position?.abbreviation,
+          headshot: a.athlete.headshot?.href,
+          starter: a.starter,
+          min: int(read("minutes")),
+          pm: int(read("plusMinus")),
+          ...boxLine(read, int(read("points"))),
+        };
+      });
+    return {
+      teamId: c.id,
+      abbreviation: c.team.abbreviation ?? "",
+      name: c.team.displayName ?? "",
+      home: c.homeAway === "home",
+      score: int(c.score),
+      ...(status.type.state === "post" && c.winner !== undefined && { winner: c.winner }),
+      periods: c.linescores.map((l) => int(l.displayValue)),
+      players,
+    };
+  });
+  const home = sides.find((s) => s.home);
+  const away = sides.find((s) => !s.home);
+  if (!home || !away) return undefined;
+  const state = status.type.state;
+  // A finished game's header has no period: the periods played are the line score's (or the last play's).
+  const period =
+    state === "pre"
+      ? undefined
+      : status.period || Math.max(home.periods.length, away.periods.length) || raw.plays.at(-1)?.period.number;
+  const clock = state === "pre" ? undefined : status.displayClock;
+  const betweenPeriods =
+    state === "in" &&
+    (/END_PERIOD|HALFTIME/.test(status.type.name) || /^end of|halftime/i.test(status.type.detail) || clock === "0.0");
+  return {
+    id: gameId,
+    state,
+    statusDetail: status.type.detail,
+    period,
+    clock,
+    betweenPeriods,
+    home,
+    away,
+    plays: raw.plays.map((p) => ({
+      period: p.period.number,
+      clock: p.clock.displayValue,
+      homeScore: p.homeScore,
+      awayScore: p.awayScore,
+      teamId: p.team?.id,
+      type: p.type.text.replace(/\s+/g, " ").trim(),
+      text: p.text,
+      scoring: p.scoringPlay,
+      points: p.scoreValue,
+      playerIds: p.participants.map((x) => x.athlete.id),
+    })),
+  };
 }

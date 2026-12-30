@@ -1167,9 +1167,12 @@ test.describe("calendar", () => {
 
     // The game lands on its day, this month or a later one.
     const gameDay = page.getByRole("button", { name: /, 1 game/ });
+    const month = page.getByRole("heading", { level: 2, name: /^[A-Z][a-z]+ \d{4}$/ });
     for (let i = 0; i < 3 && !(await gameDay.count()); i++) {
+      const shown = await month.textContent();
       await page.getByRole("link", { name: "Next month" }).click();
-      await page.waitForLoadState("networkidle");
+      // The next month is in once its name is (waiting for the network to go quiet can stall on background reads).
+      await expect(month).not.toHaveText(shown ?? "");
     }
     // The game day is a highlighted work day, and so is the rest of its trip when it's away from home.
     await expect(gameDay.first()).toHaveAttribute("data-work-day", "true");

@@ -26,4 +26,4 @@ export function geminiClient({ apiVersion }: { apiVersion?: string } = {}): Goog
   });
 }
 
-export { ApiError, FinishReason, type GoogleGenAI } from "@google/genai";
+export { ApiError, FinishReason, ThinkingLevel, type GoogleGenAI } from "@google/genai";

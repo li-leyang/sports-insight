@@ -17,7 +17,7 @@ export function EmptyState({
         {icon}
       </div>
       <h3 className="text-lg font-semibold">{title}</h3>
-      {body && <p className="max-w-sm text-white/55">{body}</p>}
+      {body && <p className="max-w-sm wrap-anywhere text-white/55">{body}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

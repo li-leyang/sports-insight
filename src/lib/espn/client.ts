@@ -34,12 +34,14 @@ import type {
   NewsArticle,
   ArticleText,
   InjuryReport,
+  LiveGame,
 } from "@/lib/nba/types";
 import {
   mapBoxScore,
   mapCareer,
   mapGameFromSummary,
   mapHeadCoach,
+  mapLiveGame,
   seasonTotals,
   mapGameLog,
   mapPlayerDetail,
@@ -73,6 +75,7 @@ import {
   rawNewsResponse,
   rawArticleResponse,
   rawInjuriesResponse,
+  rawLiveSummary,
 } from "./schemas";
 import { mapArticle, mapInjuries, mapNews } from "./news-mappers";
 
@@ -292,6 +295,36 @@ async function cachedLiveScoreboard(day: string): Promise<Fetched<Game[]>> {
 }
 
 export const getLiveScoreboardFetched = cachedLiveScoreboard;
+
+/** How long one server instance reuses a game's live summary: the post-game page checks every 20-30 seconds. */
+const LIVE_SUMMARY_TTL_MS = 8_000;
+const liveSummaries = new Map<string, { at: number; read: Promise<Fetched<LiveGame | undefined>> }>();
+
+/**
+ * A game as it stands right now (score, clock, every player's line, the plays so far), for the post-game
+ * interview tools, with when ESPN was read. Never from the shared cache, whose stale-while-revalidate entries
+ * would always be one check behind: each instance reads ESPN at most every few seconds per game, and everyone
+ * polling the game in that time shares the read. Undefined for an unknown game. `ESPN_LIVE_BASE_URL` lets the
+ * end-to-end tests stand in for ESPN's live game.
+ */
+export async function getLiveGameFetched(gameId: string): Promise<Fetched<LiveGame | undefined>> {
+  if (!/^\d{1,20}$/.test(gameId)) return fetchedNow(undefined);
+  const now = Date.now();
+  const hit = liveSummaries.get(gameId);
+  if (hit && now - hit.at < LIVE_SUMMARY_TTL_MS) return hit.read;
+  const base = process.env.ESPN_LIVE_BASE_URL || SITE;
+  const read = getJson(`${base}/summary?event=${encodeURIComponent(gameId)}`, rawLiveSummary, { cache: "no-store" })
+    .then((raw) => fetchedNow(mapLiveGame(gameId, raw)))
+    .catch((error: unknown) => {
+      liveSummaries.delete(gameId);
+      if (error instanceof NotFound) return fetchedNow(undefined);
+      throw error;
+    });
+  liveSummaries.set(gameId, { at: now, read });
+  // Old games fall out, so the map stays small on a long-lived instance.
+  for (const [id, entry] of liveSummaries) if (now - entry.at > 10 * LIVE_SUMMARY_TTL_MS) liveSummaries.delete(id);
+  return read;
+}
 
 async function cachedStandings(): Promise<Fetched<Standings>> {
   "use cache: remote";

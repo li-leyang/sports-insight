@@ -162,6 +162,87 @@ export interface Database {
         created_at: string;
         finished_at: string | null;
       }>;
+      postgame_sessions: Row<{
+        id: string;
+        user_id: string;
+        game_id: string;
+        phase: "shortlisting" | "awaiting_pr" | "confirmed" | "fallback" | "done";
+        mode: "single" | "dual";
+        confirmed_player_id: string | null;
+        confirmed_team_id: string | null;
+        confirmed_at: string | null;
+        created_at: string;
+        updated_at: string;
+      }>;
+      postgame_shortlist: Row<{
+        session_id: string;
+        user_id: string;
+        team_id: string;
+        player_id: string;
+        slot: number;
+        created_at: string;
+      }>;
+      postgame_notes: Row<{
+        id: string;
+        session_id: string;
+        user_id: string;
+        body: string;
+        period: number | null;
+        clock: string | null;
+        home_score: number | null;
+        away_score: number | null;
+        game_state: "pre" | "in" | "post";
+        created_at: string;
+      }>;
+      postgame_runs: Row<{
+        id: string;
+        user_id: string;
+        session_id: string;
+        kind: "questions" | "transcribe" | "translate";
+        trigger: "checkpoint" | "manual" | "confirm" | null;
+        checkpoint: string | null;
+        team_id: string | null;
+        status: "running" | "done" | "failed";
+        error: string | null;
+        model: string | null;
+        latency_ms: number | null;
+        refunded: boolean;
+        started_at: string;
+        finished_at: string | null;
+      }>;
+      postgame_question_sets: Row<{
+        id: string;
+        run_id: string;
+        session_id: string;
+        user_id: string;
+        scenario: "player" | "team";
+        team_id: string;
+        player_id: string | null;
+        checkpoint: string;
+        snapshot: Json;
+        questions: Json;
+        model: string | null;
+        created_at: string;
+      }>;
+      postgame_translations: Row<{
+        id: string;
+        session_id: string;
+        user_id: string;
+        player_id: string | null;
+        input: "paste" | "audio";
+        source: string;
+        zh: string;
+        paragraphs: Json;
+        model: string | null;
+        transcribe_model: string | null;
+        created_at: string;
+      }>;
+      interview_styles: Row<{
+        user_id: string;
+        description: string;
+        examples: Json;
+        updated_at: string;
+      }>;
       pregame_prep_runs: Row<{
         id: string;
         user_id: string;
@@ -284,6 +365,29 @@ export interface Database {
       start_pregame_prep: {
         Args: { game: string; form: Json; provider_id: string; model_id: string };
         Returns: { prep_id: string | null; retry_at: string | null }[];
+      };
+      postgame_quota: {
+        Args: { run_kind: string };
+        Returns: { hour_left: number; day_left: number; retry_at: string | null }[];
+      };
+      start_postgame_run: {
+        Args: {
+          session: string;
+          run_kind: string;
+          run_trigger: string | null;
+          run_checkpoint: string | null;
+          team: string | null;
+          model_id: string;
+        };
+        Returns: { run_id: string | null; existing: boolean; retry_at: string | null }[];
+      };
+      finish_postgame_run: {
+        Args: { run: string; run_status: string; run_error: string | null; model_id: string | null; latency: number };
+        Returns: undefined;
+      };
+      refund_postgame_run: {
+        Args: { run: string };
+        Returns: boolean;
       };
       refund_pregame_prep_run: {
         Args: { prep: string };

@@ -388,6 +388,90 @@ export const rawGameSummary = z.object({
 export type RawGameSummary = z.infer<typeof rawGameSummary>;
 
 /**
+ * The same `/summary` read while a game is on, for the post-game interview tools: the status with period and
+ * clock, each side's score by period, every player's line so far (with headshots) and the play-by-play. Read
+ * leniently: a field ESPN leaves out mid-game loses only that detail.
+ */
+export const rawLiveSummary = z.object({
+  header: z.object({
+    competitions: z
+      .array(
+        z.object({
+          status: z.object({
+            displayClock: z.string().optional().catch(undefined),
+            period: z.number().optional().catch(undefined),
+            type: z.object({
+              name: z.string().default(""),
+              state: z.enum(["pre", "in", "post"]),
+              completed: z.boolean().default(false),
+              detail: z.string().default(""),
+            }),
+          }),
+          competitors: z
+            .array(
+              z.object({
+                id: z.string(),
+                homeAway: z.enum(["home", "away"]),
+                score: z.string().optional().catch(undefined),
+                winner: z.boolean().optional().catch(undefined),
+                linescores: z
+                  .array(z.object({ displayValue: z.string().optional().catch(undefined) }).loose())
+                  .default([])
+                  .catch([]),
+                team: z
+                  .object({
+                    abbreviation: z.string().optional().catch(undefined),
+                    displayName: z.string().optional().catch(undefined),
+                  })
+                  .loose()
+                  .default({}),
+              }),
+            )
+            .length(2),
+        }),
+      )
+      .min(1),
+  }),
+  boxscore: z
+    .object({
+      players: z
+        .array(
+          z.object({
+            team: z.object({ id: z.string() }),
+            statistics: z
+              .array(
+                z.object({
+                  keys: z.array(z.string()).default([]),
+                  athletes: z
+                    .array(
+                      z.object({
+                        athlete: z.object({
+                          id: z.string(),
+                          displayName: z.string(),
+                          jersey: z.string().optional().catch(undefined),
+                          headshot: z.object({ href: z.string() }).optional().catch(undefined),
+                          position: z.object({ abbreviation: z.string() }).optional().catch(undefined),
+                        }),
+                        starter: z.boolean().default(false),
+                        didNotPlay: z.boolean().default(false),
+                        stats: z.array(z.string()).default([]),
+                      }),
+                    )
+                    .default([]),
+                }),
+              )
+              .default([]),
+          }),
+        )
+        .default([]),
+    })
+    .optional()
+    .catch(undefined),
+  plays: z.array(rawPlay).default([]).catch([]),
+});
+export type RawLiveSummary = z.infer<typeof rawLiveSummary>;
+
+/**
  * Who plays in a game, from the same `/summary`: enough to find the game in a team's schedule. The rest of the
  * header (time, status, teams and score) is read leniently, for games no current schedule has (an earlier
  * season's): a field ESPN leaves out only loses that fallback, never the game.

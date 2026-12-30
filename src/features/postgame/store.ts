@@ -1,0 +1,380 @@
+import "server-only";
+
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Tables } from "@/lib/supabase/database.types";
+import { isSetCheckpoint, type SetCheckpoint } from "./checkpoints";
+import type { Snapshot, StampedNote } from "./grounding";
+import { freeSlot, readStyle, type InterviewStyle, type Phase } from "./inputs";
+import type { PostgameQuota, RunKind } from "./quota";
+import { readQuestions, type DraftSet } from "./schema";
+import type { Mode, NoteView, QuestionSetView, RunView, SessionView, ShortlistEntry, TranslationView } from "./types";
+
+export type Client = SupabaseClient<Database>;
+
+/**
+ * The tables come with migration 0019. Until it is applied, PostgREST answers "table not found" (PGRST205) or
+ * Postgres "undefined table" (42P01) / "undefined function" (42883, PGRST202), and the page says the feature
+ * needs a database update instead of failing.
+ */
+export class NotReady extends Error {}
+
+const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883"]);
+
+function check(error: PostgrestError | null, what: string): void {
+  if (!error) return;
+  if (MISSING.has(error.code)) throw new NotReady(what);
+  throw new Error(`${what} failed: ${error.message}`);
+}
+
+/** A run still "running" this long after it started was cut off (its function's limit is a minute). */
+const STALE_RUN_MS = 2 * 60_000;
+
+const sessionView = (row: Tables<"postgame_sessions">): SessionView => ({
+  id: row.id,
+  phase: row.phase,
+  mode: row.mode,
+  ...(row.confirmed_player_id &&
+    row.confirmed_team_id && {
+      confirmed: { playerId: row.confirmed_player_id, teamId: row.confirmed_team_id, at: row.confirmed_at ?? "" },
+    }),
+});
+
+/** Her session for the game, made the first time she opens its page. */
+export async function ensureSession(supabase: Client, gameId: string): Promise<SessionView> {
+  const found = await supabase.from("postgame_sessions").select("*").eq("game_id", gameId).maybeSingle();
+  check(found.error, "Reading the post-game session");
+  if (found.data) return sessionView(found.data);
+  const made = await supabase
+    .from("postgame_sessions")
+    .upsert({ game_id: gameId }, { onConflict: "user_id,game_id", ignoreDuplicates: true })
+    .select("*")
+    .maybeSingle();
+  check(made.error, "Starting the post-game session");
+  if (made.data) return sessionView(made.data);
+  // Another request made it first.
+  const again = await supabase.from("postgame_sessions").select("*").eq("game_id", gameId).single();
+  check(again.error, "Reading the post-game session");
+  return sessionView(again.data!);
+}
+
+/** Her session for the game, if she has opened its page. */
+export async function findSession(supabase: Client, gameId: string): Promise<SessionView | undefined> {
+  const { data, error } = await supabase.from("postgame_sessions").select("*").eq("game_id", gameId).maybeSingle();
+  check(error, "Reading the post-game session");
+  return data ? sessionView(data) : undefined;
+}
+
+export async function updateSession(
+  supabase: Client,
+  sessionId: string,
+  patch: { phase?: Phase; mode?: Mode; confirmed?: { playerId: string; teamId: string } | null },
+): Promise<void> {
+  const { error } = await supabase
+    .from("postgame_sessions")
+    .update({
+      ...(patch.phase && { phase: patch.phase }),
+      ...(patch.mode && { mode: patch.mode }),
+      ...(patch.confirmed !== undefined && {
+        confirmed_player_id: patch.confirmed?.playerId ?? null,
+        confirmed_team_id: patch.confirmed?.teamId ?? null,
+        confirmed_at: patch.confirmed ? new Date().toISOString() : null,
+      }),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", sessionId);
+  check(error, "Updating the post-game session");
+}
+
+export async function readShortlist(supabase: Client, sessionId: string): Promise<ShortlistEntry[]> {
+  const { data, error } = await supabase
+    .from("postgame_shortlist")
+    .select("team_id, player_id, slot")
+    .eq("session_id", sessionId)
+    .order("slot");
+  check(error, "Reading the shortlist");
+  return (data ?? []).map((r) => ({ teamId: r.team_id, playerId: r.player_id, slot: r.slot }));
+}
+
+/**
+ * Adds a player to a team's shortlist, in its first free slot; false when the team already has three (the
+ * database holds the limit: a slot is one player, so a fourth has nowhere to go).
+ */
+export async function addToShortlist(
+  supabase: Client,
+  sessionId: string,
+  teamId: string,
+  playerId: string,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const list = await readShortlist(supabase, sessionId);
+    if (list.some((e) => e.playerId === playerId)) return true;
+    const slot = freeSlot(list.filter((e) => e.teamId === teamId).map((e) => e.slot));
+    if (!slot) return false;
+    const { error } = await supabase
+      .from("postgame_shortlist")
+      .insert({ session_id: sessionId, team_id: teamId, player_id: playerId, slot });
+    // Taken by a request at the same time: read again.
+    if (error?.code === "23505") continue;
+    check(error, "Adding to the shortlist");
+    return true;
+  }
+  return false;
+}
+
+export async function removeFromShortlist(supabase: Client, sessionId: string, playerId: string): Promise<void> {
+  const { error } = await supabase
+    .from("postgame_shortlist")
+    .delete()
+    .eq("session_id", sessionId)
+    .eq("player_id", playerId);
+  check(error, "Removing from the shortlist");
+}
+
+const noteView = (r: Tables<"postgame_notes">): NoteView => ({
+  id: r.id,
+  body: r.body,
+  period: r.period ?? undefined,
+  clock: r.clock ?? undefined,
+  homeScore: r.home_score ?? undefined,
+  awayScore: r.away_score ?? undefined,
+  state: r.game_state,
+  createdAt: r.created_at,
+});
+
+export async function readNotes(supabase: Client, sessionId: string): Promise<NoteView[]> {
+  const { data, error } = await supabase
+    .from("postgame_notes")
+    .select("*")
+    .eq("session_id", sessionId)
+    .order("created_at")
+    .limit(200);
+  check(error, "Reading the notes");
+  return (data ?? []).map(noteView);
+}
+
+export async function addNote(supabase: Client, sessionId: string, note: StampedNote): Promise<NoteView> {
+  const { data, error } = await supabase
+    .from("postgame_notes")
+    .insert({
+      session_id: sessionId,
+      body: note.body,
+      period: note.period ?? null,
+      clock: note.clock && /^\d{1,2}(:\d{2}|\.\d)?$/.test(note.clock) ? note.clock : null,
+      home_score: note.homeScore ?? null,
+      away_score: note.awayScore ?? null,
+      game_state: note.state,
+    })
+    .select("*")
+    .single();
+  check(error, "Saving the note");
+  return noteView(data!);
+}
+
+const checkpointOf = (value: string | null): SetCheckpoint => (value && isSetCheckpoint(value) ? value : "manual");
+
+const setView = (r: Tables<"postgame_question_sets">): QuestionSetView => ({
+  id: r.id,
+  runId: r.run_id,
+  scenario: r.scenario,
+  teamId: r.team_id,
+  playerId: r.player_id ?? undefined,
+  checkpoint: checkpointOf(r.checkpoint),
+  snapshot: r.snapshot as unknown as Snapshot,
+  questions: readQuestions(r.questions),
+  model: r.model ?? undefined,
+  createdAt: r.created_at,
+});
+
+/** Her question sets for the session, newest first; only those written after `since` when given. */
+export async function readSets(supabase: Client, sessionId: string, since?: string): Promise<QuestionSetView[]> {
+  let query = supabase
+    .from("postgame_question_sets")
+    .select("*")
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (since) query = query.gt("created_at", since);
+  const { data, error } = await query;
+  check(error, "Reading the question sets");
+  return (data ?? []).map(setView);
+}
+
+export async function saveSets(
+  supabase: Client,
+  run: { id: string; sessionId: string; teamId: string; checkpoint: SetCheckpoint },
+  sets: DraftSet[],
+  snapshot: Snapshot,
+  model: string,
+): Promise<void> {
+  const { error } = await supabase.from("postgame_question_sets").insert(
+    sets.map((s) => ({
+      run_id: run.id,
+      session_id: run.sessionId,
+      scenario: s.scenario,
+      team_id: run.teamId,
+      player_id: s.scenario === "player" ? (s.playerId ?? null) : null,
+      checkpoint: run.checkpoint,
+      snapshot: snapshot as unknown as Tables<"postgame_question_sets">["snapshot"],
+      questions: s.questions as unknown as Tables<"postgame_question_sets">["questions"],
+      model,
+    })),
+  );
+  check(error, "Saving the question sets");
+}
+
+const runView = (r: Tables<"postgame_runs">, now = Date.now()): RunView => ({
+  id: r.id,
+  trigger: r.trigger ?? "manual",
+  checkpoint: checkpointOf(r.checkpoint),
+  teamId: r.team_id ?? "",
+  status: r.status === "running" && now - Date.parse(r.started_at) > STALE_RUN_MS ? "failed" : r.status,
+  error: r.error ?? (r.status === "running" && now - Date.parse(r.started_at) > STALE_RUN_MS ? "api" : undefined),
+  model: r.model ?? undefined,
+  latencyMs: r.latency_ms ?? undefined,
+  startedAt: r.started_at,
+});
+
+/** Her question runs for the session, newest first. */
+export async function readRuns(supabase: Client, sessionId: string): Promise<RunView[]> {
+  const { data, error } = await supabase
+    .from("postgame_runs")
+    .select("*")
+    .eq("session_id", sessionId)
+    .eq("kind", "questions")
+    .order("started_at", { ascending: false })
+    .limit(60);
+  check(error, "Reading the runs");
+  return (data ?? []).map((r) => runView(r));
+}
+
+export type StartedRun = { id: string; existing: boolean } | { retryAt?: string };
+
+/**
+ * Starts a run if she has runs left. For a checkpoint already claimed (by another check of the game), the run
+ * that claimed it, with nothing taken.
+ */
+export async function startRun(
+  supabase: Client,
+  run: {
+    sessionId: string;
+    kind: RunKind;
+    trigger?: RunView["trigger"];
+    checkpoint?: SetCheckpoint;
+    teamId?: string;
+    model: string;
+  },
+): Promise<StartedRun> {
+  const { data, error } = await supabase
+    .rpc("start_postgame_run", {
+      session: run.sessionId,
+      run_kind: run.kind,
+      run_trigger: run.trigger ?? null,
+      run_checkpoint: run.checkpoint ?? null,
+      team: run.teamId ?? null,
+      model_id: run.model,
+    })
+    .single();
+  check(error, "Starting a post-game run");
+  if (!data?.run_id) return { retryAt: data?.retry_at ?? undefined };
+  return { id: data.run_id, existing: data.existing };
+}
+
+export async function finishRun(
+  supabase: Client,
+  runId: string,
+  end: { status: "done" | "failed"; error?: string; model?: string; latencyMs: number },
+): Promise<void> {
+  const { error } = await supabase.rpc("finish_postgame_run", {
+    run: runId,
+    run_status: end.status,
+    run_error: end.error ?? null,
+    model_id: end.model ?? null,
+    latency: Math.round(end.latencyMs),
+  });
+  if (error) console.error(`Finishing post-game run ${runId} failed`, error.message);
+}
+
+/** Gives back a run the provider turned away before it wrote anything (the database checks it is hers). */
+export async function refundRun(supabase: Client, runId: string): Promise<void> {
+  const { error } = await supabase.rpc("refund_postgame_run", { run: runId });
+  if (error) console.error(`Refunding post-game run ${runId} failed`, error.message);
+}
+
+export async function readQuota(supabase: Client, kind: RunKind): Promise<PostgameQuota> {
+  const { data, error } = await supabase.rpc("postgame_quota", { run_kind: kind }).single();
+  check(error, "Reading the post-game quota");
+  return { hourLeft: data!.hour_left, dayLeft: data!.day_left, retryAt: data!.retry_at ?? undefined };
+}
+
+const translationView = (r: Tables<"postgame_translations">): TranslationView => ({
+  id: r.id,
+  playerId: r.player_id ?? undefined,
+  input: r.input,
+  paragraphs: Array.isArray(r.paragraphs)
+    ? (r.paragraphs as { en?: unknown; zh?: unknown }[]).map((p) => ({
+        en: typeof p?.en === "string" ? p.en : "",
+        zh: typeof p?.zh === "string" ? p.zh : "",
+      }))
+    : [],
+  model: r.model ?? undefined,
+  createdAt: r.created_at,
+});
+
+export async function readTranslations(supabase: Client, sessionId: string): Promise<TranslationView[]> {
+  const { data, error } = await supabase
+    .from("postgame_translations")
+    .select("*")
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  check(error, "Reading the translations");
+  return (data ?? []).map(translationView);
+}
+
+export async function saveTranslation(
+  supabase: Client,
+  sessionId: string,
+  t: {
+    playerId?: string;
+    input: "paste" | "audio";
+    source: string;
+    paragraphs: { en: string; zh: string }[];
+    model: string;
+    transcribeModel?: string;
+  },
+): Promise<TranslationView> {
+  const { data, error } = await supabase
+    .from("postgame_translations")
+    .insert({
+      session_id: sessionId,
+      player_id: t.playerId ?? null,
+      input: t.input,
+      source: t.source,
+      zh: t.paragraphs.map((p) => p.zh).join("\n\n"),
+      paragraphs: t.paragraphs,
+      model: t.model,
+      transcribe_model: t.transcribeModel ?? null,
+    })
+    .select("*")
+    .single();
+  check(error, "Saving the translation");
+  return translationView(data!);
+}
+
+/** Her interview style; the empty one when she has none (or before migration 0019). */
+export async function readStyleOf(supabase: Client): Promise<InterviewStyle> {
+  const { data, error } = await supabase.from("interview_styles").select("description, examples").maybeSingle();
+  if (error && MISSING.has(error.code)) return readStyle(null);
+  check(error, "Reading the interview style");
+  return readStyle(data);
+}
+
+export async function saveStyleOf(supabase: Client, style: InterviewStyle): Promise<void> {
+  const { error } = await supabase
+    .from("interview_styles")
+    .upsert(
+      { description: style.description, examples: style.examples, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+  check(error, "Saving the interview style");
+}

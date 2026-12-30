@@ -30,6 +30,8 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
         // The Prep tab has its own accounts too, so it runs beside the prep tests.
         { name: `${name} prep`, use, testMatch: /prep(-tab)?\.spec\.ts/ },
+        // Post-game interviews: their own account per device, and a scripted live game per device.
+        { name: `${name} postgame`, use, testMatch: /postgame\.spec\.ts/ },
         // Its own account per device, like prep: its devices and settings are its own.
         { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
       ]
@@ -58,11 +60,11 @@ export default defineConfig({
     ...(process.env.E2E_BASE_URL
       ? []
       : [
-          // The model APIs pregame prep uses, faked.
+          // The model APIs pregame prep and post-game interviews use, and ESPN's live game, faked.
           {
             command: "node tests/e2e/mock-ai.mjs",
             url: `http://127.0.0.1:${mockAiPort}/health`,
-            env: { MOCK_AI_PORT: String(mockAiPort) },
+            env: { ...(process.env as Record<string, string>), MOCK_AI_PORT: String(mockAiPort) },
             reuseExistingServer: !process.env.CI,
           },
           {
@@ -83,6 +85,15 @@ export default defineConfig({
               PREP_GEMINI_MODEL: "",
               PREP_GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite",
               PREP_CLAUDE_MODEL: "",
+              // Post-game interviews: the default models, and ESPN's live game from the stand-in, which plays a
+              // game a test scripts (and passes every other through to ESPN).
+              POSTGAME_GEMINI_MODEL: "",
+              POSTGAME_GEMINI_FALLBACK_MODEL: "",
+              POSTGAME_TRANSLATE_MODEL: "",
+              POSTGAME_TRANSLATE_FALLBACK_MODEL: "",
+              POSTGAME_TRANSCRIBE_MODEL: "",
+              POSTGAME_TRANSCRIBE_FALLBACK_MODEL: "",
+              ESPN_LIVE_BASE_URL: `http://127.0.0.1:${mockAiPort}/espn`,
               // A public key for the notification controls (tests/e2e/push.spec.ts fakes the push service); no
               // private key, so nothing is ever sent.
               NEXT_PUBLIC_VAPID_PUBLIC_KEY: E2E_VAPID_PUBLIC_KEY,
