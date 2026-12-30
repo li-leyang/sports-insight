@@ -90,7 +90,7 @@ Data sources:
 
 Caching and freshness:
 
-- ESPN reads are cached on the server; the slowest tables (league stats, profiles, records, salaries) are in the shared remote cache and kept warm by `/api/warm`.
+- ESPN reads are cached on the server; the slowest tables (league stats, profiles, records, salaries) are in the shared remote cache and kept warm by the schedule's cache warming.
 - Box scores are fetched from ESPN once and kept in Supabase, so a page only fetches the games played since.
 - Generated data files are refreshed into the `datasets` table without a deploy; pages read the newer of that copy and the committed file.
 - Every data card says when its source was read, in amber when it is late or its last refresh failed.
@@ -101,19 +101,22 @@ Details in [docs/data.md](docs/data.md).
 
 One-time setup of Supabase, Gmail, Vercel and releases is in [docs/operations.md](docs/operations.md).
 
-### Vercel schedules
+### Vercel schedule
 
-All are `POST` with `Authorization: Bearer <CRON_SECRET>`, defined in `vercel.json`.
+`vercel.json` has one schedule, `tick`: `POST /api/tick` every 15 minutes (`*/15 * * * *`) with `Authorization: Bearer <CRON_SECRET>`.
+That is about 2,976 runs a month, inside Vercel Hobby's [5,000 schedule runs per billing period](https://vercel.com/docs/schedules/limits) (manual runs count too; over the limit, Vercel skips every scheduled run until the next period).
+Each tick (`src/features/schedule`) runs the jobs that are due side by side, each within its own budget, so one failing or timing out never stops the others:
 
-| Schedule            | Cron           | Route                    | Runs a month |
-| ------------------- | -------------- | ------------------------ | ------------ |
-| `travel-gmail-sync` | `*/15 * * * *` | `/api/travel/gmail/sync` | about 2,980  |
-| `brief-news`        | `*/15 * * * *` | `/api/brief/news`        | about 2,980  |
-| `brief-media`       | `5 * * * *`    | `/api/brief/media`       | about 740    |
-| `warm-cache`        | `*/30 * * * *` | `/api/warm`              | about 1,490  |
+| Job                                   | When                                                | Budget |
+| ------------------------------------- | --------------------------------------------------- | ------ |
+| Gmail sync (`/api/travel/gmail/sync`) | Every tick                                          | 60 s   |
+| Brief news (`/api/brief/news`)        | Every tick                                          | 120 s  |
+| Brief media (`/api/brief/media`)      | Once its last success in `brief_runs` is 50 min old | 120 s  |
+| Cache warming (`/api/warm`)           | Ticks in the quarter hours from :00 and :30         | 120 s  |
 
-Vercel Hobby allows 5,000 schedule runs per billing period and skips every run after that.
-These four come to about 8,200 a month, over the budget; folding them into one `/api/tick` every 15 minutes (about 2,980) is in progress.
+Hobby may start a run anywhere in its 15 minutes, so nothing depends on the exact minute.
+The tick logs each job's outcome and answers 500 when any failed, so the schedule's history shows it.
+Each job's own route stays for manual runs and the GitHub Actions fallback; a new scheduled job belongs in the tick, not in a new `vercel.json` entry.
 
 ### GitHub Actions workflows
 

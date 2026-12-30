@@ -34,7 +34,7 @@ This page has the one-time setup and the longer procedures.
 4. Create a token at [vercel.com/account/tokens](https://vercel.com/account/tokens), and add the repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (`orgId` and `projectId` from the gitignored `.vercel/project.json`).
    Until all three exist, releases are tagged but not deployed.
 
-Schedules: Vercel Hobby allows 5,000 schedule runs per billing period; the four schedules in `vercel.json` come to about 8,200 a month, which is why they are being folded into one `/api/tick` every 15 minutes.
+Schedules: `vercel.json` has the single `tick` schedule, described in the [README](../README.md#vercel-schedule).
 If Schedules isn't available, set the repository variable `BRIEF_SCHEDULE_FALLBACK` to `true` with the secrets `BRIEF_SITE_URL` and `CRON_SECRET`, and [brief-schedule.yml](../.github/workflows/brief-schedule.yml) calls the brief's routes instead.
 
 ## Versions, releases and deploys

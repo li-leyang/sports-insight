@@ -10,7 +10,7 @@
 - Every data card has a stamp such as "Updated 3 min ago · ESPN" (`src/components/ui/freshness-stamp.tsx`), with the exact time in its tooltip.
 - It shows when the numbers were read from their source: cached functions return the read time with the data (`getXFetched` in `src/lib/espn/client.ts`, `src/lib/freshness.ts`), so a cache hit keeps the original time.
 - A card built from several sources shows the oldest read; data past its refresh schedule, or whose last refresh failed, shows amber.
-- The slow shared-cache entries (league numbers, profiles, Records, this season's salaries, standings, search index) are kept warm by `POST /api/warm` every 30 minutes; a stale entry is served at once and refreshed in the background.
+- The slow shared-cache entries (league numbers, profiles, Records, this season's salaries, standings, search index) are kept warm every 30 minutes by the cache warming in `/api/tick` (see the [README](../README.md#vercel-schedule)), and `POST /api/warm` runs it by hand; a stale entry is served at once and refreshed in the background.
 
 ## Datasets table
 

@@ -6,7 +6,7 @@ import { gmailSetup, syncAll } from "@/features/travel-import/gmail/sync";
 import { BUDGET_MS, type TickJob, tickJobs } from "./tick";
 import { warmCaches } from "./warm";
 
-export interface JobOutcome {
+interface JobOutcome {
   ok: boolean;
   ms: number;
   /** What the job answered, or why it failed or timed out. */
