@@ -27,7 +27,7 @@ export default async function TripsPage({ searchParams }: PageProps<"/[locale]/t
     <Suspense
       fallback={
         <>
-          <PageHeader title={t("trips.title")} />
+          <PageHeader title={t("trips.title")} subtitle={t("trips.subtitle")} />
           <Skeleton className="h-96" />
         </>
       }

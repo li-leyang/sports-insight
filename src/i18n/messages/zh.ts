@@ -627,6 +627,7 @@ export const zh: Messages = {
   },
   trips: {
     title: "行程",
+    subtitle: "关联邮箱，管理未来的出差行程，可以同步到日历。这个功能还在完善中。",
     addTrip: "新建行程",
     editTrip: "编辑行程",
     noTrips: "还没有行程",

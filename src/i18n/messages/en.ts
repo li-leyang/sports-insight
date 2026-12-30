@@ -644,6 +644,7 @@ export const en = {
   },
   trips: {
     title: "Trips",
+    subtitle: "Link your email to manage upcoming work trips and add them to your calendar. Still a work in progress.",
     addTrip: "New trip",
     editTrip: "Edit trip",
     noTrips: "No trips yet",
