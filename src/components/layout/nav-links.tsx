@@ -17,6 +17,8 @@ function isActive(pathname: string | undefined, locale: Locale, path: string): b
   if (path === "/") return pathname === full;
   // Team and player pages live under Players & Teams.
   if (path === "/explore") return /^\/\w+\/(explore|teams|players)(\/|$)/.test(pathname);
+  // A game's interview workspace lives under Post-game.
+  if (path === "/postgame" && /^\/\w+\/games\/\d+\/postgame(\/|$)/.test(pathname)) return true;
   return pathname === full || pathname.startsWith(`${full}/`);
 }
 

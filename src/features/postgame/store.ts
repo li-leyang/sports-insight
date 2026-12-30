@@ -4,21 +4,31 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { isSetCheckpoint, type SetCheckpoint } from "./checkpoints";
 import type { Snapshot, StampedNote } from "./grounding";
-import { freeSlot, readStyle, type InterviewStyle, type Phase } from "./inputs";
-import type { PostgameQuota, RunKind } from "./quota";
+import { freeSlot, readStyle, type InterviewStyle } from "./inputs";
+import { POSTGAME_LIMITS, type PostgameQuota, type RunKind } from "./quota";
 import { readQuestions, type DraftSet } from "./schema";
-import type { Mode, NoteView, QuestionSetView, RunView, SessionView, ShortlistEntry, TranslationView } from "./types";
+import type {
+  Mode,
+  NoteView,
+  QuestionSetView,
+  RunView,
+  SessionView,
+  ShortlistEntry,
+  TranslationView,
+  Usage,
+} from "./types";
 
 export type Client = SupabaseClient<Database>;
 
 /**
- * The tables come with migration 0019. Until it is applied, PostgREST answers "table not found" (PGRST205) or
- * Postgres "undefined table" (42P01) / "undefined function" (42883, PGRST202), and the page says the feature
- * needs a database update instead of failing.
+ * The tables come with migration 0019, and their round-2 shape with 0021. Until both are applied, PostgREST
+ * answers "table not found" (PGRST205), "column not found" (PGRST204) or "function not found" (PGRST202), or
+ * Postgres "undefined table" (42P01) / "undefined column" (42703) / "undefined function" (42883), and the page says
+ * the feature needs a database update instead of failing.
  */
 export class NotReady extends Error {}
 
-const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883"]);
+const MISSING = new Set(["PGRST205", "PGRST204", "PGRST202", "42P01", "42703", "42883"]);
 
 function check(error: PostgrestError | null, what: string): void {
   if (!error) return;
@@ -31,12 +41,14 @@ const STALE_RUN_MS = 2 * 60_000;
 
 const sessionView = (row: Tables<"postgame_sessions">): SessionView => ({
   id: row.id,
-  phase: row.phase,
   mode: row.mode,
+  ...(row.interview_team_id && { interviewTeamId: row.interview_team_id }),
   ...(row.confirmed_player_id &&
     row.confirmed_team_id && {
       confirmed: { playerId: row.confirmed_player_id, teamId: row.confirmed_team_id, at: row.confirmed_at ?? "" },
     }),
+  ...(row.ended_at && { endedAt: row.ended_at }),
+  ...(row.done_at && row.done_by && { doneAt: row.done_at, doneBy: row.done_by }),
 });
 
 /** Her session for the game, made the first time she opens its page. */
@@ -67,13 +79,24 @@ export async function findSession(supabase: Client, gameId: string): Promise<Ses
 export async function updateSession(
   supabase: Client,
   sessionId: string,
-  patch: { phase?: Phase; mode?: Mode; confirmed?: { playerId: string; teamId: string } | null },
+  patch: {
+    mode?: Mode;
+    interviewTeamId?: string | null;
+    confirmed?: { playerId: string; teamId: string } | null;
+    endedAt?: string;
+    done?: { by: "user" | "auto" } | null;
+  },
 ): Promise<void> {
   const { error } = await supabase
     .from("postgame_sessions")
     .update({
-      ...(patch.phase && { phase: patch.phase }),
       ...(patch.mode && { mode: patch.mode }),
+      ...(patch.interviewTeamId !== undefined && { interview_team_id: patch.interviewTeamId }),
+      ...(patch.endedAt && { ended_at: patch.endedAt }),
+      ...(patch.done !== undefined && {
+        done_at: patch.done ? new Date().toISOString() : null,
+        done_by: patch.done?.by ?? null,
+      }),
       ...(patch.confirmed !== undefined && {
         confirmed_player_id: patch.confirmed?.playerId ?? null,
         confirmed_team_id: patch.confirmed?.teamId ?? null,
@@ -201,7 +224,7 @@ export async function readSets(supabase: Client, sessionId: string, since?: stri
 
 export async function saveSets(
   supabase: Client,
-  run: { id: string; sessionId: string; teamId: string; checkpoint: SetCheckpoint },
+  run: { id: string; sessionId: string; checkpoint: SetCheckpoint },
   sets: DraftSet[],
   snapshot: Snapshot,
   model: string,
@@ -211,7 +234,7 @@ export async function saveSets(
       run_id: run.id,
       session_id: run.sessionId,
       scenario: s.scenario,
-      team_id: run.teamId,
+      team_id: s.teamId,
       player_id: s.scenario === "player" ? (s.playerId ?? null) : null,
       checkpoint: run.checkpoint,
       snapshot: snapshot as unknown as Tables<"postgame_question_sets">["snapshot"],
@@ -226,7 +249,6 @@ const runView = (r: Tables<"postgame_runs">, now = Date.now()): RunView => ({
   id: r.id,
   trigger: r.trigger ?? "manual",
   checkpoint: checkpointOf(r.checkpoint),
-  teamId: r.team_id ?? "",
   status: r.status === "running" && now - Date.parse(r.started_at) > STALE_RUN_MS ? "failed" : r.status,
   error: r.error ?? (r.status === "running" && now - Date.parse(r.started_at) > STALE_RUN_MS ? "api" : undefined),
   model: r.model ?? undefined,
@@ -260,7 +282,6 @@ export async function startRun(
     kind: RunKind;
     trigger?: RunView["trigger"];
     checkpoint?: SetCheckpoint;
-    teamId?: string;
     model: string;
   },
 ): Promise<StartedRun> {
@@ -270,7 +291,6 @@ export async function startRun(
       run_kind: run.kind,
       run_trigger: run.trigger ?? null,
       run_checkpoint: run.checkpoint ?? null,
-      team: run.teamId ?? null,
       model_id: run.model,
     })
     .single();
@@ -300,16 +320,40 @@ export async function refundRun(supabase: Client, runId: string): Promise<void> 
   if (error) console.error(`Refunding post-game run ${runId} failed`, error.message);
 }
 
-export async function readQuota(supabase: Client, kind: RunKind): Promise<PostgameQuota> {
+async function readQuota(supabase: Client, kind: RunKind): Promise<PostgameQuota> {
   const { data, error } = await supabase.rpc("postgame_quota", { run_kind: kind }).single();
   check(error, "Reading the post-game quota");
   return { hourLeft: data!.hour_left, dayLeft: data!.day_left, retryAt: data!.retry_at ?? undefined };
+}
+
+/** Her runs left of every kind, for the page to show before she runs out. */
+export async function readUsage(supabase: Client): Promise<Usage> {
+  const kinds = Object.keys(POSTGAME_LIMITS) as RunKind[];
+  const quotas = await Promise.all(kinds.map((kind) => readQuota(supabase, kind)));
+  return Object.fromEntries(kinds.map((kind, i) => [kind, quotas[i]])) as Usage;
+}
+
+/** Her sessions, for the tab: by game. */
+export async function readSessions(
+  supabase: Client,
+): Promise<Map<string, SessionView & { gameId: string; createdAt: string }>> {
+  const { data, error } = await supabase
+    .from("postgame_sessions")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  check(error, "Reading the post-game sessions");
+  return new Map(
+    (data ?? []).map((r) => [r.game_id, { ...sessionView(r), gameId: r.game_id, createdAt: r.created_at }]),
+  );
 }
 
 const translationView = (r: Tables<"postgame_translations">): TranslationView => ({
   id: r.id,
   playerId: r.player_id ?? undefined,
   input: r.input,
+  status: r.status,
+  source: r.source,
   paragraphs: Array.isArray(r.paragraphs)
     ? (r.paragraphs as { en?: unknown; zh?: unknown }[]).map((p) => ({
         en: typeof p?.en === "string" ? p.en : "",
@@ -331,32 +375,51 @@ export async function readTranslations(supabase: Client, sessionId: string): Pro
   return (data ?? []).map(translationView);
 }
 
+/**
+ * Saves a translated answer: a new one, or the pending one (`pendingId`) now translated. Saved as pending (no
+ * Chinese yet) when `paragraphs` is undefined: the provider turned it away, to translate later.
+ */
 export async function saveTranslation(
   supabase: Client,
   sessionId: string,
   t: {
+    pendingId?: string;
     playerId?: string;
     input: "paste" | "audio";
     source: string;
-    paragraphs: { en: string; zh: string }[];
-    model: string;
+    paragraphs?: { en: string; zh: string }[];
+    model?: string;
     transcribeModel?: string;
   },
 ): Promise<TranslationView> {
-  const { data, error } = await supabase
-    .from("postgame_translations")
-    .insert({
-      session_id: sessionId,
-      player_id: t.playerId ?? null,
-      input: t.input,
-      source: t.source,
-      zh: t.paragraphs.map((p) => p.zh).join("\n\n"),
-      paragraphs: t.paragraphs,
-      model: t.model,
-      transcribe_model: t.transcribeModel ?? null,
-    })
-    .select("*")
-    .single();
+  const done = t.paragraphs
+    ? {
+        status: "done" as const,
+        zh: t.paragraphs.map((p) => p.zh).join("\n\n"),
+        paragraphs: t.paragraphs,
+        model: t.model ?? null,
+      }
+    : { status: "pending" as const, zh: "", paragraphs: [], model: null };
+  const { data, error } = t.pendingId
+    ? await supabase
+        .from("postgame_translations")
+        .update({ ...done, player_id: t.playerId ?? null })
+        .eq("id", t.pendingId)
+        .eq("session_id", sessionId)
+        .select("*")
+        .single()
+    : await supabase
+        .from("postgame_translations")
+        .insert({
+          session_id: sessionId,
+          player_id: t.playerId ?? null,
+          input: t.input,
+          source: t.source,
+          ...done,
+          transcribe_model: t.transcribeModel ?? null,
+        })
+        .select("*")
+        .single();
   check(error, "Saving the translation");
   return translationView(data!);
 }

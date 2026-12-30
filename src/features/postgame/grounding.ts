@@ -93,9 +93,9 @@ function teamLine(side: LiveSide): string {
 
 export interface GroundingInput {
   game: LiveGame;
-  /** The team being interviewed. */
-  teamId: string;
-  /** Players to write a set for (shortlisted, or the one PR confirmed), by id. */
+  /** The teams to write a team set for, the one she interviews first. */
+  teamIds: string[];
+  /** Players to write a set for (her ticked players, on either team), by id. */
   playerIds: string[];
   notes: StampedNote[];
 }
@@ -105,19 +105,31 @@ export interface Grounding {
   /** Every number the text has, for checking the questions. */
   known: Set<string>;
   snapshot: Snapshot;
-  /** The players asked for that are in the box score (the rest haven't played: no set for them). */
-  playerIds: string[];
+  /** The players asked for that are in the box score (the rest haven't played: no set for them), with their team. */
+  players: { id: string; teamId: string }[];
+  /** The teams asked for that are in the game. */
+  teams: { id: string; abbreviation: string }[];
 }
 
-/** The data block of the prompt for one team at one moment. */
-export function buildGrounding({ game, teamId, playerIds, notes }: GroundingInput): Grounding {
+/** The data block of the prompt at one moment, for the players and teams to write sets for. */
+export function buildGrounding({ game, teamIds, playerIds, notes }: GroundingInput): Grounding {
   const moments = readMoments(game);
   const sides = [game.away, game.home];
-  const team = sides.find((s) => s.teamId === teamId) ?? game.home;
-  const opponent = team === game.home ? game.away : game.home;
   const abbr = (id: string) => (id === game.home.teamId ? game.home.abbreviation : game.away.abbreviation);
   const nameOf = new Map(sides.flatMap((s) => s.players.map((p) => [p.id, p.name] as const)));
-  const margin = team.score - opponent.score;
+  const teamOf = new Map(sides.flatMap((s) => s.players.map((p) => [p.id, s] as const)));
+  const asked = playerIds.filter((id) => teamOf.has(id));
+  const teams = teamIds.filter((id) => sides.some((s) => s.teamId === id));
+  // The teams written for (sets for the team or its players), the one she interviews first.
+  const prepared = [...new Set([...teams, ...asked.map((id) => teamOf.get(id)!.teamId)])];
+  const standing = (team: LiveSide) => {
+    const opponent = team === game.home ? game.away : game.home;
+    const margin = team.score - opponent.score;
+    if (margin === 0) return "tied";
+    if (game.state === "post") return margin > 0 ? `won by ${margin}` : `lost by ${-margin}`;
+    return margin > 0 ? `leads by ${margin}` : `trails by ${-margin}`;
+  };
+  const sideOf = (id: string) => sides.find((s) => s.teamId === id)!;
   const status =
     game.state === "post"
       ? `Final${(game.period ?? 4) > 4 ? ` (${periodName(game.period!)})` : ""}`
@@ -126,16 +138,6 @@ export function buildGrounding({ game, teamId, playerIds, notes }: GroundingInpu
         : game.betweenPeriods
           ? `End of ${periodName(game.period ?? 1)}`
           : `${periodName(game.period ?? 1)} ${game.clock ?? ""} left`.trim();
-  const standing =
-    margin === 0
-      ? "tied"
-      : game.state === "post"
-        ? margin > 0
-          ? `won by ${margin}`
-          : `lost by ${-margin}`
-        : margin > 0
-          ? `leads by ${margin}`
-          : `trails by ${-margin}`;
 
   const lines: string[] = [];
   lines.push("<game>");
@@ -146,13 +148,19 @@ export function buildGrounding({ game, teamId, playerIds, notes }: GroundingInpu
     if (s.periods.length)
       lines.push(`${s.abbreviation} by period: ${s.periods.map((n, i) => `${periodName(i + 1)} ${n}`).join(", ")}`);
   }
-  lines.push(`Interviewing: ${team.name} (${team.abbreviation}), who ${standing}.`);
+  for (const id of prepared) {
+    const team = sideOf(id);
+    lines.push(`Preparing: ${team.name} (${team.abbreviation}), who ${standing(team)}.`);
+  }
   lines.push("</game>");
 
-  for (const side of [team, opponent]) {
+  // The prepared teams' full box scores; the other team's top 5 scorers, for context.
+  const order = [...prepared.map(sideOf), ...sides.filter((s) => !prepared.includes(s.teamId))];
+  for (const side of order) {
+    const full = prepared.includes(side.teamId);
     lines.push("");
-    lines.push(`<box_score team="${side.abbreviation}"${side === team ? ' interviewing="yes"' : ""}>`);
-    const players = side === team ? side.players : [...side.players].sort((a, b) => b.pts - a.pts).slice(0, 5);
+    lines.push(`<box_score team="${side.abbreviation}"${full ? ' preparing="yes"' : ""}>`);
+    const players = full ? side.players : [...side.players].sort((a, b) => b.pts - a.pts).slice(0, 5);
     for (const p of players) lines.push(playerLine(p, moments.pointsByPeriod.get(p.id)));
     lines.push(teamLine(side));
     lines.push("</box_score>");
@@ -195,13 +203,18 @@ export function buildGrounding({ game, teamId, playerIds, notes }: GroundingInpu
   } else lines.push("(none yet)");
   lines.push("</sideline_notes>");
 
-  const inBox = new Map(team.players.map((p) => [p.id, p] as const));
-  const asked = playerIds.filter((id) => inBox.has(id));
   lines.push("");
   lines.push("<players>");
-  if (asked.length) for (const id of asked) lines.push(`- id ${id}: ${inBox.get(id)!.name}`);
-  else lines.push("(none: write the team set only)");
+  if (asked.length) {
+    for (const id of asked) lines.push(`- id ${id}: ${nameOf.get(id)}, ${teamOf.get(id)!.abbreviation}`);
+  } else lines.push("(none: write the team sets only)");
   lines.push("</players>");
+
+  lines.push("");
+  lines.push("<team_sets>");
+  if (teams.length) for (const id of teams) lines.push(`- ${abbr(id)}: ${sideOf(id).name}`);
+  else lines.push("(none)");
+  lines.push("</team_sets>");
 
   const text = lines.join("\n");
   const latest = moments.runs.at(-1);
@@ -218,6 +231,7 @@ export function buildGrounding({ game, teamId, playerIds, notes }: GroundingInpu
         run: `${abbr(latest.teamId)} ${latest.for}-${latest.against} run, ${at(latest.start)} to ${at(latest.end)}`,
       }),
     },
-    playerIds: asked,
+    players: asked.map((id) => ({ id, teamId: teamOf.get(id)!.teamId })),
+    teams: teams.map((id) => ({ id, abbreviation: abbr(id) })),
   };
 }

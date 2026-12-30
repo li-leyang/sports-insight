@@ -6,8 +6,10 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { readerTipOff } from "@/features/games/components/game-hero";
+import type { TeamInfo } from "@/features/postgame/components/player-bits";
 import { PostgameWorkbench } from "@/features/postgame/components/postgame-workbench";
-import type { TeamInfo } from "@/features/postgame/components/team-panel";
+import { StatusPill } from "@/features/postgame/components/status-pill";
 import { loadPostgame } from "@/features/postgame/page-data";
 import { postgameModels } from "@/features/postgame/provider";
 import { teamName } from "@/i18n/names";
@@ -15,6 +17,7 @@ import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
 import { getGame, getGameFetched } from "@/lib/espn/client";
 import type { Game } from "@/lib/nba/types";
+import { getTimeZone } from "@/lib/time-zone";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/games/[id]/postgame">): Promise<Metadata> {
   const { id } = await params;
@@ -26,8 +29,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/games/[i
 }
 
 /**
- * The post-game interview page for one game: the sideline notes, the shortlist for PR, the question sets the game's
- * checkpoints bring, PR's pick or the fallback, and the answer's translation. Built for a phone in one hand.
+ * The post-game interview workspace for one game (from the Post-game tab, or the game's page): open from tip-off
+ * until the interview is done. Built for a phone in one hand.
  */
 export default function PostgamePage({ params }: PageProps<"/[locale]/games/[id]/postgame">) {
   return (
@@ -42,7 +45,7 @@ async function PostgameContent({ params }: Pick<PageProps<"/[locale]/games/[id]/
   const read = await getGameFetched(id);
   const game = read.data;
   if (!game) notFound();
-  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const [locale, t, timeZone] = await Promise.all([getLocale(), getT(), getTimeZone()]);
   const side = (s: Game["home"]): TeamInfo => ({
     id: s.team.id,
     name: teamName(s.team, locale, true),
@@ -50,21 +53,32 @@ async function PostgameContent({ params }: Pick<PageProps<"/[locale]/games/[id]/
     logo: s.team.logo,
   });
   const teams: [TeamInfo, TeamInfo] = [side(game.away), side(game.home)];
-  const data = await loadPostgame(game.id, [game.away.team.id, game.home.team.id]);
+  const data = await loadPostgame(game.id, [game.away.team.id, game.home.team.id], game);
+  const status = typeof data === "object" ? data.status : undefined;
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
       <header className="grid grid-cols-1 gap-1">
-        <Link
-          href={localePath(locale, `/games/${game.id}`)}
-          className="flex h-9 w-fit items-center gap-1.5 text-sm font-medium text-white/55 transition hover:text-white"
-        >
-          <ArrowLeft className="size-4" />
-          {t("postgame.backToGame")}
-        </Link>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("postgame.title")}</h1>
-        <p className="text-sm text-white/55">
-          {teams[0].name} {t("common.at")} {teams[1].name}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href={localePath(locale, "/postgame")}
+            className="-ml-2 flex h-11 w-fit items-center gap-1.5 rounded-full px-2 text-sm font-medium text-white/60 transition hover:text-white"
+          >
+            <ArrowLeft className="size-4" />
+            {t("postgame.backToTab")}
+          </Link>
+          <Link
+            href={localePath(locale, `/games/${game.id}`)}
+            className="flex h-11 items-center rounded-full px-2 text-sm font-medium text-white/50 transition hover:text-white"
+          >
+            {t("postgame.toGame")}
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {teams[0].name} <span className="text-white/40">@</span> {teams[1].name}
+          </h1>
+          {status && <StatusPill status={status} t={t} />}
+        </div>
       </header>
       {data === undefined ? (
         <Card>
@@ -78,6 +92,8 @@ async function PostgameContent({ params }: Pick<PageProps<"/[locale]/games/[id]/
         <PostgameWorkbench
           gameId={game.id}
           teams={teams}
+          tipOff={readerTipOff(game.date, timeZone, locale)}
+          scheduled={{ state: game.state, date: game.date }}
           initial={data}
           configured={postgameModels("questions", process.env).length > 0}
         />

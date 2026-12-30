@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 
-/** Players she can submit to PR, per team. The database holds the same limit (migration 0019). */
+/** Players she can tick for questions (and submit to PR), per team. The database holds the same limit (0019). */
 export const SHORTLIST_MAX = 3;
 export const NOTE_MAX = 500;
 /** About 3,000 words: a long answer, well past what one player says in one go. */
@@ -35,25 +35,31 @@ export const shortlistSchema = z.object({
   on: z.boolean(),
 });
 
-export type Phase = "shortlisting" | "awaiting_pr" | "confirmed" | "fallback" | "done";
+/** The team she interviews; null goes back to following the game (the team ahead). */
+export const interviewTeamSchema = z.object({ gameId: id, teamId: teamId.nullable() });
 
-export const phaseSchema = z.discriminatedUnion("phase", [
-  z.object({ gameId: id, phase: z.literal("confirmed"), teamId, playerId: id }),
-  z.object({ gameId: id, phase: z.enum(["shortlisting", "awaiting_pr", "fallback", "done"]) }),
-]);
-
-export const generateSchema = z.object({
-  teamId,
-  /** Only this player (PR just confirmed them); else every shortlisted player and the team. */
-  playerId: id.optional(),
-  trigger: z.enum(["manual", "confirm"]).default("manual"),
+/** The player PR assigned, or none. */
+export const prPickSchema = z.object({
+  gameId: id,
+  pick: z.object({ teamId, playerId: id }).nullable(),
 });
+
+/** She finished the interview (or opened it again). */
+export const doneSchema = z.object({ gameId: id, done: z.boolean() });
+
+/**
+ * Her "Generate": every ticked player on both teams and the teams' own questions, in one go. `force` writes them
+ * again even when nothing has changed since the last ones.
+ */
+export const generateSchema = z.object({ force: z.boolean().default(false) });
 
 export const translateSchema = z.object({
   source: z.string().trim().min(1).max(SOURCE_MAX),
   input: z.enum(["paste", "audio"]).default("paste"),
   playerId: id.optional(),
   transcribeModel: z.string().max(100).optional(),
+  /** A pending answer (saved when the free quota ran out), translated now. */
+  pendingId: z.uuid().optional(),
 });
 
 const example = z.object({

@@ -492,6 +492,8 @@ export interface LiveGame {
   clock?: string;
   /** Between periods (the clock has run out and the next hasn't started). */
   betweenPeriods: boolean;
+  /** Once over: when it ended, from ESPN's "End Game" play (ISO). */
+  endedAt?: string;
   home: LiveSide;
   away: LiveSide;
   plays: LivePlay[];

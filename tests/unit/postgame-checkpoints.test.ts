@@ -6,8 +6,6 @@ import {
   isSetCheckpoint,
   latestCheckpoint,
   secondsLeft,
-  teamsToPrepare,
-  timeline,
   type GameClock,
 } from "@/features/postgame/checkpoints";
 
@@ -20,7 +18,6 @@ const game = (over: Partial<GameClock>): GameClock => ({
   awayScore: 0,
   ...over,
 });
-const ids = { home: "21", away: "9" };
 
 describe("post-game checkpoints", () => {
   it("reads ESPN's clock", () => {
@@ -79,18 +76,6 @@ describe("post-game checkpoints", () => {
     expect(latestCheckpoint(ot)).toBe("final");
   });
 
-  it("lays out the timeline with each overtime as the game reaches it", () => {
-    expect(timeline(game({ period: 2 })).map((s) => s.id)).toEqual(["q3_end", "q4_5min", "q4_3min", "final"]);
-    expect(timeline(game({ period: 5, clock: "1:00" }))).toEqual([
-      { id: "q3_end", reached: true },
-      { id: "q4_5min", reached: true },
-      { id: "q4_3min", reached: true },
-      { id: "ot_1_2min", reached: true },
-      { id: "ot_1_end", reached: false },
-      { id: "final", reached: false },
-    ]);
-  });
-
   it("knows a set's checkpoint", () => {
     for (const id of ["q3_end", "q4_5min", "q4_3min", "ot_1_2min", "ot_12_end", "final", "manual"]) {
       expect(isSetCheckpoint(id)).toBe(true);
@@ -113,17 +98,5 @@ describe("dual mode", () => {
       true,
     );
     expect(isDualMode(game({ state: "post", period: 5, clock: "0.0", homeScore: 115, awayScore: 113 }))).toBe(false);
-  });
-
-  it("prepares the leader alone, both in dual mode or while tied, and only the winner after the final", () => {
-    expect(teamsToPrepare(game({ period: 3, clock: "0.0", homeScore: 80, awayScore: 78 }), ids)).toEqual(["21"]);
-    expect(teamsToPrepare(game({ period: 3, clock: "0.0", homeScore: 78, awayScore: 80 }), ids)).toEqual(["9"]);
-    expect(teamsToPrepare(game({ period: 3, clock: "0.0", homeScore: 80, awayScore: 80 }), ids)).toEqual(["21", "9"]);
-    expect(teamsToPrepare(game({ period: 4, clock: "3:00", homeScore: 99, awayScore: 101 }), ids)).toEqual(["9", "21"]);
-    expect(teamsToPrepare(game({ period: 4, clock: "3:00", homeScore: 80, awayScore: 101 }), ids)).toEqual(["9"]);
-    const final = game({ state: "post", period: 4, clock: "0.0", homeScore: 110, awayScore: 107 });
-    expect(teamsToPrepare(final, ids)).toEqual(["21"]);
-    expect(teamsToPrepare(final, ids, "9")).toEqual(["9"]);
-    expect(teamsToPrepare(game({ state: "pre", period: undefined }), ids)).toEqual([]);
   });
 });

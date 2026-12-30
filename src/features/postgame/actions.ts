@@ -2,11 +2,20 @@
 
 import { requireUserClient } from "@/lib/auth";
 import { getLiveGameFetched } from "@/lib/espn/client";
-import { noteSchema, phaseSchema, shortlistSchema, styleSchema, type InterviewStyle } from "./inputs";
+import {
+  doneSchema,
+  interviewTeamSchema,
+  noteSchema,
+  prPickSchema,
+  shortlistSchema,
+  styleSchema,
+  type InterviewStyle,
+} from "./inputs";
 import {
   addNote,
   addToShortlist,
   ensureSession,
+  findSession,
   NotReady,
   readShortlist,
   removeFromShortlist,
@@ -76,29 +85,43 @@ export async function shortlistAction(input: {
   });
 }
 
-/** Moves the interview along: submitted to PR, PR's pick, the fallback, done (or back to picking). */
-export async function phaseAction(
-  input: { gameId: string; phase: "confirmed"; teamId: string; playerId: string } | { gameId: string; phase: string },
-): Promise<Result<SessionView>> {
-  const parsed = phaseSchema.safeParse(input);
+/** The session as it is now, after a change. */
+async function changed(gameId: string, patch: Parameters<typeof updateSession>[2]): Promise<Result<SessionView>> {
+  const { supabase } = await requireUserClient();
+  const session = await ensureSession(supabase, gameId);
+  await updateSession(supabase, session.id, patch);
+  return { ok: true, value: (await findSession(supabase, gameId)) ?? session };
+}
+
+/** The team she interviews (until the final, when it is the winner); null to follow the game again. */
+export async function interviewTeamAction(input: {
+  gameId: string;
+  teamId: string | null;
+}): Promise<Result<SessionView>> {
+  const parsed = interviewTeamSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  return guarded(async () => {
-    const { supabase } = await requireUserClient();
-    const session = await ensureSession(supabase, parsed.data.gameId);
-    const value = parsed.data;
-    const confirmed = value.phase === "confirmed" ? { playerId: value.playerId, teamId: value.teamId } : null;
-    // Going back to picking or to waiting on PR forgets PR's pick; the fallback and done keep it.
-    const keep = value.phase === "fallback" || value.phase === "done";
-    await updateSession(supabase, session.id, { phase: value.phase, ...(keep ? {} : { confirmed }) });
-    return {
-      ok: true,
-      value: {
-        ...session,
-        phase: value.phase,
-        ...(keep ? {} : { confirmed: confirmed ? { ...confirmed, at: new Date().toISOString() } : undefined }),
-      },
-    };
-  });
+  return guarded(() => changed(parsed.data.gameId, { interviewTeamId: parsed.data.teamId }));
+}
+
+/**
+ * The player PR assigned, changed as often as PR changes its mind, or none. His team becomes the one she
+ * interviews. Writes no questions by itself.
+ */
+export async function prPickAction(input: {
+  gameId: string;
+  pick: { teamId: string; playerId: string } | null;
+}): Promise<Result<SessionView>> {
+  const parsed = prPickSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { gameId, pick } = parsed.data;
+  return guarded(() => changed(gameId, { confirmed: pick, ...(pick && { interviewTeamId: pick.teamId }) }));
+}
+
+/** She finished the interview (it moves to the archive), or opened it again. */
+export async function doneAction(input: { gameId: string; done: boolean }): Promise<Result<SessionView>> {
+  const parsed = doneSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  return guarded(() => changed(parsed.data.gameId, { done: parsed.data.done ? { by: "user" } : null }));
 }
 
 /** Saves her interview style (Profile). */

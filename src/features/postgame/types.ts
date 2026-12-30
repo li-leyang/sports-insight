@@ -3,17 +3,27 @@
  */
 import type { SetCheckpoint } from "./checkpoints";
 import type { Snapshot } from "./grounding";
-import type { Phase } from "./inputs";
+import type { PostgameQuota, RunKind } from "./quota";
 import type { Question } from "./schema";
 
 export type Mode = "single" | "dual";
 
 export interface SessionView {
   id: string;
-  phase: Phase;
   mode: Mode;
+  /** The team she chose to interview; unset, the page follows the game (the team ahead, the winner once over). */
+  interviewTeamId?: string;
+  /** The player PR assigned. */
   confirmed?: { playerId: string; teamId: string; at: string };
+  /** When ESPN says the game ended. */
+  endedAt?: string;
+  /** When the interview was finished, by her or by itself 2 hours after the final. */
+  doneAt?: string;
+  doneBy?: "user" | "auto";
 }
+
+/** Her runs left of each kind, this hour and today. */
+export type Usage = Record<RunKind, PostgameQuota>;
 
 export interface ShortlistEntry {
   teamId: string;
@@ -47,9 +57,8 @@ export interface QuestionSetView {
 
 export interface RunView {
   id: string;
-  trigger: "checkpoint" | "manual" | "confirm";
+  trigger: "checkpoint" | "manual";
   checkpoint: SetCheckpoint;
-  teamId: string;
   status: "running" | "done" | "failed";
   error?: string;
   model?: string;
@@ -61,6 +70,10 @@ export interface TranslationView {
   id: string;
   playerId?: string;
   input: "paste" | "audio";
+  /** pending: saved when the free quota ran out, to translate later. */
+  status: "done" | "pending";
+  /** The answer as she pasted it (or as transcribed). */
+  source: string;
   paragraphs: { en: string; zh: string }[];
   model?: string;
   createdAt: string;
@@ -77,6 +90,7 @@ export interface LiveView {
   away: { id: string; abbreviation: string; score: number; winner?: boolean };
   /** Who has played, with their points so far, by team id: for the stat line beside each pick. */
   lines: Record<string, { pts: number; reb: number; ast: number; min: number }>;
+  endedAt?: string;
   fetchedAt: string;
 }
 
@@ -84,6 +98,8 @@ export interface LiveView {
 export interface PollResult {
   live?: LiveView;
   mode: Mode;
+  session?: SessionView;
+  usage?: Usage;
   /** Sets written since the `since` asked for (all, without one). */
   sets: QuestionSetView[];
   runs: RunView[];
@@ -100,8 +116,10 @@ export type PostgameError =
   | "not_found"
   | "rate_limited"
   | "provider_quota"
+  | "quota_daily"
   | "provider_busy"
   | "too_long"
   | "count_mismatch"
   | "mic_denied"
+  | "closed"
   | "api";

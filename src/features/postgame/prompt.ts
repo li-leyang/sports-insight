@@ -19,9 +19,10 @@ Facts (hard rules):
 - Don't refer to plays or moments that aren't in the data.
 
 Output:
-- All questions and intents in English.
-- One set for each player listed in <players> (scenario "player", playerId exactly as listed), and one fallback set about the team as a whole and its standout performers (scenario "team", playerId ""), usable when PR confirms a player too late to prepare: it must work for whichever player is brought over, so it speaks to the team's night and names its standouts.
-- ${QUESTIONS_MIN} to ${QUESTIONS_MAX} questions per set, each with an "intent": one short line on the angle (the moment, the run, the stretch or the note it draws on, and why it should get a good answer).
+- Questions in English, as she will ask them on air. Each "intent" in Simplified Chinese (简体中文), for her to read at a glance: one short plain line, no jargon, keeping names and numbers as in the data.
+- One set for each player listed in <players> (scenario "player", playerId exactly as listed, team his team's abbreviation), from his team's side of the game.
+- One set for each team listed in <team_sets> (scenario "team", team its abbreviation as listed, playerId ""): about the team as a whole and its standout performers, usable when PR brings over a player too late to prepare. It must work for whichever of its players is brought over, so it speaks to the team's night and names its standouts.
+- ${QUESTIONS_MIN} to ${QUESTIONS_MAX} questions per set, each with an "intent": one short line on the angle (the moment, the run, the stretch or the note it draws on, and why it should get a good answer), written in Chinese.
 - Questions in one set must not repeat each other's angle. Sets for teammates may share a moment, from each player's side.`;
 
 /** The system prompt: the same for every run, so it can be cached. */
@@ -54,13 +55,15 @@ export interface QuestionsPrompt {
   grounding: string;
   /** What the run is for, in words for the task line. */
   moment: string;
-  /** Write only player sets for these, no team set (PR just confirmed this player). */
+  /** The player PR assigned, when he is among those asked for. */
   confirmed?: { playerId: string; name: string };
 }
 
 export function buildUserMessage({ style, grounding, moment, confirmed }: QuestionsPrompt): string {
-  const task = confirmed
-    ? `PR has just confirmed ${confirmed.name} (id ${confirmed.playerId}) for the interview. Write the set for him with the latest numbers, plus the team set.`
-    : "Write the sets: one per player in <players>, and the team set.";
+  const task = `Write the sets: one per player in <players>, and one per team in <team_sets>.${
+    confirmed
+      ? ` PR has assigned ${confirmed.name} (id ${confirmed.playerId}) for the interview: make his set the strongest.`
+      : ""
+  }`;
   return [styleBlock(style), "", grounding, "", `Moment: ${moment}.`, task].join("\n");
 }

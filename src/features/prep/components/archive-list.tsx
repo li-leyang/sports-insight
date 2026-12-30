@@ -19,10 +19,10 @@ export interface ArchiveSide {
   winner?: boolean;
 }
 
-/** One finished game with her preps, ready to show. */
+/** One finished game in an archive (her preps, or her post-game interview), ready to show. */
 interface ArchiveItem {
   gameId: string;
-  /** The prep it opens: the newest finished one. */
+  /** What it opens: the newest finished prep, or the interview. */
   href: string;
   /** "28" and "Sun" (or "周日"). */
   day: string;
@@ -33,7 +33,8 @@ interface ArchiveItem {
   title?: string;
   /** "Final" or "Final/OT". */
   result: string;
-  prepCount: number;
+  /** Under the result: "2 preps", "6 question sets". */
+  detail: string;
   /** Team names in both languages, nicknames and abbreviations, already normalized for search. */
   keys: string;
 }
@@ -60,7 +61,6 @@ function Side({ side }: { side: ArchiveSide }) {
 }
 
 function Row({ item }: { item: ArchiveItem }) {
-  const { t } = useI18n();
   return (
     <li>
       <Link
@@ -83,7 +83,7 @@ function Row({ item }: { item: ArchiveItem }) {
         </span>
         <span className="grid w-20 shrink-0 justify-items-end gap-1 text-right text-xs leading-4 sm:w-24">
           <span className="font-semibold text-white/65">{item.result}</span>
-          <span className="whitespace-nowrap text-white/45">{t("prepTab.preps", { n: item.prepCount })}</span>
+          <span className="whitespace-nowrap text-white/45">{item.detail}</span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-white/30" aria-hidden />
       </Link>
@@ -91,15 +91,22 @@ function Row({ item }: { item: ArchiveItem }) {
   );
 }
 
-/** Her archived preps, newest first by month, filtered as she types a team. */
-export function ArchiveList({ groups }: { groups: ArchiveGroup[] }) {
+/**
+ * An archive of finished games (her preps, or her post-game interviews), newest first by month, filtered as she
+ * types a team. `empty` says what an empty one is; the prep archive's words by default.
+ */
+export function ArchiveList({ groups, empty }: { groups: ArchiveGroup[]; empty?: { title: string; body: string } }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
   if (groups.length === 0) {
     return (
       <Card>
-        <EmptyState icon={<Archive />} title={t("prepTab.archiveEmptyTitle")} body={t("prepTab.archiveEmptyBody")} />
+        <EmptyState
+          icon={<Archive />}
+          title={empty?.title ?? t("prepTab.archiveEmptyTitle")}
+          body={empty?.body ?? t("prepTab.archiveEmptyBody")}
+        />
       </Card>
     );
   }

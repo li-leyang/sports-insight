@@ -76,7 +76,7 @@ function groups(rows: ArchiveRow[], timeZone: string, locale: Locale, t: Transla
           : game
             ? t("today.final")
             : "",
-        prepCount: row.preps.length,
+        detail: t("prepTab.preps", { n: row.preps.length }),
         keys: game ? [...teamKeys(game.away.team), ...teamKeys(game.home.team)].join(" | ") : searchText(row.gameId),
       };
     }),

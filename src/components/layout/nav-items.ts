@@ -8,6 +8,7 @@ import {
   Flame,
   House,
   Mic,
+  MicVocal,
   Plane,
   Search,
   Sparkles,
@@ -29,7 +30,8 @@ export const navItems: NavItem[] = [
   { path: "/", label: "nav.today", icon: House, tab: true },
   { path: "/calendar", label: "nav.calendar", icon: CalendarDays, tab: true },
   { path: "/prep", label: "nav.prep", shortLabel: "nav.prepShort", icon: Mic, tab: true },
-  { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search, tab: true },
+  { path: "/postgame", label: "nav.postgame", shortLabel: "nav.postgameShort", icon: MicVocal, tab: true },
+  { path: "/explore", label: "nav.explore", shortLabel: "nav.exploreShort", icon: Search },
   {
     path: "/rankings",
     label: "nav.rankings",

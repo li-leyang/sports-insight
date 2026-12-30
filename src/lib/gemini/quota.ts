@@ -9,14 +9,8 @@
  * Gemini API resets them), else in a minute.
  */
 export function retryAt(message: string, now: number): string {
-  let details: { "@type"?: string; retryDelay?: string; violations?: { quotaId?: string }[] }[] = [];
-  try {
-    details = JSON.parse(message.slice(message.indexOf("{"))).error?.details ?? [];
-  } catch {
-    // Not the API's JSON: use the default.
-  }
-  const daily = details.some((d) => d.violations?.some((v) => /PerDay/i.test(v.quotaId ?? "")));
-  if (daily) return nextPacificMidnight(now).toISOString();
+  const details = detailsOf(message);
+  if (isDaily(details)) return nextPacificMidnight(now).toISOString();
   const delay = details.find((d) => d.retryDelay)?.retryDelay?.match(/^([\d.]+)s$/)?.[1];
   return new Date(now + (delay ? Math.ceil(Number(delay)) * 1000 : 60_000)).toISOString();
 }
@@ -36,4 +30,22 @@ export function nextPacificMidnight(now: number): Date {
   );
   const elapsed = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000 + (now % 1000);
   return new Date(now - elapsed + 24 * 3_600_000);
+}
+
+type Detail = { "@type"?: string; retryDelay?: string; violations?: { quotaId?: string }[] };
+
+function detailsOf(message: string): Detail[] {
+  try {
+    return JSON.parse(message.slice(message.indexOf("{"))).error?.details ?? [];
+  } catch {
+    // Not the API's JSON.
+    return [];
+  }
+}
+
+const isDaily = (details: Detail[]) => details.some((d) => d.violations?.some((v) => /PerDay/i.test(v.quotaId ?? "")));
+
+/** Whether a quota error is the day's quota running out (it comes back at midnight Pacific time). */
+export function isDailyQuota(message: string): boolean {
+  return isDaily(detailsOf(message));
 }

@@ -3,9 +3,10 @@ import "server-only";
 import { getLiveGameFetched } from "@/lib/espn/client";
 import type { Fetched } from "@/lib/freshness";
 import type { LiveGame } from "@/lib/nba/types";
-import { isDualMode, latestCheckpoint, teamsToPrepare, type GameClock, type SetCheckpoint } from "./checkpoints";
+import { isDualMode, latestCheckpoint, type GameClock, type SetCheckpoint } from "./checkpoints";
 import { runQuestions } from "./generate";
 import { postgameModels } from "./provider";
+import { interviewStatus, isEmptyPlan, refreshPlan, teamsToPrepare, type RunPlan } from "./status";
 import {
   findSession,
   readNotes,
@@ -13,6 +14,7 @@ import {
   readSets,
   readShortlist,
   readStyleOf,
+  readUsage,
   startRun,
   updateSession,
   type Client,
@@ -50,6 +52,7 @@ export function liveView({ data: game, fetchedAt }: Fetched<LiveGame>): LiveView
         s.players.map((p) => [p.id, { pts: p.pts, reb: p.reb, ast: p.ast, min: p.min }] as const),
       ),
     ),
+    ...(game.endedAt && { endedAt: game.endedAt }),
     fetchedAt,
   };
 }
@@ -61,23 +64,22 @@ export interface ScheduleOptions {
   supabase: Client;
   session: SessionView;
   game: LiveGame;
-  teamId: string;
+  /** What to write (generatePlan, refreshPlan): not empty. */
+  plan: RunPlan;
   checkpoint: SetCheckpoint;
-  trigger: "checkpoint" | "manual" | "confirm";
-  /** Only this player (PR's pick). */
-  playerId?: string;
+  trigger: "checkpoint" | "manual";
   /** Keeps the request alive until the run is saved (Next.js `after`). */
   keepAlive: (work: Promise<unknown>) => void;
 }
 
 /**
- * Starts a question run for one team and writes it in the background. For a checkpoint already claimed, nothing
- * happens. Returns the run's id, or when she can try again when she has no runs left.
+ * Starts a question run (both teams' sets in one model call) and writes it in the background. For a key moment
+ * already claimed, nothing happens. Returns the run's id, or when she can try again when she has no runs left.
  */
 export async function scheduleQuestions(
   options: ScheduleOptions,
 ): Promise<{ runId?: string; existing?: boolean; retryAt?: string; notConfigured?: boolean }> {
-  const { supabase, session, game, teamId, checkpoint, trigger, playerId, keepAlive } = options;
+  const { supabase, session, game, plan, checkpoint, trigger, keepAlive } = options;
   const models = postgameModels("questions", process.env);
   if (!models.length) return { notConfigured: true };
   const started = await startRun(supabase, {
@@ -85,27 +87,21 @@ export async function scheduleQuestions(
     kind: "questions",
     trigger,
     checkpoint,
-    teamId,
     model: models[0],
   });
   if (!("id" in started)) return { retryAt: started.retryAt };
   if (started.existing) return { runId: started.id, existing: true };
   keepAlive(
     (async () => {
-      const [shortlist, notes, style] = await Promise.all([
-        readShortlist(supabase, session.id),
-        readNotes(supabase, session.id),
-        readStyleOf(supabase),
-      ]);
-      const listed = shortlist.filter((e) => e.teamId === teamId).map((e) => e.playerId);
-      const confirmed = session.confirmed?.teamId === teamId ? session.confirmed.playerId : undefined;
-      const playerIds = playerId ? [playerId] : [...new Set([...(confirmed ? [confirmed] : []), ...listed])];
+      const [notes, style] = await Promise.all([readNotes(supabase, session.id), readStyleOf(supabase)]);
+      const confirmed = session.confirmed?.playerId;
       await runQuestions({
         supabase,
-        run: { id: started.id, sessionId: session.id, teamId, checkpoint, trigger },
+        run: { id: started.id, sessionId: session.id, checkpoint, trigger },
         game,
-        playerIds,
-        confirmed: playerId,
+        playerIds: plan.playerIds,
+        teamIds: plan.teamIds,
+        confirmed: confirmed && plan.playerIds.includes(confirmed) ? confirmed : undefined,
         notes,
         style,
         models,
@@ -115,10 +111,21 @@ export async function scheduleQuestions(
   return { runId: started.id };
 }
 
+/** The teams to prepare now, the interviewed one first (status.ts). */
+export function preparedTeams(game: LiveGame, session: SessionView): string[] {
+  return teamsToPrepare(
+    clockOf(game),
+    { home: game.home.teamId, away: game.away.teamId },
+    session.interviewTeamId,
+    winnerOf(game),
+  );
+}
+
 /**
  * One check of the game while her post-game page is open: reads ESPN's live game, keeps the session's mode (dual
- * while it is close late) and, when the game has reached a checkpoint with no sets yet, starts writing them for
- * the teams to prepare, in the background. Returns the game, the sets written since `since` and her runs.
+ * while it is close late), its end time and whether it is done (2 hours after the final), and at a key moment
+ * refreshes the questions she has (both teams in one run), in the background. Returns the game, the sets written since `since`, her
+ * runs and what she has left.
  */
 export async function checkGame(
   supabase: Client,
@@ -126,24 +133,41 @@ export async function checkGame(
   since: string | undefined,
   keepAlive: ScheduleOptions["keepAlive"],
 ): Promise<PollResult> {
-  const [session, read] = await Promise.all([findSession(supabase, gameId), getLiveGameFetched(gameId)]);
-  if (!session) return { live: read.data && liveView(read as Fetched<LiveGame>), mode: "single", sets: [], runs: [] };
+  const [found, read] = await Promise.all([findSession(supabase, gameId), getLiveGameFetched(gameId)]);
+  if (!found) return { live: read.data && liveView(read as Fetched<LiveGame>), mode: "single", sets: [], runs: [] };
+  let session = found;
   const game = read.data;
   let mode = session.mode;
   let rateLimitedUntil: string | undefined;
   if (game) {
     const clock = clockOf(game);
     mode = isDualMode(clock) ? "dual" : "single";
-    if (mode !== session.mode) await updateSession(supabase, session.id, { mode });
+    const ended = game.endedAt && game.endedAt !== session.endedAt ? game.endedAt : undefined;
+    const done = !session.doneAt && interviewStatus(game, session, Date.now()) === "done";
+    if (mode !== session.mode || ended || done) {
+      await updateSession(supabase, session.id, {
+        mode,
+        ...(ended && { endedAt: ended }),
+        ...(done && { done: { by: "auto" } }),
+      });
+      session = (await findSession(supabase, gameId)) ?? session;
+    }
     const checkpoint = latestCheckpoint(clock);
-    if (checkpoint && session.phase !== "done") {
-      const teams = teamsToPrepare(clock, { home: game.home.teamId, away: game.away.teamId }, winnerOf(game));
-      for (const teamId of teams) {
+    if (checkpoint && !session.doneAt) {
+      const [ticked, all] = await Promise.all([readShortlist(supabase, session.id), readSets(supabase, session.id)]);
+      const plan = refreshPlan({
+        sets: all,
+        ticked,
+        teams: preparedTeams(game, session),
+        game,
+        confirmed: session.confirmed?.playerId,
+      });
+      if (!isEmptyPlan(plan)) {
         const started = await scheduleQuestions({
           supabase,
           session,
           game,
-          teamId,
+          plan,
           checkpoint,
           trigger: "checkpoint",
           keepAlive,
@@ -152,10 +176,16 @@ export async function checkGame(
       }
     }
   }
-  const [sets, runs] = await Promise.all([readSets(supabase, session.id, since), readRuns(supabase, session.id)]);
+  const [sets, runs, usage] = await Promise.all([
+    readSets(supabase, session.id, since),
+    readRuns(supabase, session.id),
+    readUsage(supabase),
+  ]);
   return {
     live: game && liveView(read as Fetched<LiveGame>),
     mode,
+    session,
+    usage,
     sets,
     runs,
     ...(rateLimitedUntil && { rateLimitedUntil }),
