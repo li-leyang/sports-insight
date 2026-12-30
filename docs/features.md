@@ -1,0 +1,91 @@
+# User guide
+
+Everything is behind sign-in, and only invited emails can create an account.
+The site opens in English; one tap on **中文** switches everything to Chinese.
+Every game also shows its tip-off in Beijing time, and the Chinese site shows temperatures in Celsius.
+
+## Today
+
+- **My day** has the next covered game with a countdown, Beijing time, the arena and its weather, today's flight and hotel, and what is coming up.
+- The brief has **Top stories**, **Commentators**, **Injuries**, **Trades & signings**, **Last night's best** (by Game Score), **Worth a listen** and **NBA on X trends**.
+- A story is one headline however many outlets have it, with the others beside it and who reported it first.
+- Trades and signings are labeled **Official**, **Reported by Shams**, **Per Marc Stein** (any other credited insider) or **Rumor** (nobody credited).
+- A fresh big trade gets a **Trade take** card by Gemini, marked as AI opinion.
+- Stories about teams in the games covered in the next three days rank higher and say **Your game**.
+- The brief refreshes every 15 minutes, in the background when Today is opened and it is over five minutes old, or with the ↻ button.
+- How the brief is built is in [brief.md](brief.md).
+
+## Prep
+
+- The **Prep** tab centers on the next covered game (or one picked), with the next games as tiles showing each prep's state.
+- Pick the monologue length, scene and tone, and the interviewees, and add first-hand notes.
+- The AI writes a Chinese research brief with sources, a timed monologue, and five English questions per interviewee.
+- When either team traded or signed someone in the last two weeks, the brief analyzes the move.
+- Each part has a **Copy** button, and links the research didn't find are marked **unverified**.
+- Each person can write 5 preps an hour and 20 a day.
+- Finished games' preps are in the archive, searchable by team and read only.
+- Details in [prep.md](prep.md).
+
+## Players, teams and stats
+
+- Search any player or team in English or Chinese, including nicknames and Hong Kong and Taiwan team names.
+- Search also finds about 5,800 former players; careers before about 1980 use Wikipedia's totals.
+- Player pages: country flag, season numbers (regular season, playoffs or all, whole season or the last 3 to 20 games, with advanced stats), last five games, injury note, salary, news, awards and honors.
+- Team pages: conference and division rank, last 10 games and streak, coaching staff, owners, payroll by season, transactions and playoff history.
+- **Rankings** has every team and player, with column sets, team pickers, number filters and the last week's movement; filters are in the page address.
+- **Records** has career leaders, single-game and team records, and whom active players have passed or are about to pass.
+- **Salaries** ranks team payrolls and player salaries for the last five seasons; the current season follows ESPN's rosters.
+- **Transactions** has the league's moves by day, filtered by year, month, team and tag; a trade is one item showing what each team gets, and the Chinese site writes the usual moves in Chinese.
+- **Glossary** explains about 170 terms and tactics in both languages (`src/features/glossary/terms.ts`).
+
+## Trending
+
+- NBA entries on the hot lists of Hupu, Douyin, Baidu, Toutiao, Bilibili, X (US), Google Trends (US) and Bluesky, plus r/nba when a Reddit app is set.
+- Entries are tagged with the teams and players they name; the flame counts new NBA entries on the general lists.
+- Weibo, Zhihu, Kuaishou, Xiaohongshu, Threads and X's own trends API aren't included (sign-in only, paid or no public list).
+
+## Calendar and trips
+
+- Tap **Add games**, pick a team, then tap each game to cover.
+- Travel days are added the day before arriving and the day after leaving; games in the same city a few days apart are one trip.
+- Games in the home city (set in **Profile**) need no travel.
+- Each day shows the weather; severe weather and US National Weather Service warnings are flagged, about two weeks ahead.
+- NBA key dates and Chinese and US holidays are shown, and each holiday set can be hidden.
+- Tap a day, then **Add**, for an interview or personal event.
+- **Trips** keeps flights and hotels with the trip city's weather.
+- **Connect Gmail** imports booking emails from American, Delta, United, Southwest, Alaska, JetBlue, Marriott, Hilton, Hyatt and IHG; **Add from an email** takes a saved `.eml` file or pasted text.
+- How imports work is in [travel.md](travel.md).
+
+## Profile, social and notifications
+
+- **Profile** keeps home city, name, phone, United MileagePlus and Marriott Bonvoy numbers (shown with a copy button in Trips), and the password.
+- **Social** has a card each for Rednote, Instagram, Weibo and TikTok.
+- **Notifications** are turned on per device from Today or **Profile → Notification settings**: a morning brief (08:00 by default) and breaking news, with quiet hours (00:00 to 07:00 by default) that hold everything but trades.
+- A story is pushed once, and at most three breaking pushes go out an hour.
+
+## Signing in
+
+- The first time, tap **Create account** and pick a password, then confirm the email.
+- **Forgot password?** emails a reset link, and **Email me a sign-in link** sends a one-time link that works on any device.
+- Everything syncs between devices.
+
+## Install the app
+
+The site installs to the home screen for free, with no app store.
+
+On iPhone or iPad:
+
+1. Open [the site](https://sports-insight-delta.vercel.app) in Safari.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open **NBA Insight** and sign in with email and password.
+   The installed app keeps its own sign-in and email links open in Safari, so use the password.
+   Notifications need the installed app and iOS 16.4 or later.
+
+On Android:
+
+1. Open [the site](https://sports-insight-delta.vercel.app) in Chrome.
+2. Tap **Install** on Today's install card, **Install app** in the account menu, or Chrome's **Install app**.
+3. Long-press the icon for shortcuts to Today, Calendar and Salaries.
+
+The app always loads the live site, so updates arrive by themselves; an app left open offers **Reload** when a new version is out.
+Offline, it shows a short "You're offline" page and reloads once back online.
