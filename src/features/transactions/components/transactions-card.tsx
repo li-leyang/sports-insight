@@ -51,16 +51,9 @@ export async function TransactionsCard({
   ]);
   const year = today.slice(0, 4);
   // When ESPN's list for this year was read (a cache hit: the entries above came from the same read).
-  const stamp = (className?: string) =>
-    read.fetchedAt && (
-      <FreshnessStamp
-        at={read.fetchedAt}
-        cadence={read.cadence}
-        failed={read.failed}
-        source={t("sources.espn")}
-        className={className}
-      />
-    );
+  const stamp = read.fetchedAt && (
+    <FreshnessStamp at={read.fetchedAt} cadence={read.cadence} failed={read.failed} source={t("sources.espn")} />
+  );
   const title =
     heading ??
     (since ? t("transactions.recent", { n: days! }) : t(team ? "transactions.teamTitle" : "transactions.latest"));
@@ -69,21 +62,17 @@ export async function TransactionsCard({
       <CardHeader
         title={title}
         icon={<ArrowLeftRight className="size-4" />}
+        stamp={stamp}
         action={
-          <div className="flex items-center gap-3">
-            {stamp("max-sm:hidden")}
-            <Link
-              href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
-              className="flex items-center gap-0.5 text-sm font-medium text-court-300 hover:text-court-400"
-            >
-              {t("transactions.all")}
-              <ChevronRight className="size-4" />
-            </Link>
-          </div>
+          <Link
+            href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
+            className="flex items-center gap-0.5 text-sm font-medium whitespace-nowrap text-court-300 hover:text-court-400"
+          >
+            {t("transactions.all")}
+            <ChevronRight className="size-4" />
+          </Link>
         }
       />
-      {/* On phones the header has no room for it: under the title, as the brief's sections have it. */}
-      {stamp("-mt-2 mb-4 flex sm:hidden")}
       {items.length ? (
         (() => {
           const list = (part: typeof items) => (

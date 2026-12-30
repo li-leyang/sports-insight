@@ -48,33 +48,12 @@ export function BriefSection({
       <ChevronRight className="size-4" aria-hidden />
     </Link>
   );
-  const stamp = (place: string) =>
-    updatedAt && (
-      <FreshnessStamp
-        at={updatedAt.at}
-        cadence={cadence}
-        failed={updatedAt.failed}
-        verb={verb}
-        latest={latest}
-        className={place}
-      />
-    );
+  const stamp = updatedAt && (
+    <FreshnessStamp at={updatedAt.at} cadence={cadence} failed={updatedAt.failed} verb={verb} latest={latest} />
+  );
   return (
     <Card id={id} role="region" aria-label={title} className={cn("scroll-mt-4 lg:scroll-mt-6", className)}>
-      <CardHeader
-        title={title}
-        icon={icon}
-        action={
-          (updatedAt || link) && (
-            <div className="flex items-center gap-3">
-              {stamp("max-sm:hidden")}
-              {link}
-            </div>
-          )
-        }
-      />
-      {/* On phones the header has no room for it: under the title, so how fresh the section is shows first. */}
-      {stamp("-mt-2 mb-4 flex sm:hidden")}
+      <CardHeader title={title} icon={icon} stamp={stamp} action={link} />
       {children}
     </Card>
   );
