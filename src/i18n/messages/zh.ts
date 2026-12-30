@@ -731,7 +731,8 @@ export const zh: Messages = {
   },
   social: {
     title: "社交",
-    subtitle: "你的账号，一键直达",
+    subtitle:
+      "用来管理你自己的社媒账号，并关注重要同事和记者同行的动态。这些功能目前还不支持，现在可以一键打开你的账号。",
     handle: "账号",
     handlePlaceholder: "@你的名字",
     profileUrl: "主页链接",

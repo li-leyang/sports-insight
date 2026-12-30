@@ -750,7 +750,8 @@ export const en = {
   },
   social: {
     title: "Social",
-    subtitle: "Your accounts, one tap away",
+    subtitle:
+      "For managing your own social accounts and following key colleagues and fellow reporters. Not supported yet; for now, your accounts are one tap away.",
     handle: "Handle",
     handlePlaceholder: "@yourname",
     profileUrl: "Profile link",
