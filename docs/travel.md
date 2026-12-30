@@ -25,7 +25,7 @@ The database applies the result (`private.apply_travel_import`, migration `0012`
 
 - The link asks only for `gmail.readonly`.
 - The refresh token is encrypted (AES-256-GCM, `GMAIL_TOKEN_KEY`) in `private.gmail_connections`, reachable only through token-guarded functions.
-- The `travel-gmail-sync` schedule syncs every 15 minutes; opening Trips or tapping **Check now** syncs too.
+- Every tick of the schedule (`/api/tick`, every 15 minutes) syncs, and `/api/travel/gmail/sync` runs it by hand; opening Trips or tapping **Check now** syncs too.
 - Each sync reads Gmail's history since the last one; the first looks back a year, up to 300 emails.
 - **Disconnect** revokes the grant at Google and deletes the token.
 - An email's HTML and text are kept 90 days for re-reading after a parser fix, then cleared by a daily `pg_cron` job (migration `0014`).

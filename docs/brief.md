@@ -22,6 +22,7 @@ The page reads only the stored rows, so it never waits on a feed.
 - The `news` job (`ingest.ts`) tags items with players and teams, groups them into stories (`cluster.ts`) and ranks them (`rank.ts`: kind of news, player fame, outlet count, source weight, Chinese and X hot lists).
 - The page adds a boost for teams in the reader's games in the next three days and halves a story's rank every 12 hours.
 - The `media` job reads podcasts and channels and prunes old rows.
+- Both run from the schedule (`/api/tick`): news every tick, media once its last success is 50 minutes old, so about hourly; `POST /api/brief/news` and `/api/brief/media` run them by hand.
 - Opening Today when the brief is over five minutes old calls `POST /api/brief/refresh`, which runs the news job once however many readers ask (claimed in the database first).
 - Only the app can write: the write functions need `BRIEF_WRITE_TOKEN`, whose hash is in `private.brief_writers`; without it the brief isn't refreshed.
 
