@@ -85,3 +85,30 @@ export function reporterOfComment(comment: string): string | undefined {
   );
   return m?.[1];
 }
+
+/** When ESPN last updated one of these entries (ISO), if it says. */
+export function lastReported(rows: Pick<InjuryRow, "reportedAt">[]): string | undefined {
+  return rows
+    .flatMap((r) =>
+      r.reportedAt && !Number.isNaN(Date.parse(r.reportedAt)) ? [new Date(r.reportedAt).toISOString()] : [],
+    )
+    .sort()
+    .at(-1);
+}
+
+/**
+ * The injury list's teams in the order News shows them: the teams in her games of the next days first, then the
+ * most recently updated, so the top of the list is what changed; then by name (`collator`'s language).
+ */
+export function orderInjuryTeams<T extends { id: string; name: string; updatedAt?: string }>(
+  teams: T[],
+  mine: ReadonlySet<string>,
+  collator: string,
+): T[] {
+  return [...teams].sort(
+    (a, b) =>
+      Number(mine.has(b.id)) - Number(mine.has(a.id)) ||
+      (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") ||
+      a.name.localeCompare(b.name, collator),
+  );
+}

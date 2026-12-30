@@ -52,6 +52,7 @@ import {
 } from "./store";
 import { tagItem } from "./tag";
 import { writeTradeCard } from "./trade-card-job";
+import { translateNews } from "./translate-job";
 
 const HOUR = 3_600_000;
 /** Stories are made again from the last three days of items. */
@@ -297,7 +298,12 @@ async function news(
 
   // A feed unchanged since the last read keeps its items, which are already stored.
   const byId = new Map(state.items.map((i) => [i.id, i]));
-  for (const item of fresh) byId.set(item.id, { ...byId.get(item.id), ...item, body: item.body });
+  for (const item of fresh) {
+    const before = byId.get(item.id);
+    // A translation says what the item said: one whose title or summary changed is translated again (as stored).
+    const same = before && before.title === item.title && (before.summary ?? "") === (item.summary ?? "");
+    byId.set(item.id, { ...before, ...item, body: item.body, zh: same ? before.zh : undefined });
+  }
   const window = [...byId.values()].filter((i) => new Date(i.publishedAt).getTime() >= since);
   await saveItems(
     w,
@@ -373,24 +379,37 @@ async function news(
     },
     true,
   );
-  // A short take on a fresh big trade: one Gemini request a trade, when it is first seen. Last, as it may take a
-  // minute: the notifications don't wait for it.
-  // Scheduled runs only: a refresh on open has a minute, and a card can take most of one.
-  if (trigger === "schedule")
-    await step(
-      "trade-card",
-      last,
-      sources,
-      now,
-      async () => {
-        const cards = (await readBriefAsWriter(w, { stories: now.toISOString(), changes: now.toISOString() }))
-          .tradeCards;
-        const rows = stories.map((s) => ({ ...s, itemRows: s.items.flatMap((id) => byId.get(id) ?? []) }));
-        const wrote = await writeTradeCard(w, rows, cards, ctx.fame, etDay(0), now);
-        return { value: undefined, count: wrote ? 1 : 0 };
-      },
-      true,
-    );
+  // A short take on a fresh big trade (one Gemini request a trade, when it is first seen) and the headlines in
+  // Chinese (a request for many, now and then), side by side. Last, as they may take a minute: the notifications
+  // don't wait for them. Scheduled runs only: a refresh on open has a minute, and a card can take most of one.
+  if (trigger === "schedule") {
+    const rows = stories.map((s) => ({ ...s, itemRows: s.items.flatMap((id) => byId.get(id) ?? []) }));
+    const stored = readBriefAsWriter(w, { stories: now.toISOString(), changes: now.toISOString() });
+    await Promise.all([
+      step(
+        "trade-card",
+        last,
+        sources,
+        now,
+        async () => {
+          const wrote = await writeTradeCard(w, rows, (await stored).tradeCards, ctx.fame, etDay(0), now);
+          return { value: undefined, count: wrote ? 1 : 0 };
+        },
+        true,
+      ),
+      step(
+        "translate",
+        last,
+        sources,
+        now,
+        async () => {
+          const result = await translateNews(w, rows, (await stored).translateState, now);
+          return { value: undefined, count: result.translated };
+        },
+        true,
+      ),
+    ]);
+  }
 
   return stories.length;
 }

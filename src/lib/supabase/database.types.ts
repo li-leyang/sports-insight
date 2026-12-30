@@ -76,6 +76,11 @@ export interface Database {
         game_id: string | null;
         body: string | null;
         added_at: string;
+        /* Its Chinese title and summary, machine translated (migration 0022). */
+        title_zh: string | null;
+        summary_zh: string | null;
+        zh_model: string | null;
+        zh_at: string | null;
       }>;
       stories: Row<{
         id: string;
@@ -485,6 +490,7 @@ export interface Database {
       };
       finish_brief_run: { Args: { token: string; job: string; ok: boolean; detail: Json }; Returns: undefined };
       add_news_items: { Args: { token: string; items: Json }; Returns: number };
+      save_news_translations: { Args: { token: string; rows: Json }; Returns: number };
       replace_stories: { Args: { token: string; since: string; stories: Json }; Returns: number };
       save_injuries: { Args: { token: string; snapshot: Json; changes: Json }; Returns: number };
       add_media_episodes: { Args: { token: string; episodes: Json }; Returns: number };

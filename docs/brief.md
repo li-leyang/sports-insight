@@ -20,6 +20,8 @@ The page reads only the stored rows, so it never waits on a feed.
 - Requests send a plain `sports-insight-brief/1.0` User-Agent, a timeout and conditional headers; a source is read at most once every four minutes.
 - Answers are validated (zod for JSON, a shape check for feeds), and a failing source is recorded with its error.
 - The `news` job (`ingest.ts`) tags items with players and teams, groups them into stories (`cluster.ts`) and ranks them (`rank.ts`: kind of news, player fame, outlet count, source weight, Chinese and X hot lists).
+- A story ends 36 hours after its first item, so a long-running saga starts a new story instead of growing forever, and an injury report joins only a story mainly about its player.
+- A trade or signing keeps its first report as the headline; any other story shows the heaviest outlet's item of its last 12 hours, so a recap replaces the preview and the latest injury news replaces the first.
 - The page adds a boost for teams in the reader's games in the next three days and halves a story's rank every 12 hours.
 - The `media` job reads podcasts and channels and prunes old rows.
 - Both run from the schedule (`/api/tick`): news every tick, media once its last success is 50 minutes old, so about hourly; `POST /api/brief/news` and `/api/brief/media` run them by hand.
@@ -38,6 +40,16 @@ The page reads only the stored rows, so it never waits on a feed.
 - On scheduled news runs, each fresh big trade (Shams's or ESPN's, about a star or in three outlets) gets one Gemini request (`trade-card.ts`, `trade-card-job.ts`), kept in `brief_state` under `trade-cards`.
 - It needs `GEMINI_API_KEY`; without it, or out of free quota, the brief has none.
 - During a [live window](#live-windows) the card waits, the trade marked neither done nor failed, and the first run after the window writes it (a trade stays fresh for a day).
+
+### Chinese headlines
+
+- On scheduled news runs, the headlines of the stories News and Today show get a Chinese title and a one- or two-sentence summary (`translate.ts`, `translate-job.ts`), stored with the item (`news_items.title_zh`, `summary_zh`, `zh_model`, migration `0022_news_translations.sql`), so each is translated once.
+- Requests go to Gemini 3.5 Flash-Lite, falling back to 3.1 Flash-Lite, 20 items each, at most two a run and one every 30 minutes unless 20 are waiting: about 30 to 50 requests a day.
+- Each request carries the site's Chinese names for the players and teams in its items (`src/i18n/names.ts`, `player-names.ts`); an answer that uses another name, has no Chinese or is too long is refused, and an item refused twice stays in English.
+- A changed title or summary clears the translation, and the job translates it again.
+- Injury and transaction items are skipped: the page already writes them in Chinese.
+- During a [live window](#live-windows) it waits like the trade cards; the first run after the window catches up.
+- In Chinese the page shows the translation, marked "AI 翻译", with the English a tap away; without one, or in English, the English headline.
 
 ## Commentator takes
 
@@ -58,7 +70,7 @@ Gemini digests new episodes of the podcasts with `takes: true` in `src/features/
 
 ## Live windows
 
-While she covers a game, the trade cards and the commentator takes leave the shared Gemini free tier to the [post-game tool](postgame.md), since free quotas are per model and per project and both use the same models.
+While she covers a game, the trade cards, the Chinese headlines and the commentator takes leave the shared Gemini free tier to the [post-game tool](postgame.md), since free quotas are per model and per project and both use the same models.
 
 - A window runs from 30 minutes before tip-off until 2 hours after the final, for every game anyone on the allowlist covers (`my_games`, the games the Prep tab lists).
 - Set `LIVE_WINDOW_BEFORE_MINUTES` and `LIVE_WINDOW_AFTER_MINUTES` on Vercel to change it.

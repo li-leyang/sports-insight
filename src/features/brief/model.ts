@@ -31,6 +31,16 @@ export interface NewsItem {
   gameId?: string;
   /** A free ESPN story's text; for a transaction, ESPN's notes as JSON (see transactionNotes). */
   body?: string;
+  /** Its title and a short summary in Chinese, machine translated once by the news job (translate.ts). */
+  zh?: ItemTranslation;
+}
+
+export interface ItemTranslation {
+  title: string;
+  /** One or two sentences; none when the item says no more than its title. */
+  summary?: string;
+  /** The model that translated it. */
+  model: string;
 }
 
 type StoryStatus = "report" | "official";

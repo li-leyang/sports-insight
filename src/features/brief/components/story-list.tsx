@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { ChevronDown, Languages, Lock } from "lucide-react";
 import Link from "next/link";
 import { TimeAgo } from "@/components/ui/time-ago";
 import { Pieces } from "@/features/transactions/components/transaction-list";
@@ -82,6 +82,52 @@ function TradeTake({ analysis, t }: { analysis: NonNullable<StoryView["analysis"
   );
 }
 
+/** The headline, linked to the article. */
+function Headline({ story, text }: { story: StoryView; text: string }) {
+  return story.url ? (
+    <a href={story.url} {...external} className="hover:text-court-300">
+      {text}
+    </a>
+  ) : (
+    text
+  );
+}
+
+/**
+ * A headline in Chinese with its summary, machine translated: marked as such, the English original a tap away
+ * (a native disclosure, so it works before the page's scripts load).
+ */
+function Translated({ story, zh, t }: { story: StoryView; zh: NonNullable<StoryView["zh"]>; t: Translate }) {
+  return (
+    <>
+      <h3 className="text-[15px] leading-snug font-semibold text-pretty sm:text-base" lang="zh-CN">
+        <Headline story={story} text={zh.title} />
+      </h3>
+      {zh.summary && (
+        <p className="text-sm leading-relaxed text-pretty text-white/70" lang="zh-CN">
+          {zh.summary}
+        </p>
+      )}
+      <details className="group/original text-xs text-white/45">
+        <summary
+          className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full select-none hover:text-white/70 [&::-webkit-details-marker]:hidden"
+          title={zh.model ? modelName(zh.model) : undefined}
+        >
+          <Languages className="size-3" aria-hidden />
+          {t("brief.aiTranslated")}
+          <span aria-hidden>·</span>
+          <span className="group-open/original:hidden">{t("brief.original")}</span>
+          <span className="hidden group-open/original:inline">{t("brief.hideOriginal")}</span>
+          <ChevronDown className="size-3 transition-transform group-open/original:rotate-180" aria-hidden />
+        </summary>
+        <p className="mt-1.5 text-[13px] leading-snug text-pretty text-white/60" lang="en">
+          {story.headline}
+        </p>
+      </details>
+    </>
+  );
+}
+
 /** "库明加（森林狼）肩部：每日观察 → 缺阵" */
 export function InjuryText({ line, t }: { line: InjuryLine; t: Translate }) {
   return (
@@ -108,7 +154,7 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
             // A notification about the story opens News at it (src/features/push/payload.ts).
             id={storyAnchor(s.id)}
             className={cn(
-              "grid scroll-mt-24 gap-1.5 py-3 first:pt-0 last:pb-0 target:rounded-xl target:bg-court-500/[0.08]",
+              "grid scroll-mt-12 gap-1.5 py-3 first:pt-0 last:pb-0 target:rounded-xl target:bg-court-500/[0.08]",
               i > 0 && "border-t border-white/[0.06]",
             )}
           >
@@ -119,15 +165,13 @@ export function StoryList({ stories, locale, t }: { stories: StoryView[]; locale
               <span aria-hidden>·</span>
               <TimeAgo at={s.lastAt} />
             </div>
-            <h3 className="text-[15px] leading-snug font-semibold text-pretty sm:text-base" lang="en">
-              {s.url ? (
-                <a href={s.url} {...external} className="hover:text-court-300">
-                  {s.headline}
-                </a>
-              ) : (
-                s.headline
-              )}
-            </h3>
+            {s.zh ? (
+              <Translated story={s} zh={s.zh} t={t} />
+            ) : (
+              <h3 className="text-[15px] leading-snug font-semibold text-pretty sm:text-base" lang="en">
+                <Headline story={s} text={s.headline} />
+              </h3>
+            )}
             {s.structured && (
               <p className="text-sm leading-relaxed text-white/75">
                 {"pieces" in s.structured ? (

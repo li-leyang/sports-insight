@@ -27,7 +27,7 @@ import { moveReport, movesForPrep, type MoveReport } from "./moves";
 import { EMPTY_CARDS, type TradeCard, type TradeCardText } from "./trade-card";
 import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
-import { STATUS_ORDER } from "./injuries";
+import { lastReported, orderInjuryTeams, STATUS_ORDER } from "./injuries";
 import { standouts } from "./standouts";
 import { readBrief, readMoves, readTakes, type StoredBrief } from "./store";
 import { groupTakes, linkAt } from "./takes/group";
@@ -108,6 +108,8 @@ export interface StoryView {
   };
   /** The heaviest source's headline, in its own English. */
   headline: string;
+  /** In Chinese, the headline and a short summary, machine translated (translate.ts); none until translated. */
+  zh?: { title: string; summary?: string; model: string };
   url?: string;
   source: SourceChip;
   /** Every outlet with it, the headline's first. */
@@ -218,6 +220,7 @@ export async function storyView(
       locale,
     ),
     headline: headline.title,
+    zh: locale === "zh" ? headline.zh : undefined,
     url: headline.url,
     source: chip(headline, locale),
     sources,
@@ -280,20 +283,35 @@ export async function injuries(
   return { changes, games };
 }
 
-/** ESPN's whole injury list as last read, team by team (most listed first), most serious first. */
-export async function fullInjuryList(locale: Locale): Promise<{ id: string; name: string; rows: InjuryLine[] }[]> {
-  const brief = await storedBrief();
+export interface InjuryTeam {
+  id: string;
+  name: string;
+  rows: InjuryLine[];
+  /** When ESPN last updated one of its entries (ISO), if it says. */
+  updatedAt?: string;
+}
+
+/**
+ * ESPN's whole injury list as last read, team by team, most serious first within each: the teams in her games of
+ * the next three days first, then the most recently updated, so the top of the list is what changed.
+ */
+export async function fullInjuryList(locale: Locale): Promise<InjuryTeam[]> {
+  const [brief, mine] = await Promise.all([storedBrief(), myTeamsSoon()]);
+  return injuryTeams(brief.injuries, mine, locale);
+}
+
+function injuryTeams(injuries: InjuryRow[], mine: ReadonlySet<string>, locale: Locale): InjuryTeam[] {
   const byTeam = new Map<string, InjuryRow[]>();
-  for (const r of brief.injuries) byTeam.set(r.teamId, [...(byTeam.get(r.teamId) ?? []), r]);
-  return [...byTeam]
-    .map(([id, rows]) => ({
-      id,
-      name: shortTeam(id, locale),
-      rows: rows
-        .sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.name.localeCompare(b.name))
-        .map((r) => injuryLine({ ...r, from: undefined, to: r.status }, locale, r.returnDate)),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, locale === "zh" ? "zh-CN" : "en"));
+  for (const r of injuries) byTeam.set(r.teamId, [...(byTeam.get(r.teamId) ?? []), r]);
+  const teams = [...byTeam].map(([id, rows]) => ({
+    id,
+    name: shortTeam(id, locale),
+    rows: [...rows]
+      .sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.name.localeCompare(b.name))
+      .map((r) => injuryLine({ ...r, from: undefined, to: r.status }, locale, r.returnDate)),
+    updatedAt: lastReported(rows),
+  }));
+  return orderInjuryTeams(teams, mine, locale === "zh" ? "zh-CN" : "en");
 }
 
 export interface StandoutView extends Performance {
@@ -402,6 +420,8 @@ export interface CommentatorsView {
   /** The model that wrote the newest digest shown, and when (they are AI-generated). */
   model?: string;
   generatedAt?: string;
+  /** When the newest episode shown came out: the stamp says when the job last looked, and this what it found. */
+  latestEpisodeAt?: string;
 }
 
 /**
@@ -435,7 +455,11 @@ export async function commentators(
     { people, perPerson },
   );
   const shown = groups.flatMap((g) => g.takes.map((t) => t.digest));
-  const newest = shown.sort((a, b) => (b.generatedAt ?? "").localeCompare(a.generatedAt ?? ""))[0];
+  const newest = [...shown].sort((a, b) => (b.generatedAt ?? "").localeCompare(a.generatedAt ?? ""))[0];
+  const latestEpisodeAt = shown
+    .map((d) => d.publishedAt)
+    .sort()
+    .at(-1);
   return {
     groups: groups.map((g) => ({
       person: g.person,
@@ -457,6 +481,7 @@ export async function commentators(
     })),
     model: newest?.model,
     generatedAt: newest?.generatedAt,
+    latestEpisodeAt,
   };
 }
 

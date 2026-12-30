@@ -3,6 +3,7 @@
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { agoText, type Cadence, dayText, exactText, isLate } from "@/lib/freshness";
 
@@ -30,6 +31,11 @@ export interface FreshnessStampProps {
   failed?: boolean;
   /** "Checked" instead of "Updated": the source was read and nothing had changed since `at`'s data. */
   verb?: "updated" | "checked";
+  /**
+   * With "checked": when the newest content found is from, e.g. "latest episode 3 hr ago", so a check that found
+   * nothing new reads as fresh without passing old content off as new. `label` takes `{time}`.
+   */
+  latest?: { at: string; label: MessageKey };
   className?: string;
 }
 
@@ -46,6 +52,7 @@ export function FreshnessStamp({
   byHand,
   failed,
   verb = "updated",
+  latest,
   className,
 }: FreshnessStampProps) {
   const { locale, t } = useI18n();
@@ -62,6 +69,12 @@ export function FreshnessStamp({
   const exact = day ? dayText(iso, locale, { timeZone: zone, withYear: true }) : exactText(iso, locale);
   const manual = cadence === "manual" || byHand;
   const text = t(verb === "checked" ? "freshness.checked" : "freshness.updated", { time: when });
+  const latestText =
+    latest &&
+    t(latest.label, {
+      time:
+        now === undefined ? dayText(latest.at, locale) : (agoText(latest.at, now, locale) ?? t("freshness.justNow")),
+    });
   // In Chinese, a Latin name keeps a space from the characters around it ("从 ESPN 获取", "从维基百科获取").
   const named =
     source && locale === "zh"
@@ -78,7 +91,8 @@ export function FreshnessStamp({
   const Icon = late ? TriangleAlert : RefreshCw;
   return (
     <span
-      title={detail}
+      // The exact time is in her time zone, which the server doesn't know: set once the page runs in her browser.
+      title={now === undefined ? undefined : detail}
       data-freshness={late ? "late" : "ok"}
       className={cn(
         "inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs leading-4 font-normal tracking-normal normal-case",
@@ -91,15 +105,19 @@ export function FreshnessStamp({
         <time dateTime={iso} suppressHydrationWarning>
           {text}
         </time>
+        {latestText && (
+          <span suppressHydrationWarning>
+            {" · "}
+            {latestText}
+          </span>
+        )}
         {(source || manual) && (
           <span aria-hidden>
             {" · "}
             {manual ? t("freshness.byHand", { source: source ?? "" }) : source}
           </span>
         )}
-        <span className="sr-only" suppressHydrationWarning>
-          {`. ${detail}`}
-        </span>
+        {now !== undefined && <span className="sr-only">{`. ${detail}`}</span>}
       </span>
     </span>
   );
