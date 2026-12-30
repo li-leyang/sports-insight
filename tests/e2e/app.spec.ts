@@ -1688,14 +1688,12 @@ test.describe("home city and holidays", () => {
       await expect(cell(back).locator("[data-destination]")).toHaveText("San Francisco");
       await open("zh", out);
       await expect(cell(out).locator("[data-destination]")).toHaveText("菲尼克斯");
-      // The day's details list the flight, and offer nothing to add: the trip fills the day. A home day does.
+      // The day's details list the flight and the trip, and still take more: an interview on the trip, say.
       const card = page.getByRole("dialog");
       const addButton = card.getByRole("button", { name: "添加", exact: true });
       await cell(out).click();
       await expect(card.getByText("SFO → PHX")).toBeVisible();
-      await expect(addButton).toHaveCount(0);
-      const homeDay = page.locator("[data-day]:not([data-away])").first();
-      await homeDay.click();
+      await expect(card.getByRole("region", { name: "E2E Phoenix trip" })).toBeVisible();
       await expect(addButton).toBeVisible();
       // The same from the keyboard: focus shows the day's card.
       await page.keyboard.press("Escape");
@@ -1703,7 +1701,7 @@ test.describe("home city and holidays", () => {
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
       await expect(card).toBeVisible();
-      await expect(addButton).toHaveCount(0);
+      await expect(card.getByText("SFO → PHX")).toBeVisible();
       // And on a touch screen, where the day opens in a sheet.
       const phone = await browser.newContext({
         ...phoneDevice,
@@ -1716,9 +1714,6 @@ test.describe("home city and holidays", () => {
         const sheet = tap.getByRole("dialog");
         await tap.locator(`[data-day="${out}"]`).tap();
         await expect(sheet.getByText("SFO → PHX")).toBeVisible();
-        await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
-        await tap.keyboard.press("Escape");
-        await tap.locator("[data-day]:not([data-away])").first().tap();
         await expect(sheet.getByRole("button", { name: "Add", exact: true })).toBeVisible();
       } finally {
         await phone.close();

@@ -5,7 +5,8 @@
  */
 import type { Extraction, ParsedFlight, ParsedHotel } from "../types";
 import { wallClock } from "./dates";
-import { airlineCode, airlineName, airportTimeZone } from "./places";
+import { airportTimeZone } from "@/lib/airports";
+import { airlineCode, airlineName } from "./places";
 
 type Obj = Record<string, unknown>;
 
