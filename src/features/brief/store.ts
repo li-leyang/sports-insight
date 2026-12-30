@@ -14,7 +14,7 @@ import { storedTakes, type StoredTake } from "./takes/schema";
 import { EMPTY_CARDS, readTradeCards, type TradeCards } from "./trade-card";
 
 /** The token that may write the brief; without it the server can read but not ingest. */
-export const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
+const writeToken = () => process.env.BRIEF_WRITE_TOKEN || undefined;
 
 function writer() {
   const env = getSupabaseEnv();
@@ -359,7 +359,7 @@ const episodeRow = z.object({
   teams: z.array(z.string()),
 });
 
-export const xTrendsState = z.object({
+const xTrendsState = z.object({
   fetchedAt: z.string().optional(),
   items: z.array(
     z.object({
@@ -371,7 +371,7 @@ export const xTrendsState = z.object({
     }),
   ),
 });
-export type XTrends = z.infer<typeof xTrendsState>;
+type XTrends = z.infer<typeof xTrendsState>;
 
 const view = z.object({
   stories: z.array(storyRow),
@@ -593,15 +593,9 @@ export interface StoredDigest {
   publishedAt: string;
 }
 
-/** Postgres or PostgREST saying the function isn't there: the migration isn't applied yet. */
-const missing = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  ["PGRST202", "42883", "42P01"].includes(String((error as { code?: unknown }).code));
-
 /**
  * Digests of episodes published since `since`, newest first, about `player` or `team` when given. Empty when
- * Supabase isn't set up or the takes migration isn't applied yet.
+ * Supabase isn't set up.
  */
 export async function readTakes(filter: {
   since: string;
@@ -618,7 +612,6 @@ export async function readTakes(filter: {
     max_count: filter.max,
   });
   if (error) {
-    if (missing(error)) return [];
     throw new Error(`Brief: takes_view failed: ${JSON.stringify(error)}`);
   }
   const rows = z.array(digestRow).safeParse(data);

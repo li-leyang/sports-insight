@@ -31,7 +31,7 @@ const NAMED: Record<string, string> = {
   ldquo: '"',
 };
 
-export function decodeEntities(s: string): string {
+function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
     if (name[0] === "#") {
       const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
@@ -45,7 +45,7 @@ export function decodeEntities(s: string): string {
 const INVISIBLE = /[\u200b-\u200d\u2060\ufeff\u00ad\u034f]/g;
 
 /** Normalizes one line: invisible characters out, every kind of space as one plain space, dashes as "-". */
-export function cleanLine(s: string): string {
+function cleanLine(s: string): string {
   return s
     .replace(INVISIBLE, "")
     .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000\t]/g, " ")

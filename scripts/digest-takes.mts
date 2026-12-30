@@ -179,14 +179,7 @@ async function queued() {
   const db = createClient(url, key, { auth: { persistSession: false } });
   const rpc = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     const { data, error } = await db.rpc(name, { token, ...params });
-    if (error) {
-      const missing = error.code === "PGRST202" || /could not find the function/i.test(error.message);
-      throw new Error(
-        missing
-          ? `${name} is missing: apply supabase/migrations/0018_commentator_takes.sql`
-          : `${name} failed: ${JSON.stringify(error)}`,
-      );
-    }
+    if (error) throw new Error(`${name} failed: ${JSON.stringify(error)}`);
     return data as T;
   };
 

@@ -10,7 +10,7 @@ const logo = z.object({
   rel: z.array(z.string()).default([]),
 });
 
-export const rawTeamBase = z.object({
+const rawTeamBase = z.object({
   id: z.string(),
   abbreviation: z.string(),
   displayName: z.string(),
@@ -54,7 +54,7 @@ const rawSeasonSalary = z.object({
   season: z.object({ year: z.number() }),
 });
 
-export const rawRosterAthlete = z.object({
+const rawRosterAthlete = z.object({
   id: z.string(),
   firstName: z.string().default(""),
   lastName: z.string().default(""),

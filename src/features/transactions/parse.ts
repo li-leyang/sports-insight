@@ -124,7 +124,7 @@ export const ROLES = {
   "chief executive officer": "首席执行官",
   ceo: "首席执行官",
 } as const;
-export type Role = keyof typeof ROLES;
+type Role = keyof typeof ROLES;
 
 /** The job titles, longest first, as one regex alternation; plurals ("assistant coaches") too. */
 const ROLE = Object.keys(ROLES)

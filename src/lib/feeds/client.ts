@@ -6,7 +6,7 @@ import "server-only";
 
 import { feedEntries, type Feed } from "./parse";
 
-export type { Feed, FeedEntry } from "./parse";
+export type { Feed } from "./parse";
 
 /** A plain name: no browser disguise, nothing about the reader. */
 const USER_AGENT = "sports-insight-brief/1.0";

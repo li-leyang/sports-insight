@@ -6,7 +6,7 @@
 import type { PlayerStats } from "@/features/stats/model";
 
 /** The six axes, clockwise from the top: related ones sit side by side. */
-export const AXES = ["scoring", "shooting", "efficiency", "rebounding", "defense", "playmaking"] as const;
+const AXES = ["scoring", "shooting", "efficiency", "rebounding", "defense", "playmaking"] as const;
 export type Axis = (typeof AXES)[number];
 
 /**
@@ -14,7 +14,7 @@ export type Axis = (typeof AXES)[number];
  * twenty-odd All-Stars and those just behind, the best starters, a starting five for each of the 30 teams,
  * then the rest of the rotation. Ranks past the last named go to "bench".
  */
-export const TIERS = [
+const TIERS = [
   { tier: "superstar", top: 10 },
   { tier: "allStar", top: 30 },
   { tier: "qualityStarter", top: 75 },
@@ -33,7 +33,7 @@ export type Group = "G" | "F" | "C";
  * A player's season numbers, outside garbage time, with their defensive RAPM (src/features/stats/rapm.ts)
  * when the play-by-play has it.
  */
-export type ProfileStats = PlayerStats & { defenseRapm?: number };
+type ProfileStats = PlayerStats & { defenseRapm?: number };
 
 /** A player's season numbers and ESPN position, as the profile reads them. */
 export interface Entry {
@@ -113,14 +113,14 @@ type Measure = (s: ProfileStats) => number | undefined;
 const per36 = (s: PlayerStats, v: number) => (s.min > 0 ? (36 * v) / s.min : 0);
 
 /** The league's rates over the pool, attempt-weighted: what small samples are pulled toward. */
-export interface Priors {
+interface Priors {
   /** True shooting, three-point and free-throw percentages, 0-100. */
   ts: number;
   tp: number;
   ft: number;
 }
 
-export function priors(pool: PlayerStats[]): Priors {
+function priors(pool: PlayerStats[]): Priors {
   const sum = (f: (s: PlayerStats) => number) => pool.reduce((a, s) => a + f(s) * s.games, 0);
   const ratio = (a: number, b: number, fallback: number) => (b > 0 ? (100 * a) / b : fallback);
   return {
@@ -150,7 +150,7 @@ export function priors(pool: PlayerStats[]): Priors {
 const SHRINK = { ts: 400, tp: 750, ft: 250 };
 
 /** A percentage over `attempts` (a season's total), blended with `prior` over `weight` average attempts. */
-export const shrunk = (made: number, attempts: number, prior: number, weight: number) =>
+const shrunk = (made: number, attempts: number, prior: number, weight: number) =>
   (100 * made + prior * weight) / (attempts + weight);
 
 /**

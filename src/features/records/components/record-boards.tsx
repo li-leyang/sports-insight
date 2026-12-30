@@ -16,7 +16,7 @@ import type { Board, CareerKey, Milestone, Pass } from "../model";
 import { type MilestoneRow, MilestoneList } from "./milestone-list";
 
 /** A player as the page shows them: localized name and headshot, resolved on the server. */
-export interface ShownPlayer {
+interface ShownPlayer {
   name: string;
   photo?: string;
 }

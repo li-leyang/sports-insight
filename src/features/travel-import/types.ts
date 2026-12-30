@@ -93,7 +93,7 @@ export interface ParseOutcome {
 }
 
 /** One line of an import's summary, as the database function writes it. */
-export interface ImportItem {
+interface ImportItem {
   type: "flight" | "hotel" | "booking";
   label: string | null;
   day?: string;

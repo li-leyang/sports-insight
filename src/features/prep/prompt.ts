@@ -12,12 +12,12 @@ export const HEADINGS = {
   questions: "赛前采访问题",
 } as const;
 
-export const TONE_ZH: Record<Tone, string> = {
+const TONE_ZH: Record<Tone, string> = {
   studio: "演播室专业聊球",
   courtside: "场边轻松预热",
 };
 
-export const INTERVIEWEE_ZH: Record<Interviewee, string> = {
+const INTERVIEWEE_ZH: Record<Interviewee, string> = {
   homeBeat: "主队跟队记者（Home Team Beat Reporter）",
   awayBeat: "客队跟队记者（Away Team Beat Reporter）",
   analyst: "中立记者 / 评论员（Neutral Analyst / Reporter）",

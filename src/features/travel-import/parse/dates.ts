@@ -68,21 +68,6 @@ export function findDates(text: string): Found[] {
 
 export const findDate = (text: string): string | undefined => findDates(text)[0]?.value;
 
-/** A date without a year ("Sat, Mar 6", "6 Mar"), placed in the year that keeps it closest after `near`. */
-export function findDateNear(text: string, near: string): string | undefined {
-  const full = findDate(text);
-  if (full) return full;
-  const m =
-    new RegExp(`\\b${MONTH} (\\d{1,2})\\b`, "i").exec(text) ?? new RegExp(`\\b(\\d{1,2}) ${MONTH}\\b`, "i").exec(text);
-  if (!m) return undefined;
-  const [month, d] = /^\d/.test(m[1]) ? [monthOf(m[2]), +m[1]] : [monthOf(m[1]), +m[2]];
-  const year = Number(near.slice(0, 4));
-  const candidate = day(year, month, d);
-  if (!candidate) return undefined;
-  // Mid-trip dates never go back more than a couple of months: a "Jan 2" after "Dec 30" is next year.
-  return candidate < addDays(near, -60) ? day(year + 1, month, d) : candidate;
-}
-
 const TIME = /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|noon)?(?=[^a-z0-9]|$)/gi;
 
 /** Every clock time in the text, as `HH:mm`. Bare numbers count only with a colon or am/pm. */
@@ -107,8 +92,6 @@ export function findTimes(text: string): Found[] {
   }
   return found;
 }
-
-export const findTime = (text: string): string | undefined => findTimes(text)[0]?.value;
 
 export function addDays(isoDay: string, n: number): string {
   const d = new Date(`${isoDay}T00:00:00Z`);

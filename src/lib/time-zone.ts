@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
-export const TZ_COOKIE = "si-tz";
+const TZ_COOKIE = "si-tz";
 const FALLBACK = "America/New_York";
 
 /**

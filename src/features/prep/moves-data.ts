@@ -9,7 +9,7 @@ import { getAllPlayers } from "@/lib/espn/client";
 import { easternDay, type CapFacts, type GameFacts, type MoveFacts, type StatFacts } from "./grounding";
 
 /** How far back a prep looks for moves: two weeks covers the time since either team's last game. */
-export const MOVES_DAYS = 14;
+const MOVES_DAYS = 14;
 /** Players a move lists, most important first. */
 const PLAYERS_PER_MOVE = 8;
 

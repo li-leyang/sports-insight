@@ -6,7 +6,7 @@
 import type { StoredTake } from "./schema";
 
 /** Shown first, in this order, whenever they have takes. */
-export const FEATURED_PEOPLE = ["Stephen A. Smith", "Brian Windhorst"] as const;
+const FEATURED_PEOPLE = ["Stephen A. Smith", "Brian Windhorst"] as const;
 
 export interface DigestLike {
   episodeId: string;

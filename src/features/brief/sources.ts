@@ -25,7 +25,7 @@ export interface NewsSource {
   nbaOnly?: boolean;
 }
 
-export const NEWS_SOURCES: Record<NewsSourceId, NewsSource> = {
+const NEWS_SOURCES: Record<NewsSourceId, NewsSource> = {
   espn: { id: "espn", name: "ESPN", zh: "ESPN", weight: 5 },
   "espn-injuries": { id: "espn-injuries", name: "ESPN injuries", zh: "ESPN 伤病报告", weight: 5 },
   "espn-transactions": { id: "espn-transactions", name: "ESPN transactions", zh: "ESPN 官方交易记录", weight: 5 },

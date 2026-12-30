@@ -1,4 +1,4 @@
-import { DatabaseZap, PlugZap } from "lucide-react";
+import { PlugZap } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
@@ -89,13 +89,6 @@ async function ArchiveContent() {
     return (
       <Card>
         <EmptyState icon={<PlugZap />} title={t("auth.notConfigured")} body={t("auth.notConfiguredBody")} />
-      </Card>
-    );
-  }
-  if (rows === "not_set_up") {
-    return (
-      <Card>
-        <EmptyState icon={<DatabaseZap />} title={t("prep.notSetUp")} body={t("prep.notSetUpBody")} />
       </Card>
     );
   }

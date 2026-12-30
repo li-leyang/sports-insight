@@ -6,7 +6,7 @@ import type { Game } from "@/lib/nba/types";
 import type { DayForecast, Forecast } from "@/lib/open-meteo/types";
 
 /** Forecast at a team's arena. Uses curated coordinates, no lookup needed. */
-export async function getArenaForecast(teamId: string): Promise<Forecast | undefined> {
+async function getArenaForecast(teamId: string): Promise<Forecast | undefined> {
   const arena = teamExtra(teamId);
   return arena ? getForecast(arena.lat, arena.lon).catch(() => undefined) : undefined;
 }

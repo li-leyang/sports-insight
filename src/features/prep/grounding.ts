@@ -41,7 +41,7 @@ export interface TeamStatFacts {
   tpPct?: number;
 }
 
-export interface ResultFacts {
+interface ResultFacts {
   /** `YYYY-MM-DD`, US Eastern. */
   day: string;
   opponent: string;
@@ -72,7 +72,7 @@ export interface TeamFacts {
 }
 
 /** One later season of a contract, as data/contracts.json has it. */
-export interface ContractYearFacts {
+interface ContractYearFacts {
   /** The year the season ends: 2028 for 2027-28. */
   end: number;
   salary: number;
@@ -116,7 +116,7 @@ export interface CapFacts {
   next?: { line: string; by: number };
 }
 
-export interface CapLinesFacts {
+interface CapLinesFacts {
   /** "2026-27". */
   season: string;
   cap: number;
@@ -272,7 +272,7 @@ function teamSection(team: TeamFacts, role: "主队" | "客队", gameIso: string
 }
 
 /** "$54,126,450". */
-export const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 const OPTION_ZH = { player: "球员选项", team: "球队选项", mutual: "双方选项" } as const;
 const GUARANTEE_ZH = { none: "非保障", partial: "部分保障" } as const;

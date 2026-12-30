@@ -11,7 +11,7 @@ export interface HomeCity {
   lon: number;
 }
 
-export const DEFAULT_HOME: HomeCity = { name: "San Francisco", lat: 37.77493, lon: -122.41942 };
+const DEFAULT_HOME: HomeCity = { name: "San Francisco", lat: 37.77493, lon: -122.41942 };
 
 export interface Profile {
   temperatureUnit: TemperatureUnit;

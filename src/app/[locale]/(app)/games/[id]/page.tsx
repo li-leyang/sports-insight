@@ -1,4 +1,4 @@
-import { ArrowRight, DatabaseZap, Mic, PlugZap } from "lucide-react";
+import { ArrowRight, Mic, PlugZap } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -87,13 +87,6 @@ async function Prep({
     return (
       <Card>
         <EmptyState icon={<PlugZap />} title={t("auth.notConfigured")} body={t("auth.notConfiguredBody")} />
-      </Card>
-    );
-  }
-  if ("unavailable" in data) {
-    return (
-      <Card>
-        <EmptyState icon={<DatabaseZap />} title={t("prep.notSetUp")} body={t("prep.notSetUpBody")} />
       </Card>
     );
   }

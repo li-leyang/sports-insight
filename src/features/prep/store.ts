@@ -38,11 +38,6 @@ export interface SavedPrep extends PrepSummary {
   webSearch?: boolean;
 }
 
-/** Postgres and PostgREST codes for a table or function that isn't there: the migration hasn't been run. */
-export function isMissingSchema(error: { code?: string } | null | undefined): boolean {
-  return ["42P01", "42883", "PGRST202", "PGRST205"].includes(error?.code ?? "");
-}
-
 export function modelOf(row: Pick<Row, "provider" | "model">): { provider?: Provider; model?: string } {
   return {
     provider: PROVIDERS.find((p) => p === row.provider),
@@ -74,12 +69,12 @@ const sources = (value: unknown): Source[] =>
 
 /**
  * What the game page shows: her preps for the game (newest first), the one to open, and her quota.
- * `undefined` when the feature can't be used yet (not signed in, Supabase or the migration missing).
+ * `undefined` when the feature can't be used (not signed in, or Supabase not configured).
  */
 export async function loadGamePreps(
   gameId: string,
   openId?: string,
-): Promise<{ list: PrepSummary[]; open?: SavedPrep; quota: Quota } | { unavailable: "not_set_up" } | undefined> {
+): Promise<{ list: PrepSummary[]; open?: SavedPrep; quota: Quota } | undefined> {
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;
   const [list, quota] = await Promise.all([
@@ -91,7 +86,6 @@ export async function loadGamePreps(
       .limit(50),
     readQuota(supabase),
   ]);
-  if (isMissingSchema(list.error) || quota === "not_set_up") return { unavailable: "not_set_up" };
   if (list.error) throw new Error(`Reading preps failed: ${list.error.message}`);
   const summaries = list.data.map((row) => ({
     id: row.id,
@@ -130,9 +124,8 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
   };
 }
 
-export async function readQuota(supabase: Client): Promise<Quota | "not_set_up"> {
+async function readQuota(supabase: Client): Promise<Quota> {
   const { data, error } = await supabase.rpc("pregame_prep_quota").single();
-  if (isMissingSchema(error)) return "not_set_up";
   if (error || !data) throw new Error(`Reading the prep quota failed: ${error?.message}`);
   return { hourLeft: data.hour_left, dayLeft: data.day_left, retryAt: data.retry_at ?? undefined };
 }
@@ -144,11 +137,10 @@ export async function startPrep(
   input: PrepInput,
   provider: Provider,
   model: string,
-): Promise<{ id: string; createdAt: string } | { retryAt?: string } | "not_set_up"> {
+): Promise<{ id: string; createdAt: string } | { retryAt?: string }> {
   const { data, error } = await supabase
     .rpc("start_pregame_prep", { game: gameId, form: input, provider_id: provider, model_id: model })
     .single();
-  if (isMissingSchema(error)) return "not_set_up";
   if (error || !data) throw new Error(`Starting a prep failed: ${error?.message}`);
   if (!data.prep_id) return { retryAt: data.retry_at ?? undefined };
   return { id: data.prep_id, createdAt: new Date().toISOString() };

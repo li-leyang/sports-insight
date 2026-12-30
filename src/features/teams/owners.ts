@@ -9,7 +9,7 @@ import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import ownerData from "../../../data/team-owners.json";
 import type { Locale } from "@/i18n/config";
 
-export const OWNER_NOTES = [
+const OWNER_NOTES = [
   "majority",
   "minority",
   "coOwner",

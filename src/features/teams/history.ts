@@ -6,7 +6,7 @@ import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import historyData from "../../../data/team-history.json";
 
 /** Furthest round reached in a postseason, best first. */
-export const PLAYOFF_STAGES = ["champion", "finals", "confFinals", "confSemis", "firstRound", "playIn"] as const;
+const PLAYOFF_STAGES = ["champion", "finals", "confFinals", "confSemis", "firstRound", "playIn"] as const;
 export type PlayoffStage = (typeof PLAYOFF_STAGES)[number];
 export type Conference = "east" | "west";
 

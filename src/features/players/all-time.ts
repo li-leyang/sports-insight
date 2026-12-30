@@ -29,7 +29,7 @@ export interface AllTimePlayer {
   photo?: boolean;
 }
 
-export type WikiStat = { total: number; perGame?: number };
+type WikiStat = { total: number; perGame?: number };
 
 /** A former player's English Wikipedia infobox. */
 export interface FormerPlayerWiki {

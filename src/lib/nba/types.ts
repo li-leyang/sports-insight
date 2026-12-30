@@ -3,11 +3,11 @@
  * These never mirror a provider's raw JSON; adapters (see `src/lib/espn`) map into them.
  */
 
-export type TeamId = string;
-export type PlayerId = string;
-export type GameId = string;
+type TeamId = string;
+type PlayerId = string;
+type GameId = string;
 
-export interface Venue {
+interface Venue {
   name: string;
   city: string;
   /** State or province code, e.g. "CA" or "ON". */
@@ -53,7 +53,7 @@ export interface TeamRank {
   divisionRank: number;
 }
 
-export interface StandingRow {
+interface StandingRow {
   team: Team;
   seed: number;
   wins: number;
@@ -68,7 +68,7 @@ export interface Standings {
   conferences: { name: string; rows: StandingRow[] }[];
 }
 
-export interface SalaryYear {
+interface SalaryYear {
   /** Season end year, e.g. 2027 for the 2026-27 season. */
   seasonYear: number;
   salary: number;

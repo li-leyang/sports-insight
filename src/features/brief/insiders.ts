@@ -12,7 +12,7 @@ import { MOVES, type Story } from "./model";
 /** lead: Shams. top: the other insiders a push credits. reporter: anyone else named. outlet: "sources told ESPN". */
 export type CreditTier = "lead" | "top" | "reporter" | "outlet";
 
-export interface Insider {
+interface Insider {
   name: string;
   /** X handle, lowercase. */
   handle: string;
@@ -25,7 +25,7 @@ export interface Insider {
   short?: string;
 }
 
-export const INSIDERS: Insider[] = [
+const INSIDERS: Insider[] = [
   {
     name: "Shams Charania",
     handle: "shamscharania",
@@ -63,9 +63,6 @@ export const INSIDERS: Insider[] = [
 
 const BY_NAME = new Map(INSIDERS.map((i) => [i.name, i]));
 const BY_HANDLE = new Map(INSIDERS.map((i) => [i.handle, i]));
-
-/** The league's lead insider: his reports lead the brief. */
-export const LEAD_INSIDER = INSIDERS.find((i) => i.tier === "lead")!.name;
 
 /** The insiders whose scoops are pushed as breaking news ("Shams Charania reports"). */
 export const PUSHED_INSIDERS: ReadonlySet<string> = new Set(

@@ -25,7 +25,7 @@ const STATE_STYLE: Record<PrepState, string> = {
 };
 
 /** Where a game's prep stands, as a pill: "No prep", "Ready", "Outdated"… */
-export function PrepStateBadge({ state, t, className }: { state: PrepState; t: Translate; className?: string }) {
+function PrepStateBadge({ state, t, className }: { state: PrepState; t: Translate; className?: string }) {
   return (
     <span
       title={t(`prepTab.stateHint.${state}`)}

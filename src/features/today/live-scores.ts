@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/config";
 import type { ScoreRow } from "./scoreboard";
 
 /** How often scores are checked while a game is on (or due to start). */
-export const POLL_MS = 20_000;
+const POLL_MS = 20_000;
 
 /**
  * The reader's day on the league scoreboard, kept current: while one of the `watched` games is on, or past

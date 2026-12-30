@@ -25,7 +25,7 @@ export class QuotaError extends Error {
   }
 }
 
-export type GeminiFiles = Pick<GoogleGenAI["files"], "upload" | "get" | "delete">;
+type GeminiFiles = Pick<GoogleGenAI["files"], "upload" | "get" | "delete">;
 export interface Gemini {
   files: GeminiFiles;
   models: Pick<GoogleGenAI["models"], "generateContent">;

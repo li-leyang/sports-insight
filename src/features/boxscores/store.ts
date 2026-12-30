@@ -117,8 +117,8 @@ export async function seasonGames(season: number, seasonType: 2 | 3): Promise<Bo
 
 /**
  * The saved box scores of a season that a player played in, newest first: a few dozen rows instead of the
- * whole season, through the GIN index on `player_ids` (migration 0010). Without that column (a database
- * not migrated yet), reads the season and picks them out.
+ * whole season, through the GIN index on `player_ids` (migration 0010). If that read fails, reads the season
+ * and picks them out.
  */
 export async function playerGames(playerId: string, season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
   const db = database();
@@ -185,7 +185,7 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
   return out;
 }
 
-export interface SeasonStatus {
+interface SeasonStatus {
   /** Finished games in the season so far, and how many of them are saved. */
   finished: number;
   saved: number;

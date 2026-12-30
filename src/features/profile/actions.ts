@@ -8,16 +8,6 @@ import { findPlace } from "@/lib/open-meteo/client";
 import { getProfile, type HomeCity } from "./api";
 import { MARRIOTT_STATUSES, UNITED_STATUSES } from "./loyalty";
 
-export async function setTemperatureUnit(unit: "C" | "F"): Promise<void> {
-  const parsed = z.enum(["C", "F"]).parse(unit);
-  const { user, supabase } = await requireClient();
-  const { error } = await supabase
-    .from("profiles")
-    .upsert({ user_id: user.id, temperature_unit: parsed, updated_at: new Date().toISOString() });
-  if (error) throw new Error(`Could not save setting: ${error.message}`);
-  revalidatePath("/[locale]", "layout");
-}
-
 /**
  * Pages that show her profile details: home city (Today, calendar), loyalty numbers (Trips) and the form.
  * The account menu reads the profile on every request, so it needs no refresh. Refreshing only these keeps

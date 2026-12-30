@@ -8,7 +8,7 @@
  */
 import * as OpenCC from "opencc-js";
 
-export const toSimplified = OpenCC.Converter({ from: "t", to: "cn" });
+const toSimplified = OpenCC.Converter({ from: "t", to: "cn" });
 
 /**
  * Parses a MediaWiki conversion rule into [from, to] pairs targeting zh-cn.

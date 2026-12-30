@@ -20,7 +20,7 @@ export interface ArchiveSide {
 }
 
 /** One finished game with her preps, ready to show. */
-export interface ArchiveItem {
+interface ArchiveItem {
   gameId: string;
   /** The prep it opens: the newest finished one. */
   href: string;
