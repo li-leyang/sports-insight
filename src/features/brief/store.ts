@@ -600,15 +600,9 @@ export interface StoredDigest {
   publishedAt: string;
 }
 
-/** Postgres or PostgREST saying the function isn't there: the migration isn't applied yet. */
-const missing = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  ["PGRST202", "42883", "42P01"].includes(String((error as { code?: unknown }).code));
-
 /**
  * Digests of episodes published since `since`, newest first, about `player` or `team` when given. Empty when
- * Supabase isn't set up or the takes migration isn't applied yet.
+ * Supabase isn't set up.
  */
 export async function readTakes(filter: {
   since: string;
@@ -625,7 +619,6 @@ export async function readTakes(filter: {
     max_count: filter.max,
   });
   if (error) {
-    if (missing(error)) return [];
     throw new Error(`Brief: takes_view failed: ${JSON.stringify(error)}`);
   }
   const rows = z.array(digestRow).safeParse(data);

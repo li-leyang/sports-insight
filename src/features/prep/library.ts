@@ -9,7 +9,7 @@ import { dayInZone } from "@/lib/format";
 import type { Game } from "@/lib/nba/types";
 import { createClient } from "@/lib/supabase/server";
 import { MONOLOGUE_LENGTHS, TONES, type MonologueLength, type Tone } from "./inputs";
-import { isMissingSchema, modelOf, statusOf, type PrepStatus } from "./store";
+import { modelOf, statusOf, type PrepStatus } from "./store";
 import { isAhead, isOver, pickFocus, prepState, type PrepState } from "./tab-model";
 
 /** One of her preps as the Prep tab lists it: no text, just what a row shows. */
@@ -35,9 +35,9 @@ const MAX_PREPS = 1000;
 
 /**
  * Every prep she has written, newest first, without their text. `undefined` when the feature can't be used
- * (signed out, or Supabase not configured), "not_set_up" before the migration has run.
+ * (signed out, or Supabase not configured).
  */
-export const getLibrary = cache(async (): Promise<Library | "not_set_up" | undefined> => {
+export const getLibrary = cache(async (): Promise<Library | undefined> => {
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;
   const { data, error } = await supabase
@@ -45,7 +45,6 @@ export const getLibrary = cache(async (): Promise<Library | "not_set_up" | undef
     .select("id, game_id, created_at, status, provider, model, length:inputs->>length, tone:inputs->>tone")
     .order("created_at", { ascending: false })
     .limit(MAX_PREPS);
-  if (isMissingSchema(error)) return "not_set_up";
   if (error) throw new Error(`Reading preps failed: ${error.message}`);
   const now = Date.now();
   const byGame = new Map<string, PrepListItem[]>();
@@ -103,7 +102,7 @@ export interface Focus {
   comingUp: TabGame[];
   /** Whether she covers any game still ahead. */
   coversAny: boolean;
-  library: Library | "not_set_up" | undefined;
+  library: Library | undefined;
   /** When a prep was asked for whose game is over: it lives in the archive. */
   archived?: string;
 }
@@ -168,7 +167,7 @@ export interface ArchiveRow {
  * Her preps for games that are over, one row per game. Nothing is ever removed: a game ESPN can't find any more
  * stays, under the time of its prep. A game that can't be read right now is left out until it can.
  */
-export async function getArchive(): Promise<ArchiveRow[] | "not_set_up" | undefined> {
+export async function getArchive(): Promise<ArchiveRow[] | undefined> {
   const library = await getLibrary();
   if (typeof library !== "object") return library;
   const ids = [...library.byGame.keys()];

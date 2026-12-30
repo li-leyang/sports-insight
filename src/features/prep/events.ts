@@ -13,7 +13,6 @@ export interface Source {
 export type FailureCode =
   | "not_configured"
   | "not_signed_in"
-  | "not_set_up"
   | "invalid"
   | "not_found"
   | "rate_limited"

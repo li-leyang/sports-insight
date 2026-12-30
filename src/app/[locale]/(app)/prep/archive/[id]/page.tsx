@@ -102,7 +102,7 @@ async function ArchivedPrep({ params }: Pick<PageProps<"/[locale]/prep/archive/[
   const [data, game] = await Promise.all([loadGamePreps(gameId, id), getGame(gameId).catch(() => null)]);
   // Still to come or on: it isn't archived yet, so it opens on the tab, where it can be written again.
   if (game && !isOver(game)) redirect(localePath(locale, `/prep?prep=${id}`));
-  if (!data || "unavailable" in data || data.open?.id !== id) notFound();
+  if (!data || data.open?.id !== id) notFound();
   const open = data.open;
   return (
     <>

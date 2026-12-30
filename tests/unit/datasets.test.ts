@@ -36,11 +36,12 @@ describe("dataset", () => {
     });
   });
 
-  it("uses the committed file, quietly, before the migration is applied", async () => {
+  it("uses the committed file, and logs, when reading the stored copy fails", async () => {
     failure = { code: "PGRST205", message: "Could not find the table" };
-    const error = vi.spyOn(console, "error");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await dataset("b", bundled, parse)).origin).toBe("bundled");
-    expect(error).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
 
   it("uses the stored copy when it was read more recently", async () => {

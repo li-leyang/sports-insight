@@ -2,8 +2,8 @@
  * Generated data files (data/*.json, written by the `npm run sync:*` scripts) as fresh as they can be: a scheduled
  * job (.github/workflows/datasets.yml) reruns the scripts against their sources and stores each file in Supabase
  * (`datasets`, migration 0017) with the time its sources were read. Pages get the newer of that copy and the one
- * committed with the code, so they work the same without Supabase, before the migration is applied, or when the
- * job is down; the stamp then shows how old the data is and turns amber when it is late.
+ * committed with the code, so they work the same without Supabase, when the read fails, or when the job is down;
+ * the stamp then shows how old the data is and turns amber when it is late.
  */
 import "server-only";
 
@@ -26,9 +26,6 @@ interface Stored {
   failed: boolean;
 }
 
-/** Postgres and PostgREST codes for a table that isn't there yet: the migration is not applied. */
-const NOT_APPLIED = new Set(["42P01", "PGRST205"]);
-
 /** The stored copy of a dataset, kept in the shared cache for an hour (the job refreshes at most daily). */
 async function stored(key: string): Promise<Stored | undefined> {
   "use cache: remote";
@@ -42,7 +39,7 @@ async function stored(key: string): Promise<Stored | undefined> {
     .eq("key", key)
     .maybeSingle();
   if (error) {
-    if (!NOT_APPLIED.has(error.code)) console.error(`Reading dataset ${key} failed`, error);
+    console.error(`Reading dataset ${key} failed`, error);
     return undefined;
   }
   if (!data) return undefined;

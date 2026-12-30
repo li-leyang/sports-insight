@@ -39,7 +39,7 @@ const HOUR = 3_600_000;
 const shortTeam = (id: string, locale: Locale) =>
   teamName({ id, name: id, shortName: teamExtra(id)?.enShort }, locale, true);
 
-/** The stored brief, once per request. A database without the brief's tables yet reads as empty, and says so in the log. */
+/** The stored brief, once per request. A failed read shows as empty, and says so in the log. */
 const storedBrief = cache(async (): Promise<StoredBrief & { failed?: boolean }> => {
   // Per request, never prerendered: the rows and the windows below change by the minute.
   await connection();
@@ -406,7 +406,7 @@ export interface CommentatorsView {
 
 /**
  * The commentators' latest takes, grouped by who said them: of episodes from the last `days`, about `player` or
- * `team` when given. Empty before the takes migration is applied, or when reading fails (logged).
+ * `team` when given. Empty when reading fails (logged).
  */
 export async function commentators(
   locale: Locale,
