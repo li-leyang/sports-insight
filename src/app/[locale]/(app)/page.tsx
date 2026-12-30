@@ -52,11 +52,12 @@ import { getTimeZone } from "@/lib/time-zone";
 export default function TodayPage() {
   return (
     <div className="grid gap-5 sm:gap-6">
-      <Suspense fallback={<Skeleton className="h-20 w-72" />}>
+      <Suspense fallback={<GreetingSkeleton />}>
         <Greeting />
       </Suspense>
       <InstallCard />
-      <Suspense fallback={<Skeleton className="h-40 rounded-[var(--radius-card)] sm:h-52" />}>
+      {/* As tall as her day with a game coming up (phones show only the game; wider screens what comes next too). */}
+      <Suspense fallback={<Skeleton className="h-[260px] rounded-[var(--radius-card)] sm:h-52 lg:h-[312px]" />}>
         <RequireUser>{(user) => <MyDay userId={user.id} />}</RequireUser>
       </Suspense>
       <div className="flex flex-col gap-5 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
@@ -102,6 +103,16 @@ export default function TodayPage() {
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** The date and greeting lines, as tall as the header (on phones the freshness stamp wraps below them). */
+function GreetingSkeleton() {
+  return (
+    <div aria-hidden className="h-24 sm:h-16">
+      <Skeleton className="mt-0.5 h-5 w-44" />
+      <Skeleton className="mt-2 h-8 w-64 sm:h-9" />
     </div>
   );
 }

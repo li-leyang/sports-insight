@@ -16,6 +16,11 @@
       "schedule": "5 * * * *",
       "path": "/api/brief/media",
       "requestMethod": "POST"
+    },
+    "warm-cache": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/warm",
+      "requestMethod": "POST"
     }
   }
 }

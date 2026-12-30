@@ -156,11 +156,12 @@ export async function seasonStints(season: number, seasonType: 2 | 3): Promise<S
   return rows.flatMap((r) => (r.stints as Stint[] | null) ?? []);
 }
 
-/** Saves box scores through add_box_scores, when this server has a box-score token. */
-async function save(games: BoxScore[]): Promise<void> {
+/** Saves box scores through add_box_scores, when this server has a box-score token; how many were saved. */
+async function save(games: BoxScore[]): Promise<number> {
   const db = database();
   const token = process.env.BOX_SCORE_TOKEN;
-  if (!db || !token || !games.length) return;
+  if (!db || !token || !games.length) return 0;
+  let saved = 0;
   for (let i = 0; i < games.length; i += SAVE_CHUNK) {
     const { error } = await db.rpc("add_box_scores", {
       token,
@@ -173,7 +174,9 @@ async function save(games: BoxScore[]): Promise<void> {
       })),
     });
     if (error) console.error("Saving box scores failed", error);
+    else saved += Math.min(SAVE_CHUNK, games.length - i);
   }
+  return saved;
 }
 
 async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -230,8 +233,8 @@ async function seasonStatus(season: number, seasonType: 2 | 3, current: boolean)
   };
 }
 
-/** Fetches box scores from ESPN (each is cached once finished) and saves them. */
-async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<BoxScore[]> {
+/** Fetches box scores from ESPN (each is cached once finished) and saves them; how many were saved. */
+async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<number> {
   const fetched = (
     await inBatches(ids, CONCURRENCY, (id) =>
       getBoxScore(id).catch((error: unknown) => {
@@ -240,11 +243,11 @@ async function fill(ids: string[], season: number, seasonType: 2 | 3): Promise<B
       }),
     )
   ).filter((g): g is BoxScore => g !== undefined && g.season === season && g.seasonType === seasonType);
-  await save(fetched);
+  const saved = await save(fetched);
   // The season's status is cached for minutes: mark it stale, so the next page counts these games instead of
   // showing the numbers without them until it expires (on a fresh store, an empty table).
   if (fetched.length) revalidateTag(`box-scores:${season}:${seasonType}`, { expire: 0 });
-  return fetched;
+  return saved;
 }
 
 export interface SeasonSync {
@@ -263,17 +266,50 @@ export interface SeasonSync {
 const filling = new Set<string>();
 
 /**
+ * Work to redo once the games being fetched now are saved, by season and type, each under a name so a page
+ * loaded twice adds it once: the numbers worked out from the box scores, which the new games make stale.
+ */
+const redoWhenSaved = new Map<string, Map<string, () => Promise<unknown>>>();
+
+/**
  * Brings a season's saved box scores up to date: missing games (newest first) and older-shape ones are
  * fetched from ESPN and saved after the response is sent, so a page never waits on ESPN for them. The
  * numbers shown are the saved ones; games saved here count from the next request after they are saved,
  * when the stamp changes. Call it outside any cache.
+ *
+ * `redo` (with a name for it) works out again what the caller computes from the box scores, once newly
+ * fetched games are saved, still after the response: the next reader then finds the numbers with the new
+ * games already in the cache, instead of waiting for them to be worked out from a season of box scores.
  */
-export async function syncSeason(season: number, seasonType: 2 | 3, current: boolean): Promise<SeasonSync> {
+export async function syncSeason(
+  season: number,
+  seasonType: 2 | 3,
+  current: boolean,
+  redo?: { name: string; run: () => Promise<unknown> },
+): Promise<SeasonSync> {
   const status = await seasonStatus(season, seasonType, current);
+  const key = `${season}:${seasonType}`;
+  if (redo && status.missing.length + status.stale.length > 0) {
+    const queue = redoWhenSaved.get(key) ?? new Map();
+    redoWhenSaved.set(key, queue.set(redo.name, redo.run));
+  }
   const later = [...status.missing, ...status.stale].filter((id) => !filling.has(id)).slice(0, FILL_LATER);
   if (later.length) {
     for (const id of later) filling.add(id);
-    after(() => fill(later, season, seasonType).finally(() => later.forEach((id) => filling.delete(id))));
+    after(async () => {
+      try {
+        const saved = await fill(later, season, seasonType);
+        const queue = redoWhenSaved.get(key);
+        redoWhenSaved.delete(key);
+        // Only when the store changed: games ESPN or the database failed on would be tried again on every page.
+        if (saved > 0 && queue) {
+          const results = await Promise.allSettled([...queue.values()].map((run) => run()));
+          for (const r of results) if (r.status === "rejected") console.error("Redoing after new box scores", r.reason);
+        }
+      } finally {
+        later.forEach((id) => filling.delete(id));
+      }
+    });
   }
   return {
     finished: status.finished,

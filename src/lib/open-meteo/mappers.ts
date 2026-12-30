@@ -92,7 +92,4 @@ export function mapGeocode(raw: z.infer<typeof rawGeocode>): Place | undefined {
   };
 }
 
-/** Celsius to Fahrenheit, rounded. */
-export function toFahrenheit(c: number): number {
-  return Math.round((c * 9) / 5 + 32);
-}
+export { toFahrenheit } from "./units";

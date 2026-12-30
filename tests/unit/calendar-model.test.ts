@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCalendar,
+  daysAnywhere,
   eachDay,
   groupByDay,
   monthGrid,
@@ -88,5 +89,14 @@ describe("calendar model", () => {
     expect(seasonEndYear("2027-06-10")).toBe(2027);
     expect(seasonEndYear("2027-09-01")).toBe(2028);
     expect(eachDay("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+  });
+});
+
+describe("daysAnywhere", () => {
+  it("is the day before and the day itself late in the UTC day", () => {
+    expect(daysAnywhere(new Date("2026-12-29T20:00:00Z"))).toEqual(["2026-12-29", "2026-12-30"]);
+  });
+  it("spans three days around UTC 11:00, from UTC-12 to UTC+14", () => {
+    expect(daysAnywhere(new Date("2026-12-29T11:30:00Z"))).toEqual(["2026-12-28", "2026-12-29", "2026-12-30"]);
   });
 });
