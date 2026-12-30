@@ -31,6 +31,7 @@ import type {
 import { seasonLabel } from "@/lib/format";
 import type { z } from "zod";
 import { withPlays } from "./plays";
+import { rawEvent } from "./schemas";
 import type {
   RawAthleteGameLog,
   RawGameSummary,
@@ -42,6 +43,7 @@ import type {
   RawTeamBase,
   rawAthleteResponse,
   rawDivisionStandingsResponse,
+  rawGameTeams,
   rawRosterResponse,
   rawScheduleResponse,
   rawSeasonResponse,
@@ -517,6 +519,23 @@ export function mapEvent(raw: RawEvent): Game | undefined {
     note: c.notes.find((n) => n.headline)?.headline,
     broadcasts,
   };
+}
+
+/**
+ * A game from its `/summary` header, the way a schedule lists it (without broadcasts), or null when the header
+ * lacks something: for games no current schedule has, such as an earlier season's.
+ */
+export function mapGameFromSummary(gameId: string, raw: z.infer<typeof rawGameTeams>): Game | null {
+  const competition = raw.header.competitions[0];
+  const parsed = rawEvent.safeParse({
+    id: gameId,
+    date: competition.date,
+    name: "",
+    competitions: [{ ...competition, venue: raw.gameInfo?.venue, broadcasts: [] }],
+  });
+  if (!parsed.success) return null;
+  const game = mapEvent(parsed.data);
+  return game ? { ...game, name: `${game.away.team.name} at ${game.home.team.name}` } : null;
 }
 
 export function mapSchedule(raw: z.infer<typeof rawScheduleResponse>): Game[] {

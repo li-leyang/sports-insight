@@ -37,6 +37,11 @@ export interface WorkbenchProps {
   open?: SavedPrep;
   quota: Quota;
   timeZone: string;
+  /**
+   * A stand-in while her preps load: the same form, inert, and an empty result, so the page doesn't move when
+   * the real one streams in.
+   */
+  loading?: boolean;
 }
 
 const savedView = (prep: SavedPrep): ResultView => ({
@@ -85,7 +90,7 @@ function Chip({
 
 /** The form, the prep being written or opened, and her earlier preps for this game. */
 export function PrepWorkbench(props: WorkbenchProps) {
-  const { gameId, provider, matchup, tipOff, list, open, timeZone } = props;
+  const { gameId, provider, matchup, tipOff, list, open, timeZone, loading } = props;
   const configured = provider !== undefined;
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -348,12 +353,12 @@ export function PrepWorkbench(props: WorkbenchProps) {
         )}
 
         <div className="grid gap-2">
-          <Button type="submit" size="lg" disabled={!configured || !valid || running || outOfRuns}>
+          <Button type="submit" size="lg" disabled={loading || !configured || !valid || running || outOfRuns}>
             <Wand2 className="size-5" />
             {running ? t("prep.generating") : open || live ? t("prep.regenerate") : t("prep.generate")}
           </Button>
           {configured && (
-            <p className="text-center text-xs text-white/50">
+            <p className={cn("text-center text-xs text-white/50", loading && "invisible")}>
               {outOfRuns
                 ? t("prep.quotaOut")
                 : t("prep.quota", { n: quota.hourLeft, max: PREPS_PER_HOUR, day: quota.dayLeft })}
@@ -442,7 +447,14 @@ export function PrepWorkbench(props: WorkbenchProps) {
   );
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+    <div
+      inert={loading}
+      aria-busy={loading || undefined}
+      className={cn(
+        "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]",
+        loading && "animate-pulse",
+      )}
+    >
       <div className="grid grid-cols-1 gap-6 lg:sticky lg:top-24">
         {form}
         <div className="hidden lg:block">{history}</div>

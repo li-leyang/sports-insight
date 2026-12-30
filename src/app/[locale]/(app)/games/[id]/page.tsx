@@ -1,4 +1,5 @@
-import { DatabaseZap, PlugZap } from "lucide-react";
+import { ArrowRight, DatabaseZap, Mic, PlugZap } from "lucide-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -10,6 +11,7 @@ import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
 import { chooseModel } from "@/features/prep/provider";
 import { loadGamePreps } from "@/features/prep/store";
 import { teamName } from "@/i18n/names";
+import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
 import { getGame, getGameFetched } from "@/lib/espn/client";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
@@ -96,18 +98,37 @@ async function Prep({
     );
   }
   const matchup = `${teamName(game.away.team, locale)} ${t("common.at")} ${teamName(game.home.team, locale)}`;
+  // The same prep on the Prep tab: there while the game is ahead, in its archive once it is over.
+  const inTab =
+    game.state === "post"
+      ? data.open && `/prep/archive/${data.open.id}`
+      : data.open
+        ? `/prep?prep=${data.open.id}`
+        : `/prep?game=${game.id}`;
   return (
-    <PrepWorkbench
-      key={data.open?.id ?? "new"}
-      gameId={game.id}
-      provider={chooseModel(process.env)?.provider}
-      matchup={matchup}
-      tipOff={readerTipOff(game.date, timeZone, locale)}
-      list={data.list}
-      open={data.open}
-      quota={data.quota}
-      timeZone={timeZone}
-    />
+    <div className="grid grid-cols-1 gap-3">
+      {inTab && (
+        <Link
+          href={localePath(locale, inTab)}
+          className="hover:text-court-200 flex w-fit items-center gap-1.5 justify-self-end text-sm font-medium text-court-300 transition"
+        >
+          <Mic className="size-4" />
+          {t("prepTab.openInTab")}
+          <ArrowRight className="size-4" />
+        </Link>
+      )}
+      <PrepWorkbench
+        key={data.open?.id ?? "new"}
+        gameId={game.id}
+        provider={chooseModel(process.env)?.provider}
+        matchup={matchup}
+        tipOff={readerTipOff(game.date, timeZone, locale)}
+        list={data.list}
+        open={data.open}
+        quota={data.quota}
+        timeZone={timeZone}
+      />
+    </div>
   );
 }
 

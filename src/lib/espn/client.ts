@@ -38,6 +38,7 @@ import type {
 import {
   mapBoxScore,
   mapCareer,
+  mapGameFromSummary,
   mapHeadCoach,
   seasonTotals,
   mapGameLog,
@@ -246,15 +247,19 @@ async function cachedGame(gameId: string): Promise<Fetched<Game | null>> {
     if (error instanceof NotFound) return fetchedNow(null);
     throw error;
   }
-  const home = raw.header.competitions[0].competitors.find((c) => c.homeAway === "home");
+  const competition = raw.header.competitions[0];
+  const home = competition.competitors.find((c) => c.homeAway === "home");
   if (!home) return fetchedNow(null);
   // The game as the home team's schedule has it, as old as that schedule is.
   const summaryAt = new Date().toISOString();
   const schedule = await cachedTeamSchedule(home.id);
-  return {
-    data: schedule.data.find((g) => g.id === gameId) ?? null,
-    fetchedAt: oldest(summaryAt, schedule.fetchedAt)!,
-  };
+  const scheduled = schedule.data.find((g) => g.id === gameId);
+  if (scheduled) return { data: scheduled, fetchedAt: oldest(summaryAt, schedule.fetchedAt)! };
+  // Not in this season's schedule (an earlier season's game, such as one a saved pregame prep was written for):
+  // the summary's own header has who, when and the score. A finished game no longer changes.
+  const game = mapGameFromSummary(gameId, raw);
+  if (game?.state === "post") cacheLife("days");
+  return fetchedNow(game);
 }
 
 export const getGameFetched = cachedGame;
