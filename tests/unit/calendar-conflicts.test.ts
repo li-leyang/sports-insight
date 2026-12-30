@@ -101,6 +101,28 @@ describe("time zones", () => {
     ).toEqual([]);
   });
 
+  it("fits a team's practice around her game, but not another game she goes to", () => {
+    const g = game("1", "13", "2027-01-05"); // 7:30 PM in Los Angeles
+    // The morning shootaround, or an afternoon practice that ends before the doors open: work around the game.
+    expect(kinds({ games: [g], events: [event("e", "2027-01-05", { type: "practice", startTime: "10:30" })] })).toEqual(
+      [],
+    );
+    expect(kinds({ games: [g], events: [event("e", "2027-01-05", { type: "practice", startTime: "16:00" })] })).toEqual(
+      [],
+    );
+    // A practice during the game itself still clashes with it.
+    expect(kinds({ games: [g], events: [event("e", "2027-01-05", { type: "practice", startTime: "20:00" })] })).toEqual(
+      ["sameTime"],
+    );
+    // A college game at 5 PM runs about three hours: into her game.
+    expect(
+      kinds({ games: [g], events: [event("e", "2027-01-05", { type: "other_game", startTime: "17:00" })] }),
+    ).toEqual(["sameTime"]);
+    expect(kinds({ games: [g], events: [event("e", "2027-01-05", { type: "other", startTime: "12:00" })] })).toEqual(
+      [],
+    );
+  });
+
   it("times flights in each airport's zone", () => {
     const g = game("1", "13", "2027-01-05"); // 7:30 PM Pacific
     const flight = (departsAt: string, arrivesAt?: string) => [

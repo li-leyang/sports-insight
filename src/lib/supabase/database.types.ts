@@ -9,7 +9,7 @@ type Json = string | number | boolean | null | { [key: string]: Json | undefined
 
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
 
-export type EventType = "travel" | "interview" | "key" | "personal";
+export type EventType = "travel" | "interview" | "practice" | "other_game" | "key" | "personal" | "other";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
 type TripItemSource = "manual" | "email";
