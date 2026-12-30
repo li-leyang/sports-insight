@@ -4,7 +4,7 @@
 # and upload. A few episodes per run and a cap per day keep it inside the free quota; out of quota, it tries again
 # next run. Needs the secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, BRIEF_WRITE_TOKEN
 # and GEMINI_API_KEY; skipped until they are set. Optional repository variables: TAKES_PER_RUN, TAKES_PER_DAY,
-# TAKES_MAX_MINUTES, TAKES_GEMINI_MODEL, TAKES_GEMINI_FALLBACK_MODEL, TAKES_CHECK_MODEL. See README, Commentators.
+# TAKES_MAX_MINUTES, TAKES_GEMINI_MODEL, TAKES_GEMINI_FALLBACK_MODEL, TAKES_CHECK_MODEL. See docs/brief.md, Commentator takes.
 name: Takes
 
 on:

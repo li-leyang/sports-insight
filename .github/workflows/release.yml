@@ -5,7 +5,7 @@ name: Release
 #    a GitHub Release with the merged pull requests as notes;
 # 2. that release is deployed to Vercel production, with its version built in, and the live site is checked
 #    to report it. This is the only way production is deployed automatically; Vercel's Git integration stays
-#    off (vercel.json). See "Versions, releases and deploys" in the README.
+#    off (vercel.json). See docs/operations.md, Versions, releases and deploys.
 
 on:
   push:
@@ -52,7 +52,7 @@ jobs:
           if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice title=Not deployed::${{ steps.release.outputs.tag }} is tagged but not deployed: add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (see the README) to deploy every release."
+            echo "::notice title=Not deployed::${{ steps.release.outputs.tag }} is tagged but not deployed: add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (see docs/operations.md) to deploy every release."
           fi
 
       - name: Check the Vercel token
