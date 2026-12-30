@@ -26,7 +26,7 @@ const STATS: Stat[] = [
   "pf",
 ];
 
-export const emptyLine = (): BoxLine => Object.fromEntries(STATS.map((k) => [k, 0])) as unknown as BoxLine;
+const emptyLine = (): BoxLine => Object.fromEntries(STATS.map((k) => [k, 0])) as unknown as BoxLine;
 const emptyPart = (): PartLine => ({ ...emptyLine(), min: 0 });
 
 /** One number a play adds to a team's line, and to a player's when it is theirs (not a team rebound). */
@@ -110,7 +110,7 @@ export interface PlaysReading {
 }
 
 /** A stint as read: both teams' lines, and the minutes. */
-export interface Stretch {
+interface Stretch {
   players: [string[], string[]];
   lines: [BoxLine, BoxLine];
   min: number;

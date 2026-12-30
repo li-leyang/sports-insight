@@ -29,7 +29,7 @@ export async function coachingStaffs(): Promise<Dataset<Staffs>> {
   return dataset("team-coaches", coachData, (file) => withSchema(coachFile)(file)?.teams);
 }
 
-export type AssistantRole = "associate" | "lead";
+type AssistantRole = "associate" | "lead";
 
 export interface Coach {
   name: string;

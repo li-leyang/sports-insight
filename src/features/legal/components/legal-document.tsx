@@ -10,7 +10,7 @@ const linkStyle =
   "font-medium text-court-400 underline decoration-court-400/40 underline-offset-2 hover:decoration-current";
 
 /** Text with `[label](href)` links: other sites open in a new tab, this site's pages in place. */
-export function RichText({ text }: { text: string }) {
+function RichText({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(LINK)) {

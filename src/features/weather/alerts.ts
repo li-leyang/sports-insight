@@ -5,11 +5,11 @@
  */
 import type { DayForecast } from "@/lib/open-meteo/types";
 
-export type AlertKind =
+type AlertKind =
   "hail" | "thunderstorm" | "freezingRain" | "heavySnow" | "heavyRain" | "extremeHeat" | "extremeCold" | "highWind";
 
 /** "severe" can stop travel (flights, roads); "warning" is worth planning around. */
-export type AlertLevel = "severe" | "warning";
+type AlertLevel = "severe" | "warning";
 
 export interface ForecastAlert {
   day: string;

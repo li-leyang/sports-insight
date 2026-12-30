@@ -19,7 +19,7 @@ import { gamePlace } from "./places";
 import { addDays, buildStays, travelDays, type Stay } from "./stays";
 
 /** Her events overlapping [from, to] (inclusive `YYYY-MM-DD`). */
-export async function getEvents(from: string, to: string): Promise<UserEvent[]> {
+async function getEvents(from: string, to: string): Promise<UserEvent[]> {
   const supabase = await createClient();
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -138,7 +138,7 @@ export async function getStayWeather(stay: Stay, today: string): Promise<StayWea
 }
 
 /** Epoch ms of the midnight that starts `day` in a time zone. */
-export function zonedMidnight(day: string, timeZone: string): number {
+function zonedMidnight(day: string, timeZone: string): number {
   const utc = Date.parse(`${day}T00:00:00Z`);
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,

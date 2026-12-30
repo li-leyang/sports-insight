@@ -23,7 +23,7 @@ export interface SalaryEntry {
 }
 
 /** One later season of a contract. */
-export interface ContractYear {
+interface ContractYear {
   end: number;
   salary: number;
   option?: "player" | "team" | "mutual";

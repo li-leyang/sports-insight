@@ -16,7 +16,7 @@ import { MARK_SWATCH as SWATCH, MARK_TONE as TONE } from "../marks";
 import { CONTRACT_TAGS, type ContractCell, type ContractTag, searchText } from "../model";
 
 /** One season of a contract in the table, its salary written out. */
-export type SalaryCell = ContractCell<string>;
+type SalaryCell = ContractCell<string>;
 
 /** A player's row, written on the server in the reader's language. */
 export interface SalaryRow {

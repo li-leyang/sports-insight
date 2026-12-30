@@ -19,7 +19,7 @@ import { type AssetView, assetView, type Block, noteBlocks, type Piece, renderNo
 import { playerResolver, teamResolver } from "./resolve";
 
 /** How many calendar years the feed covers: this one and the four before (scripts/sync-transactions.mjs keeps those). */
-export const YEARS = 5;
+const YEARS = 5;
 
 /** The years the feed covers, newest first. `today` is `YYYY-MM-DD`. */
 export function transactionYears(today: string): number[] {

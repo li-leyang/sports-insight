@@ -17,7 +17,7 @@ export const GLOSSARY_CATEGORIES = [
 
 export type GlossaryCategory = (typeof GLOSSARY_CATEGORIES)[number];
 
-export interface GlossaryEntry {
+interface GlossaryEntry {
   term: string;
   definition: string;
 }

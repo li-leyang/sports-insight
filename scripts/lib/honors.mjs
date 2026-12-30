@@ -51,7 +51,7 @@ const SIDE_EVENTS = /Rising Stars?|Skills Challenge|Shooting Stars|Celebrity|Cap
 const FIXED_SEASON = { nba75: 2022 };
 
 /** The infobox `highlights` value: bullet lines up to the next infobox parameter. */
-export function highlights(wikitext) {
+function highlights(wikitext) {
   const m = /\|\s*highlights\s*=([\s\S]*?)\n\s*\|\s*[a-z_]+\s*=/i.exec(wikitext);
   return m ? m[1].split("\n").filter((line) => line.trim().startsWith("*")) : [];
 }

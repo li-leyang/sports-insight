@@ -4,7 +4,7 @@ import { defaultLocale, hasLocale, type Locale } from "@/i18n/config";
 
 /** The short-lived cookie that ties Google's answer to the request that asked (OAuth `state`). */
 export const OAUTH_COOKIE = "si-gmail-oauth";
-export const CALLBACK_PATH = "/api/travel/gmail/callback";
+const CALLBACK_PATH = "/api/travel/gmail/callback";
 
 /**
  * Where Google sends the person back: this site's own address (the request's origin). Each address the

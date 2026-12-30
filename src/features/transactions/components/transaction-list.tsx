@@ -15,7 +15,7 @@ import { KIND_STYLES } from "./kind-styles";
 import type { Kind, Person } from "../parse";
 import { type AssetView, type Piece, positionLabel } from "../render";
 
-export function KindBadge({ kind, t, className }: { kind: Kind; t: Translate; className?: string }) {
+function KindBadge({ kind, t, className }: { kind: Kind; t: Translate; className?: string }) {
   return (
     <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", KIND_STYLES[kind], className)}>
       {t(`transactions.kinds.${kind}`)}

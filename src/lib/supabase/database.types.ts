@@ -5,18 +5,18 @@
 import type { BoxTeam, Stint } from "@/lib/nba/types";
 
 /** JSON as Postgres takes and returns it. */
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
 
 export type EventType = "travel" | "interview" | "key" | "personal";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
-export type TripItemSource = "manual" | "email";
-export type TripItemStatus = "confirmed" | "cancelled";
-export type TravelCollector = "gmail" | "upload" | "paste";
-export type TravelImportStatus = "imported" | "unchanged" | "needs_review" | "not_travel" | "ignored";
-export interface TravelImportItem {
+type TripItemSource = "manual" | "email";
+type TripItemStatus = "confirmed" | "cancelled";
+type TravelCollector = "gmail" | "upload" | "paste";
+type TravelImportStatus = "imported" | "unchanged" | "needs_review" | "not_travel" | "ignored";
+interface TravelImportItem {
   type: "flight" | "hotel" | "booking";
   label: string | null;
   day?: string;
@@ -24,7 +24,7 @@ export interface TravelImportItem {
   trip_id?: string | null;
 }
 /** A message as the travel import functions take it (src/features/travel-import/message.ts). */
-export interface TravelMessageRow {
+interface TravelMessageRow {
   message_id: string;
   collector: TravelCollector;
   collector_ref: string | null;

@@ -40,7 +40,7 @@ const shortTeam = (id: string, locale: Locale) =>
   teamName({ id, name: id, shortName: teamExtra(id)?.enShort }, locale, true);
 
 /** The stored brief, once per request. A database without the brief's tables yet reads as empty, and says so in the log. */
-export const storedBrief = cache(async (): Promise<StoredBrief & { failed?: boolean }> => {
+const storedBrief = cache(async (): Promise<StoredBrief & { failed?: boolean }> => {
   // Per request, never prerendered: the rows and the windows below change by the minute.
   await connection();
   const now = Date.now();
@@ -63,7 +63,7 @@ export const storedBrief = cache(async (): Promise<StoredBrief & { failed?: bool
 });
 
 /** Teams in the games she covers in the next three days: their stories go up. */
-export const myTeamsSoon = cache(async (): Promise<Set<string>> => {
+const myTeamsSoon = cache(async (): Promise<Set<string>> => {
   await connection();
   return teamsPlayingSoon(await getMyGames().catch(() => []), Date.now());
 });
@@ -86,7 +86,7 @@ export interface SourceChip {
   paywalled?: boolean;
 }
 
-export interface Person {
+interface Person {
   id: string;
   name: string;
 }
@@ -474,7 +474,7 @@ export async function updatedTimes() {
   };
 }
 
-export type { MoveReport, MoveSource } from "./moves";
+export type { MoveReport } from "./moves";
 
 /**
  * Trades and signings about any of `teams` since then, reported or official, most important first, with what each

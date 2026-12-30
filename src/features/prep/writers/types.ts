@@ -5,7 +5,7 @@
 import type { FailureCode, PartialReason } from "../events";
 import type { Research } from "../prompt";
 
-export interface WriterSink {
+interface WriterSink {
   /** The model writing now (sent again when another takes over) and whether it can search the web. */
   model(model: string, webSearch: boolean): void;
   text(delta: string): void;

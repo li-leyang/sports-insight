@@ -10,7 +10,7 @@ import { type Dataset, dataset, withSchema } from "@/lib/datasets";
 import honorsData from "../../../data/player-honors.json";
 
 /** Every honor we show, in order of importance. */
-export const HONOR_KEYS = [
+const HONOR_KEYS = [
   "mvp",
   "finalsMvp",
   "champion",

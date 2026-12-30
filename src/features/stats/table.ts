@@ -49,7 +49,7 @@ export interface TableState {
 
 /** Rows per page to choose from; 0 is all of them. */
 export const PAGE_SIZES = [10, 20, 50, 100, 0] as const;
-export const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 
 /** The rows of one page, and how many pages there are (at least 1); `page` is clamped to them. */
 export function pageOf<T>(

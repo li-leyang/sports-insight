@@ -6,7 +6,7 @@
 import { moveLabel, type MoveLabel } from "./insiders";
 import type { NewsItem, Story } from "./model";
 
-export interface MoveSource {
+interface MoveSource {
   /** The outlet's id (sources.ts) and name. */
   source: string;
   outlet: string;

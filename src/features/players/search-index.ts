@@ -10,7 +10,7 @@ import { searchNicknames } from "@/features/nicknames";
 import { allTimePlayer } from "./all-time";
 import type { SearchEntry } from "./search";
 
-export function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale: Locale): SearchEntry[] {
+function buildSearchIndex(players: PlayerSummary[], teams: Team[], locale: Locale): SearchEntry[] {
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const teamEntries: SearchEntry[] = teams.map((t) => {
     const extra = teamExtra(t.id);

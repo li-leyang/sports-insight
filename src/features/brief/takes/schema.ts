@@ -12,7 +12,7 @@ import { z } from "zod";
 /** At most this many takes per episode are kept. */
 export const MAX_TAKES = 6;
 /** A quote longer than this is not a quote but a transcript excerpt: it is dropped. */
-export const MAX_QUOTE_WORDS = 25;
+const MAX_QUOTE_WORDS = 25;
 const MAX_QUOTE_CHARS = 200;
 
 /** The JSON Schema the model answers in (Gemini's structured output, `responseJsonSchema`). */
@@ -56,10 +56,10 @@ const modelTake = z.object({
   strong: z.boolean().default(false),
 });
 
-export const modelAnswer = z.object({ nba: z.boolean(), takes: z.array(z.unknown()) });
+const modelAnswer = z.object({ nba: z.boolean(), takes: z.array(z.unknown()) });
 
 /** A take as stored and shown. */
-export const storedTake = z.object({
+const storedTake = z.object({
   /** Who said it, when the audio makes that clear; else the show is credited. */
   speaker: z.string().max(80).optional(),
   /** ESPN ids of the players and teams it is about. */

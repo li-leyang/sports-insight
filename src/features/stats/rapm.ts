@@ -18,7 +18,7 @@ export interface Rapm {
  * How strongly estimates are pulled to zero, in possessions: about where the season's numbers held up best
  * from one half of 2024-25 to the other without flattening the defenders voted All-Defensive.
  */
-export const RAPM_LAMBDA = 8000;
+const RAPM_LAMBDA = 8000;
 const ITERATIONS = 200;
 
 /** The rates the defensive prior reads: steal, block and defensive rebound percentages, fouls and minutes a game. */
