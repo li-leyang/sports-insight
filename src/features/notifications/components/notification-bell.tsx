@@ -134,7 +134,7 @@ export function NotificationBell() {
             {count > 0 && (
               <button
                 type="button"
-                onClick={() => markRead([...unread])}
+                onClick={() => markRead([...unread], true)}
                 className="rounded-full px-2 py-1.5 text-sm font-medium text-white/60 hover:bg-white/[0.06] hover:text-white"
               >
                 {t("notifications.markAllRead")}
@@ -183,7 +183,7 @@ function NotificationRow({ item, isNew }: { item: NotificationItem; isNew: boole
       onPointerLeave={cancel}
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && soon()}
       onBlur={cancel}
-      onClick={() => markRead([item.key])}
+      onClick={() => markRead([item.key], true)}
       className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 hover:bg-white/[0.06]"
     >
       <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full", iconTone(item))}>

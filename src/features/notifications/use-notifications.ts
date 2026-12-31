@@ -7,14 +7,26 @@ import { useTrendingAlerts } from "@/features/trending/components/trending-alert
 import { unseen } from "@/features/trending/seen";
 import { useI18n } from "@/i18n/client";
 import { localePath } from "@/i18n/paths";
-import { markNotificationsRead, readNotificationKeys } from "./actions";
+import { markNotificationsRead } from "./actions";
 import { createReadStore } from "./read-store";
 import type { NotificationItem } from "./types";
 
 /** Tells the app's other tabs which keys were just read, so their dots go too. */
 const CHANNEL = "notification-reads";
 
-const store = createReadStore({ load: readNotificationKeys, save: markNotificationsRead });
+/** The keys among these she has read, from /api/notification-reads (a route: it doesn't queue behind actions). */
+async function readKeys(keys: string[]): Promise<string[]> {
+  const res = await fetch("/api/notification-reads", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ keys }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Could not read notifications (${res.status})`);
+  return ((await res.json()) as { read: string[] }).read;
+}
+
+const store = createReadStore({ load: readKeys, save: markNotificationsRead });
 let channel: BroadcastChannel | undefined;
 
 function tabs(): BroadcastChannel | undefined {
@@ -26,11 +38,14 @@ function tabs(): BroadcastChannel | undefined {
   return channel;
 }
 
-/** Marks notifications read here, in her other tabs, and on the server. */
-export function markRead(keys: readonly string[]) {
+/**
+ * Marks notifications read here, in her other tabs, and on the server: at once with `now` (she tapped or
+ * clicked), else with the others read in the next moment (hovered, scrolled into view).
+ */
+export function markRead(keys: readonly string[], now = false) {
   const fresh = keys.filter((k) => store.get(k) !== true);
   if (!fresh.length) return;
-  store.mark(fresh);
+  store.mark(fresh, now);
   tabs()?.postMessage(fresh);
 }
 

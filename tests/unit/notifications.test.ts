@@ -77,6 +77,17 @@ describe("createReadStore", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("saves at once a mark she made on purpose, with the ones waiting", async () => {
+    const save = vi.fn(async () => {});
+    const store = createReadStore({ load: async () => [], save, saveDelayMs: 250 });
+    store.mark(["hovered"]);
+    store.mark(["tapped"], true);
+    expect(save).toHaveBeenCalledExactlyOnceWith(["hovered", "tapped"]);
+    // The waiting save has nothing left to send.
+    await vi.runAllTimersAsync();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a key read that was marked while the server was being asked about it", async () => {
     let answer: (keys: string[]) => void = () => {};
     const store = createReadStore({

@@ -1278,10 +1278,11 @@ test.describe("trending", () => {
       const dot = (n: number) => row(n).getByRole("img", { name: "未读" });
       await expect(dot(1)).toBeVisible();
 
-      // A tap reads it at once.
+      // A tap reads it at once, and saves it at once: it may well take her to another page.
       await row(2).tap();
       await expect(dot(2)).toHaveCount(0);
       await expect(dot(1)).toBeVisible();
+      await expect.poll(() => readKeys(account)).toEqual(["trending:douyin:e2e-2"]);
       await page.goto("/zh/calendar");
       await page.clock.runFor(2_000);
       await bell.tap();
@@ -1299,7 +1300,6 @@ test.describe("trending", () => {
       await expect(dot(20)).toHaveCount(0);
       await page.clock.runFor(500);
       await expect.poll(async () => (await readKeys(account)).includes("trending:douyin:e2e-20")).toBe(true);
-      expect(await readKeys(account)).toContain("trending:douyin:e2e-2");
     },
   );
 });
@@ -1408,12 +1408,15 @@ test.describe("calendar", () => {
       .first()
       .click();
 
-    const removed = page.waitForResponse((r) => r.request().method() === "POST");
     await page.getByRole("button", { name: "Remove from my calendar" }).click();
     await expect(page.getByRole("button", { name: "Remove from my calendar" })).toHaveCount(0);
-    await removed;
-    await page.reload();
-    await expect(page.getByRole("button", { name: /, 1 game/ })).toHaveCount(0);
+    // Saved in the background: gone after a reload once it is (the page sends other requests of its own, so
+    // which one is the save can't be told by waiting for one).
+    await expect(async () => {
+      await page.reload();
+      await expect(page.locator("[data-day]").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /, 1 game/ })).toHaveCount(0, { timeout: 1_000 });
+    }).toPass();
   });
 
   test("shows NBA key dates in English and Chinese and opens the team picker", async ({ page }, testInfo) => {
@@ -1504,14 +1507,14 @@ test.describe("home city and holidays", () => {
 
       await page.getByRole("button", { name: "Team schedules" }).click();
       const sheet = page.getByRole("dialog", { name: "Show team schedules" });
-      const saved = page.waitForResponse((r) => r.request().method() === "POST");
       await sheet.getByText("Celtics", { exact: true }).click();
       await expect(sheet.getByRole("checkbox", { name: "Celtics" })).toBeChecked();
-      await saved;
       await sheet.getByRole("button", { name: "Done" }).click();
-      // Every Celtics game of the month, kept after a reload.
-      await page.reload();
-      await expect(teamGameDays.first()).toBeVisible();
+      // Every Celtics game of the month, kept after a reload once the background save is in.
+      await expect(async () => {
+        await page.reload();
+        await expect(teamGameDays.first()).toBeVisible({ timeout: 2_000 });
+      }).toPass();
       expect(await teamGameDays.count()).toBeGreaterThan(8);
       // On a day she is at home (a trip day offers nothing to add).
       await teamGameDays.and(page.locator(":not([data-away])")).first().click();
@@ -1519,12 +1522,12 @@ test.describe("home city and holidays", () => {
       await page.keyboard.press("Escape");
 
       await page.getByRole("button", { name: /^Team schedules/ }).click();
-      const cleared = page.waitForResponse((r) => r.request().method() === "POST");
       await sheet.getByRole("button", { name: "Clear all" }).click();
-      await cleared;
-      await page.reload();
-      await expect(page.locator("[data-day]").first()).toBeVisible();
-      await expect(teamGameDays).toHaveCount(0);
+      await expect(async () => {
+        await page.reload();
+        await expect(page.locator("[data-day]").first()).toBeVisible();
+        await expect(teamGameDays).toHaveCount(0, { timeout: 1_000 });
+      }).toPass();
     },
   );
 
@@ -1539,15 +1542,15 @@ test.describe("home city and holidays", () => {
     await page.getByRole("button", { name: /2027年2月6日.*春节/ }).click();
     await expect(agenda.getByText("春节", { exact: true })).toBeVisible();
 
-    // Hidden at once; the setting saves in the background.
-    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    // Hidden at once; the setting saves in the background, and is kept after a reload once it is in.
     await cn.uncheck();
     await page.getByRole("button", { name: /2027年2月6日/ }).click();
     await expect(page.getByRole("dialog", { name: "2月6日星期六" })).toBeVisible();
     await expect(agenda.getByText("春节", { exact: true })).toHaveCount(0);
-    await saved;
-    await page.reload();
-    await expect(page.getByRole("checkbox", { name: "中国节假日" })).not.toBeChecked();
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByRole("checkbox", { name: "中国节假日" })).not.toBeChecked({ timeout: 1_000 });
+    }).toPass();
     await expect(page.getByRole("button", { name: /2027年2月15日.*总统日/ })).toBeVisible();
 
     await page.getByRole("checkbox", { name: "中国节假日" }).check();
