@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, isLocalSupabase, mockAiPort, signInPath } from "./auth";
+import { adminClient, ensureAccount, isLocalSupabase, mockAiPort, signIn } from "./auth";
 import { seedBrief } from "./brief-seed";
 
 /**
@@ -25,8 +25,7 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   email = `e2e-prep-${device}@example.test`;
   userId = await ensureAccount(email);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(await signInPath(email, "/en"));
-  await expect(page).toHaveURL(/\/en$/);
+  await signIn(page, email);
 });
 
 /** Her preps and runs, gone: a clean history and a full quota. */

@@ -1,6 +1,6 @@
 # NBA Journalist Insight
 
-A private NBA desk for an on-camera sports journalist, in English and Chinese.
+**All-in-one platform for NBA reporters** (NBA 记者一站式平台): a private desk for an on-camera sports journalist, in English and Chinese.
 It brings game prep and life on the road together: a daily news brief, stats and bios, contracts and salaries, a calendar of covered games, trips with flights, hotels and weather, and AI-written pregame prep.
 It runs at [sports-insight-delta.vercel.app](https://sports-insight-delta.vercel.app), behind sign-in for invited emails only.
 
@@ -42,7 +42,7 @@ Only the Supabase values are required; a feature whose variables are missing is 
 | Name                                                                 | Where it is set                    | What it is for                                                          |
 | -------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`   | .env.local, Vercel, GitHub secrets | The Supabase project; every page is behind sign-in                      |
-| `NEXT_PUBLIC_SITE_URL`                                               | .env.local, Vercel                 | Site address for sign-in links                                          |
+| `NEXT_PUBLIC_SITE_URL`                                               | .env.local, Vercel                 | Site address for the links in confirmation and reset emails             |
 | `SUPABASE_SECRET_KEY`                                                | .env.local only                    | Lets the end-to-end tests create test users; never on Vercel            |
 | `BOX_SCORE_TOKEN`                                                    | .env.local, Vercel                 | Saves fetched box scores in Supabase                                    |
 | `BRIEF_WRITE_TOKEN`                                                  | .env.local, Vercel, GitHub secrets | Writes Today's brief, commentator takes and push state                  |
@@ -168,6 +168,7 @@ insert into public.allowed_emails (email) values ('name@example.com');
 ```
 
 Delete the row to remove someone; they lose access at once, even on a device that is still signed in.
+Sign-in is by email and password only: a new person taps **Create account** and picks a password, and anyone without one (an account from before passwords) sets it with **Forgot password?**.
 
 ### Rotating tokens
 

@@ -34,9 +34,11 @@ additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3200/*
 enabled = true
 enable_confirmations = false
 
-# Same templates as the hosted project (see README): each link works on any device.
+# Same templates as the hosted project (docs/operations.md, Supabase): each link works on any device.
+# Signing in takes the password. Supabase can't turn one-time sign-in links off on their own, so the template
+# for them carries no link or code, and the site's link landing route refuses them too.
 [auth.email.template.magic_link]
-subject = "Your NBA Journalist Insight sign-in link"
+subject = "NBA Journalist Insight signs in with a password"
 content_path = "./supabase/templates/magic-link.html"
 
 [auth.email.template.confirmation]

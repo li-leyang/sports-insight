@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, mockAiPort, signInPath } from "./auth";
+import { adminClient, ensureAccount, mockAiPort, signIn } from "./auth";
 
 /**
  * Post-game interviews, against a live game the stand-in plays (tests/e2e/mock-ai.mjs stands in for ESPN's live
@@ -299,8 +299,7 @@ test.beforeAll(async ({ request }, testInfo) => {
 
 test.beforeEach(async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(await signInPath(`e2e-postgame-${device}@example.test`, "/en"));
-  await expect(page).toHaveURL(/\/en$/);
+  await signIn(page, `e2e-postgame-${device}@example.test`);
 });
 
 test.afterAll(async ({ request }) => {

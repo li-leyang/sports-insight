@@ -30,6 +30,20 @@ test.describe("signed-in app", () => {
     await expect(page).toHaveURL(/\/zh\/explore$/);
   });
 
+  test("the sidebar's brand carries the tagline on one line", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the phone header has no tagline");
+    for (const [locale, tagline] of [
+      ["en", "All-in-one platform for NBA reporters"],
+      ["zh", "NBA 记者一站式平台"],
+    ]) {
+      await page.goto(`/${locale}`);
+      const line = page.getByRole("complementary").getByText(tagline, { exact: true });
+      await expect(line).toBeVisible();
+      // One line of 12px text: no wrap onto a second.
+      expect((await line.boundingBox())!.height).toBeLessThan(20);
+    }
+  });
+
   test("finds a player by English and Chinese name and shows the contract", async ({ page }) => {
     await page.goto("/en/explore");
     const search = page.getByRole("searchbox");

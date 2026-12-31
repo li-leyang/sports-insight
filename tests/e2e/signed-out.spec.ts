@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { field } from "./auth";
 
 const signInConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
@@ -26,23 +27,113 @@ test.describe("signed out", () => {
     await expect(page.getByText("日程与行程", { exact: true })).toBeVisible();
   });
 
-  test("a bad or used sign-in link explains what happened", async ({ page }) => {
+  test("a bad or used emailed link explains what happened", async ({ page }) => {
     test.skip(!signInConfigured, "needs a Supabase project");
-    await page.goto("/en/auth/callback?token_hash=not-a-real-token&type=email");
+    await page.goto("/en/auth/callback?token_hash=not-a-real-token&type=recovery");
     await expect(page).toHaveURL(/\/en\/login\?error=link$/);
     await expect(page.getByRole("main").getByRole("alert")).toContainText("expired or was already used");
   });
 
-  test("emails that aren't on the list are refused", async ({ page }) => {
+  test("signing in takes a password: there is no emailed sign-in link", async ({ page }) => {
     test.skip(!signInConfigured, "needs a Supabase project");
     await page.goto("/en/login");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-    await expect(page.getByRole("heading", { name: "Sign in with an email link" })).toBeVisible();
-    await page.getByLabel("Email").filter({ visible: true }).fill("Someone.Else@Example.test");
-    await page.getByRole("button", { name: "Send sign-in link" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-      "someone.else@example.test isn't on the list. Ask the site owner to add it.",
+    const main = page.getByRole("main");
+    await expect(main.getByRole("tab")).toHaveText(["Sign in", "Create account"]);
+    await expect(field(page, "Email")).toBeVisible();
+    await expect(field(page, "Password")).toHaveAttribute("type", "password");
+    await expect(main.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(main.getByText(/sign-in link|email link/i)).toHaveCount(0);
+    // Forgot password emails a link that sets a password, the one emailed link left.
+    await main.getByRole("button", { name: "Forgot password?" }).click();
+    await expect(main.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Send reset link" })).toBeVisible();
+    await main.getByRole("button", { name: "Back to password sign-in" }).click();
+
+    await page.goto("/zh/login");
+    await expect(page.getByRole("main").getByRole("tab")).toHaveText(["登录", "注册"]);
+    await expect(page.getByRole("main").getByText(/登录链接|邮件链接登录/)).toHaveCount(0);
+  });
+
+  test("emails that aren't on the list are refused, with or without a password", async ({ page }) => {
+    test.skip(!signInConfigured, "needs a Supabase project");
+    const refused = "someone.else@example.test isn't on the list. Ask the site owner to add it.";
+    await page.goto("/en/login?next=%2Fen%2Fcalendar");
+    await field(page, "Email").fill("Someone.Else@Example.test");
+    await field(page, "Password").fill("court-side-2026");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(refused);
+    await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fcalendar$/);
+
+    // Nor does a reset email go out to them.
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    await field(page, "Email").fill("Someone.Else@Example.test");
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(refused);
+  });
+
+  test("shows the tagline in both languages", async ({ page }) => {
+    await page.goto("/en/login");
+    await expect(page.getByText("All-in-one platform for NBA reporters", { exact: true })).toBeVisible();
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "All-in-one platform for NBA reporters",
     );
+    await page.goto("/zh/login");
+    await expect(page.getByText("NBA 记者一站式平台", { exact: true })).toBeVisible();
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "NBA 记者一站式平台");
+  });
+});
+
+test.describe("sign-in page background", () => {
+  /** The backdrop's running CSS animations: the players, the ball and the trails (court-backdrop.tsx). */
+  const playing = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => /^cb-(p\d|ball|t\d)$/.test((a as CSSAnimation).animationName))
+        .map((a) => a.playState),
+    );
+
+  test("a court where players run a play, behind the form, and paused while the tab is hidden", async ({ page }) => {
+    await page.goto("/en/login");
+    const backdrop = page.locator("[data-court-backdrop]");
+    await expect(backdrop.locator("svg")).toHaveAttribute("aria-hidden", "true");
+    await expect(backdrop).toHaveCSS("pointer-events", "none");
+    await expect(backdrop.locator(".cb-player")).toHaveCount(10);
+    await expect.poll(() => playing(page)).toContain("running");
+    // Something moves: a player isn't where he was a moment ago.
+    const where = () => backdrop.locator(".cb-p0").evaluate((el) => getComputedStyle(el).transform);
+    const before = await where();
+    await expect.poll(where).not.toBe(before);
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(async () => [...new Set(await playing(page))]).toEqual(["paused"]);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(async () => [...new Set(await playing(page))]).toEqual(["running"]);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("is a still picture, mid-play", async ({ page }) => {
+      await page.goto("/en/login");
+      const backdrop = page.locator("[data-court-backdrop]");
+      await expect(backdrop.locator(".cb-player")).toHaveCount(10);
+      expect(
+        await page.evaluate(
+          () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith("cb-")).length,
+        ),
+      ).toBe(0);
+      // The players stand mid-play, away from the corner they'd sit in without a position.
+      const box = await backdrop.locator(".cb-p0").boundingBox();
+      expect(box?.x).toBeGreaterThan(20);
+    });
   });
 });
 

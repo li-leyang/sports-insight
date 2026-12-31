@@ -22,9 +22,9 @@ async function cachedUrls(page: Page): Promise<Record<string, string[]>> {
 
 test.describe("installable app", () => {
   test("links a manifest in the page's language, with its icons", async ({ page, request }) => {
-    for (const [locale, today] of [
-      ["en", "Today"],
-      ["zh", "今日速览"],
+    for (const [locale, today, tagline] of [
+      ["en", "Today", "All-in-one platform for NBA reporters"],
+      ["zh", "今日速览", "NBA 记者一站式平台"],
     ]) {
       await page.goto(`/${locale}/login`);
       const href = await page.locator('link[rel="manifest"]').getAttribute("href");
@@ -41,6 +41,7 @@ test.describe("installable app", () => {
         display: "standalone",
         background_color: "#05070f",
         theme_color: "#05070f",
+        description: tagline,
       });
       expect(manifest.shortcuts.map((s: { name: string; url: string }) => [s.name, s.url])[0]).toEqual([today, "/"]);
       const icons: { src: string; purpose?: string }[] = [

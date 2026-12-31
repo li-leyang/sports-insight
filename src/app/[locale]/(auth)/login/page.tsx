@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthPanel } from "@/features/auth/components/auth-panel";
+import { CourtBackdrop } from "@/features/auth/components/court-backdrop";
 import { getT } from "@/i18n/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -18,13 +19,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
   const t = await getT();
   return (
     <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[auto_auto] lg:gap-x-16 lg:gap-y-8">
+      <CourtBackdrop />
       <section className="lg:self-end">
         <BrandMark className="size-12 rounded-[1.1rem] sm:size-14 sm:rounded-[1.25rem] [&>svg]:size-7 sm:[&>svg]:size-8" />
         <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:mt-6 sm:text-5xl">{t("app.name")}</h1>
         <p className="mt-2 text-sm font-medium tracking-wide text-gold-400 uppercase">{t("app.tagline")}</p>
         <p className="mt-4 max-w-xl text-lg text-pretty text-white/70">{t("auth.pitch")}</p>
       </section>
-      <Card className="w-full max-w-md justify-self-center lg:row-span-2 lg:self-center lg:justify-self-end">
+      <Card className="w-full max-w-md justify-self-center bg-card/85 lg:row-span-2 lg:self-center lg:justify-self-end">
         {getSupabaseEnv() ? (
           <>
             <Suspense fallback={<Skeleton className="h-[372px] rounded-2xl" />}>

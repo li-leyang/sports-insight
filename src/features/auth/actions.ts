@@ -12,8 +12,8 @@ import { PASSWORD_MAX, PASSWORD_MIN } from "./password";
 /** What the sign-in card shows after a submit. One shape for every form on it. */
 export type AuthState =
   | { status: "idle" }
-  /** An email is on its way: a sign-in link, an account confirmation or a password reset. */
-  | { status: "sent"; email: string; kind: "link" | "confirm" | "reset" }
+  /** An email is on its way: an account confirmation or a password reset. */
+  | { status: "sent"; email: string; kind: "confirm" | "reset" }
   | { status: "notAllowed"; email: string }
   | { status: "invalidCredentials" }
   | { status: "notConfirmed"; email: string }
@@ -52,7 +52,7 @@ async function readForm(form: FormData) {
   };
 }
 
-/** The emailed link's landing route, absolute, carrying where to go once it is opened. */
+/** The landing route of the confirmation and reset emails' links, absolute, carrying where to go once it is opened. */
 async function callbackUrl(locale: Locale, next: string): Promise<string> {
   const origin = (await headers()).get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const url = new URL(`${origin}${localePath(locale, "/auth/callback")}`);
@@ -68,20 +68,6 @@ function commonError(error: AuthError, what: string): { status: "weakPassword" |
     return { status: "rateLimited" };
   console.error(`${what} failed:`, error.code ?? error.status, error.message);
   return { status: "error" };
-}
-
-/** Emails a one-time sign-in link to an allowlisted address. The database refuses other sign-ups as well. */
-export async function sendMagicLink(_prev: AuthState, form: FormData): Promise<AuthState> {
-  const input = await readForm(form);
-  if (!input) return { status: "error" };
-  const { supabase, locale, email, next } = input;
-  if (!(await isEmailAllowed(email))) return { status: "notAllowed", email };
-
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: await callbackUrl(locale, next) },
-  });
-  return error ? commonError(error, "Sign-in link") : { status: "sent", email, kind: "link" };
 }
 
 /** Signs in with email and password, then goes to `next`. */

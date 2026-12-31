@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, signInPath } from "./auth";
+import { adminClient, ensureAccount, signIn } from "./auth";
 
 /**
  * Notifications, with the browser's push service stood in for (no real push service is reached): turning them on
@@ -55,8 +55,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   expect((await admin.from("push_subscriptions").delete().eq("user_id", userId)).error).toBeNull();
   expect((await admin.from("push_settings").delete().eq("user_id", userId)).error).toBeNull();
   await fakePush(page, endpoint, phone && !testInfo.title.startsWith("in Safari"));
-  await page.goto(await signInPath(email, "/en"));
-  await expect(page).toHaveURL(/\/en$/);
+  await signIn(page, email);
 });
 
 test("in Safari on iPhone it explains how to install the app first", async ({ page }) => {
