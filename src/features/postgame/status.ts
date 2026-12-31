@@ -2,7 +2,7 @@
  * Where a game's post-game interview stands, and whose questions to keep fresh. Pure, shared by the server, the
  * tab and the page, unit tested in tests/unit/postgame-status.test.ts.
  */
-import { DUAL_MODE_MARGIN, isDualMode, type GameClock } from "./checkpoints";
+import { isClose, type GameClock } from "./checkpoints";
 
 /** An interview she didn't finish is done by itself this long after ESPN's final. */
 export const AUTO_DONE_AFTER_MS = 2 * 60 * 60_000;
@@ -67,7 +67,7 @@ export function teamsToPrepare(
   if (game.state === "pre") return [];
   const first = interviewTeam(game, ids, chosen, winner);
   const other = first === ids.home ? ids.away : ids.home;
-  return game.state === "in" && isDualMode(game) ? [first, other] : [first];
+  return isClose(game) ? [first, other] : [first];
 }
 
 /**
@@ -166,13 +166,13 @@ export function generatePlan(input: {
 const rank = (teams: string[], id: string) => (teams.includes(id) ? teams.indexOf(id) : teams.length);
 
 /**
- * The teams a key moment writes for: both when the game is close (within `DUAL_MODE_MARGIN`, tied included), the
- * team ahead otherwise (the winner once over). The team ahead comes first.
+ * The teams a key moment writes for: both when the game is close (isClose) or tied (no team ahead), the team ahead
+ * otherwise (the winner once over). The team ahead comes first.
  */
 export function checkpointTeams(game: GameClock, ids: { home: string; away: string }, winner?: string): string[] {
   const ahead = (game.state === "post" ? winner : undefined) ?? leaderOf(game, ids) ?? ids.home;
   const other = ahead === ids.home ? ids.away : ids.home;
-  const close = game.state === "in" && Math.abs(game.homeScore - game.awayScore) <= DUAL_MODE_MARGIN;
+  const close = isClose(game) || (game.state === "in" && game.homeScore === game.awayScore);
   return close ? [ahead, other] : [ahead];
 }
 
