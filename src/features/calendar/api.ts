@@ -119,7 +119,8 @@ export async function getStayWeather(stay: Stay, today: string): Promise<StayWea
   return {
     status: "ok",
     days,
-    alerts: forecastAlerts(days),
+    // A swing is against the day before, so the whole forecast is read, then cut to the window.
+    alerts: forecastAlerts(forecast.days).filter((a) => a.day >= stay.weatherFrom && a.day <= stay.weatherTo),
     official: official.filter((a) => Date.parse(a.starts) < windowEnd && (!a.ends || Date.parse(a.ends) > windowStart)),
   };
 }

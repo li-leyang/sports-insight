@@ -446,4 +446,64 @@ test.describe("calendar planning", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
     await expect(page.getByRole("dialog")).toBeHidden();
   });
+
+  test("weather alerts where a trip goes show on its days, say why they matter, and come to the bell", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    // The stand-in's made-up town (tests/e2e/mock-ai.mjs): heavy snow the day after tomorrow, then a big thaw,
+    // and a Winter Storm Warning over both. Its days are Central time.
+    const central = (n: number) =>
+      addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date()), n);
+    const { admin, id: userId } = account;
+    const snow = central(2);
+    const thaw = central(3);
+    expect(
+      (
+        await admin.from("trips").insert({
+          user_id: userId,
+          name: "E2E Snowfield trip",
+          city: "E2E Snowfield",
+          starts_on: central(1),
+          ends_on: central(4),
+        })
+      ).error,
+    ).toBeNull();
+
+    // On the day: the official warning (the forecast's heavy snow is the same news, so it isn't said twice),
+    // with what it means for getting there.
+    let details = await openDay(page, snow, testInfo);
+    let alerts = details.getByRole("region", { name: "Weather alerts" });
+    await expect(alerts).toContainText("Winter Storm Warning in E2E Snowfield");
+    await expect(alerts).toContainText("National Weather Service");
+    await expect(alerts).toContainText("Heavy snow cancels flights");
+    await expect(alerts.locator("[data-alert]")).toHaveCount(1);
+    await expect(alerts.locator("[data-alert]")).toHaveAttribute("data-alert", "severe");
+    // The thaw the day after: a swing to pack for, beside the warning.
+    details = await openDay(page, thaw, testInfo);
+    alerts = details.getByRole("region", { name: "Weather alerts" });
+    await expect(alerts).toContainText("Big temperature swing in E2E Snowfield");
+    await expect(alerts).toContainText("pack for both");
+    // Days without any stay quiet.
+    details = await openDay(page, central(1), testInfo);
+    await expect(details.getByRole("region", { name: "Weather alerts" })).toBeHidden();
+
+    // In the bell: unread, with why, and its link opens the day.
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Notifications/ }).click();
+    const item = page.locator('[data-key="weather:nws:urn:oid:e2e.snowfield.winter-storm"]');
+    await expect(item).toContainText("Winter Storm Warning in E2E Snowfield");
+    await expect(item).toContainText("Heavy snow cancels flights");
+    await expect(item).toHaveAttribute("data-unread", "true");
+    await expect(page.locator(`[data-key^="weather:tempSwing:${thaw}:"]`)).toBeVisible();
+    await item.click();
+    await expect(page).toHaveURL(new RegExp(`/en/calendar\\?month=${snow.slice(0, 7)}&day=${snow}$`));
+    await expect(
+      page.getByRole("dialog").getByRole("region", { name: "Weather alerts" }).filter({ hasText: "Winter Storm" }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => (await admin.from("notification_reads").select("key").eq("user_id", userId)).data)
+      .toEqual([{ key: "weather:nws:urn:oid:e2e.snowfield.winter-storm" }]);
+  });
 });

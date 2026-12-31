@@ -66,6 +66,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Travel days are added the day before arriving and the day after leaving; games in the same city a few days apart are one trip.
 - Games in the home city (set in **Profile**) need no travel.
 - Each day shows the weather; severe weather and US National Weather Service warnings are flagged, about two weeks ahead.
+- For the next ten days, the cities of her covered games (from the day she travels there) and of her trips (every day of the trip) are checked for weather alerts: official National Weather Service warnings, and heavy snow, ice, storms, heavy rain, extreme heat or cold, strong winds and big temperature swings from the forecast.
+  Each alert shows on its days and in the notifications bell, with why it matters on the road (flights cancelled, icy roads to the arena, what to pack); its notification opens the day.
 - NBA key dates and Chinese and US holidays are shown, and each holiday set can be hidden.
 - Tap a day, then **Add**, for an event, a travel day, a trip, or a flight on that day's trip; **Add event** and **Add trip** are in the header too.
 - A trip's row in a day's details edits it, adds a flight or deletes it; a travel day's row moves it to another day, drops it (she drives, or stays on) or puts it back.
