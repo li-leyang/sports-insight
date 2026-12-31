@@ -15,7 +15,7 @@ export type PlayerId = OffenseId | DefenseId;
 /** A spot on the court in feet: [x, y], see above. */
 export type Point = readonly [x: number, y: number];
 
-interface Bilingual {
+export interface Bilingual {
   en: string;
   zh: string;
 }
