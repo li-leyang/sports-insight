@@ -551,7 +551,7 @@ export const GLOSSARY: GlossaryTerm[] = [
       definition: "The screener's defender jumps out to slow the ball handler, then recovers to his own man.",
     },
     zh: { term: "延误", definition: "掩护人的防守者上前扑出，阻滞持球人，随后迅速回防自己的对位球员。" },
-    aliases: ["show", "hard hedge", "扑出"],
+    aliases: ["show", "hard hedge", "扑出", "高位扑防"],
   },
   {
     id: "blitz",

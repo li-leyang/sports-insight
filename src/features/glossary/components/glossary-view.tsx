@@ -1,13 +1,25 @@
 "use client";
 
-import { BookOpen, Languages, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { BookOpen, ChevronDown, Clapperboard, Languages, Search, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useId, useMemo, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useI18n } from "@/i18n/client";
 import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { ANIMATED_TERMS } from "../plays/ids";
 import { indexGlossary, searchGlossary } from "../search";
 import { GLOSSARY, GLOSSARY_CATEGORIES, type GlossaryCategory, type GlossaryTerm } from "../terms";
+import { BoardPlaceholder } from "./board-layout";
+
+/** The tactic board and its diagrams load only when a term's diagram is opened. */
+const loadBoard = () => import("./tactic-board");
+const TacticBoard = dynamic(() => loadBoard().then((m) => m.TacticBoard), {
+  loading: function Loading() {
+    const { t } = useI18n();
+    return <BoardPlaceholder label={t("glossary.play.loading")} />;
+  },
+});
 
 const index = indexGlossary(GLOSSARY);
 const counts = Object.fromEntries(
@@ -159,7 +171,8 @@ function TermList({
   showCategory?: boolean;
 }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    // Dense: an open diagram takes the whole row, and the next term fills the space it leaves beside the one before.
+    <ul className="grid grid-cols-1 gap-3 lg:grid-flow-row-dense lg:grid-cols-2">
       {terms.map((term) => (
         <TermCard key={term.id} term={term} locale={locale} both={both} showCategory={showCategory} />
       ))}
@@ -181,8 +194,14 @@ function TermCard({
   const { t } = useI18n();
   const main = term[locale];
   const other = term[locale === "zh" ? "en" : "zh"];
+  const animated = ANIMATED_TERMS.has(term.id);
+  const [open, setOpen] = useState(false);
+  const boardId = useId();
   return (
-    <li id={term.id} className="scroll-mt-24 rounded-[var(--radius-card)] glass p-4 sm:p-5">
+    <li
+      id={term.id}
+      className={cn("scroll-mt-24 rounded-[var(--radius-card)] glass p-4 sm:p-5", open && "lg:col-span-2")}
+    >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h3 lang={locale === "zh" ? "zh-CN" : "en"} className="text-lg font-semibold">
           {main.term}
@@ -190,6 +209,12 @@ function TermCard({
         <span lang={locale === "zh" ? "en" : "zh-CN"} className="text-sm text-white/50">
           {other.term}
         </span>
+        {animated && (
+          <span className="inline-flex items-center gap-1 self-center rounded-full bg-court-400/15 px-2 py-0.5 text-xs font-semibold text-court-300">
+            <Clapperboard aria-hidden className="size-3.5" />
+            {t("glossary.play.badge")}
+          </span>
+        )}
         {showCategory && (
           <span className="ml-auto rounded-full bg-white/[0.06] px-2.5 py-0.5 text-xs text-white/55">
             {t(`glossary.categories.${term.category}`)}
@@ -211,6 +236,26 @@ function TermCard({
         <p className="mt-2 text-xs text-white/40">
           {t("glossary.aliases")} {term.aliases.join(" · ")}
         </p>
+      )}
+      {animated && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={boardId}
+            onClick={() => setOpen(!open)}
+            // Starts fetching the board as soon as she points at the button.
+            onPointerEnter={() => void loadBoard()}
+            onFocus={() => void loadBoard()}
+            className="mt-3 -mb-1 -ml-2 flex h-11 items-center gap-1.5 rounded-full px-2 pr-3 text-sm font-semibold text-court-300 transition hover:bg-court-400/10"
+          >
+            <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
+            {open ? t("glossary.play.hide") : t("glossary.play.show")}
+          </button>
+          <div id={boardId} className={open ? "mt-3" : "hidden"}>
+            {open && <TacticBoard termId={term.id} />}
+          </div>
+        </>
       )}
     </li>
   );

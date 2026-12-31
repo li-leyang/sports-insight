@@ -1985,6 +1985,80 @@ test.describe("glossary", () => {
     await page.goto("/en/glossary?q=qqqzzz");
     await expect(page.getByText("Nothing for “qqqzzz”")).toBeVisible();
   });
+
+  test("a term with a tactic diagram has a badge and opens an animated board that plays, pauses and steps", async ({
+    page,
+  }) => {
+    await page.goto("/zh/glossary?cat=defense");
+    const drop = page.locator("li#drop-coverage");
+    await expect(drop.getByText("动画演示", { exact: true })).toBeVisible();
+    await expect(page.locator("li#blitz").getByText("动画演示", { exact: true })).toHaveCount(0);
+    await expect(page.locator("figure[data-board]")).toHaveCount(0);
+
+    await drop.getByRole("button", { name: "看动画演示" }).click();
+    await expect(drop.getByRole("button", { name: "收起动画演示" })).toHaveAttribute("aria-expanded", "true");
+    const board = drop.getByRole("figure", { name: /^下沉防守：/ });
+    const court = board.locator("svg[data-court]");
+    await expect(court).toBeVisible();
+    // It keeps the court's aspect ratio.
+    const box = (await court.boundingBox())!;
+    expect(box.width / box.height).toBeCloseTo(51.5 / 48.5, 1);
+
+    const caption = board.locator("[data-caption=current]");
+    const indicator = board.locator("[data-step-indicator]");
+    // It plays on its own: the setup, then the next step, about every 2.6 seconds at 1x.
+    await expect(indicator).toHaveText("第 1 步，共 4 步");
+    await expect(indicator).toHaveText("第 2 步，共 4 步", { timeout: 6_000 });
+    await expect(caption).toContainText("5 号掩护 x1");
+
+    await board.getByRole("button", { name: "暂停" }).click();
+    await expect(board.getByRole("button", { name: "播放" })).toBeVisible();
+    const paused = await caption.textContent();
+    await page.waitForTimeout(3_000);
+    await expect(caption).toHaveText(paused!);
+
+    await board.getByRole("button", { name: "下一步" }).click();
+    await expect(caption).toContainText("x1 从掩护上方绕过");
+    await expect(indicator).toHaveText("第 3 步，共 4 步");
+    await board.getByRole("button", { name: "上一步" }).click();
+    await board.getByRole("button", { name: "上一步" }).click();
+    await expect(caption).toContainText("落位");
+    // Keyboard: the arrow keys step.
+    await board.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(indicator).toHaveText("第 2 步，共 4 步");
+    // 44-pixel controls.
+    for (const name of ["上一步", "播放", "下一步", "2 倍速"]) {
+      const size = (await board.getByRole("button", { name, exact: true }).boundingBox())!;
+      expect(Math.min(size.width, size.height), name).toBeGreaterThanOrEqual(40);
+    }
+    await board.getByRole("button", { name: "2 倍速" }).click();
+    await expect(board.getByRole("button", { name: "2 倍速" })).toHaveAttribute("aria-pressed", "true");
+    await board.getByRole("button", { name: "播放" }).click();
+    await expect(indicator).toHaveText("第 3 步，共 4 步", { timeout: 4_000 });
+
+    await drop.getByRole("button", { name: "收起动画演示" }).click();
+    await expect(board).toHaveCount(0);
+  });
+
+  test("with reduced motion the board doesn't play on its own and only steps", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/en/glossary?q=spain");
+    const spain = page.locator("li#spain-pick-and-roll");
+    await expect(spain.getByText("Animated", { exact: true })).toBeVisible();
+    await spain.getByRole("button", { name: "Watch the play" }).click();
+    const board = spain.getByRole("figure", { name: /^Spain pick-and-roll:/ });
+    await expect(board.locator("svg[data-court]")).toBeVisible();
+    await expect(board.getByRole("button", { name: /^(Play|Pause)$/ })).toHaveCount(0);
+    const caption = board.locator("[data-caption=current]");
+    await expect(caption).toContainText("Setup");
+    await page.waitForTimeout(3_500);
+    await expect(caption).toContainText("Setup");
+    await board.getByRole("button", { name: "Next step" }).click();
+    await expect(caption).toContainText("back-screens him");
+    // Every step's caption is there as text, not only in the picture.
+    await expect(board.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(4);
+  });
 });
 
 test.describe("layout", () => {
