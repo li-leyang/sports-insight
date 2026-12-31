@@ -4,7 +4,7 @@ import { z } from "zod";
 import { inBounds, MIN_SPACING } from "@/features/glossary/plays/court";
 import { PLAYS } from "@/features/glossary/plays";
 import { ANIMATED_TERMS } from "@/features/glossary/plays/ids";
-import { advance, frameAt, HOLD_MS, MOVE_MS, PLAYER_RADIUS } from "@/features/glossary/plays/motion";
+import { advance, frameAt, HOLD_MS, MOVE_MS, PLAYER_RADIUS, restingFacing } from "@/features/glossary/plays/motion";
 import type { Play, PlayerId, PlayStep, Point } from "@/features/glossary/plays/types";
 import { GLOSSARY } from "@/features/glossary/terms";
 
@@ -68,7 +68,14 @@ const action = z.discriminatedUnion("type", [
 /** A step on its own: who is on the floor, and that one attacker has the ball. */
 const step = z
   .object({
-    players: z.array(z.object({ id: playerId, at: point, ball: z.literal(true).optional() })),
+    players: z.array(
+      z.object({
+        id: playerId,
+        at: point,
+        ball: z.literal(true).optional(),
+        facing: z.number().min(-180).max(360).optional(),
+      }),
+    ),
     actions: z.array(action),
     caption,
   })
@@ -220,5 +227,37 @@ describe("tactic board motion", () => {
     expect(advance(clock, HOLD_MS, 4, false)).toEqual(clock);
     expect(advance(clock, HOLD_MS, 4, true).step).toBe(1);
     expect(advance({ ...clock, step: 3 }, HOLD_MS, 4, true).step).toBe(0);
+  });
+
+  it("faces players by default: the ball handler the rim, a screener his defender, the rest the ball", () => {
+    const roll = PLAYS["pick-and-roll"];
+    // The setup: 1 at the top faces the rim (straight up the board), 4 on the left wing turns right toward 1.
+    expect(restingFacing(roll.steps[0], "1")).toBeCloseTo(0);
+    expect(restingFacing(roll.steps[0], "4")).toBeGreaterThan(90);
+    const drop = PLAYS["drop-coverage"];
+    // 5's screen faces x1, to his left; x1 faces the ball, below him.
+    expect(restingFacing(drop.steps[1], "5")).toBeCloseTo(-90 + (Math.atan2(1, 3.5) * 180) / Math.PI, 0);
+    expect(Math.abs(restingFacing(drop.steps[1], "x1"))).toBeCloseTo(180);
+    // Data can set it.
+    const turned = structuredClone(drop) as Play;
+    turned.steps[1].players[0].facing = 45;
+    expect(restingFacing(turned.steps[1], "1")).toBe(45);
+  });
+
+  it("turns a runner toward where he runs, puts the ball in a hand, and plants the screener", () => {
+    const roll = PLAYS["pick-and-roll"];
+    // Mid-roll, 5 runs down the board toward the rim: he faces up it, away from the ball behind him.
+    const mid = frameAt(roll, 2, 0.5).players.find((p) => p.id === "5")!;
+    expect(Math.abs(mid.facing)).toBeLessThan(45);
+    const held = frameAt(roll, 0, 1);
+    const one = held.players.find((p) => p.id === "1")!;
+    expect(distance(held.ballInHand, one.at)).toBeLessThan(2);
+    const screen = frameAt(PLAYS["drop-coverage"], 1, 1).players.find((p) => p.id === "5")!;
+    expect(screen.wide).toBe(true);
+    // The defender on the ball has his arms out.
+    expect(frameAt(PLAYS["drop-coverage"], 0, 1).players.find((p) => p.id === "x1")!.arms).toBe(true);
+    // The screen lands with a pulse, gone by the time the step is read.
+    expect(frameAt(PLAYS["drop-coverage"], 1, 0.85).pulses).toHaveLength(1);
+    expect(frameAt(PLAYS["drop-coverage"], 1, 1).pulses).toHaveLength(0);
   });
 });

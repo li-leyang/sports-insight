@@ -26,6 +26,12 @@ export interface PlayerSpot {
   at: Point;
   /** On the one player holding the ball at the end of the step. */
   ball?: true;
+  /**
+   * Which way the player faces at the end of the step, in degrees clockwise from facing the baseline (0, up on
+   * the board; 90 faces the right sideline). Left out, it follows from the play (motion.ts, `restingFacing`):
+   * the ball handler faces the rim, a screener the defender he screens, everyone else the ball.
+   */
+  facing?: number;
 }
 
 /**
