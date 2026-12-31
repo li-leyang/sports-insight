@@ -74,7 +74,7 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
           aria-label={t("today.quickSearch")}
           aria-controls={listId}
           autoFocus={autoFocus}
-          className="h-full min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-white/40 [&::-webkit-search-cancel-button]:hidden"
+          className="h-full w-0 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-white/40 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
