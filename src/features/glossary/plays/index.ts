@@ -17,6 +17,19 @@ import { dribbleHandoff } from "./dribble-handoff";
 import { atTheLevel } from "./at-the-level";
 import { blitz } from "./blitz";
 import { scramSwitch } from "./scram-switch";
+import { giveAndGo } from "./give-and-go";
+import { backdoorCut } from "./backdoor-cut";
+import { pinDown } from "./pin-down";
+import { staggerScreen } from "./stagger-screen";
+import { flareScreen } from "./flare-screen";
+import { backScreen } from "./back-screen";
+import { uclaCut } from "./ucla-cut";
+import { zipperCut } from "./zipper-cut";
+import { floppy } from "./floppy";
+import { hammer } from "./hammer";
+import { chicagoAction } from "./chicago-action";
+import { elevatorDoors } from "./elevator-doors";
+import { ghostScreen } from "./ghost-screen";
 import type { Play } from "./types";
 
 /** Every animated diagram, by glossary term id. Loaded with the board only (see ids.ts for the list on its own). */
@@ -41,5 +54,18 @@ export const PLAYS: Record<string, Play> = Object.fromEntries(
     atTheLevel,
     blitz,
     scramSwitch,
+    giveAndGo,
+    backdoorCut,
+    pinDown,
+    staggerScreen,
+    flareScreen,
+    backScreen,
+    uclaCut,
+    zipperCut,
+    floppy,
+    hammer,
+    chicagoAction,
+    elevatorDoors,
+    ghostScreen,
   ].map((play) => [play.termId, play]),
 );
