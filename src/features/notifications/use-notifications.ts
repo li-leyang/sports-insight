@@ -26,11 +26,14 @@ function tabs(): BroadcastChannel | undefined {
   return channel;
 }
 
-/** Marks notifications read here, in her other tabs, and on the server. */
-export function markRead(keys: readonly string[]) {
+/**
+ * Marks notifications read here, in her other tabs, and on the server: at once with `now` (she tapped or
+ * clicked), else with the others read in the next moment (hovered, scrolled into view).
+ */
+export function markRead(keys: readonly string[], now = false) {
   const fresh = keys.filter((k) => store.get(k) !== true);
   if (!fresh.length) return;
-  store.mark(fresh);
+  store.mark(fresh, now);
   tabs()?.postMessage(fresh);
 }
 
