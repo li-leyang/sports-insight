@@ -430,7 +430,8 @@ test("ticks players on both teams without writing anything, then one press write
   await expect(generateButton(page)).toBeInViewport();
 
   // A sideline note, saved with Enter and stamped with the game's clock and score.
-  const marker = `E2E ${device} bench on its feet after the and-one`;
+  // E2E_TEAM_VOICE: the mock's first answer has a question in the team's voice ("our defense") in every set.
+  const marker = `E2E ${device} E2E_TEAM_VOICE bench on its feet after the and-one`;
   const notes = page.getByPlaceholder("What you see courtside…");
   await notes.fill(marker);
   await notes.press("Enter");
@@ -441,7 +442,7 @@ test("ticks players on both teams without writing anything, then one press write
   await expect(page.getByText("30 left this hour (0 used)")).toBeVisible();
   await generateButton(page).click();
   const booker = playerCard(page, home.players[0].name);
-  await expect(booker.getByText(`${home.players[0].name}, we saw this from the sideline: ${marker}`)).toBeVisible({
+  await expect(booker.getByText(`${home.players[0].name}, I saw this from the sideline: ${marker}`)).toBeVisible({
     timeout: 30_000,
   });
   await expect(booker.getByText("Q3 6:00", { exact: true })).toBeVisible();
@@ -450,6 +451,9 @@ test("ticks players on both teams without writing anything, then one press write
   // English questions, Chinese angles.
   await expect(booker.getByText("角度 2：这个时刻和比赛走势。")).toBeVisible();
   await expect(playerCard(page, away.players[0].name).getByRole("listitem")).toHaveCount(6);
+  // A reporter never says "our": those sets were asked for again (in the same run) and came back clean.
+  await expect(page.getByText(/our defense/)).toHaveCount(0);
+  await expect(booker.getByText(`${home.players[0].name}, question 2 at`, { exact: false })).toBeVisible();
   for (const s of [home, away]) await expect(group(page, s).getByText("Team questions")).toBeVisible();
   await expect(group(page, away).getByRole("listitem")).toHaveCount(6 + 5);
   await expect(page.getByText("29 left this hour (1 used)")).toBeVisible();
@@ -462,6 +466,10 @@ test("ticks players on both teams without writing anything, then one press write
   expect(prompt).toContain(`<journalist_style>\n<description>\nE2E ${device} style: short, warm, one about teammates.`);
   expect(prompt).toContain("Question: What did you tell the guys in the huddle?");
   expect(prompt).toContain(`- [Q3 6:00 · ${away.abbr} 66-70 ${home.abbr}] ${marker}`);
+  expect(body.systemInstruction.parts[0].text).toContain('Never "we", "our", "us" or "ourselves" about a team');
+  // The latest request is the one asking again for the sets in the team's voice, quoting them.
+  expect(prompt).toContain("Write these sets again, in full:");
+  expect(prompt).toContain(`- ${home.players[0].name}, how did our defense hold on at`);
   expect(prompt).toContain(`<box_score team="${home.abbr}" preparing="yes">`);
   expect(prompt).toContain(`<box_score team="${away.abbr}" preparing="yes">`);
   expect(prompt).toContain(`- id ${away.players[0].id}: ${away.players[0].name}, ${away.abbr}`);

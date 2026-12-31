@@ -74,6 +74,8 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - `prompt.ts` holds the hard rules (only this data, never a new number, digits only), the default style (`default-style.ts`) and a fixed slot for her own style.
 - Her style is edited in **Profile** (a description and up to 20 example questions with their situation and answer), stored in `interview_styles`, and never in the repo.
 - Questions are in English, conversational and immediate, about feelings, moments and teammates, never X's and O's.
+- They are asked by a neutral reporter: the player is "you", the team "you guys", "your team" or its name, never "we", "our", "us" or "ourselves" (a hard rule in the prompt).
+- `voice.ts` checks it: a set with a question in the team's voice (those words, outside quoted speech) is asked for once more in the same run, and any question still in the team's voice is dropped.
 - Each question's intent is in Simplified Chinese, for her to read at a glance.
 - The answer is JSON in a schema (`schema.ts`), checked with zod: up to 10 sets, each naming its player or team, with 5 or 6 questions a set.
 - A set the model left out is reported, and the others are still saved.
