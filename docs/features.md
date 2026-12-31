@@ -30,12 +30,12 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 - The **Post-game** tab lists your games: the ones on now, the next ones with their tip-off, and finished interviews under Done.
 - Each game's workspace (from the tab, the game page or the Prep tab's next-game card) works from tip-off to after the interview, phone first.
-- Pick the team you interview, and change it until the final; tick up to 3 players a team, on either team.
+- Pick the team you interview, and change it until the final; tick up to 3 players a team, on either team, from those who have played (one who then sits is marked 未上场).
 - Jot sideline notes, stamped with the game clock, from the box that stays on top.
 - One press of **Write questions** writes 5 or 6 tailored English questions, each with its angle in Chinese, for every ticked player and each team, in one model call; nothing is written until you press.
-- At the end of Q3, 5:00 and 3:00 left in Q4, overtime and the final, the questions you have refresh to the latest score by themselves, and the 2 newest of each are kept.
-- A close, late game prepares both teams; after the final it is the winner.
-- Mark PR's pick at any time; tick the questions to ask and copy them.
+- Send your players to PR in one tap (the list is copied for your message), and the page waits for PR's answer; then mark PR's pick, on either team, and change it at any time.
+- At the end of Q3, 5:00 and 2:00 left in Q4, overtime and the final, questions are written by themselves: for both teams' players when the margin is 8 or less, otherwise for the team ahead; the 2 newest of each are kept.
+- Tick the questions to ask; the interview summary lists them by team and player with the moment and score, keeps them when their set is replaced, and copies as clean text.
 - Paste or record the answer for a natural Chinese translation, paragraph by paragraph next to the English; an answer the free quota turned away waits for a one-tap translation.
 - The interview is done when you finish it, or by itself 2 hours after the final.
 - Your own interview style, with examples, is set in **Profile**.

@@ -39,21 +39,22 @@ describe("post-game checkpoints", () => {
     expect(latestCheckpoint(game({ period: 4, clock: "5:01" }))).toBe("q3_end");
   });
 
-  it("reaches 5 and 3 minutes left in the fourth", () => {
+  it("reaches 5 and 2 minutes left in the fourth", () => {
     expect(latestCheckpoint(game({ period: 4, clock: "5:00" }))).toBe("q4_5min");
-    expect(latestCheckpoint(game({ period: 4, clock: "3:01" }))).toBe("q4_5min");
-    expect(latestCheckpoint(game({ period: 4, clock: "3:00" }))).toBe("q4_3min");
-    expect(checkpointsReached(game({ period: 4, clock: "42.1" }))).toEqual(["q3_end", "q4_5min", "q4_3min"]);
+    expect(latestCheckpoint(game({ period: 4, clock: "3:00" }))).toBe("q4_5min");
+    expect(latestCheckpoint(game({ period: 4, clock: "2:01" }))).toBe("q4_5min");
+    expect(latestCheckpoint(game({ period: 4, clock: "2:00" }))).toBe("q4_2min");
+    expect(checkpointsReached(game({ period: 4, clock: "42.1" }))).toEqual(["q3_end", "q4_5min", "q4_2min"]);
   });
 
   it("reaches 2 minutes left in and the end of each overtime", () => {
-    expect(latestCheckpoint(game({ period: 5, clock: "5:00" }))).toBe("q4_3min");
+    expect(latestCheckpoint(game({ period: 5, clock: "5:00" }))).toBe("q4_2min");
     expect(latestCheckpoint(game({ period: 5, clock: "2:00" }))).toBe("ot_1_2min");
     expect(latestCheckpoint(game({ period: 5, clock: "0.0", betweenPeriods: true }))).toBe("ot_1_end");
     expect(checkpointsReached(game({ period: 6, clock: "1:12" }))).toEqual([
       "q3_end",
       "q4_5min",
-      "q4_3min",
+      "q4_2min",
       "ot_1_2min",
       "ot_1_end",
       "ot_2_2min",
@@ -62,12 +63,12 @@ describe("post-game checkpoints", () => {
 
   it("ends at the final, and the overtime that ended the game ends there too", () => {
     const final = game({ state: "post", period: 4, clock: "0.0", homeScore: 110, awayScore: 107 });
-    expect(checkpointsReached(final)).toEqual(["q3_end", "q4_5min", "q4_3min", "final"]);
+    expect(checkpointsReached(final)).toEqual(["q3_end", "q4_5min", "q4_2min", "final"]);
     const ot = game({ state: "post", period: 6, clock: "0.0" });
     expect(checkpointsReached(ot)).toEqual([
       "q3_end",
       "q4_5min",
-      "q4_3min",
+      "q4_2min",
       "ot_1_2min",
       "ot_1_end",
       "ot_2_2min",
@@ -77,7 +78,7 @@ describe("post-game checkpoints", () => {
   });
 
   it("knows a set's checkpoint", () => {
-    for (const id of ["q3_end", "q4_5min", "q4_3min", "ot_1_2min", "ot_12_end", "final", "manual"]) {
+    for (const id of ["q3_end", "q4_5min", "q4_2min", "ot_1_2min", "ot_12_end", "final", "manual"]) {
       expect(isSetCheckpoint(id)).toBe(true);
     }
     for (const id of ["q2_end", "ot_0_end", "ot_1_3min", "final "]) expect(isSetCheckpoint(id)).toBe(false);

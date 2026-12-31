@@ -6,7 +6,9 @@ import {
   doneSchema,
   interviewTeamSchema,
   noteSchema,
+  pickSchema,
   prPickSchema,
+  prSentSchema,
   shortlistSchema,
   styleSchema,
   type InterviewStyle,
@@ -17,12 +19,14 @@ import {
   ensureSession,
   findSession,
   NotReady,
+  readPicked,
   readShortlist,
   removeFromShortlist,
   saveStyleOf,
+  setPicked,
   updateSession,
 } from "./store";
-import type { NoteView, SessionView, ShortlistEntry } from "./types";
+import type { NoteView, PickedQuestionView, SessionView, ShortlistEntry } from "./types";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: "invalid" | "full" | "not_ready" | "failed" };
 
@@ -115,6 +119,41 @@ export async function prPickAction(input: {
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { gameId, pick } = parsed.data;
   return guarded(() => changed(gameId, { confirmed: pick, ...(pick && { interviewTeamId: pick.teamId }) }));
+}
+
+/**
+ * She sent her players to PR (the page copied the list for her to send): the ones ticked now are saved as sent,
+ * and the page waits for PR's answer. Or she takes it back, to send again.
+ */
+export async function prSentAction(input: { gameId: string; sent: boolean }): Promise<Result<SessionView>> {
+  const parsed = prSentSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  return guarded(async () => {
+    const { supabase } = await requireUserClient();
+    const session = await ensureSession(supabase, parsed.data.gameId);
+    const players = parsed.data.sent ? (await readShortlist(supabase, session.id)).map((e) => e.playerId) : [];
+    if (parsed.data.sent && !players.length) return { ok: false, error: "invalid" };
+    await updateSession(supabase, session.id, { prSent: parsed.data.sent ? players : null });
+    return { ok: true, value: (await findSession(supabase, parsed.data.gameId)) ?? session };
+  });
+}
+
+/** Picks a question to ask (or takes it back); returns all her picks, in the order she picked them. */
+export async function pickAction(input: {
+  gameId: string;
+  setId: string;
+  index: number;
+  on: boolean;
+}): Promise<Result<PickedQuestionView[]>> {
+  const parsed = pickSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  return guarded(async () => {
+    const { supabase } = await requireUserClient();
+    const { gameId, setId, index, on } = parsed.data;
+    const session = await ensureSession(supabase, gameId);
+    if (!(await setPicked(supabase, session.id, { setId, index, on }))) return { ok: false, error: "invalid" };
+    return { ok: true, value: await readPicked(supabase, session.id) };
+  });
 }
 
 /** She finished the interview (it moves to the archive), or opened it again. */

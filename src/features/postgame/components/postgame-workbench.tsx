@@ -1,21 +1,23 @@
 "use client";
 
-import { CalendarClock, Check, CircleCheckBig, Copy, Lock, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { CalendarClock, Check, CircleCheckBig, ClipboardList, Lock, RotateCcw, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { doneAction, interviewTeamAction, prPickAction, shortlistAction } from "../actions";
+import { doneAction, interviewTeamAction, pickAction, prPickAction, prSentAction, shortlistAction } from "../actions";
 import type { PostgameData, RosterPlayer } from "../page-data";
 import { interviewStatus, interviewTeam, teamsToPrepare } from "../status";
-import type { NoteView, PostgameError, RunView, SessionView } from "../types";
+import type { NoteView, PickedQuestionView, PostgameError, RunView, SessionView } from "../types";
 import { type GenerateNotice, GenerateCard } from "./generate-card";
+import { InterviewSummary } from "./interview-summary";
 import { rosterName } from "./labels";
 import { LiveStrip } from "./live-strip";
 import { NotesBar } from "./notes-bar";
 import { PlayerPicker } from "./player-picker";
 import { TeamTile, type TeamInfo } from "./player-bits";
+import { PrStep, prStage } from "./pr-step";
 import { SelectedPlayers } from "./selected-players";
 import { TranslationPanel } from "./translation-panel";
 import { usePostgame } from "./use-postgame";
@@ -55,7 +57,7 @@ export function PostgameWorkbench({
   );
   const [ticked, setTicked] = useState(initial.shortlist);
   const [notes, setNotes] = useState<NoteView[]>(initial.notes);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<PickedQuestionView[]>(initial.picked);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<GenerateNotice>();
@@ -113,23 +115,54 @@ export function PostgameWorkbench({
   const pressing = ordered.filter((team) => prepared.includes(team.id) || ticked.some((e) => e.teamId === team.id));
   const pressTeams = (pressing.length ? pressing : ordered.slice(0, 1)).map((team) => team.name);
   const writing = sending || runs.some((r) => r.status === "running");
+  const waiting = ticked.filter((e) => !sets.some((s) => s.playerId === e.playerId)).length;
 
-  // Picks in the order she picked them: the order she'll ask them.
-  const pickedSet = useMemo(() => new Set(picked), [picked]);
-  const toggle = (key: string) =>
-    setPicked((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]));
+  // The questions she picked, saved: the checkboxes of the sets on screen, and her summary.
+  const pickedSet = useMemo(() => new Set(picked.map((q) => `${q.setId}:${q.index}`)), [picked]);
   const setById = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
-  const pickedQuestions = picked.flatMap((key) => {
-    const [id, i] = key.split(":");
-    const q = setById.get(id)?.questions[Number(i)];
-    return q ? [q.question] : [];
-  });
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  function onPick(setId: string, index: number, on: boolean) {
+    setProblem(undefined);
+    const before = picked;
+    const set = setById.get(setId);
+    const q = set?.questions[index];
+    // At once on the page; the server's list follows.
+    setPicked((old) =>
+      on
+        ? set && q
+          ? [
+              ...old,
+              {
+                id: `new:${setId}:${index}`,
+                setId,
+                index,
+                scenario: set.scenario,
+                teamId: set.teamId,
+                ...(set.playerId && { playerId: set.playerId }),
+                question: q.question,
+                intent: q.intent,
+                checkpoint: set.checkpoint,
+                snapshot: set.snapshot,
+                pickedAt: new Date().toISOString(),
+              },
+            ]
+          : old
+        : old.filter((x) => !(x.setId === setId && x.index === index)),
+    );
+    startTransition(async () => {
+      const result = await pickAction({ gameId, setId, index, on });
+      if (result.ok) setPicked(result.value);
+      else {
+        setPicked(before);
+        setProblem(result.error === "not_ready" ? "not_ready" : "api");
+      }
+    });
+  }
+  const toggle = (key: string) => {
+    const [setId, i] = key.split(":");
+    onPick(setId, Number(i), !pickedSet.has(key));
+  };
+  const stage = prStage(ticked, session);
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   function onTick(teamId: string, playerId: string, on: boolean) {
     setProblem(undefined);
@@ -188,6 +221,12 @@ export function PostgameWorkbench({
         ? { confirmed: { ...pick, at: new Date().toISOString() }, interviewTeamId: pick.teamId }
         : { confirmed: undefined },
       () => prPickAction({ gameId, pick }),
+    );
+  }
+
+  function onSent() {
+    changeSession({ prSent: { at: new Date().toISOString(), players: ticked.map((e) => e.playerId) } }, () =>
+      prSentAction({ gameId, sent: true }),
     );
   }
 
@@ -314,7 +353,6 @@ export function PostgameWorkbench({
       confirmedId={session.confirmed?.playerId}
       picked={pickedSet}
       onToggle={toggle}
-      onPrPick={onPrPick}
       onRemove={(playerId) => {
         const e = ticked.find((x) => x.playerId === playerId);
         if (e) onTick(e.teamId, playerId, false);
@@ -349,6 +387,17 @@ export function PostgameWorkbench({
 
       {status === "live" && (
         <>
+          <PrStep
+            teams={ordered}
+            ticked={ticked}
+            player={player}
+            session={session}
+            abbreviations={abbr}
+            onGoPick={() => scrollTo("postgame-picker")}
+            onSent={onSent}
+            onPrPick={onPrPick}
+          />
+
           <section
             aria-labelledby="postgame-team"
             className="grid grid-cols-1 gap-3 rounded-[var(--radius-card)] glass p-4 sm:p-5"
@@ -405,6 +454,7 @@ export function PostgameWorkbench({
             notice={notice}
             quota={usage.questions}
             disabled={!configured}
+            quiet={stage === "pick" || stage === "send"}
             now={now}
             onGenerate={(force) => void generate(force)}
           />
@@ -431,11 +481,28 @@ export function PostgameWorkbench({
           ticked={ticked}
           live={live}
           pending={pending}
-          waiting={ticked.filter((e) => !sets.some((s) => s.playerId === e.playerId)).length}
-          onTick={onTick}
-          onGoGenerate={() =>
-            document.getElementById("postgame-generate")?.scrollIntoView({ behavior: "smooth", block: "center" })
+          next={
+            stage === "send"
+              ? t("postgame.picker.goSend", { n: ticked.length })
+              : waiting
+                ? t("postgame.picker.goGenerate", { n: waiting })
+                : undefined
           }
+          onTick={onTick}
+          onNext={() => scrollTo(stage === "send" ? "postgame-pr" : "postgame-generate")}
+        />
+      )}
+
+      {(status === "live" || picked.length > 0) && (
+        <InterviewSummary
+          title={`${away.name} @ ${home.name}`}
+          teams={ordered}
+          picked={picked}
+          ticked={ticked}
+          player={player}
+          confirmedId={session.confirmed?.playerId}
+          readOnly={status === "done"}
+          onRemove={(q) => onPick(q.setId, q.index, false)}
         />
       )}
 
@@ -472,23 +539,11 @@ export function PostgameWorkbench({
           </span>
           <button
             type="button"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(pickedQuestions.map((q, i) => `${i + 1}. ${q}`).join("\n"))
-                .then(() => setCopied(true))
-            }
+            onClick={() => scrollTo("postgame-summary")}
             className="flex h-11 items-center gap-1.5 rounded-full bg-ink-950 px-4 text-sm font-semibold text-white transition active:scale-95"
           >
-            {copied ? <Check className="size-4 text-mint-400" /> : <Copy className="size-4" />}
-            <span aria-live="polite">{copied ? t("postgame.copied") : t("postgame.picked.copy")}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPicked([])}
-            aria-label={t("postgame.picked.clear")}
-            className="grid size-11 place-items-center rounded-full transition hover:bg-black/10"
-          >
-            <X className="size-5" />
+            <ClipboardList className="size-4" />
+            {t("postgame.picked.see")}
           </button>
         </div>
       )}

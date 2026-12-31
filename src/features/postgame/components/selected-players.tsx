@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import type { RosterPlayer } from "../page-data";
 import type { LiveView, QuestionSetView, ShortlistEntry } from "../types";
 import { rosterName } from "./labels";
-import { Headshot, lineOf, standingOf, TeamTile, type TeamInfo } from "./player-bits";
+import { hasPlayed, Headshot, lineOf, standingOf, TeamTile, type TeamInfo } from "./player-bits";
 import { SetCard } from "./set-card";
 
 /** A scope's 2 kept sets, newest first. */
@@ -15,7 +15,8 @@ const setsOf = (sets: QuestionSetView[], match: (s: QuestionSetView) => boolean)
 
 /**
  * Her ticked players with their questions, grouped by team (the one she interviews first, PR's pick first in
- * it), then each team's own questions, for whoever PR brings over.
+ * it, marked; a player who hasn't played marked too), then each team's own questions, for whoever PR brings over.
+ * PR's pick is set in the PR step (pr-step.tsx).
  */
 export function SelectedPlayers({
   teams,
@@ -27,7 +28,6 @@ export function SelectedPlayers({
   confirmedId,
   picked,
   onToggle,
-  onPrPick,
   onRemove,
   writing,
   readOnly,
@@ -42,7 +42,6 @@ export function SelectedPlayers({
   confirmedId?: string;
   picked: Set<string>;
   onToggle: (key: string) => void;
-  onPrPick: (pick: { teamId: string; playerId: string } | null) => void;
   onRemove: (playerId: string) => void;
   /** A run is writing: empty sets say so. */
   writing: boolean;
@@ -88,6 +87,8 @@ export function SelectedPlayers({
               const p = player(e.playerId);
               const name = rosterName(p, locale);
               const pr = confirmedId === p.id;
+              // Ticked, but hasn't played (yet): kept, and marked.
+              const benched = live !== undefined && live.state !== "pre" && !hasPlayed(live, p.id);
               return (
                 <article
                   key={p.id}
@@ -116,28 +117,20 @@ export function SelectedPlayers({
                       </button>
                     )}
                   </div>
-                  {readOnly ? (
-                    pr && (
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-mint-400">
-                        <BadgeCheck className="size-4" aria-hidden />
-                        {t("postgame.pr.badge")}
-                      </p>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      aria-pressed={pr}
-                      onClick={() => onPrPick(pr ? null : { teamId: team.id, playerId: p.id })}
-                      className={cn(
-                        "flex h-11 w-fit items-center gap-2 rounded-full px-4 text-sm font-semibold transition",
-                        pr
-                          ? "bg-mint-400 text-ink-950"
-                          : "bg-white/[0.06] text-white/75 ring-1 ring-white/10 hover:bg-white/10",
+                  {(pr || benched) && (
+                    <p className="flex flex-wrap items-center gap-2">
+                      {pr && (
+                        <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-mint-400 px-3 text-sm font-semibold text-ink-950">
+                          <BadgeCheck className="size-4" aria-hidden />
+                          {t("postgame.pr.badge")}
+                        </span>
                       )}
-                    >
-                      <BadgeCheck className="size-4" aria-hidden />
-                      {pr ? t("postgame.pr.badge") : t("postgame.pr.set")}
-                    </button>
+                      {benched && (
+                        <span className="inline-flex h-7 items-center rounded-full bg-amber-300/15 px-3 text-sm font-semibold text-amber-300">
+                          {t("postgame.players.notPlayed")}
+                        </span>
+                      )}
+                    </p>
                   )}
                   <SetCard
                     sets={setsOf(sets, (s) => s.playerId === p.id)}

@@ -2,7 +2,7 @@
  * Where a game's post-game interview stands, and whose questions to keep fresh. Pure, shared by the server, the
  * tab and the page, unit tested in tests/unit/postgame-status.test.ts.
  */
-import { isDualMode, type GameClock } from "./checkpoints";
+import { DUAL_MODE_MARGIN, isDualMode, type GameClock } from "./checkpoints";
 
 /** An interview she didn't finish is done by itself this long after ESPN's final. */
 export const AUTO_DONE_AFTER_MS = 2 * 60 * 60_000;
@@ -162,11 +162,23 @@ export function generatePlan(input: {
 const rank = (teams: string[], id: string) => (teams.includes(id) ? teams.indexOf(id) : teams.length);
 
 /**
- * What a key moment refreshes, in one call: only what she already has on the teams being prepared (each ticked
- * player with questions, and each team's own), and only those written for an earlier score. A player she just
- * ticked gets questions when she asks, never by himself. Empty when there is nothing to refresh.
+ * The teams a key moment writes for: both when the game is close (within `DUAL_MODE_MARGIN`, tied included), the
+ * team ahead otherwise (the winner once over). The team ahead comes first.
  */
-export function refreshPlan(input: {
+export function checkpointTeams(game: GameClock, ids: { home: string; away: string }, winner?: string): string[] {
+  const ahead = (game.state === "post" ? winner : undefined) ?? leaderOf(game, ids) ?? ids.home;
+  const other = ahead === ids.home ? ids.away : ids.home;
+  const close = game.state === "in" && Math.abs(game.homeScore - game.awayScore) <= DUAL_MODE_MARGIN;
+  return close ? [ahead, other] : [ahead];
+}
+
+/**
+ * What a key moment writes by itself, in one call: every player she ticked on the teams it writes for
+ * (checkpointTeams), PR's pick always (he is the one she interviews), and the own questions of those teams she has
+ * players or questions on. Only what has no questions for this score yet: the same score twice writes nothing.
+ * Empty when there is nothing to write.
+ */
+export function checkpointPlan(input: {
   sets: PlanSet[];
   ticked: { teamId: string; playerId: string }[];
   teams: string[];
@@ -174,14 +186,22 @@ export function refreshPlan(input: {
   confirmed?: string;
 }): RunPlan {
   const { sets, ticked, teams, game, confirmed } = input;
-  const due = (s: PlanSet | undefined) => s !== undefined && !isCurrent(s.snapshot, game);
+  const due = (s: PlanSet | undefined) => !s || !isCurrent(s.snapshot, game);
   const players = ticked
-    .filter((e) => teams.includes(e.teamId))
-    .sort((a, b) => Number(b.playerId === confirmed) - Number(a.playerId === confirmed))
+    .filter((e) => teams.includes(e.teamId) || e.playerId === confirmed)
+    .sort(
+      (a, b) =>
+        Number(b.playerId === confirmed) - Number(a.playerId === confirmed) ||
+        rank(teams, a.teamId) - rank(teams, b.teamId),
+    )
     .filter((e) => due(newestSet(sets, { playerId: e.playerId })));
+  // A team's own questions come with its players: none for a team she has nobody ticked on and no questions for.
+  const wanted = teams.filter(
+    (id) => ticked.some((e) => e.teamId === id) || newestSet(sets, { teamId: id }) !== undefined,
+  );
   return {
     playerIds: players.map((e) => e.playerId),
-    teamIds: teams.filter((id) => due(newestSet(sets, { teamId: id }))),
+    teamIds: wanted.filter((id) => due(newestSet(sets, { teamId: id }))),
   };
 }
 

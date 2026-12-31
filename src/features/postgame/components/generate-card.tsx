@@ -27,6 +27,7 @@ export function GenerateCard({
   notice,
   quota,
   disabled,
+  quiet,
   now,
   onGenerate,
 }: {
@@ -39,6 +40,8 @@ export function GenerateCard({
   notice?: GenerateNotice;
   quota?: PostgameQuota;
   disabled?: boolean;
+  /** Another step is the page's main action now (sending PR the players): the button steps back. */
+  quiet?: boolean;
   /** About now (the page's clock), for when the free quota comes back. */
   now: number;
   onGenerate: (force: boolean) => void;
@@ -56,7 +59,7 @@ export function GenerateCard({
       className="grid grid-cols-1 gap-3 rounded-[var(--radius-card)] bg-gradient-to-br from-court-500/15 via-ink-800/40 to-transparent p-4 ring-1 ring-court-400/25 sm:p-5"
     >
       <div className="grid gap-1">
-        <h2 id="postgame-generate" className="text-lg font-bold">
+        <h2 id="postgame-generate" className="scroll-mt-48 text-lg font-bold">
           {t("postgame.generate.title")}
         </h2>
         <p className="text-sm text-white/65">
@@ -68,6 +71,7 @@ export function GenerateCard({
       <Button
         type="button"
         size="lg"
+        variant={quiet ? "secondary" : undefined}
         disabled={writing || disabled}
         onClick={() => onGenerate(false)}
         className="w-full sm:w-fit"

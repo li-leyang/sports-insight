@@ -9,11 +9,11 @@ import { SHORTLIST_MAX } from "../inputs";
 import type { RosterPlayer } from "../page-data";
 import type { LiveView, ShortlistEntry } from "../types";
 import { rosterName } from "./labels";
-import { Headshot, lineOf, TeamTile, type TeamInfo } from "./player-bits";
+import { hasPlayed, Headshot, lineOf, TeamTile, type TeamInfo } from "./player-bits";
 
 /**
- * Both rosters, to tick the players she may interview (up to 3 a team, on either team). Ticking only adds him to
- * the list above; questions come when she presses Generate.
+ * Both teams' players who have played in the game, to tick the ones she may interview (up to 3 a team, on either
+ * team). A player she ticked who turns out not to play stays, marked. Ticking only adds him to the list above.
  */
 export function PlayerPicker({
   teams,
@@ -21,9 +21,9 @@ export function PlayerPicker({
   ticked,
   live,
   pending,
-  waiting,
+  next,
   onTick,
-  onGoGenerate,
+  onNext,
 }: {
   teams: TeamInfo[];
   rosters: Record<string, RosterPlayer[]>;
@@ -31,10 +31,10 @@ export function PlayerPicker({
   live?: LiveView;
   /** Players whose tick is saving. */
   pending: Set<string>;
-  /** Ticked players without questions yet: then a way back up to Write questions, where her thumb is. */
-  waiting: number;
+  /** What to do next once she has ticked, as a way back up from where her thumb is (PR, or Write questions). */
+  next?: string;
   onTick: (teamId: string, playerId: string, on: boolean) => void;
-  onGoGenerate: () => void;
+  onNext: () => void;
 }) {
   const { t, locale } = useI18n();
   return (
@@ -43,7 +43,7 @@ export function PlayerPicker({
       className="@container grid grid-cols-1 gap-4 rounded-[var(--radius-card)] glass p-4 sm:p-5"
     >
       <header className="grid gap-1">
-        <h2 id="postgame-picker" className="text-lg font-bold">
+        <h2 id="postgame-picker" className="scroll-mt-48 text-lg font-bold">
           {t("postgame.picker.title")}
         </h2>
         <p className="text-sm text-white/60">{t("postgame.picker.hint", { max: SHORTLIST_MAX })}</p>
@@ -51,10 +51,10 @@ export function PlayerPicker({
       {teams.map((team) => {
         const mine = ticked.filter((e) => e.teamId === team.id);
         const full = mine.length >= SHORTLIST_MAX;
-        // Who has played most first (by points so far), then the rest of the roster as ESPN lists it.
-        const ordered = [...(rosters[team.id] ?? [])].sort(
-          (a, b) => (live?.lines[b.id]?.pts ?? -1) - (live?.lines[a.id]?.pts ?? -1),
-        );
+        // Who has played (and anyone she ticked), the most points first.
+        const ordered = [...(rosters[team.id] ?? [])]
+          .filter((p) => hasPlayed(live, p.id) || mine.some((e) => e.playerId === p.id))
+          .sort((a, b) => (live?.lines[b.id]?.pts ?? -1) - (live?.lines[a.id]?.pts ?? -1));
         return (
           <div key={team.id} className="grid grid-cols-1 gap-2">
             <h3 className="flex items-center gap-2 text-base font-semibold">
@@ -66,7 +66,9 @@ export function PlayerPicker({
             </h3>
             {full && <p className="text-sm text-gold-400">{t("postgame.picker.full", { max: SHORTLIST_MAX })}</p>}
             {ordered.length === 0 ? (
-              <p className="text-sm text-white/50">{t("postgame.picker.noRoster")}</p>
+              <p className="text-sm text-white/50">
+                {rosters[team.id]?.length ? t("postgame.picker.nobodyYet") : t("postgame.picker.noRoster")}
+              </p>
             ) : (
               <ul
                 aria-label={t("postgame.picker.roster", { team: team.name })}
@@ -74,7 +76,7 @@ export function PlayerPicker({
               >
                 {ordered.map((p) => {
                   const on = mine.some((e) => e.playerId === p.id);
-                  const line = lineOf(live, p.id, t);
+                  const line = hasPlayed(live, p.id) ? lineOf(live, p.id, t) : t("postgame.players.notPlayed");
                   return (
                     <li key={p.id}>
                       <button
@@ -124,14 +126,14 @@ export function PlayerPicker({
           </div>
         );
       })}
-      {waiting > 0 && (
+      {next && (
         <button
           type="button"
-          onClick={onGoGenerate}
+          onClick={onNext}
           className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] px-4 text-base font-semibold text-court-300 transition hover:bg-white/[0.1]"
         >
           <ArrowUp className="size-5 shrink-0" aria-hidden />
-          {t("postgame.picker.goGenerate", { n: waiting })}
+          {next}
         </button>
       )}
     </section>

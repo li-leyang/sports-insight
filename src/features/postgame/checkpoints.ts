@@ -1,25 +1,31 @@
 /**
- * The game's key moments, when the questions she has are refreshed (end of the third, 5 and 3 minutes left in the
- * fourth, 2 minutes left in and the end of each overtime, the final), and whether it is close enough late to
+ * The game's key moments, when the questions are written by themselves (end of the third, 5 and 2 minutes left in
+ * the fourth, 2 minutes left in and the end of each overtime, the final), and whether it is close enough to
  * prepare both teams (which teams, in status.ts). Pure, shared by the server and the page, unit tested in
  * tests/unit/postgame-checkpoints.test.ts.
  */
 
-/** Within this many points in the last 5 minutes of the fourth or in overtime, both teams are prepared. */
+/**
+ * Within this many points the game is close: at a key moment both teams' questions are written, and in the last
+ * 5 minutes of the fourth or in overtime both teams are prepared (dual mode).
+ */
 export const DUAL_MODE_MARGIN = 8;
 /** The last 5 minutes of the fourth: where dual mode can start. */
 const DUAL_MODE_SECONDS = 300;
 
 const Q4_5MIN = 300;
-const Q4_3MIN = 180;
+const Q4_2MIN = 120;
 const OT_2MIN = 120;
 
 /** A checkpoint the game reaches, in the order it reaches them. */
-export type Checkpoint = "q3_end" | "q4_5min" | "q4_3min" | `ot_${number}_2min` | `ot_${number}_end` | "final";
-/** What a question set was written for: a checkpoint, or her "Generate now". */
-export type SetCheckpoint = Checkpoint | "manual";
+export type Checkpoint = "q3_end" | "q4_5min" | "q4_2min" | `ot_${number}_2min` | `ot_${number}_end` | "final";
+/**
+ * What a question set was written for: a checkpoint, or her "Generate". `q4_3min` is the one 3 minutes left in the
+ * fourth had before it moved to 2 minutes (0029), kept for the sets written then.
+ */
+export type SetCheckpoint = Checkpoint | "q4_3min" | "manual";
 
-const CHECKPOINT = /^(q3_end|q4_5min|q4_3min|ot_([1-9]\d?)_(2min|end)|final|manual)$/;
+const CHECKPOINT = /^(q3_end|q4_5min|q4_[23]min|ot_([1-9]\d?)_(2min|end)|final|manual)$/;
 
 export const isSetCheckpoint = (value: string): value is SetCheckpoint => CHECKPOINT.test(value);
 
@@ -66,7 +72,7 @@ export function checkpointsReached(game: GameClock): Checkpoint[] {
   const out: Checkpoint[] = [];
   if (periodOver(game, 3)) out.push("q3_end");
   if (under(game, 4, Q4_5MIN)) out.push("q4_5min");
-  if (under(game, 4, Q4_3MIN)) out.push("q4_3min");
+  if (under(game, 4, Q4_2MIN)) out.push("q4_2min");
   for (let ot = 1; 4 + ot <= game.period; ot++) {
     const period = 4 + ot;
     if (under(game, period, OT_2MIN)) out.push(`ot_${ot}_2min`);

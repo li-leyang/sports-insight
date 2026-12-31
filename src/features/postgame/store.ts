@@ -10,6 +10,7 @@ import { readQuestions, type DraftSet } from "./schema";
 import type {
   Mode,
   NoteView,
+  PickedQuestionView,
   QuestionSetView,
   RunView,
   SessionView,
@@ -43,6 +44,7 @@ const sessionView = (row: Tables<"postgame_sessions">): SessionView => ({
   id: row.id,
   mode: row.mode,
   ...(row.interview_team_id && { interviewTeamId: row.interview_team_id }),
+  ...(row.pr_sent_at && row.pr_sent_players && { prSent: { at: row.pr_sent_at, players: row.pr_sent_players } }),
   ...(row.confirmed_player_id &&
     row.confirmed_team_id && {
       confirmed: { playerId: row.confirmed_player_id, teamId: row.confirmed_team_id, at: row.confirmed_at ?? "" },
@@ -83,6 +85,8 @@ export async function updateSession(
     mode?: Mode;
     interviewTeamId?: string | null;
     confirmed?: { playerId: string; teamId: string } | null;
+    /** The players she sent PR (none: not sent). */
+    prSent?: string[] | null;
     endedAt?: string;
     done?: { by: "user" | "auto" } | null;
   },
@@ -93,6 +97,10 @@ export async function updateSession(
       ...(patch.mode && { mode: patch.mode }),
       ...(patch.interviewTeamId !== undefined && { interview_team_id: patch.interviewTeamId }),
       ...(patch.endedAt && { ended_at: patch.endedAt }),
+      ...(patch.prSent !== undefined && {
+        pr_sent_at: patch.prSent ? new Date().toISOString() : null,
+        pr_sent_players: patch.prSent,
+      }),
       ...(patch.done !== undefined && {
         done_at: patch.done ? new Date().toISOString() : null,
         done_by: patch.done?.by ?? null,
@@ -243,6 +251,79 @@ export async function saveSets(
     })),
   );
   check(error, "Saving the question sets");
+}
+
+const pickedView = (r: Tables<"postgame_picked_questions">): PickedQuestionView => ({
+  id: r.id,
+  setId: r.set_id,
+  index: r.question_index,
+  scenario: r.scenario,
+  teamId: r.team_id,
+  ...(r.player_id && { playerId: r.player_id }),
+  question: r.question,
+  intent: r.intent,
+  checkpoint: checkpointOf(r.checkpoint),
+  snapshot: r.snapshot as unknown as Snapshot,
+  pickedAt: r.picked_at,
+});
+
+/** The questions she picked, in the order she picked them. */
+export async function readPicked(supabase: Client, sessionId: string): Promise<PickedQuestionView[]> {
+  const { data, error } = await supabase
+    .from("postgame_picked_questions")
+    .select("*")
+    .eq("session_id", sessionId)
+    .order("picked_at")
+    .limit(200);
+  check(error, "Reading the picked questions");
+  return (data ?? []).map(pickedView);
+}
+
+/**
+ * Picks a question of one of her sets (copied, with its moment and score, so the pick outlives the set), or
+ * takes a pick back. Picking one again is a no-op. False when the set or the question isn't hers or is gone.
+ */
+export async function setPicked(
+  supabase: Client,
+  sessionId: string,
+  pick: { setId: string; index: number; on: boolean },
+): Promise<boolean> {
+  if (!pick.on) {
+    const { error } = await supabase
+      .from("postgame_picked_questions")
+      .delete()
+      .eq("session_id", sessionId)
+      .eq("set_id", pick.setId)
+      .eq("question_index", pick.index);
+    check(error, "Taking back a picked question");
+    return true;
+  }
+  const found = await supabase
+    .from("postgame_question_sets")
+    .select("*")
+    .eq("session_id", sessionId)
+    .eq("id", pick.setId)
+    .maybeSingle();
+  check(found.error, "Reading the question set");
+  const question = found.data && readQuestions(found.data.questions)[pick.index];
+  if (!found.data || !question) return false;
+  const { error } = await supabase.from("postgame_picked_questions").upsert(
+    {
+      session_id: sessionId,
+      set_id: pick.setId,
+      question_index: pick.index,
+      scenario: found.data.scenario,
+      team_id: found.data.team_id,
+      player_id: found.data.player_id,
+      question: question.question,
+      intent: question.intent,
+      checkpoint: found.data.checkpoint,
+      snapshot: found.data.snapshot,
+    },
+    { onConflict: "session_id,set_id,question_index", ignoreDuplicates: true },
+  );
+  check(error, "Picking a question");
+  return true;
 }
 
 const runView = (r: Tables<"postgame_runs">, now = Date.now()): RunView => ({
