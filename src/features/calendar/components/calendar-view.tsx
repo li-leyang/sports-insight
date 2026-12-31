@@ -28,6 +28,8 @@ import type { Flight, Trip } from "@/features/trips/types";
 import { useLiveScores } from "@/features/today/live-scores";
 import type { ScoreRow } from "@/features/today/scoreboard";
 import { formatTemp, type TempUnit } from "@/features/weather/components/forecast-strip";
+import type { WeatherAlert } from "@/features/weather/alerts";
+import { WeatherAlertList } from "@/features/weather/components/weather-alert-list";
 import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { useI18n } from "@/i18n/client";
 import { intlLocale, type Locale } from "@/i18n/config";
@@ -77,7 +79,11 @@ import { useEdgeDrag } from "./use-edge-drag";
 type AlertLevel = "severe" | "warning";
 
 /** Worst alert on each day, from the forecast and from official warnings, over every stay's weather window. */
-function alertsByDay(stays: Stay[], weather: Record<string, StayWeather>): Map<string, AlertLevel> {
+function alertsByDay(
+  stays: Stay[],
+  weather: Record<string, StayWeather>,
+  weatherAlerts: WeatherAlert[],
+): Map<string, AlertLevel> {
   const map = new Map<string, AlertLevel>();
   const mark = (day: string, level: AlertLevel) => {
     if (map.get(day) !== "severe") map.set(day, level);
@@ -94,6 +100,7 @@ function alertsByDay(stays: Stay[], weather: Record<string, StayWeather>): Map<s
       for (const day of eachDay(first, last)) mark(day, a.severity === "Moderate" ? "warning" : "severe");
     }
   }
+  for (const a of weatherAlerts) for (const day of a.days) mark(day, a.level);
   return map;
 }
 
@@ -143,6 +150,8 @@ export function CalendarView({
   stays,
   weather,
   travelWeather = {},
+  weatherAlerts = [],
+  openDay,
   trips = [],
   plan,
   homeCity,
@@ -160,6 +169,10 @@ export function CalendarView({
   weather: Record<string, StayWeather>;
   /** That day's weather where a travel day takes her, by item key, where her stays' weather doesn't say. */
   travelWeather?: Record<string, DayForecast>;
+  /** Weather alerts for the days ahead where her games and trips take her, with why they matter. */
+  weatherAlerts?: WeatherAlert[];
+  /** A day to open on arrival (a notification's link). */
+  openDay?: string;
   /** Her trips: their days, from the day she leaves to the day she is back, are trip days, like her days on the road. */
   trips?: Trip[];
   /** Her plans, for the clash checks; without them, no clashes show. */
@@ -225,7 +238,7 @@ export function CalendarView({
     [items, removed, shown, following],
   );
   const byDay = useMemo(() => groupByDay(visible), [visible]);
-  const alerts = useMemo(() => alertsByDay(stays, weather), [stays, weather]);
+  const alerts = useMemo(() => alertsByDay(stays, weather, weatherAlerts), [stays, weather, weatherAlerts]);
   const { working, away } = useMemo(
     () =>
       dayMarks({ stays, travel: visible.flatMap((i) => (i.travel ? [i.travel] : [])), trips: spans, items: visible }),
@@ -405,6 +418,18 @@ export function CalendarView({
     };
   }, [cardOpen, hide]);
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  // A notification's link opens its day, held open (a sheet on a phone), once the grid is laid out.
+  useEffect(() => {
+    if (!openDay) return;
+    const frame = requestAnimationFrame(() => {
+      const cell = document.querySelector<HTMLElement>(`[data-day="${openDay}"]`);
+      if (!cell) return;
+      pointer.current = window.matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
+      cell.scrollIntoView({ block: "center" });
+      show(openDay, cell, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openDay]);
 
   const [y, m] = month.split("-").map(Number);
   const monthLabel = new Intl.DateTimeFormat(intlLocale[locale], {
@@ -505,6 +530,7 @@ export function CalendarView({
     const clashes = clashesByDay.get(day) ?? [];
     const dayTrips = tripsOn(day);
     const droppedHere = dropped.filter((d) => d.day === day);
+    const dayAlerts = weatherAlerts.filter((a) => a.days.includes(day));
     const add = (size: "sm" | "md") => (
       <Button
         size={size}
@@ -527,6 +553,7 @@ export function CalendarView({
         {clashes.map((c) => (
           <ConflictCard key={c.key} conflict={c} pending={resolving} onResolve={onResolve} onUndo={onUndoKeep} />
         ))}
+        {dayAlerts.length > 0 && <WeatherAlertList alerts={dayAlerts} />}
         {list.length || droppedHere.length ? (
           <ul className="grid grid-cols-1 gap-1">
             {list.map((item) => (
@@ -579,7 +606,14 @@ export function CalendarView({
           />
         ))}
         {dayStays.map((stay) => (
-          <StayCard key={stay.id} stay={stay} weather={weather[stay.id]} unit={unit} selectedDay={day} />
+          <StayCard
+            key={stay.id}
+            stay={stay}
+            weather={weather[stay.id]}
+            unit={unit}
+            selectedDay={day}
+            shownAbove={dayAlerts}
+          />
         ))}
         {inSheet && add("md")}
       </div>

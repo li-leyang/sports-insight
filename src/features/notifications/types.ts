@@ -11,6 +11,8 @@ export interface NotificationItem {
   detail?: string;
   /** A color for the dot before the detail line (a platform's brand color). */
   accent?: string;
+  /** A line under the title: why it matters (a weather alert's effect on travel). */
+  body?: string;
   /** Where tapping it goes. */
   href: string;
   /** How urgent: severe items sort first and take the red icon, warnings the gold one. */
