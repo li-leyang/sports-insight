@@ -1992,7 +1992,7 @@ test.describe("glossary", () => {
     await page.goto("/zh/glossary?cat=defense");
     const drop = page.locator("li#drop-coverage");
     await expect(drop.getByText("动画演示", { exact: true })).toBeVisible();
-    await expect(page.locator("li#blitz").getByText("动画演示", { exact: true })).toHaveCount(0);
+    await expect(page.locator("li#rim-protection").getByText("动画演示", { exact: true })).toHaveCount(0);
     await expect(page.locator("figure[data-board]")).toHaveCount(0);
 
     await drop.getByRole("button", { name: "看动画演示" }).click();
