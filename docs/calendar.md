@@ -41,3 +41,12 @@ The same code runs in the browser (so clashes show while she types or drags) and
 - Let go on a clash, the item's form opens with the new days and the clash, for **Save anyway** or a change.
 - From a keyboard, the same days are changed in the forms: a trip's **Edit trip**, an event's form, a travel day's row.
 - The logic is in `src/features/calendar/edges.ts`, unit tested in `tests/unit/calendar-edges.test.ts`; the pointer handling in `components/use-edge-drag.ts`.
+
+## Weather alerts
+
+- Alerts look ten days ahead (`ALERT_DAYS`, `src/features/calendar/weather-alerts.ts`) at the places she will be: a covered game's city from the day before its first game to the day after its last (game days only at home), and a trip's city on every day of the trip.
+- Each place's alerts are the forecast's (Open-Meteo, `src/features/weather/alerts.ts`: storms, ice, heavy snow or rain, extreme heat or cold, high winds, and a change of 12° or more in the high or low from the day before) and the National Weather Service's official ones in effect on her days (US only, sent with a generic User-Agent).
+- An official alert says what the forecast does (a Winter Storm Warning over the heavy snow), so that forecast alert isn't repeated; one place on two of her plans (a trip and the games on it) gives one alert.
+- Every alert has a reason (`AlertReason`) that says why it matters on the road; official ones get theirs from the NWS event's name.
+- The calendar marks the days and lists each day's alerts at the top of its details; the bell gets them from `GET /api/weather-alerts` (a route, not a server action, so the read never holds up her saves), each opening its day (`/calendar?month=…&day=…`) and read like any notification.
+- The end-to-end tests point `OPEN_METEO_FORECAST_URL`, `OPEN_METEO_GEOCODE_URL` and `NWS_ALERTS_URL` at the stand-in in `tests/e2e/mock-ai.mjs`, whose made-up "E2E Snowfield" has a storm on the way.

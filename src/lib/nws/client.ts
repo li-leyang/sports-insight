@@ -7,7 +7,8 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
-const ALERTS = "https://api.weather.gov/alerts/active";
+// The end-to-end tests point this at a stand-in (tests/e2e/mock-ai.mjs) with alerts they script.
+const ALERTS = process.env.NWS_ALERTS_URL || "https://api.weather.gov/alerts/active";
 
 export interface OfficialAlert {
   id: string;
