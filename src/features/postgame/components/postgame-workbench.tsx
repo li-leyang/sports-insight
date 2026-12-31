@@ -8,16 +8,18 @@ import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { doneAction, interviewTeamAction, pickAction, prPickAction, prSentAction, shortlistAction } from "../actions";
 import type { PostgameData, RosterPlayer } from "../page-data";
+import { orderedPicks, twoPicksOpen, withoutPick, withPick } from "../picks";
 import { interviewStatus, interviewTeam, teamsToPrepare } from "../status";
 import type { NoteView, PickedQuestionView, PostgameError, RunView, SessionView } from "../types";
 import { type GenerateNotice, GenerateCard } from "./generate-card";
+import { InterviewPlayers } from "./interview-players";
+import { currentStep, InterviewSteps, type OpenStep } from "./interview-steps";
 import { InterviewSummary } from "./interview-summary";
 import { rosterName } from "./labels";
 import { LiveStrip } from "./live-strip";
 import { NotesBar } from "./notes-bar";
 import { PlayerPicker } from "./player-picker";
 import { TeamTile, type TeamInfo } from "./player-bits";
-import { PrStep, prStage } from "./pr-step";
 import { SelectedPlayers } from "./selected-players";
 import { TranslationPanel } from "./translation-panel";
 import { usePostgame } from "./use-postgame";
@@ -27,10 +29,11 @@ const GEMINI_TERMS_URL = "https://aistudio.google.com/docs/terms#data-use-unpaid
 
 /**
  * The post-game interview workspace for one game. Before tip-off it only says when it opens. From tip-off: her
- * sideline notes, the game, the team she interviews (hers to change until the final), the one button that writes
- * questions for everyone she ticked, those players with their questions (PR's pick first) and each team's own,
- * the rosters to tick from, the answer's translation, and finishing the interview. Once done it is read-only,
- * with the translation still at hand.
+ * sideline notes and the game; once PR has confirmed, the players she interviews (本场采访球员); the steps (pick
+ * players, send them to PR, PR confirms, the interview), each open again at any time; the rosters to tick from;
+ * the team she interviews (hers to change until the final); the one button that writes questions for everyone she
+ * ticked; those players with their questions (PR's picks first, set apart) and each team's own; her summary, the
+ * answer's translation, and finishing the interview. Once done it is read-only, with the translation still at hand.
  */
 export function PostgameWorkbench({
   gameId,
@@ -62,6 +65,9 @@ export function PostgameWorkbench({
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<GenerateNotice>();
   const [problem, setProblem] = useState<PostgameError | "full">();
+  // A step she opened again (else the one at hand), and the run writing PR's new pick's questions.
+  const [open, setOpen] = useState<OpenStep>();
+  const [pickRun, setPickRun] = useState<{ runId: string; playerIds: string[] }>();
   const [, startTransition] = useTransition();
   const router = useRouter();
   const [away, home] = teams;
@@ -115,6 +121,17 @@ export function PostgameWorkbench({
   const pressing = ordered.filter((team) => prepared.includes(team.id) || ticked.some((e) => e.teamId === team.id));
   const pressTeams = (pressing.length ? pressing : ordered.slice(0, 1)).map((team) => team.name);
   const writing = sending || runs.some((r) => r.status === "running");
+  // PR can pick one on each team in a close game; a game no longer close keeps its two, for her to drop one.
+  const two = clock ? twoPicksOpen(clock) : false;
+  const picks = orderedPicks(session.picks, interviewId);
+  const pickWriting = new Set(
+    pickRun && (runs.find((r) => r.id === pickRun.runId)?.status ?? "running") === "running" ? pickRun.playerIds : [],
+  );
+  const pickedTeams = new Set(picks.map((p) => p.teamId));
+  const addable =
+    two && picks.length === 1
+      ? ordered.find((team) => !pickedTeams.has(team.id) && ticked.some((e) => e.teamId === team.id))
+      : undefined;
   const waiting = ticked.filter((e) => !sets.some((s) => s.playerId === e.playerId)).length;
 
   // The questions she picked, saved: the checkboxes of the sets on screen, and her summary.
@@ -161,8 +178,13 @@ export function PostgameWorkbench({
     const [setId, i] = key.split(":");
     onPick(setId, Number(i), !pickedSet.has(key));
   };
-  const stage = prStage(ticked, session);
+  const step = currentStep(ticked, session);
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  function openStep(next: OpenStep | undefined) {
+    setOpen(next);
+    if (next?.step === "pick") requestAnimationFrame(() => scrollTo("postgame-picker"));
+    else if (next) requestAnimationFrame(() => scrollTo("postgame-steps"));
+  }
 
   function onTick(teamId: string, playerId: string, on: boolean) {
     setProblem(undefined);
@@ -185,7 +207,7 @@ export function PostgameWorkbench({
         setTicked(before);
         setProblem(result.error === "full" ? "full" : result.error === "not_ready" ? "not_ready" : "api");
       }
-      if (!on && session.confirmed?.playerId === playerId) onPrPick(null);
+      if (!on && session.picks.some((p) => p.playerId === playerId)) onDropPick(playerId);
     });
   }
 
@@ -214,14 +236,31 @@ export function PostgameWorkbench({
     changeSession({ interviewTeamId: teamId }, () => interviewTeamAction({ gameId, teamId }));
   }
 
-  function onPrPick(pick: { teamId: string; playerId: string } | null) {
-    // PR's pick is who she interviews: his team becomes the interviewed one. Nothing is written by itself.
+  function onPrPick(pick: { teamId: string; playerId: string }) {
+    // PR's pick is who she interviews: his team becomes the interviewed one, and his questions are written at once
+    // (a run of her own, unless they are already written at this very moment).
     changeSession(
-      pick
-        ? { confirmed: { ...pick, at: new Date().toISOString() }, interviewTeamId: pick.teamId }
-        : { confirmed: undefined },
-      () => prPickAction({ gameId, pick }),
+      { picks: withPick(session.picks, { ...pick, at: new Date().toISOString() }, two), interviewTeamId: pick.teamId },
+      () => prPickAction({ gameId, set: pick }),
+      () => void generate(false, [pick.playerId]),
     );
+    requestAnimationFrame(() => scrollTo("postgame-interview"));
+  }
+
+  function onDropPick(playerId: string) {
+    const picksLeft = withoutPick(session.picks, playerId);
+    changeSession(
+      {
+        picks: picksLeft,
+        ...(picksLeft.length &&
+          !picksLeft.some((p) => p.teamId === session.interviewTeamId) && { interviewTeamId: picksLeft[0].teamId }),
+      },
+      () => prPickAction({ gameId, drop: playerId }),
+    );
+  }
+
+  function onClearPicks() {
+    changeSession({ picks: [] }, () => prPickAction({ gameId }));
   }
 
   function onSent() {
@@ -239,7 +278,8 @@ export function PostgameWorkbench({
     );
   }
 
-  async function generate(force: boolean) {
+  /** Her "Generate", or PR's new pick's questions only (`players`). */
+  async function generate(force: boolean, players?: string[]) {
     setProblem(undefined);
     setNotice(undefined);
     setSending(true);
@@ -247,16 +287,18 @@ export function PostgameWorkbench({
       const res = await fetch(`/api/games/${gameId}/postgame/generate`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ force }),
+        body: JSON.stringify({ force, ...(players && { players }) }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         runId?: string;
         current?: boolean;
         error?: PostgameError;
         retryAt?: string;
+        plan?: { playerIds: string[] };
       };
       if (body.current) {
-        setNotice({ code: "current" });
+        // PR's pick's questions are already this moment's: his card says when they were written.
+        if (!players) setNotice({ code: "current" });
         return;
       }
       if (!res.ok || !body.runId) {
@@ -271,6 +313,7 @@ export function PostgameWorkbench({
         startedAt: new Date().toISOString(),
       };
       started(run);
+      if (players) setPickRun({ runId: body.runId, playerIds: body.plan?.playerIds ?? players });
       // One run fewer, at once; the next check has the database's count.
       setUsage((old) => ({
         ...old,
@@ -298,7 +341,7 @@ export function PostgameWorkbench({
     <TranslationPanel
       gameId={gameId}
       speakers={ticked.map((e) => ({ id: e.playerId, name: rosterName(player(e.playerId), locale) }))}
-      defaultSpeaker={session.confirmed?.playerId}
+      defaultSpeaker={picks[0]?.playerId}
       earlier={initial.translations}
       usage={usage}
       onRun={() => void check()}
@@ -350,7 +393,7 @@ export function PostgameWorkbench({
       player={player}
       sets={sets}
       live={live}
-      confirmedId={session.confirmed?.playerId}
+      interviewIds={picks.map((p) => p.playerId)}
       picked={pickedSet}
       onToggle={toggle}
       onRemove={(playerId) => {
@@ -385,17 +428,64 @@ export function PostgameWorkbench({
         </p>
       )}
 
+      {picks.length > 0 && (
+        <InterviewPlayers
+          picks={picks}
+          teams={[away, home]}
+          player={player}
+          live={live}
+          sets={sets}
+          writing={pickWriting}
+          addable={addable}
+          notClose={picks.length > 1 && !two}
+          readOnly={status === "done"}
+          onChange={(teamId) => openStep({ step: "waiting", teamId })}
+          onDrop={onDropPick}
+          onAdd={(teamId) => openStep({ step: "waiting", teamId })}
+          onSee={(playerId) => scrollTo(`postgame-player-${playerId}`)}
+        />
+      )}
+
       {status === "live" && (
         <>
-          <PrStep
+          <InterviewSteps
             teams={ordered}
             ticked={ticked}
             player={player}
             session={session}
             abbreviations={abbr}
-            onGoPick={() => scrollTo("postgame-picker")}
+            two={two}
+            open={open}
+            onOpen={openStep}
             onSent={onSent}
             onPrPick={onPrPick}
+            onClear={onClearPicks}
+          />
+
+          <PlayerPicker
+            teams={ordered}
+            rosters={initial.rosters}
+            ticked={ticked}
+            live={live}
+            pending={pending}
+            collapsed={(step === "waiting" || step === "interview") && open?.step !== "pick"}
+            next={
+              step === "send" && open?.step !== "pick"
+                ? t("postgame.picker.goSend", { n: ticked.length })
+                : open?.step === "pick"
+                  ? t("postgame.steps.done")
+                  : waiting
+                    ? t("postgame.picker.goGenerate", { n: waiting })
+                    : undefined
+            }
+            onTick={onTick}
+            onNext={() => {
+              if (open?.step === "pick") openStep(undefined);
+              requestAnimationFrame(() =>
+                scrollTo(step === "send" || open?.step === "pick" ? "postgame-steps" : "postgame-generate"),
+              );
+            }}
+            onExpand={() => openStep({ step: "pick" })}
           />
 
           <section
@@ -454,7 +544,7 @@ export function PostgameWorkbench({
             notice={notice}
             quota={usage.questions}
             disabled={!configured}
-            quiet={stage === "pick" || stage === "send"}
+            quiet={step === "pick" || step === "send"}
             now={now}
             onGenerate={(force) => void generate(force)}
           />
@@ -474,25 +564,6 @@ export function PostgameWorkbench({
         </section>
       )}
 
-      {status === "live" && (
-        <PlayerPicker
-          teams={ordered}
-          rosters={initial.rosters}
-          ticked={ticked}
-          live={live}
-          pending={pending}
-          next={
-            stage === "send"
-              ? t("postgame.picker.goSend", { n: ticked.length })
-              : waiting
-                ? t("postgame.picker.goGenerate", { n: waiting })
-                : undefined
-          }
-          onTick={onTick}
-          onNext={() => scrollTo(stage === "send" ? "postgame-pr" : "postgame-generate")}
-        />
-      )}
-
       {(status === "live" || picked.length > 0) && (
         <InterviewSummary
           title={`${away.name} @ ${home.name}`}
@@ -500,7 +571,7 @@ export function PostgameWorkbench({
           picked={picked}
           ticked={ticked}
           player={player}
-          confirmedId={session.confirmed?.playerId}
+          confirmedIds={picks.map((p) => p.playerId)}
           readOnly={status === "done"}
           onRemove={(q) => onPick(q.setId, q.index, false)}
         />

@@ -21,7 +21,7 @@ export function InterviewSummary({
   picked,
   ticked,
   player,
-  confirmedId,
+  confirmedIds,
   readOnly,
   onRemove,
 }: {
@@ -32,7 +32,7 @@ export function InterviewSummary({
   picked: PickedQuestionView[];
   ticked: ShortlistEntry[];
   player: (id: string) => RosterPlayer;
-  confirmedId?: string;
+  confirmedIds: string[];
   readOnly?: boolean;
   onRemove: (q: PickedQuestionView) => void;
 }) {
@@ -44,7 +44,7 @@ export function InterviewSummary({
     return () => clearTimeout(timer);
   }, [copied]);
   const teamOf = (id: string) => teams.find((team) => team.id === id);
-  const groups = summarize(picked, { teams: teams.map((team) => team.id), confirmedId, ticked });
+  const groups = summarize(picked, { teams: teams.map((team) => team.id), confirmedIds, ticked });
   const playerName = (id: string) => rosterName(player(id), locale);
   const text = summaryText(
     groups,
@@ -57,7 +57,7 @@ export function InterviewSummary({
       intent: t("postgame.summary.intent"),
     },
     locale,
-    confirmedId,
+    confirmedIds,
   );
 
   return (
@@ -115,7 +115,7 @@ export function InterviewSummary({
                       </span>
                     )}
                     <h4 className="min-w-0 flex-1 truncate text-base font-bold">{name}</h4>
-                    {p && p.id === confirmedId && (
+                    {p && confirmedIds.includes(p.id) && (
                       <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3 text-sm font-semibold text-ink-950">
                         <BadgeCheck className="size-4" aria-hidden />
                         {t("postgame.pr.badge")}

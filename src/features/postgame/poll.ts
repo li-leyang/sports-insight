@@ -94,14 +94,13 @@ export async function scheduleQuestions(
   keepAlive(
     (async () => {
       const [notes, style] = await Promise.all([readNotes(supabase, session.id), readStyleOf(supabase)]);
-      const confirmed = session.confirmed?.playerId;
       await runQuestions({
         supabase,
         run: { id: started.id, sessionId: session.id, checkpoint, trigger },
         game,
         playerIds: plan.playerIds,
         teamIds: plan.teamIds,
-        confirmed: confirmed && plan.playerIds.includes(confirmed) ? confirmed : undefined,
+        confirmed: session.picks.map((p) => p.playerId).filter((id) => plan.playerIds.includes(id)),
         notes,
         style,
         models,
@@ -160,7 +159,7 @@ export async function checkGame(
         ticked,
         teams: checkpointTeams(clock, { home: game.home.teamId, away: game.away.teamId }, winnerOf(game)),
         game,
-        confirmed: session.confirmed?.playerId,
+        confirmed: session.picks.map((p) => p.playerId),
       });
       if (!isEmptyPlan(plan)) {
         const started = await scheduleQuestions({

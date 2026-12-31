@@ -20,35 +20,54 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 
 - The header names the game (Away @ Home) and its status, with links back to the tab and to the game page.
 - Before tip-off it only says when it opens.
+- From the top: the notes box and the game, then (once PR has confirmed) **本场采访球员**, the steps, the player picker, **Which team**, **Write questions**, her players with their questions, the summary, the translation, and finishing the interview.
 - **Which team** picks the team she interviews, and she can change it until the final; unset, it is the team ahead.
 - At the final the team is the winner, and it can't be changed any more.
 - Dual mode: in the last 5 minutes of Q4 or an overtime with the margin at 8 or less, both teams are prepared, and a banner says so.
-- She ticks up to 3 players a team, on either team, with headshots and their live lines; the database holds the limit too (one row per slot, slots 1 to 3).
-- Only players who have played are offered: in ESPN's box score with minutes, or a starter.
-- A ticked player who then doesn't play stays ticked and is marked 未上场 (Hasn't played); no new set is written for him.
-- Ticking writes nothing by itself.
-- Her players are grouped by team, the interviewed team first, each team with its own team questions (for when PR assigns someone she didn't tick).
+- Everything she taps is at least 44 pixels high and wide, and the questions and intents are in large type.
+
+## The steps
+
+- A stepper at the top shows where she is: 1 选球员 (每队 3 人), 2 发给 PR, 3 PR 确认, 4 采访 (pick players, 3 a team; send to PR; PR confirms; the interview).
+- The step at hand has one main action, in plain Chinese, and every step can be opened again at any time: change the players, send the list again, change or clear PR's pick.
+- **1 选球员:** the picker sits right under the steps, above the questions.
+  - She ticks up to 3 players a team, on either team, with headshots and their live lines; the database holds the limit too (one row per slot, slots 1 to 3).
+  - Only players who have played are offered: in ESPN's box score with minutes, or a starter.
+  - A ticked player who then doesn't play stays ticked and is marked 未上场 (Hasn't played); no new set is written for him.
+  - Ticking writes nothing by itself.
+  - Once the list is with PR, the picker folds to her players' names, with **修改球员** (change players) to open it again.
+- **2 发给 PR:** **复制名单，发给 PR** (copy the list for PR) copies it in English, for the team's PR: "Post-game interview request, GS @ PHX:", then each team's players, the interviewed team first.
+  - The sent list is saved, so the page says 已发给 PR，等待确认 (sent to PR, waiting for confirmation) after a reload too.
+  - If she changes her players after sending, the step says the list changed, and offers to send it again.
+- **3 PR 确认:** when PR answers, one tap on the player PR picked, on either team.
+- **4 采访:** the interview, with PR's picks at the top.
+- While steps 1 and 2 need her, **Write questions** stays a quiet button.
 
 ## PR's pick
 
-- **PR 指定** (PR's pick) is a step of its own, in three parts shown at the top: 1 选球员, 2 发给 PR, 3 PR 确认.
-- Each part has one main button: 去选球员 (go pick players), then 复制名单，发给 PR (copy the list for PR).
-- The list is copied in English, for the team's PR: "Post-game interview request, GS @ PHX:", then each team's players, the interviewed team first.
-- Once sent, the step says 已发给 PR，等待确认 (sent to PR, waiting for confirmation), and the sent list is saved, so it says so after a reload too.
-- If she changes her players after sending, the step says the list changed, and offers to send it again.
-- When PR answers, one tap on the player PR picked, on either team, marks him; he moves to the top, his team becomes the one she interviews, and the page reorders around him.
-- **PR 换人了** (PR changed the pick) shows both teams' players again, and one tap switches the pick and the team.
-- While the PR step needs her, **Write questions** stays a quiet button, so there is one obvious action at a time.
+- PR's pick is who she interviews: his team becomes the one she interviews, and his questions are written at once.
+  - That is a run of her own (counted, and shown under **Write questions**), for him alone, with no team questions.
+  - When his questions were already written at this very moment, nothing is sent to the model (the same rule as **Write questions**), and his card says when they were written.
+- In a close game (on now, and within 8 points or in overtime: `picks.ts`) PR can confirm one player on each team: two picks, each written for and set apart the same way.
+  - Outside a close game a new pick replaces the old one.
+  - A game that stops being close keeps both picks, and the page says she can drop one.
+- **本场采访球员** (Interview players), at the top, shows each pick with his headshot and name (the site's Chinese or English name), his team's logo and name, the score and the moment, and how his questions stand; side by side on a desktop, stacked on a phone.
+  - **换人** (change) shows that team's players to pick from; **取消** (remove) drops the pick; in a close game with one pick, **PR 也指定了…球员？** adds the other team's.
+- Their questions come first, in a group of their own, each marked **本场采访** with a strong outline.
+- When PR changes the pick, the earlier pick's 2 sets stay, back with his team and unmarked, and the highlight moves to the new pick.
+
+## Questions on screen
+
+- Her other players are grouped by team, the interviewed team first, each team with its own team questions (for when PR assigns someone she didn't tick).
 - Each set shows the moment and the score it was written at, and a badge: Latest, Score has moved, or Previous.
 - Only the 2 newest sets of each player and each team are kept, and the one before is a tap away.
 - The notes box stays on top while she scrolls; Enter saves a note, and the server stamps it with the game's period, clock and score.
 - Notes are append only and weigh most in the questions.
 - Each question has a check box: she ticks the ones she'll ask.
-- Everything she taps is at least 44 pixels high and wide, and the questions and intents are in large type.
 
 ## Interview summary
 
-- **采访汇总** (Interview summary) lists the ticked questions by team (the interviewed one first) and player (PR's pick first, then her players in order).
+- **采访汇总** (Interview summary) lists the ticked questions by team (the interviewed one first) and player (PR's picks first, then her players in order).
 - Each has the question in English, its intent in Chinese, and the moment and score it was written at.
 - **复制汇总** (Copy the summary) copies it all as clean text, to message PR or a producer.
 - A bar at the bottom counts the ticked questions, with **看汇总** (See the summary).
@@ -62,7 +81,7 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - The page checks ESPN's live game every 25 seconds (every 4 while a set is being written, and at once when the page comes back into view).
 - At the key moments (the end of Q3, 5:00 and 2:00 left in Q4, 2:00 left and the end of each overtime, and the final) a check writes the questions by itself, in one run, in the background of the check (`after()`).
 - At a key moment with the margin at 8 or less (a tie too), it writes for both teams' ticked players; otherwise only for the team ahead (the winner at the final).
-- PR's pick is always written for, and team sets only for a team with a ticked player or a team set already.
+- PR's picks are always written for, and team sets only for a team with a ticked player or a team set already.
 - A key moment writes only what isn't current already (the no-op rule above), and is claimed once per game (a unique index).
 - She can still press **Write questions** at any time.
 - `q4_2min` replaced `q4_3min`; runs and sets from before keep their old moment.
@@ -122,6 +141,7 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
   - Sessions: when she sent her players to PR, and whom (`pr_sent_at`, `pr_sent_players`).
   - The `q4_2min` key moment (`q4_3min` stays allowed for earlier rows).
   - `postgame_picked_questions`: the questions she ticked, copied from their set with its moment and score, and no foreign key to the set, so a pick outlives it.
+- Migration `0030_postgame_two_picks.sql` adds the other team's pick to sessions (`confirmed_other_player_id`, `confirmed_other_team_id`, `confirmed_other_at`): never two on one team, and never a second without a first.
 - Runs are started, finished and refunded through security definer functions that hold the limits.
 - Before the migrations are applied, the page and the Profile card say they are needed, and nothing else changes.
 

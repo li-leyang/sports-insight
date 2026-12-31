@@ -2,6 +2,7 @@
  * The post-game page's data as the server hands it to the browser. Plain types, shared by both.
  */
 import type { SetCheckpoint } from "./checkpoints";
+import type { PrPick } from "./picks";
 import type { Snapshot } from "./grounding";
 import type { PostgameQuota, RunKind } from "./quota";
 import type { Question } from "./schema";
@@ -15,8 +16,8 @@ export interface SessionView {
   interviewTeamId?: string;
   /** When she sent her players to PR, and whom; then the page waits for PR's answer. */
   prSent?: { at: string; players: string[] };
-  /** The player PR assigned. */
-  confirmed?: { playerId: string; teamId: string; at: string };
+  /** The players PR assigned: one, or one on each team in a close game (picks.ts). */
+  picks: PrPick[];
   /** When ESPN says the game ended. */
   endedAt?: string;
   /** When the interview was finished, by her or by itself 2 hours after the final. */

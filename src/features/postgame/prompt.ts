@@ -57,15 +57,18 @@ export interface QuestionsPrompt {
   grounding: string;
   /** What the run is for, in words for the task line. */
   moment: string;
-  /** The player PR assigned, when he is among those asked for. */
-  confirmed?: { playerId: string; name: string };
+  /** The players PR assigned, among those asked for (one, or one on each team). */
+  confirmed?: { playerId: string; name: string }[];
 }
 
-export function buildUserMessage({ style, grounding, moment, confirmed }: QuestionsPrompt): string {
+export function buildUserMessage({ style, grounding, moment, confirmed = [] }: QuestionsPrompt): string {
+  const who = confirmed.map((c) => `${c.name} (id ${c.playerId})`).join(" and ");
   const task = `Write the sets: one per player in <players>, and one per team in <team_sets>.${
-    confirmed
-      ? ` PR has assigned ${confirmed.name} (id ${confirmed.playerId}) for the interview: make his set the strongest.`
-      : ""
+    confirmed.length === 1
+      ? ` PR has assigned ${who} for the interview: make his set the strongest.`
+      : confirmed.length
+        ? ` PR has assigned ${who} for the interview, one on each team: make their sets the strongest.`
+        : ""
   }`;
   return [styleBlock(style), "", grounding, "", `Moment: ${moment}.`, task].join("\n");
 }

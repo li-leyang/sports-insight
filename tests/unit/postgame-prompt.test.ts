@@ -75,10 +75,25 @@ describe("post-game prompt", () => {
       style: { description: "", examples: [] },
       grounding: "",
       moment: "the final buzzer",
-      confirmed: { playerId: "m", name: "Dejounte Murray" },
+      confirmed: [{ playerId: "m", name: "Dejounte Murray" }],
     });
     expect(user).toContain("PR has assigned Dejounte Murray (id m) for the interview: make his set the strongest.");
     expect(user).toContain("Write the sets: one per player in <players>, and one per team in <team_sets>.");
+  });
+
+  it("asks for the strongest sets for both of PR's picks in a close game", () => {
+    const user = buildUserMessage({
+      style: { description: "", examples: [] },
+      grounding: "",
+      moment: "Q4 with 1:52 left",
+      confirmed: [
+        { playerId: "m", name: "Dejounte Murray" },
+        { playerId: "c", name: "Stephen Curry" },
+      ],
+    });
+    expect(user).toContain(
+      "PR has assigned Dejounte Murray (id m) and Stephen Curry (id c) for the interview, one on each team: make their sets the strongest.",
+    );
   });
 
   it("grounds the model in the score, box scores, moments, stamped notes and the players asked for", () => {

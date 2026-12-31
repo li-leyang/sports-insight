@@ -81,15 +81,21 @@ describe("post-game inputs", () => {
     expect(noteSchema.safeParse({ gameId: "1", body: "x".repeat(501) }).success).toBe(false);
   });
 
-  it("takes PR's pick (or none), the team to interview (or none), finishing, and Generate's insisting", () => {
-    expect(prPickSchema.safeParse({ gameId: "1", pick: { teamId: "21", playerId: "3136193" } }).success).toBe(true);
-    expect(prPickSchema.safeParse({ gameId: "1", pick: null }).success).toBe(true);
-    expect(prPickSchema.safeParse({ gameId: "1", pick: { teamId: "21" } }).success).toBe(false);
+  it("takes PR's pick to set or drop (or none), the team to interview (or none), finishing, and Generate's insisting", () => {
+    expect(prPickSchema.safeParse({ gameId: "1", set: { teamId: "21", playerId: "3136193" } }).success).toBe(true);
+    expect(prPickSchema.safeParse({ gameId: "1", drop: "3136193" }).success).toBe(true);
+    expect(prPickSchema.safeParse({ gameId: "1" }).success).toBe(true);
+    expect(prPickSchema.safeParse({ gameId: "1", set: { teamId: "21" } }).success).toBe(false);
+    expect(prPickSchema.safeParse({ gameId: "1", drop: "Booker" }).success).toBe(false);
     expect(interviewTeamSchema.safeParse({ gameId: "1", teamId: "9" }).success).toBe(true);
     expect(interviewTeamSchema.safeParse({ gameId: "1", teamId: "Suns" }).success).toBe(false);
     expect(doneSchema.safeParse({ gameId: "1", done: true }).success).toBe(true);
     expect(generateSchema.parse({})).toEqual({ force: false });
     expect(generateSchema.parse({ force: true })).toEqual({ force: true });
+    // PR's new pick (or both picks): his questions only.
+    expect(generateSchema.parse({ players: ["3136193"] })).toEqual({ force: false, players: ["3136193"] });
+    expect(generateSchema.safeParse({ players: [] }).success).toBe(false);
+    expect(generateSchema.safeParse({ players: ["1", "2", "3"] }).success).toBe(false);
     expect(translateSchema.safeParse({ source: "Hi.", pendingId: "not-a-uuid" }).success).toBe(false);
     expect(
       translateSchema.safeParse({ source: "Hi.", pendingId: "6f1c7f0e-8a6b-4d2a-9a51-1f0a7c3b2d11" }).success,

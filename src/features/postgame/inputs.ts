@@ -41,7 +41,9 @@ export const interviewTeamSchema = z.object({ gameId: id, teamId: teamId.nullabl
 /** The player PR assigned, or none. */
 export const prPickSchema = z.object({
   gameId: id,
-  pick: z.object({ teamId, playerId: id }).nullable(),
+  /** PR's pick to set, or a pick to drop; neither clears them all. */
+  set: z.object({ teamId, playerId: id }).optional(),
+  drop: id.optional(),
 });
 
 /** She sent her players to PR (or takes that back, to send again). */
@@ -62,7 +64,11 @@ export const doneSchema = z.object({ gameId: id, done: z.boolean() });
  * Her "Generate": every ticked player on both teams and the teams' own questions, in one go. `force` writes them
  * again even when nothing has changed since the last ones.
  */
-export const generateSchema = z.object({ force: z.boolean().default(false) });
+export const generateSchema = z.object({
+  force: z.boolean().default(false),
+  /** Only these players (PR's pick, just confirmed): no team questions. */
+  players: z.array(id).min(1).max(2).optional(),
+});
 
 export const translateSchema = z.object({
   source: z.string().trim().min(1).max(SOURCE_MAX),

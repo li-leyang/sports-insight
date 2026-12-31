@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp, Check, Pencil } from "lucide-react";
 import { Fragment } from "react";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/client";
 import { positionName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
@@ -14,6 +15,7 @@ import { hasPlayed, Headshot, lineOf, TeamTile, type TeamInfo } from "./player-b
 /**
  * Both teams' players who have played in the game, to tick the ones she may interview (up to 3 a team, on either
  * team). A player she ticked who turns out not to play stays, marked. Ticking only adds him to the list above.
+ * Once the list is with PR it folds to her players' names, with a tap to change them.
  */
 export function PlayerPicker({
   teams,
@@ -22,8 +24,10 @@ export function PlayerPicker({
   live,
   pending,
   next,
+  collapsed,
   onTick,
   onNext,
+  onExpand,
 }: {
   teams: TeamInfo[];
   rosters: Record<string, RosterPlayer[]>;
@@ -33,10 +37,50 @@ export function PlayerPicker({
   pending: Set<string>;
   /** What to do next once she has ticked, as a way back up from where her thumb is (PR, or Write questions). */
   next?: string;
+  /** Folded: her players' names only. */
+  collapsed?: boolean;
   onTick: (teamId: string, playerId: string, on: boolean) => void;
   onNext: () => void;
+  onExpand: () => void;
 }) {
   const { t, locale } = useI18n();
+  const byId = new Map(Object.values(rosters).flatMap((list) => list.map((p) => [p.id, p] as const)));
+  if (collapsed) {
+    return (
+      <section
+        aria-labelledby="postgame-picker"
+        className="grid grid-cols-1 gap-3 rounded-[var(--radius-card)] glass p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="postgame-picker" className="min-w-0 flex-1 scroll-mt-48 text-lg font-bold">
+            {t("postgame.picker.title")}
+          </h2>
+          <Button type="button" variant="secondary" onClick={onExpand} className="w-fit">
+            <Pencil className="size-4" />
+            {t("postgame.picker.change")}
+          </Button>
+        </div>
+        <ul className="grid grid-cols-1 gap-2">
+          {teams
+            .filter((team) => ticked.some((e) => e.teamId === team.id))
+            .map((team) => (
+              <li key={team.id} className="flex min-w-0 items-center gap-2 text-base">
+                <TeamTile team={team} size={20} />
+                <span className="min-w-0 flex-1 truncate text-white/80">
+                  {ticked
+                    .filter((e) => e.teamId === team.id)
+                    .map((e) => {
+                      const p = byId.get(e.playerId);
+                      return p ? rosterName(p, locale) : e.playerId;
+                    })
+                    .join(locale === "zh" ? "、" : ", ")}
+                </span>
+              </li>
+            ))}
+        </ul>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby="postgame-picker"

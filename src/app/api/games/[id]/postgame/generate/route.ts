@@ -36,8 +36,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/game
       ticked,
       teams: preparedTeams(game, session),
       game,
-      confirmed: session.confirmed?.playerId,
+      confirmed: session.picks.map((p) => p.playerId),
       force: input.data.force,
+      ...(input.data.players && { only: input.data.players }),
     });
     if (isEmptyPlan(plan)) return json({ current: true });
     const started = await scheduleQuestions({

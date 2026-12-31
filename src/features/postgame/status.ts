@@ -141,18 +141,22 @@ export function generatePlan(input: {
   /** The teams to prepare (teamsToPrepare), the interviewed one first. */
   teams: string[];
   game: MomentOf;
-  /** The player PR assigned: his set comes first. */
-  confirmed?: string;
+  /** The players PR assigned: their sets come first. */
+  confirmed?: string[];
   force?: boolean;
+  /** Only these players, no team questions: PR's pick, just confirmed. */
+  only?: string[];
 }): RunPlan {
-  const { sets, ticked, teams, game, confirmed, force } = input;
+  const { sets, ticked, teams, game, confirmed = [], force, only } = input;
   const stale = (s: PlanSet | undefined) => force || !sameMoment(s?.snapshot, game);
-  const ordered = [...ticked].sort(
-    (a, b) =>
-      Number(b.playerId === confirmed) - Number(a.playerId === confirmed) ||
-      rank(teams, a.teamId) - rank(teams, b.teamId),
-  );
-  const teamIds = [...new Set([...teams, ...ordered.map((e) => e.teamId)])];
+  const ordered = ticked
+    .filter((e) => !only || only.includes(e.playerId))
+    .sort(
+      (a, b) =>
+        Number(confirmed.includes(b.playerId)) - Number(confirmed.includes(a.playerId)) ||
+        rank(teams, a.teamId) - rank(teams, b.teamId),
+    );
+  const teamIds = only ? [] : [...new Set([...teams, ...ordered.map((e) => e.teamId)])];
   return {
     playerIds: ordered.filter((e) => stale(newestSet(sets, { playerId: e.playerId }))).map((e) => e.playerId),
     teamIds: teamIds.filter((id) => stale(newestSet(sets, { teamId: id }))),
@@ -183,15 +187,16 @@ export function checkpointPlan(input: {
   ticked: { teamId: string; playerId: string }[];
   teams: string[];
   game: MomentOf & { state: string; home: { score: number }; away: { score: number } };
-  confirmed?: string;
+  /** PR's picks: always written for. */
+  confirmed?: string[];
 }): RunPlan {
-  const { sets, ticked, teams, game, confirmed } = input;
+  const { sets, ticked, teams, game, confirmed = [] } = input;
   const due = (s: PlanSet | undefined) => !s || !isCurrent(s.snapshot, game);
   const players = ticked
-    .filter((e) => teams.includes(e.teamId) || e.playerId === confirmed)
+    .filter((e) => teams.includes(e.teamId) || confirmed.includes(e.playerId))
     .sort(
       (a, b) =>
-        Number(b.playerId === confirmed) - Number(a.playerId === confirmed) ||
+        Number(confirmed.includes(b.playerId)) - Number(confirmed.includes(a.playerId)) ||
         rank(teams, a.teamId) - rank(teams, b.teamId),
     )
     .filter((e) => due(newestSet(sets, { playerId: e.playerId })));

@@ -114,8 +114,24 @@ const ticked = [
 
 describe("what Generate writes", () => {
   it("writes every ticked player on both teams and each team's own, PR's pick first, in one run", () => {
-    const plan = generatePlan({ sets: [], ticked, teams: ["21"], game, confirmed: "m" });
+    const plan = generatePlan({ sets: [], ticked, teams: ["21"], game, confirmed: ["m"] });
     expect(plan).toEqual({ playerIds: ["m", "b", "w"], teamIds: ["21", "9"] });
+  });
+
+  it("for PR's new pick, writes just him, no team questions, and nothing when his are this moment's", () => {
+    expect(generatePlan({ sets: [], ticked, teams: ["21"], game, confirmed: ["w"], only: ["w"] })).toEqual({
+      playerIds: ["w"],
+      teamIds: [],
+    });
+    const sets = [set({ playerId: "w", teamId: "9" })];
+    expect(generatePlan({ sets, ticked, teams: ["21"], game, only: ["w"] })).toEqual({ playerIds: [], teamIds: [] });
+    // Two picks in a close game: the interviewed team's first.
+    expect(
+      generatePlan({ sets: [], ticked, teams: ["21", "9"], game, confirmed: ["w", "b"], only: ["b", "w"] }),
+    ).toEqual({
+      playerIds: ["b", "w"],
+      teamIds: [],
+    });
   });
 
   it("leaves out what was written at this very moment, and writes nothing when all of it was", () => {
@@ -169,7 +185,7 @@ describe("what a key moment writes by itself", () => {
       teamIds: ["21", "9"],
     });
     // The team ahead only; PR's pick on the other team still.
-    expect(checkpointPlan({ sets: [], ticked: both, teams: ["21"], game, confirmed: "c" }).playerIds[0]).toBe("c");
+    expect(checkpointPlan({ sets: [], ticked: both, teams: ["21"], game, confirmed: ["c"] }).playerIds[0]).toBe("c");
     expect(checkpointPlan({ sets: [], ticked: both, teams: ["21"], game }).teamIds).toEqual(["21"]);
     // Written for an earlier score: again; for this one: not.
     const sets = [

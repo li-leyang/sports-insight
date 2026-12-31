@@ -26,6 +26,7 @@ import {
   setPicked,
   updateSession,
 } from "./store";
+import { twoPicksOpen, withoutPick, withPick } from "./picks";
 import type { NoteView, PickedQuestionView, SessionView, ShortlistEntry } from "./types";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: "invalid" | "full" | "not_ready" | "failed" };
@@ -108,17 +109,40 @@ export async function interviewTeamAction(input: {
 }
 
 /**
- * The player PR assigned, changed as often as PR changes its mind, or none. His team becomes the one she
- * interviews. Writes no questions by itself.
+ * PR's pick, changed as often as PR changes its mind: set (his team becomes the one she interviews), dropped, or
+ * all cleared. In a close game, as ESPN has it now, PR can pick one on each team (picks.ts). The page writes his
+ * questions next.
  */
 export async function prPickAction(input: {
   gameId: string;
-  pick: { teamId: string; playerId: string } | null;
+  set?: { teamId: string; playerId: string };
+  drop?: string;
 }): Promise<Result<SessionView>> {
   const parsed = prPickSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const { gameId, pick } = parsed.data;
-  return guarded(() => changed(gameId, { confirmed: pick, ...(pick && { interviewTeamId: pick.teamId }) }));
+  const { gameId, set, drop } = parsed.data;
+  return guarded(async () => {
+    const { supabase } = await requireUserClient();
+    const [session, live] = await Promise.all([
+      ensureSession(supabase, gameId),
+      set ? getLiveGameFetched(gameId).catch(() => undefined) : undefined,
+    ]);
+    const game = live?.data;
+    const two = game ? twoPicksOpen({ ...game, homeScore: game.home.score, awayScore: game.away.score }) : false;
+    const picks = set
+      ? withPick(session.picks, { ...set, at: new Date().toISOString() }, two)
+      : drop
+        ? withoutPick(session.picks, drop)
+        : [];
+    // She interviews PR's new pick's team; dropping the pick of the team she interviews moves her to the other.
+    const interviewTeamId = set
+      ? set.teamId
+      : picks.length && !picks.some((p) => p.teamId === session.interviewTeamId)
+        ? picks[0].teamId
+        : undefined;
+    await updateSession(supabase, session.id, { picks, ...(interviewTeamId && { interviewTeamId }) });
+    return { ok: true, value: (await findSession(supabase, gameId)) ?? session };
+  });
 }
 
 /**
