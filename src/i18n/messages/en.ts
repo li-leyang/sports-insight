@@ -303,6 +303,7 @@ export const en = {
     allTrending: "All trending",
     none: "No notifications right now",
     unread: "Unread",
+    markAllRead: "Mark all read",
   },
   owners: {
     label: "Owners",
