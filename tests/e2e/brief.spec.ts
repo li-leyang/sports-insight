@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { isLocalSupabase } from "./auth";
 import { seedBrief } from "./brief-seed";
+import { test as ownTest } from "./own-account";
 
 /**
  * Today's brief, from rows written the way the ingest writes them (tests/e2e/brief-seed.ts), so no test reads a
@@ -88,7 +89,7 @@ test.describe("today's brief", () => {
     await stubRefresh(page);
     await page.goto("/zh");
     const injuries = page.getByRole("region", { name: "伤病" });
-    await expect(injuries.getByText("状态变化")).toBeVisible();
+    await expect(injuries.getByText("近 48 小时变化")).toBeVisible();
     await expect(injuries.getByRole("link", { name: /斯蒂芬·库里/ }).first()).toBeVisible();
 
     const best = page.getByRole("region", { name: "昨晚最佳表现" });
@@ -111,7 +112,7 @@ test.describe("today's brief", () => {
     await expect(page).toHaveURL(/\/zh\/news$/);
     await expect(page.getByRole("heading", { level: 1, name: "新闻" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Warriors, Hawks Discussing Jonathan Kuminga Trade" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "ESPN 伤病报告" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "完整伤病名单（11）" })).toHaveAttribute("href", "/zh/injuries");
   });
 
   test("a brief older than five minutes refreshes on open: the stored one at once, 更新中, then the new time", async ({
@@ -314,7 +315,13 @@ test.describe("News", () => {
           "aria-current",
           "location",
         );
-      } else if (id !== "listen") expect(top).toBeLessThan(60);
+      } else if (id !== "listen") {
+        // At the top, unless the page ends first: on a tall screen the last row of cards can't scroll that far.
+        const atEnd = await page.evaluate(
+          () => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1,
+        );
+        if (!atEnd) expect(top, id).toBeLessThan(60);
+      }
     }
     // A phone's row scrolls sideways instead of overflowing the page.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -337,6 +344,261 @@ test.describe("News", () => {
     await injuries.getByRole("button", { name: "收起" }).click();
     await expect(players.filter({ visible: true })).toHaveCount(shown);
     await expect(injuries.getByRole("button", { name: "展开全部（11）" })).toBeInViewport();
+  });
+});
+
+/** Today's cards, each with its fold button (the scoreboard has no section of its own in the brief seed). */
+const TODAY_CARDS = [
+  "今日要点",
+  "评论员观点",
+  "伤病",
+  "交易与签约",
+  "昨晚最佳表现",
+  "值得一听/一看",
+  "X 热搜里的 NBA",
+  "今日联盟赛况",
+];
+
+test.describe("Today's cards fold", () => {
+  test.skip(!isLocalSupabase, "seeds the brief through the local Supabase's test writer");
+  test.beforeAll(seedBrief);
+
+  test("every card folds to its header and a line, stays folded across visits, and nothing moves on load", async ({
+    page,
+  }, testInfo) => {
+    await stubRefresh(page);
+    await page.goto("/zh");
+    const phone = testInfo.project.name.startsWith("phone");
+    for (const name of TODAY_CARDS) {
+      const button = page.getByRole("region", { name, exact: true }).getByRole("button", { name: `收起${name}` });
+      await expect(button, name).toHaveAttribute("aria-expanded", "true");
+      // A 44-pixel target on phones.
+      if (phone) expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    }
+
+    const injuries = page.getByRole("region", { name: "伤病", exact: true });
+    const fold = injuries.getByRole("button", { name: "收起伤病" });
+    const body = page.locator(`[id="${await fold.getAttribute("aria-controls")}"]`);
+    await expect(body).toBeVisible();
+    const tall = (await injuries.boundingBox())!.height;
+    // From the keyboard too.
+    await fold.focus();
+    await page.keyboard.press("Enter");
+    const unfold = injuries.getByRole("button", { name: "展开伤病" });
+    await expect(unfold).toHaveAttribute("aria-expanded", "false");
+    await expect(body).toBeHidden();
+    await expect(injuries.getByText(/^\d+ 条变化 · 你的比赛 \d+ 人伤停$/)).toBeVisible();
+    expect((await injuries.boundingBox())!.height).toBeLessThan(Math.min(tall, 140));
+    await page.getByRole("region", { name: "昨晚最佳表现" }).getByRole("button", { name: "收起昨晚最佳表现" }).click();
+    // The top stories' line is a long English headline.
+    await page.getByRole("button", { name: "收起今日要点" }).click();
+
+    // Next visit: folded from the server's first paint, so nothing moves.
+    await page.addInitScript(() => {
+      (window as unknown as { shifts: number }).shifts = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+          if (!e.hadRecentInput) (window as unknown as { shifts: number }).shifts += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const html = await (await page.request.get("/zh")).text();
+    expect(html).toContain('aria-label="展开伤病"');
+    await page.reload();
+    await expect(unfold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "展开昨晚最佳表现" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "展开今日要点" })).toBeVisible();
+    // Folded in Chinese, its line is the digest's first bullet, not an English headline.
+    await expect(
+      page.getByRole("region", { name: "今日要点" }).getByText(/^4 条要点 · E2E-DIGEST：库里膝盖超伸/),
+    ).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(await page.evaluate(() => (window as unknown as { shifts: number }).shifts)).toBeLessThan(0.01);
+
+    // Folded, a long line truncates instead of widening the page.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+
+    // Unfolded again, and remembered so.
+    await unfold.click();
+    await expect(body).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "收起伤病" })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "展开昨晚最佳表现" })).toBeVisible();
+  });
+
+  test("on the narrowest phone every card's header fits: its stamp gives way, the page never scrolls sideways", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
+    await stubRefresh(page);
+    // An iPhone SE: the title, the stamp, the link and the chevron share the least room.
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const path of ["/en", "/zh"]) {
+      await page.goto(path);
+      await expect(page.getByRole("region", { name: path === "/en" ? "Top stories" : "今日要点" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+      for (const button of await page.locator("main [role=region] button[aria-expanded][aria-controls]").all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x + box.width, `${path}: ${await button.getAttribute("aria-label")}`).toBeLessThanOrEqual(320);
+      }
+    }
+  });
+
+  test.describe("away from the server's zone", () => {
+    // The server runs in UTC; she reads in Beijing, so any time the server and her browser format apart shows.
+    test.use({ timezoneId: "Asia/Shanghai" });
+
+    test("hydrates with no console error, folded or not, in either language", async ({ page, context, baseURL }) => {
+      await stubRefresh(page);
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => {
+        // A logo the network didn't serve is the network's; anything else the page logs is a bug.
+        if (/^Failed to load resource/.test(m.text())) return;
+        if (m.type() === "error" || /hydrat/i.test(m.text())) errors.push(`${m.type()}: ${m.text()}`);
+      });
+      const ids = ["commentators", "injuries", "last-night", "listen", "moves", "scores", "top-stories", "x-trends"];
+      for (const folded of [false, true]) {
+        if (folded) await context.addCookies([{ name: "si-folded", value: ids.join("."), url: baseURL! }]);
+        for (const path of ["/zh", "/en"]) {
+          await page.goto(path);
+          const title = path === "/zh" ? "今日要点" : "Top stories";
+          const button = page
+            .getByRole("region", { name: title, exact: true })
+            .getByRole("button", { name: /^(收起|展开|Collapse|Expand)/ });
+          await expect(button).toHaveAttribute("aria-expanded", String(!folded));
+          // Hydrated: the button answers a tap (then put back).
+          await button.click();
+          await expect(button).toHaveAttribute("aria-expanded", String(folded));
+          await button.click();
+          await expect(button).toHaveAttribute("aria-expanded", String(!folded));
+          await page.waitForLoadState("networkidle");
+          expect(errors, `${path}, ${folded ? "folded" : "unfolded"}`).toEqual([]);
+        }
+      }
+    });
+  });
+});
+
+test.describe("Injuries", () => {
+  test.skip(!isLocalSupabase, "seeds the brief through the local Supabase's test writer");
+  test.beforeAll(seedBrief);
+
+  ownTest(
+    "Today lists her games' injuries and the league's changes, old status to new, then links to the full list",
+    async ({ page, account }) => {
+      await stubRefresh(page);
+      // Before she covers a game: a hint, and the changes.
+      await page.goto("/zh");
+      const card = page.getByRole("region", { name: "伤病", exact: true });
+      const mine = card.getByRole("region", { name: "你的比赛" });
+      await expect(mine).toContainText("选好要跟的比赛");
+
+      // She covers the Lakers' next game: both teams' lists.
+      await page.goto("/en/teams/13");
+      const link = page.getByRole("link", { name: /^Pregame prep for / }).first();
+      await expect(link).toBeAttached();
+      const gameId = (await link.getAttribute("href"))!.split("/").pop()!;
+      expect(
+        (await account.admin.from("my_games").insert({ user_id: account.id, game_id: gameId, team_id: "13" })).error,
+      ).toBeNull();
+      await page.goto("/zh");
+      await expect(mine.getByText("湖人", { exact: true })).toBeVisible();
+      await expect(mine.getByRole("link", { name: /卢卡·东契奇/ })).toBeVisible();
+      await expect(mine.getByRole("link", { name: /奥斯汀·里夫斯/ })).toBeVisible();
+
+      // The changes: her game's team first, each with its kind and old -> new; a flicker is no change.
+      const changes = card.getByRole("region", { name: "近 48 小时变化" });
+      const rows = changes.getByRole("listitem");
+      await expect(rows.first()).toContainText("卢卡·东契奇");
+      await expect(rows.first()).toContainText("新增");
+      await expect(changes.getByRole("listitem").filter({ hasText: "乔纳森·库明加" })).toContainText(
+        /降级.*每日观察 →\s*缺阵/,
+      );
+      await expect(changes.getByRole("listitem").filter({ hasText: "扬尼斯·阿德托昆博" })).toContainText(
+        /移出.*→\s*移出名单/,
+      );
+      await expect(changes).not.toContainText("卡鲁索");
+      // The history is younger than the window: it says so.
+      await expect(changes.getByText(/变化从 .+ 开始记录/)).toBeVisible();
+      await card.getByRole("link", { name: "完整伤病名单（11）" }).click();
+      await expect(page).toHaveURL(/\/zh\/injuries$/);
+    },
+  );
+
+  test("the full list: every team, a search by team or player in either language, its changes, not in the menus", async ({
+    page,
+  }) => {
+    await page.goto("/zh/injuries");
+    await expect(page.getByRole("heading", { level: 1, name: "完整伤病名单" })).toBeVisible();
+    const count = page.getByText(/^\d+ 人 · \d+ 支球队$/);
+    await expect(count).toHaveText("11 人 · 5 支球队");
+    await expect(page.getByRole("link", { name: "ESPN 伤病报告" })).toHaveAttribute(
+      "href",
+      "https://www.espn.com/nba/injuries",
+    );
+    await expect(page.getByText(/更新 · ESPN/).first()).toBeVisible();
+
+    const search = page.getByRole("searchbox", { name: "搜索球队或球员" });
+    await search.fill("库里");
+    await expect(count).toHaveText("1 人 · 1 支球队");
+    await expect(page.getByRole("listitem", { name: "勇士" })).toContainText("斯蒂芬·库里");
+    // English names find Chinese ones, without accents.
+    await search.fill("doncic");
+    await expect(page.getByRole("listitem", { name: "湖人" }).getByRole("link", { name: /卢卡·东契奇/ })).toBeVisible();
+    // A team's name shows its whole list.
+    await search.fill("76人");
+    await expect(count).toHaveText("3 人 · 1 支球队");
+    await search.fill("");
+    await page.getByRole("combobox", { name: "球队" }).selectOption({ label: "勇士" });
+    await expect(count).toHaveText("2 人 · 1 支球队");
+    await search.fill("zzz");
+    await expect(page.getByText("名单上没有符合的球员。")).toBeVisible();
+
+    // The changes of the last two days, newest first.
+    const changes = page.getByRole("region", { name: "近 48 小时变化" });
+    await expect(changes.getByRole("listitem").first()).toContainText("斯蒂芬·库里");
+    await expect(changes).toContainText("杰森·塔图姆");
+
+    // Not in the menus: reached from Today and News.
+    for (const nav of await page.getByRole("navigation").all())
+      await expect(nav.locator('a[href$="/injuries"]')).toHaveCount(0);
+  });
+});
+
+test.describe("今日要点's digest", () => {
+  test.skip(!isLocalSupabase, "seeds the brief through the local Supabase's test writer");
+  test.beforeAll(seedBrief);
+
+  test("a few AI bullets on top, marked with their time, each linking to its story; in English in English", async ({
+    page,
+  }) => {
+    await stubRefresh(page);
+    await page.goto("/zh");
+    const digest = page.getByRole("region", { name: "今日要点" }).getByRole("region", { name: "要点速览" });
+    await expect(digest).toContainText(/AI 摘要\s*·\s*\d+分钟前/);
+    await expect(digest.getByRole("listitem")).toHaveCount(2);
+    const first = digest.getByRole("link", { name: /^E2E-DIGEST：库里膝盖超伸/ });
+    await expect(first).toHaveAttribute("href", "#story-e2e_espn_curry");
+    // The Chinese key points first, then the headlines, in Chinese where translated.
+    const card = page.getByRole("region", { name: "今日要点" });
+    const headline = card.locator("h3[lang=zh-CN]").filter({ hasText: "勇士斯蒂芬·库里将接受膝盖核磁共振检查" });
+    await expect(headline).toBeVisible();
+    expect((await digest.boundingBox())!.y).toBeLessThan((await card.locator("h3").first().boundingBox())!.y);
+    await first.click();
+    await expect(page.locator("#story-e2e_espn_curry")).toBeInViewport();
+
+    await page.goto("/zh/news");
+    await expect(page.getByRole("region", { name: "要点速览" }).getByRole("link").first()).toHaveAttribute(
+      "href",
+      "#story-e2e_espn_curry",
+    );
+
+    await page.goto("/en");
+    const en = page.getByRole("region", { name: "Top stories" }).getByRole("region", { name: "Digest" });
+    await expect(en).toContainText("AI digest");
+    await expect(en.getByRole("link").first()).toHaveText(/^E2E-DIGEST: Curry hyperextended his knee/);
   });
 });
 

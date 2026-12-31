@@ -54,6 +54,7 @@ import { tagItem } from "./tag";
 import { writeTradeCard } from "./trade-card-job";
 import { translateNews } from "./translate-job";
 import { updateTrends } from "./trend-job";
+import { writeDigest } from "./digest-job";
 
 const HOUR = 3_600_000;
 /** Stories are made again from the last three days of items. */
@@ -386,9 +387,10 @@ async function news(
     },
     true,
   );
-  // A short take on a fresh big trade (one Gemini request a trade, when it is first seen) and the headlines in
-  // Chinese (a request for many, now and then), side by side. Last, as they may take a minute: the notifications
-  // don't wait for them. Scheduled runs only: a refresh on open has a minute, and a card can take most of one.
+  // A short take on a fresh big trade (one Gemini request a trade, when it is first seen), the headlines in
+  // Chinese (a request for many, now and then) and the top stories' digest (when they change), side by side.
+  // Last, as they may take a minute: the notifications don't wait for them. Scheduled runs only: a refresh on
+  // open has a minute, and a card can take most of one.
   if (trigger === "schedule") {
     const rows = stories.map((s) => ({ ...s, itemRows: s.items.flatMap((id) => byId.get(id) ?? []) }));
     const stored = readBriefAsWriter(w, { stories: now.toISOString(), changes: now.toISOString() });
@@ -433,6 +435,17 @@ async function news(
             now,
           );
           return { value: undefined, count: result.summarized };
+        },
+        true,
+      ),
+      step(
+        "digest",
+        last,
+        sources,
+        now,
+        async () => {
+          const result = await writeDigest(w, rows, (await stored).digestState, now);
+          return { value: undefined, count: result.bullets };
         },
         true,
       ),

@@ -10,8 +10,8 @@ import "server-only";
 import { teamExtra } from "@/i18n/names";
 import { playerEnName, playerZhName } from "@/i18n/player-names";
 import { liveBusyUntil } from "@/features/schedule/live";
-import { geminiClient, ThinkingLevel } from "@/lib/gemini/client";
-import { retryAt } from "@/lib/gemini/quota";
+import { geminiClient } from "@/lib/gemini/client";
+import { askJson } from "./ask-json";
 import type { NewsItem, Story } from "./model";
 import { saveTranslations, setState, type Writer } from "./store";
 import {
@@ -30,14 +30,8 @@ import {
   translatePrompt,
 } from "./translate";
 
-/** Most a request may take on one model, so the news run stays well inside its time. */
-const TIMEOUT_MS = 40_000;
-
-const status = (error: unknown) =>
-  typeof error === "object" && error && "status" in error ? Number((error as { status: unknown }).status) : 0;
-
 /** The players and teams an item is about, with the site's Chinese names. */
-function namesOf(item: NewsItem): NameEntry[] {
+export function namesOf(item: Pick<NewsItem, "players" | "teams">): NameEntry[] {
   const players = item.players.slice(0, 6).flatMap((id) => {
     const en = playerEnName(id);
     const zh = playerZhName(id);
@@ -84,7 +78,12 @@ export async function translateNews(
     try {
       for (const items of batchesOf(pending)) {
         const batch: BatchEntry[] = items.map((item) => ({ item, names: namesOf(item) }));
-        const answer = await ask(ai, batch);
+        const answer = await askJson(ai, {
+          models: TRANSLATE_MODELS,
+          system: TRANSLATE_SYSTEM,
+          prompt: translatePrompt(batch),
+          schema: TRANSLATE_SCHEMA,
+        });
         if ("retryAt" in answer) {
           quotaUntil = answer.retryAt;
           break;
@@ -114,47 +113,4 @@ export async function translateNews(
     console.error("Brief: translating the news failed", error);
     return { translated: 0, skipped: "failed" };
   }
-}
-
-/**
- * One batch, on the first model that answers: its JSON (undefined when it isn't), or when the quota comes back
- * (every model out of it), or busy (try again next run).
- */
-async function ask(
-  ai: NonNullable<ReturnType<typeof geminiClient>>,
-  batch: BatchEntry[],
-): Promise<{ raw: unknown; model: string } | { retryAt: string } | { busy: true }> {
-  const prompt = translatePrompt(batch);
-  let quota: string | undefined;
-  for (const model of TRANSLATE_MODELS) {
-    try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          systemInstruction: TRANSLATE_SYSTEM,
-          responseMimeType: "application/json",
-          responseJsonSchema: TRANSLATE_SCHEMA,
-          temperature: 0.2,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          maxOutputTokens: 8_192,
-          abortSignal: AbortSignal.timeout(TIMEOUT_MS),
-        },
-      });
-      const text = res.text;
-      const used = res.modelVersion ?? model;
-      try {
-        return { raw: text ? JSON.parse(text) : undefined, model: used };
-      } catch {
-        return { raw: undefined, model: used };
-      }
-    } catch (error) {
-      // Out of quota or busy: the fallback model (its own quota), else the next run.
-      const code = status(error);
-      quota = code === 429 ? retryAt(error instanceof Error ? error.message : String(error), Date.now()) : undefined;
-      if ([429, 500, 503, 504].includes(code) || (error instanceof Error && error.name === "TimeoutError")) continue;
-      throw error;
-    }
-  }
-  return quota ? { retryAt: quota } : { busy: true };
 }

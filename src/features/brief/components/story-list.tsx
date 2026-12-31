@@ -133,8 +133,9 @@ export function InjuryText({ line, t }: { line: InjuryLine; t: Translate }) {
   return (
     <>
       {line.part && <span className="text-white/55">{line.part} · </span>}
-      {line.from ?? t("brief.notListed")} →{" "}
-      <span className="font-semibold text-white">{line.to ?? t("brief.cleared")}</span>
+      {/* A status stays whole: "Day-To-Day" never breaks at its hyphens. */}
+      <span className="whitespace-nowrap">{line.from ?? t("brief.notListed")}</span> →{" "}
+      <span className="font-semibold whitespace-nowrap text-white">{line.to ?? t("brief.cleared")}</span>
     </>
   );
 }

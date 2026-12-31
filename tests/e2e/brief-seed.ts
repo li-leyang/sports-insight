@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "./auth";
 
 /**
  * The Today brief's rows, written the way the ingest writes them (through the token-checked functions of the
@@ -207,6 +208,15 @@ export async function seedBrief() {
       },
     ],
   });
+  const changed = (
+    player_id: string,
+    team_id: string,
+    name: string,
+    from_status: string | null,
+    to_status: string | null,
+    injury: string,
+    hours: number,
+  ) => ({ player_id, team_id, name, from_status, to_status, injury, changed_at: ago(hours) });
   // Five teams, eleven players: News shows the first few and folds the rest.
   const listed = (player_id: string, team_id: string, name: string, status: string, injury: string, hours: number) => ({
     player_id,
@@ -240,6 +250,14 @@ export async function seedBrief() {
         injury: "Knee",
         changed_at: changeAt,
       },
+      // The last two days' changes, as Today and the injury page show them: worse, better, off the list, and a
+      // player listed and taken off again within minutes, which is no change at all.
+      changed("4433247", "9", "Jonathan Kuminga", "Day-To-Day", "Out", "Shoulder", 3),
+      changed("3945274", "13", "Luka Doncic", null, "Day-To-Day", "Quadriceps", 6),
+      changed("4065648", "2", "Jayson Tatum", "Out For Season", "Out", "Achilles", 20),
+      changed("3032977", "15", "Giannis Antetokounmpo", "Out", null, "Calf", 30),
+      changed("3136195", "25", "Alex Caruso", null, "Day-To-Day", "Ankle", 10.25),
+      changed("3136195", "25", "Alex Caruso", "Day-To-Day", null, "Ankle", 10),
     ],
   });
   const line = (pts: number, won: boolean) => ({
@@ -283,6 +301,13 @@ export async function seedBrief() {
       },
     ],
   });
+  // A replayed game keeps its first tip-off (the writer updates the line, not the time): on a database that
+  // outlives a day, move it back to last night, or last night's best goes empty.
+  const { error } = await adminClient()
+    .from("performances")
+    .update({ played_at: ago(20) })
+    .eq("game_id", "401999001");
+  if (error) throw new Error(`performances: ${error.message}`);
   await call("add_media_episodes", {
     episodes: [
       {
@@ -299,6 +324,33 @@ export async function seedBrief() {
     ],
   });
   await seedTakes(call, ago);
+  // 今日要点's digest as the news job writes it (src/features/brief/digest.ts).
+  await call("set_brief_state", {
+    key: "news-digest",
+    value: {
+      lastCallAt: ago(0.4),
+      digest: {
+        at: ago(0.4),
+        model: "gemini-3.5-flash-lite",
+        from: [
+          { storyId: "e2e:espn:curry", headlineId: "e2e:espn:curry" },
+          { storyId: "e2e:hr:kuminga", headlineId: "e2e:hr:kuminga" },
+        ],
+        bullets: [
+          {
+            storyId: "e2e:espn:curry",
+            zh: "E2E-DIGEST：库里膝盖超伸，将接受核磁共振检查，勇士等待结果。",
+            en: "E2E-DIGEST: Curry hyperextended his knee and will have an MRI; the Warriors await the results.",
+          },
+          {
+            storyId: "e2e:hr:kuminga",
+            zh: "据报道，库明加的交易谈判仍在进行，勇士尚未做出决定。",
+            en: "Kuminga's trade talks reportedly continue, with the Warriors yet to decide.",
+          },
+        ],
+      },
+    },
+  });
   // The short take the news job has Gemini write for a fresh big trade (src/features/brief/trade-card.ts).
   const take = (summary: string, reasons: [string, string], risk: string) => ({
     summary,

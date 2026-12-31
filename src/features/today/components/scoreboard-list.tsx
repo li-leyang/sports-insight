@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CardHeader } from "@/components/ui/card";
+import { FoldBody, FoldButton, FoldSummary } from "@/components/ui/fold";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -31,11 +32,21 @@ export function ScoreboardList({
   const { rows, fetchedAt, live } = useScoreboard(initial, initialAt, locale);
   // Scores move every few seconds while games are on; a finished slate doesn't change.
   const cadence = live ? "live" : rows.some((r) => r.state === "pre") ? "minutes" : "hours";
+  // Folded (Today), the stamp folds away with the body, so a folded card is one height.
   const header = heading && (
     <CardHeader
       title={heading.title}
       icon={heading.icon}
-      action={fetchedAt && <FreshnessStamp at={fetchedAt} cadence={cadence} source={t("sources.espn")} />}
+      stamp={
+        fetchedAt && (
+          // In Today's narrow rail from laptops up, always under the title: its first, longer wording ("12月30日更新")
+          // and the one after hydration ("刚刚更新") would land on different lines and move the scores.
+          <FoldBody secondary className={compact ? "lg:basis-full" : undefined}>
+            <FreshnessStamp at={fetchedAt} cadence={cadence} source={t("sources.espn")} />
+          </FoldBody>
+        )
+      }
+      action={<FoldButton />}
     />
   );
 
@@ -43,14 +54,27 @@ export function ScoreboardList({
     return (
       <>
         {header}
-        <p className="py-6 text-center text-white/45">{t("today.noGamesToday")}</p>
+        <FoldSummary>{t("today.noGamesToday")}</FoldSummary>
+        <FoldBody>
+          <p className="py-6 text-center text-white/45">{t("today.noGamesToday")}</p>
+        </FoldBody>
       </>
     );
   const allOver = rows.every((r) => r.state === "post");
+  const on = rows.filter((r) => r.state === "in").length;
   return (
     <>
       {header}
-      <div className="grid gap-3">
+      {/* Folded (Today), how many games and how many on. */}
+      <FoldSummary>
+        {[
+          t("fold.games", { n: rows.length }),
+          on ? t("fold.gamesOn", { n: on }) : allOver ? t("today.allFinal") : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </FoldSummary>
+      <FoldBody className="grid gap-3">
         {allOver && <p className="text-sm text-white/55">{t("today.allFinal")}</p>}
         {/* Compact: one column, for a narrow rail; it still splits in two on tablets, where the rail is wide. */}
         <ul className={cn("grid gap-2", compact ? "sm:max-lg:grid-cols-2" : "sm:grid-cols-2")}>
@@ -61,7 +85,7 @@ export function ScoreboardList({
             >
               <div className="grid min-w-0 flex-1 gap-2">
                 {g.sides.map((s) => (
-                  <Link key={s.id} href={s.href} className="flex items-center gap-2 hover:text-court-300">
+                  <Link key={s.id} href={s.href} className="flex min-w-0 items-center gap-2 hover:text-court-300">
                     <span
                       className={cn(
                         // One width for both, so the team names line up ("Home" is wider than "Away").
@@ -113,7 +137,7 @@ export function ScoreboardList({
             </li>
           ))}
         </ul>
-      </div>
+      </FoldBody>
     </>
   );
 }

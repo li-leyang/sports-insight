@@ -51,6 +51,26 @@ The page reads only the stored rows, so it never waits on a feed.
 - During a [live window](#live-windows) it waits like the trade cards; the first run after the window catches up.
 - In Chinese the page shows the translation, marked "AI 翻译", with the English a tap away; without one, or in English, the English headline.
 
+### Digest
+
+- On scheduled news runs, the top five stories (the page's order, without a reader's own boost) get a digest of 3 to 5 bullets at the top of 今日要点 on Today and News, one story a bullet, in Chinese and English from the same request (`digest.ts`, `digest-job.ts`).
+- It is written again only when the top stories change: a new first story, two new stories or headlines, or any change once it is six hours old; at most once an hour, on the Chinese headlines' models, waiting out [live windows](#live-windows).
+- It is stored in `brief_state` under `news-digest`, so a page view never asks the model.
+- A bullet is dropped when it names a player or team other than the site does, has no Chinese, is too long, or has a number its story's headlines and deks don't; with fewer than two left, the old digest stays.
+- The page marks it "AI 摘要" with its time, and each bullet links to its story below, or on News when Today doesn't list it.
+
+### Injuries
+
+- Every read of ESPN's injury list is compared with the last one and the changes are kept for 60 days (`injury_changes`, `injuries.ts`).
+- Today's injury card shows who is listed for both teams of her covered games today and the next one (the Prep tab's `my_games`), then the league's changes of the last 48 hours, netted per player, so a status that went and came back, or a player listed and taken off again, is no change; her games' teams and stars first.
+- When the change history is younger than 48 hours, the card says since when; the history starts with the first read of the list.
+- The whole list is `/injuries`, by team, with a search by team or player in either language, a team filter and the changes; Today and News link there, and it is not in the menus.
+
+### Folding Today's cards
+
+- Every card on Today folds to its header and a line (a count or the first item) from the button in its header, 44 pixels to tap on phones (`src/components/ui/fold.tsx`).
+- What she folded is kept in the `si-folded` cookie for a year, read on the server (`src/lib/folded.ts`), so a folded card comes in folded and its placeholder is as tall; nothing moves on load.
+
 ## Commentator takes
 
 Gemini digests new episodes of the podcasts with `takes: true` in `src/features/brief/sources.ts` (code in `src/features/brief/takes`, `scripts/digest-takes.mts`, migration `0018_commentator_takes.sql`).
