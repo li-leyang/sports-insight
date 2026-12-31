@@ -94,7 +94,11 @@ const DIGEST = {
     ...Array.from({ length: 6 }, (_, i) =>
       trend(`t:hupu:${i}`, {
         score: 60 - i,
-        entries: [entry("hupu", 20 + i, `虎扑热帖 ${i + 1}`, 500 - i)],
+        // Three only on Hupu's board (with Yang Hansen's, the four it may have among the first), three on Bilibili too.
+        entries: [
+          entry("hupu", 20 + i, `虎扑热帖 ${i + 1}`, 500 - i),
+          ...(i >= 3 ? [entry("bilibili", 20 + i, `B站热搜 ${i + 1}`, 300000 - i)] : []),
+        ],
       }),
     ),
     trend("t:hupu:birthday", {

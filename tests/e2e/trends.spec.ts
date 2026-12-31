@@ -33,7 +33,7 @@ test.describe("top trends, seeded", () => {
     await expect(also).toBeHidden();
     await trade.getByText("另有 3 条相关").click();
     await expect(also).toBeVisible();
-    await expect(trade.getByRole("link", { name: "勇士" })).toHaveAttribute("href", "/zh/teams/9");
+    await expect(trade.getByRole("link", { name: "勇士", exact: true })).toHaveAttribute("href", "/zh/teams/9");
 
     // Nothing in the site's sources explains it: said so, not guessed, and not marked AI.
     const sixers = rows.nth(2);
