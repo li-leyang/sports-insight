@@ -8,8 +8,9 @@ import { cacheLife, cacheTag } from "next/cache";
 import { mapForecast, mapGeocode, rawForecast, rawGeocode } from "./mappers";
 import type { Forecast, Place } from "./types";
 
-const FORECAST = "https://api.open-meteo.com/v1/forecast";
-const GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
+// The end-to-end tests point these at a stand-in (tests/e2e/mock-ai.mjs) with weather they script.
+const FORECAST = process.env.OPEN_METEO_FORECAST_URL || "https://api.open-meteo.com/v1/forecast";
+const GEOCODE = process.env.OPEN_METEO_GEOCODE_URL || "https://geocoding-api.open-meteo.com/v1/search";
 
 export async function getForecast(lat: number, lon: number): Promise<Forecast> {
   "use cache: remote";

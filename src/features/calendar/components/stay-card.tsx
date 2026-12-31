@@ -9,6 +9,7 @@ import { intlLocale } from "@/i18n/config";
 import { cityName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
+import type { WeatherAlert } from "@/features/weather/alerts";
 import type { StayWeather } from "../api";
 import type { Stay } from "../stays";
 
@@ -18,11 +19,14 @@ export function StayCard({
   weather,
   unit,
   selectedDay,
+  shownAbove = [],
 }: {
   stay: Stay;
   weather?: StayWeather;
   unit: TempUnit;
   selectedDay?: string;
+  /** The day's alerts, shown above with why they matter: not listed again here. */
+  shownAbove?: WeatherAlert[];
 }) {
   const { locale, t } = useI18n();
   const city = cityName(stay.place.city, locale);
@@ -30,6 +34,9 @@ export function StayCard({
     stay.firstDay === stay.lastDay
       ? formatDay(stay.firstDay, locale)
       : t("calendar.stayDays", { from: formatDay(stay.firstDay, locale), to: formatDay(stay.lastDay, locale) });
+  const above = new Set(shownAbove.flatMap((a) => (a.event ? [a.key] : a.days.map((d) => `${a.kind}:${d}`))));
+  const official = weather?.status === "ok" ? weather.official.filter((a) => !above.has(`weather:nws:${a.id}`)) : [];
+  const forecast = weather?.status === "ok" ? weather.alerts.filter((a) => !above.has(`${a.kind}:${a.day}`)) : [];
   const alertDays = new Map<string, "severe" | "warning">();
   if (weather?.status === "ok")
     for (const a of weather.alerts) if (alertDays.get(a.day) !== "severe") alertDays.set(a.day, a.level);
@@ -68,9 +75,9 @@ export function StayCard({
         </p>
       ) : (
         <>
-          {weather.official.length + weather.alerts.length > 0 ? (
+          {official.length + forecast.length > 0 ? (
             <ul aria-label={t("calendar.alertsLabel")} className="grid gap-1.5">
-              {weather.official.map((a) => (
+              {official.map((a) => (
                 <li
                   key={a.id}
                   className={cn(
@@ -88,7 +95,7 @@ export function StayCard({
                   </span>
                 </li>
               ))}
-              {weather.alerts.map((a) => (
+              {forecast.map((a) => (
                 <li
                   key={`${a.day}-${a.kind}`}
                   className={cn(
@@ -108,7 +115,7 @@ export function StayCard({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-mint-400">{t("calendar.noAlerts")}</p>
+            !shownAbove.length && <p className="text-sm text-mint-400">{t("calendar.noAlerts")}</p>
           )}
           <ul
             aria-label={t("calendar.weatherWindow")}
