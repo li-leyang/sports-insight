@@ -295,6 +295,7 @@ export const zh: Messages = {
     allTrending: "查看全部热搜",
     none: "暂无通知",
     unread: "未读",
+    markAllRead: "全部已读",
   },
   owners: {
     label: "球队老板",
@@ -574,8 +575,11 @@ export const zh: Messages = {
       holiday: "节假日",
       travel: "出行日",
       interview: "采访",
+      practice: "球队训练",
+      other_game: "其他比赛",
       key: "NBA 重要日子",
       personal: "个人",
+      other: "其他",
     },
     season: {
       preseasonStart: "季前赛开始",
@@ -654,6 +658,13 @@ export const zh: Messages = {
       deleteFlight: "删除航班",
       confirmDeleteFlight: "删除这个航班？",
       confirmDelete: "删除这个行程及其航班和酒店？",
+    },
+    drag: {
+      hint: "拖动行程、驻留或日程的第一天或最后一天，即可修改日期。",
+      hintTouch: "按住行程、驻留或日程的第一天或最后一天，再拖动即可修改日期。",
+      range: "{from}至{to}",
+      noClash: "没有冲突",
+      clashes: "冲突：{kinds}",
     },
     travelDay: {
       change: "更改旅行日",

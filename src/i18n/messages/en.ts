@@ -303,6 +303,7 @@ export const en = {
     allTrending: "All trending",
     none: "No notifications right now",
     unread: "Unread",
+    markAllRead: "Mark all read",
   },
   owners: {
     label: "Owners",
@@ -591,8 +592,11 @@ export const en = {
       holiday: "Holiday",
       travel: "Travel day",
       interview: "Interview",
+      practice: "Team practice",
+      other_game: "Other game",
       key: "NBA key day",
       personal: "Personal",
+      other: "Other",
     },
     season: {
       preseasonStart: "Preseason starts",
@@ -672,6 +676,13 @@ export const en = {
       deleteFlight: "Delete flight",
       confirmDeleteFlight: "Delete this flight?",
       confirmDelete: "Delete this trip and its flights and hotels?",
+    },
+    drag: {
+      hint: "Drag the first or last day of a trip, a stay or an event to change its days.",
+      hintTouch: "Hold the first or last day of a trip, a stay or an event, then drag to change its days.",
+      range: "{from} to {to}",
+      noClash: "No clashes",
+      clashes: "Clashes: {kinds}",
     },
     travelDay: {
       change: "Change travel day",

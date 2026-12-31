@@ -15,10 +15,10 @@ import type { UserEvent } from "../model";
 import { NEW_ID, planOf, withDraft, type PlanData } from "../plan-data";
 import { ConflictCard, partyLabel } from "./conflict-card";
 
-const types: EventType[] = ["interview", "travel", "key", "personal"];
+const types: EventType[] = ["interview", "practice", "other_game", "travel", "key", "personal", "other"];
 
 /** Work she does where her games are: on a trip she gets there before it, and leaves after it. */
-const ON_SITE = new Set<EventType>(["interview"]);
+const ON_SITE = new Set<EventType>(["interview", "practice", "other_game"]);
 
 type MoveTravel = Extract<Resolution, { kind: "moveTravel" }>;
 

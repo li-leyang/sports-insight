@@ -77,6 +77,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
   - **On a travel day**: an event on a day she spends getting somewhere.
 - A clash shows on its days, is counted above the month, and its card says why and offers fixes: drop a game, change or delete the event, travel on another day, shorten the trip, or split it in two with a travel day between the cities; **Keep it** keeps it knowingly, with **Undo**.
 - Adding a game, an event or a trip that clashes is refused with the reasons until **Add anyway** or **Save anyway**; the game picker marks the games that would clash before they are tapped.
+- Events are interviews, team practices, other games she goes to without covering them, travel, NBA key days, personal or anything else.
+- Drag the first or last day of a trip, a stay or an event to change its days (on a phone, hold the day first); clashes show as it moves, and one that clashes opens its form to save anyway.
 - An event on a travel day her games call for takes that day: the form moves the travel to the day before or after (her pick, defaulting to arriving early for work there and leaving after something at home), or keeps both.
 - How it works is in [calendar.md](calendar.md).
 - **Trips** keeps flights and hotels with the trip city's weather.
@@ -87,6 +89,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 - **Profile** keeps home city, name, phone, United MileagePlus and Marriott Bonvoy numbers (shown with a copy button in Trips), and the password.
 - **Social** has a card each for Rednote, Instagram, Weibo and TikTok.
+- The bell in the top bar lists what is new, unread first; an item is read once the mouse rests on it, it is tapped, or on a phone it has been in view in the open list for a moment, and **Mark all read** clears the rest.
+  What has been read is kept with the account, so its dot is gone on every device.
 - **Notifications** are turned on per device from Today or **Profile → Notification settings**: a morning brief (08:00 by default) and breaking news, with quiet hours (00:00 to 07:00 by default) that hold everything but trades.
 - A story is pushed once, and at most three breaking pushes go out an hour.
 
