@@ -527,8 +527,8 @@ test("ticks players on both teams without writing anything, then one press write
   expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 4 })).error?.code).toBe("23514");
   expect((await admin.from("postgame_shortlist").insert({ ...fourth, slot: 1 })).error?.code).toBe("23505");
 
-  // The end of the third, close (within 8): every player she ticked on both teams is written for, by itself, the
-  // one she just ticked too.
+  // The end of the third is never close: every player she ticked on the team ahead is written for, by itself, the
+  // one she just ticked too; the other team waits.
   await playTo(page, {
     state: "in",
     period: 3,
@@ -540,8 +540,8 @@ test("ticks players on both teams without writing anything, then one press write
   });
   await expect(booker.getByText("End of Q3", { exact: true })).toBeVisible({ timeout: 40_000 });
   await expect(playerCard(page, third.name).getByText("End of Q3", { exact: true })).toBeVisible();
-  await expect(playerCard(page, away.players[0].name).getByText("End of Q3", { exact: true })).toBeVisible();
   expect((await runs()).at(-1)).toMatchObject({ trigger: "checkpoint", checkpoint: "q3_end", status: "done" });
+  await expect(playerCard(page, away.players[0].name).getByText("End of Q3", { exact: true })).toHaveCount(0);
 
   if (testInfo.project.name.startsWith("phone")) {
     await bigTapTargets(page);
@@ -577,84 +577,57 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await expect(steps.getByRole("status")).toContainText("waiting for confirmation");
 
   // PR picks an away player: one tap. He is at the top (本场采访球员: headshot, team, score and moment), his
-  // questions first and marked, and his team is the one interviewed. His questions are this moment's already
-  // (End of Q3), so nothing is written: the same moment twice never calls the model.
+  // questions first and marked, and his team is the one interviewed. His questions are from before the end of Q3,
+  // so they are written at once, for him alone: a run of her own, counted, with no team questions.
   const interview = interviewOf(page);
   const before = (await runs()).length;
   const first = away.players[0];
-  await expect(steps.getByText("Close game: PR can pick one player on each team.")).toBeVisible();
-  await steps.getByRole("group", { name: away.short }).getByRole("button", { name: first.name }).click();
-  await expect(interview.getByRole("article", { name: first.name })).toBeVisible();
-  await expect(interview.getByText(`${away.abbr} 76-80 ${home.abbr}`)).toBeVisible();
-  await expect(interview.getByText("End of Q3", { exact: true })).toBeVisible();
-  await expect(interview.getByText("Questions from End of Q3")).toBeVisible();
-  await expect(steps.getByRole("listitem").nth(3)).toHaveAttribute("aria-current", "step");
-  await expect(playerCard(page, first.name).getByText("This interview")).toBeVisible();
-  await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
-  expect(await runs()).toHaveLength(before);
-
-  // A close game: PR can pick one on each team. The second, on the home team, from the top block.
-  const pick = home.players[1];
-  await interview.getByRole("button", { name: `PR also picked a ${home.short} player?` }).click();
-  await expect(steps.getByRole("group", { name: away.short })).toHaveCount(0);
-  await steps.getByRole("group", { name: home.short }).getByRole("button", { name: home.players[0].name }).click();
-  await expect(interview.getByRole("article")).toHaveCount(2);
-  await expect(which.getByRole("button", { name: home.short })).toHaveAttribute("aria-pressed", "true");
-  // PR changes its mind on the home team: his place goes to the new pick; the one before keeps his questions,
-  // back with his team, unmarked, and the highlight moves.
-  await interview.getByRole("button", { name: `Change the ${home.short} player` }).click();
-  await steps.getByRole("group", { name: home.short }).getByRole("button", { name: pick.name }).click();
-  await expect(interview.getByRole("article")).toHaveCount(2);
-  await expect(interview.getByRole("article").first()).toHaveAccessibleName(pick.name);
-  const top = page.getByRole("region", { name: "This interview" });
-  await expect(top.getByRole("article").first()).toHaveAccessibleName(pick.name);
-  await expect(top.getByRole("article").nth(1)).toHaveAccessibleName(first.name);
-  await expect(playerCard(page, pick.name).getByText("This interview")).toBeVisible();
-  await expect(group(page, home).getByRole("article", { name: home.players[0].name })).toBeVisible();
-  await expect(
-    group(page, home).getByRole("article", { name: home.players[0].name }).getByText("This interview"),
-  ).toHaveCount(0);
-  await expect(
-    group(page, home).getByRole("article", { name: home.players[0].name }).getByRole("listitem"),
-  ).toHaveCount(6);
-  await page.reload();
-  await expect(interview.getByRole("article")).toHaveCount(2);
-  await expect(playerCard(page, pick.name).getByText("This interview")).toBeVisible();
-  expect(await runs()).toHaveLength(before);
-
-  // PR's away pick dropped, then confirmed again later in the game: his questions are written at once, for him
-  // alone (a run of her own, counted), while the card says so.
-  await interview.getByRole("button", { name: `Remove PR's pick ${first.name}` }).click();
-  await expect(interview.getByRole("article")).toHaveCount(1);
-  await expect(top.getByRole("article")).toHaveCount(1);
-  await playTo(page, { state: "in", period: 4, clock: "8:00", detail: "8:00 - 4th Quarter", home: 88, away: 84 });
-  await page.reload();
   const used = await page
     .getByText(/left this hour/)
     .first()
     .textContent();
-  await interview.getByRole("button", { name: `PR also picked a ${away.short} player?` }).click();
+  // The end of Q3 isn't close: one pick.
+  await expect(steps.getByText("PR can pick one player on each team", { exact: false })).toHaveCount(0);
   await steps.getByRole("group", { name: away.short }).getByRole("button", { name: first.name }).click();
-  await expect(interview.getByRole("article", { name: first.name }).getByText("Questions from Q4 8:00")).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(playerCard(page, first.name).getByText("Q4 8:00", { exact: true })).toBeVisible();
+  await expect(interview.getByRole("article", { name: first.name })).toBeVisible();
+  await expect(interview.getByText(`${away.abbr} 76-80 ${home.abbr}`)).toBeVisible();
+  await expect(interview.getByText("End of Q3", { exact: true })).toBeVisible();
+  await expect(interview.getByText("Questions from End of Q3")).toBeVisible({ timeout: 30_000 });
+  await expect(playerCard(page, first.name).getByText("End of Q3", { exact: true })).toBeVisible();
+  await expect(steps.getByRole("listitem").nth(3)).toHaveAttribute("aria-current", "step");
+  await expect(playerCard(page, first.name).getByText("This interview")).toBeVisible();
+  await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await runs()).length).toBe(before + 1);
   expect((await runs()).at(-1)).toMatchObject({ trigger: "manual", checkpoint: "manual", status: "done" });
-  expect(await runs()).toHaveLength(before + 1);
   await expect(page.getByText(/left this hour/).first()).not.toHaveText(used ?? "");
   const sentFor = await (
     await page.request.get(`${MOCK}/requests`, {
       params: { contains: `- id ${first.id}: ${first.name}, ${away.abbr}` },
     })
   ).json();
-  expect(sentFor.prompt).toContain("Moment: Q4 with 8:00 left (the reporter asked for fresh questions).");
-  expect(sentFor.prompt).not.toContain(`- id ${pick.id}: `);
+  expect(sentFor.prompt).toContain("Moment: the end of Q3 (the reporter asked for fresh questions).");
+  expect(sentFor.prompt).not.toContain(`- id ${home.players[0].id}: `);
   expect(sentFor.prompt).toContain("<team_sets>\n(none)\n</team_sets>");
-  // The other pick's questions are from before 8:00: only PR's new pick was written.
-  await expect(playerCard(page, pick.name).getByText("Q4 8:00", { exact: true })).toHaveCount(0);
+  await expect(interview.getByRole("button", { name: /PR also picked/ })).toHaveCount(0);
 
-  // Close late: both teams are prepared, and her players on both are written for. One she ticked has sat
-  // since: he stays, marked.
+  // Not close: PR's new pick on the other team replaces him. The one before keeps his questions, back with his
+  // team, unmarked, and the highlight moves. The new pick's questions are this moment's already (the end of Q3):
+  // the same moment twice never calls the model.
+  await steps.getByRole("button", { name: "Step 3: PR confirms" }).click();
+  await steps.getByRole("group", { name: home.short }).getByRole("button", { name: home.players[0].name }).click();
+  await expect(interview.getByRole("article")).toHaveCount(1);
+  await expect(interview.getByRole("article").first()).toHaveAccessibleName(home.players[0].name);
+  await expect(which.getByRole("button", { name: home.short })).toHaveAttribute("aria-pressed", "true");
+  await expect(playerCard(page, home.players[0].name).getByText("This interview")).toBeVisible();
+  await expect(group(page, away).getByRole("article", { name: first.name })).toBeVisible();
+  await expect(group(page, away).getByRole("article", { name: first.name }).getByText("This interview")).toHaveCount(0);
+  await expect(group(page, away).getByRole("article", { name: first.name }).getByRole("listitem")).toHaveCount(6);
+  await page.reload();
+  await expect(interview.getByRole("article")).toHaveCount(1);
+  expect(await runs()).toHaveLength(before + 1);
+
+  // Close late (the last 5 minutes of the fourth, within 10): both teams are prepared, and her players on both are
+  // written for. One she ticked has sat since: he stays, marked.
   const third = home.players[2];
   await playTo(page, {
     state: "in",
@@ -666,10 +639,33 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
     benched: [third.id],
   });
   await expect(page.getByText("Close game: both teams are prepared.")).toBeVisible({ timeout: 30_000 });
-  await expect(playerCard(page, away.players[0].name).getByText("Q4 2:40", { exact: true })).toBeVisible({
-    timeout: 40_000,
-  });
+  await expect(playerCard(page, first.name).getByText("Q4 2:40", { exact: true })).toBeVisible({ timeout: 40_000 });
   await expect(playerCard(page, third.name).getByText("Hasn't played")).toBeVisible();
+  expect((await runs()).at(-1)).toMatchObject({ trigger: "checkpoint", checkpoint: "q4_5min", status: "done" });
+
+  // Close: PR can pick one on each team. The away one again, from the top block; his questions are this moment's.
+  const pick = home.players[1];
+  const runsNow = (await runs()).length;
+  await interview.getByRole("button", { name: `PR also picked a ${away.short} player?` }).click();
+  await expect(steps.getByText("PR can pick one player on each team", { exact: false })).toBeVisible();
+  await expect(steps.getByRole("group", { name: home.short })).toHaveCount(0);
+  await steps.getByRole("group", { name: away.short }).getByRole("button", { name: first.name }).click();
+  await expect(interview.getByRole("article")).toHaveCount(2);
+  // PR changes its mind on the home team: his place goes to the new pick, and the highlight moves.
+  await interview.getByRole("button", { name: `Change the ${home.short} player` }).click();
+  await steps.getByRole("group", { name: home.short }).getByRole("button", { name: pick.name }).click();
+  await expect(interview.getByRole("article")).toHaveCount(2);
+  await expect(interview.getByRole("article").first()).toHaveAccessibleName(pick.name);
+  const top = page.getByRole("region", { name: "This interview" });
+  await expect(top.getByRole("article").first()).toHaveAccessibleName(pick.name);
+  await expect(top.getByRole("article").nth(1)).toHaveAccessibleName(first.name);
+  await expect(
+    group(page, home).getByRole("article", { name: home.players[0].name }).getByText("This interview"),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(interview.getByRole("article")).toHaveCount(2);
+  await expect(playerCard(page, pick.name).getByText("This interview")).toBeVisible();
+  expect(await runs()).toHaveLength(runsNow);
 
   // In Chinese: the same page, in plain words.
   await page.goto(`/zh/games/${gameId}/postgame`);
@@ -678,7 +674,7 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await expect(page.getByText("本小时还能生成", { exact: false })).toBeVisible();
   await expect(page.getByText("进行中", { exact: true })).toBeVisible();
   await expect(page.getByText("第4节 2:40", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("比分胶着：两队都在准备。")).toBeVisible();
+  await expect(page.getByText("胶着：两队都在准备。")).toBeVisible();
   await expect(page.getByRole("heading", { name: "本场采访球员" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "采访步骤" }).getByRole("button", { name: "第 4 步：采访" }),

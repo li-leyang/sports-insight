@@ -5,7 +5,7 @@ import { FreshnessStamp } from "@/components/ui/freshness-stamp";
 import { liveParts } from "@/features/games/status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { DUAL_MODE_MARGIN } from "../checkpoints";
+import { CLOSE_MARGIN } from "../checkpoints";
 import type { LiveView, Mode } from "../types";
 
 /**
@@ -78,7 +78,7 @@ export function LiveStrip({
           <Scale className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             <strong className="font-semibold">{t("postgame.dual.title")}</strong>{" "}
-            {t("postgame.dual.body", { margin: DUAL_MODE_MARGIN })}
+            {t("postgame.dual.body", { margin: CLOSE_MARGIN })}
           </span>
         </p>
       )}

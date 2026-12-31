@@ -23,7 +23,8 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - From the top: the notes box and the game, then (once PR has confirmed) **本场采访球员**, the steps, the player picker, **Which team**, **Write questions**, her players with their questions, the summary, the translation, and finishing the interview.
 - **Which team** picks the team she interviews, and she can change it until the final; unset, it is the team ahead.
 - At the final the team is the winner, and it can't be changed any more.
-- Dual mode: in the last 5 minutes of Q4 or an overtime with the margin at 8 or less, both teams are prepared, and a banner says so.
+- Close (胶着) is one rule everywhere (`isClose` in `checkpoints.ts`): while the game is on, in the last 5 minutes of the fourth (5:00 left included) or in any overtime, with a margin of 10 points or less. Never at the final.
+- In a close game both teams are prepared (dual mode), and a banner says so: 胶着：两队都在准备。
 - Everything she taps is at least 44 pixels high and wide, and the questions and intents are in large type.
 
 ## The steps
@@ -48,7 +49,7 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - PR's pick is who she interviews: his team becomes the one she interviews, and his questions are written at once.
   - That is a run of her own (counted, and shown under **Write questions**), for him alone, with no team questions.
   - When his questions were already written at this very moment, nothing is sent to the model (the same rule as **Write questions**), and his card says when they were written.
-- In a close game (on now, and within 8 points or in overtime: `picks.ts`) PR can confirm one player on each team: two picks, each written for and set apart the same way.
+- In a close game (`isClose`) PR can confirm one player on each team: two picks, each written for and set apart the same way; two picks are offered only then.
   - Outside a close game a new pick replaces the old one.
   - A game that stops being close keeps both picks, and the page says she can drop one.
 - **本场采访球员** (Interview players), at the top, shows each pick with his headshot and name (the site's Chinese or English name), his team's logo and name, the score and the moment, and how his questions stand; side by side on a desktop, stacked on a phone.
@@ -80,7 +81,8 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - When the score, the period and the clock are all as they were for the newest sets, nothing is sent to the model: the page says 比分和时间都没变，问题已是最新 (the questions are up to date), with a quiet **仍然重新生成** (write them again anyway).
 - The page checks ESPN's live game every 25 seconds (every 4 while a set is being written, and at once when the page comes back into view).
 - At the key moments (the end of Q3, 5:00 and 2:00 left in Q4, 2:00 left and the end of each overtime, and the final) a check writes the questions by itself, in one run, in the background of the check (`after()`).
-- At a key moment with the margin at 8 or less (a tie too), it writes for both teams' ticked players; otherwise only for the team ahead (the winner at the final).
+- At a key moment in a close game, or with the score tied, it writes for both teams' ticked players; otherwise only for the team ahead (the winner at the final).
+  - The end of Q3 is never close, so it writes for the team ahead (both when tied); 5:00 and 2:00 left in Q4 write for both when within 10.
 - PR's picks are always written for, and team sets only for a team with a ticked player or a team set already.
 - A key moment writes only what isn't current already (the no-op rule above), and is claimed once per game (a unique index).
 - She can still press **Write questions** at any time.

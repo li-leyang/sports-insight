@@ -1737,7 +1737,7 @@ export const en = {
     },
     dual: {
       title: "Close game: both teams are prepared.",
-      body: "Within {margin} points late, both teams' questions stay up to date until the winner is decided.",
+      body: "In the last 5 minutes of the fourth or in overtime, within {margin} points: both teams' questions stay up to date until the winner is decided.",
     },
     team: {
       which: "Which team",
@@ -1761,7 +1761,7 @@ export const en = {
       and: " and ",
       go: "Write questions",
       writing: "Writing, about 10 seconds…",
-      auto: "At the end of Q3, with 5 and 2 minutes left in Q4, in overtime and at the final, questions are written by themselves for your players: both teams when it's within 8, else the team ahead.",
+      auto: "At the end of Q3, with 5 and 2 minutes left in Q4, in overtime and at the final, questions are written by themselves for your players: both teams when it's close (the last 5 minutes of Q4 or overtime, within 10) or tied, else the team ahead.",
       current: "Neither the score nor the clock has changed: the questions are up to date.",
       anyway: "Write them again anyway",
     },
@@ -1806,7 +1806,7 @@ export const en = {
       copiedHint: "The list is copied: paste it into your message to PR.",
       whoBody:
         "When PR answers, tap the player they picked: his questions are written right away. Not in the list? Tick him below first.",
-      twoBody: "Close game: PR can pick one player on each team.",
+      twoBody: "Close game (the last 5 minutes of Q4 or overtime, within 10): PR can pick one player on each team.",
       changeBody: "Tap the player PR picked now: his questions are written right away. Earlier questions stay.",
       copyAgain: "Copy the list again",
       clear: "Clear PR's pick",

@@ -1,17 +1,14 @@
 /**
  * The game's key moments, when the questions are written by themselves (end of the third, 5 and 2 minutes left in
- * the fourth, 2 minutes left in and the end of each overtime, the final), and whether it is close enough to
- * prepare both teams (which teams, in status.ts). Pure, shared by the server and the page, unit tested in
+ * the fourth, 2 minutes left in and the end of each overtime, the final), and whether the game is close (胶着),
+ * the one rule for preparing both teams, writing both at a key moment and two PR picks (which teams, in status.ts). Pure, shared by the server and the page, unit tested in
  * tests/unit/postgame-checkpoints.test.ts.
  */
 
-/**
- * Within this many points the game is close: at a key moment both teams' questions are written, and in the last
- * 5 minutes of the fourth or in overtime both teams are prepared (dual mode).
- */
-export const DUAL_MODE_MARGIN = 8;
-/** The last 5 minutes of the fourth: where dual mode can start. */
-const DUAL_MODE_SECONDS = 300;
+/** Close (胶着): within this many points... */
+export const CLOSE_MARGIN = 10;
+/** ...in the last this many seconds of the fourth, or in any overtime. */
+const CLOSE_SECONDS = 300;
 
 const Q4_5MIN = 300;
 const Q4_2MIN = 120;
@@ -89,11 +86,12 @@ export function latestCheckpoint(game: GameClock): Checkpoint | undefined {
 }
 
 /**
- * Dual mode: while the game is on, in the last 5 minutes of the fourth or in overtime, with the margin at
- * `DUAL_MODE_MARGIN` or less, the winner isn't decided, so both teams are prepared.
+ * Close (胶着), the one rule everywhere: while the game is on, in the last 5 minutes of the fourth (5:00 left
+ * included) or in any overtime, with a margin of `CLOSE_MARGIN` or less. The winner isn't decided, so both teams
+ * are prepared (dual mode), a key moment writes for both, and PR can pick one on each team. Never at the final.
  */
-export function isDualMode(game: GameClock): boolean {
+export function isClose(game: Pick<GameClock, "state" | "period" | "clock" | "homeScore" | "awayScore">): boolean {
   if (game.state !== "in" || !game.period) return false;
-  const late = game.period >= 5 || (game.period === 4 && (secondsLeft(game.clock) ?? 720) <= DUAL_MODE_SECONDS);
-  return late && Math.abs(game.homeScore - game.awayScore) <= DUAL_MODE_MARGIN;
+  const late = game.period >= 5 || (game.period === 4 && (secondsLeft(game.clock) ?? 720) <= CLOSE_SECONDS);
+  return late && Math.abs(game.homeScore - game.awayScore) <= CLOSE_MARGIN;
 }

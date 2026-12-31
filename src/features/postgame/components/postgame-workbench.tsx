@@ -8,7 +8,8 @@ import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { doneAction, interviewTeamAction, pickAction, prPickAction, prSentAction, shortlistAction } from "../actions";
 import type { PostgameData, RosterPlayer } from "../page-data";
-import { orderedPicks, twoPicksOpen, withoutPick, withPick } from "../picks";
+import { isClose } from "../checkpoints";
+import { orderedPicks, withoutPick, withPick } from "../picks";
 import { interviewStatus, interviewTeam, teamsToPrepare } from "../status";
 import type { NoteView, PickedQuestionView, PostgameError, RunView, SessionView } from "../types";
 import { type GenerateNotice, GenerateCard } from "./generate-card";
@@ -122,7 +123,7 @@ export function PostgameWorkbench({
   const pressTeams = (pressing.length ? pressing : ordered.slice(0, 1)).map((team) => team.name);
   const writing = sending || runs.some((r) => r.status === "running");
   // PR can pick one on each team in a close game; a game no longer close keeps its two, for her to drop one.
-  const two = clock ? twoPicksOpen(clock) : false;
+  const two = clock ? isClose(clock) : false;
   const picks = orderedPicks(session.picks, interviewId);
   const pickWriting = new Set(
     pickRun && (runs.find((r) => r.id === pickRun.runId)?.status ?? "running") === "running" ? pickRun.playerIds : [],

@@ -26,7 +26,8 @@ import {
   setPicked,
   updateSession,
 } from "./store";
-import { twoPicksOpen, withoutPick, withPick } from "./picks";
+import { isClose } from "./checkpoints";
+import { withoutPick, withPick } from "./picks";
 import type { NoteView, PickedQuestionView, SessionView, ShortlistEntry } from "./types";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: "invalid" | "full" | "not_ready" | "failed" };
@@ -128,7 +129,7 @@ export async function prPickAction(input: {
       set ? getLiveGameFetched(gameId).catch(() => undefined) : undefined,
     ]);
     const game = live?.data;
-    const two = game ? twoPicksOpen({ ...game, homeScore: game.home.score, awayScore: game.away.score }) : false;
+    const two = game ? isClose({ ...game, homeScore: game.home.score, awayScore: game.away.score }) : false;
     const picks = set
       ? withPick(session.picks, { ...set, at: new Date().toISOString() }, two)
       : drop

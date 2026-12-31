@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkpointsReached,
-  DUAL_MODE_MARGIN,
-  isDualMode,
+  CLOSE_MARGIN,
+  isClose,
   isSetCheckpoint,
   latestCheckpoint,
   secondsLeft,
@@ -85,19 +85,35 @@ describe("post-game checkpoints", () => {
   });
 });
 
-describe("dual mode", () => {
-  it(`prepares both teams in the last 5 minutes of the fourth within ${DUAL_MODE_MARGIN} points`, () => {
-    expect(isDualMode(game({ period: 4, clock: "5:00", homeScore: 100, awayScore: 92 }))).toBe(true);
-    expect(isDualMode(game({ period: 4, clock: "4:59", homeScore: 100, awayScore: 91 }))).toBe(false);
-    expect(isDualMode(game({ period: 4, clock: "5:01", homeScore: 100, awayScore: 99 }))).toBe(false);
-    expect(isDualMode(game({ period: 3, clock: "1:00", homeScore: 70, awayScore: 70 }))).toBe(false);
+describe("close (胶着): one rule for dual mode, key moments and two PR picks", () => {
+  const at = (over: Partial<Parameters<typeof game>[0]>) => isClose(game({ period: 4, clock: "3:00", ...over }));
+  it(`is the last 5 minutes of the fourth, 5:00 left included, within ${CLOSE_MARGIN} points`, () => {
+    expect(CLOSE_MARGIN).toBe(10);
+    expect(at({ clock: "5:00", homeScore: 100, awayScore: 92 })).toBe(true);
+    expect(at({ clock: "5:01", homeScore: 100, awayScore: 99 })).toBe(false);
+    expect(at({ clock: "4:59", homeScore: 100, awayScore: 90 })).toBe(true);
+    expect(at({ clock: "4:59", homeScore: 100, awayScore: 89 })).toBe(false);
+    expect(at({ clock: "0.8", homeScore: 90, awayScore: 100 })).toBe(true);
+    expect(at({ clock: "0.8", homeScore: 89, awayScore: 100 })).toBe(false);
   });
 
-  it("holds through overtime while it is close, and ends once the game is over", () => {
-    expect(isDualMode(game({ period: 5, clock: "4:00", homeScore: 112, awayScore: 110 }))).toBe(true);
-    expect(isDualMode(game({ period: 4, clock: "0.0", betweenPeriods: true, homeScore: 104, awayScore: 104 }))).toBe(
-      true,
-    );
-    expect(isDualMode(game({ state: "post", period: 5, clock: "0.0", homeScore: 115, awayScore: 113 }))).toBe(false);
+  it("is never earlier in the game, even tied", () => {
+    expect(at({ period: 3, clock: "1:00", homeScore: 70, awayScore: 70 })).toBe(false);
+    expect(at({ period: 3, clock: "0.0", betweenPeriods: true, homeScore: 80, awayScore: 76 })).toBe(false);
+    expect(at({ period: 4, clock: "8:00", homeScore: 88, awayScore: 88 })).toBe(false);
+  });
+
+  it("is a tie late, and any overtime within 10", () => {
+    expect(at({ clock: "2:00", homeScore: 99, awayScore: 99 })).toBe(true);
+    expect(at({ clock: "0.0", betweenPeriods: true, homeScore: 104, awayScore: 104 })).toBe(true);
+    expect(at({ period: 5, clock: "4:59", homeScore: 112, awayScore: 102 })).toBe(true);
+    expect(at({ period: 5, clock: "4:59", homeScore: 113, awayScore: 102 })).toBe(false);
+    expect(at({ period: 7, clock: "5:00", homeScore: 130, awayScore: 128 })).toBe(true);
+  });
+
+  it("is never at the final, or before tip-off", () => {
+    expect(isClose(game({ state: "post", period: 4, clock: "0.0", homeScore: 101, awayScore: 100 }))).toBe(false);
+    expect(isClose(game({ state: "post", period: 5, clock: "0.0", homeScore: 115, awayScore: 113 }))).toBe(false);
+    expect(isClose(game({ state: "pre", period: 0, homeScore: 0, awayScore: 0 }))).toBe(false);
   });
 });
