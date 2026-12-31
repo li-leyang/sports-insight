@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, field, isLocalSupabase } from "./auth";
+import { adminClient, E2E_PASSWORD, ensureAccount, field } from "./auth";
 
 /**
  * Password accounts, signed out at the start of each test. Each device gets its own account, since these
@@ -7,8 +7,8 @@ import { adminClient, ensureAccount, field, isLocalSupabase } from "./auth";
  */
 test.describe.configure({ mode: "serial" });
 
-const PASSWORD = "court-side-2026";
-const NEW_PASSWORD = "baseline-7-jumper";
+const PASSWORD = `${E2E_PASSWORD}-1`;
+const NEW_PASSWORD = `${E2E_PASSWORD}-2`;
 let email = "";
 
 test.beforeEach(async ({}, testInfo) => {
@@ -117,8 +117,7 @@ test("creating an account: only invited emails, and an existing account is point
 });
 
 test("a new invited email can create an account and is signed in", async ({ page }, testInfo) => {
-  // The hosted project confirms new accounts by email, which a test can't open; CI's local Supabase doesn't.
-  test.skip(!isLocalSupabase, "needs sign-ups without email confirmation (CI's local Supabase)");
+  // The local Supabase doesn't ask new accounts to confirm by email (supabase/config.toml).
   const admin = adminClient();
   const fresh = `e2e-new-${testInfo.project.name.split(" ")[0]}-${Date.now()}@example.test`;
   expect((await admin.from("allowed_emails").upsert({ email: fresh })).error).toBeNull();

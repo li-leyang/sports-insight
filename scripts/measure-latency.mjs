@@ -4,8 +4,8 @@
  *
  *   node scripts/measure-latency.mjs --base https://sports-insight-delta.vercel.app --label prod
  *
- * It signs in with the e2e "sign in" project (tests/e2e/auth.setup.ts, so .env.local needs the Supabase keys),
- * then opens each page in a fresh browser context and reads the Navigation Timing and Paint APIs:
+ * It signs in on the sign-in page with an existing account you name in MEASURE_EMAIL and MEASURE_PASSWORD
+ * (never a test account: those exist only on a local Supabase, tests/e2e/local-only.ts), then opens each page in a fresh browser context and reads the Navigation Timing and Paint APIs:
  * TTFB, server response time (request start to first byte), FCP (the static shell's first paint), LCP,
  * full load (load event end), "content ready" (the first frame with no loading skeleton left in the main
  * area), layout shift (CLS), and from the DevTools protocol the bytes transferred (all, JavaScript, HTML).
@@ -28,8 +28,7 @@
  * To print one run as Markdown tables: node scripts/measure-latency.mjs --table run.json
  * To compare two runs as Markdown tables: node scripts/measure-latency.mjs --compare before.json after.json
  */
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { chromium, devices } from "@playwright/test";
 
@@ -105,16 +104,30 @@ function parseArgs(argv) {
   return args;
 }
 
-/** Signs in through the e2e setup against `base` and returns a copy of the saved session for that host. */
-function signIn(base, label) {
-  execFileSync("npx", ["playwright", "test", "--project", "sign in", "--reporter", "line"], {
-    stdio: "inherit",
-    // Node's fetch (the Supabase admin client) only uses HTTPS_PROXY when told to.
-    env: { ...process.env, E2E_BASE_URL: base, ...(process.env.HTTPS_PROXY ? { NODE_USE_ENV_PROXY: "1" } : {}) },
-  });
+/**
+ * Signs in on `base`'s sign-in page with MEASURE_EMAIL and MEASURE_PASSWORD, like a reader, and returns the
+ * saved session. The password is only typed into the page, never printed.
+ */
+async function signIn(base, label) {
+  const email = process.env.MEASURE_EMAIL;
+  const password = process.env.MEASURE_PASSWORD;
+  if (!email || !password) throw new Error("Set MEASURE_EMAIL and MEASURE_PASSWORD to an account that may sign in");
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ proxy });
+  const page = await context.newPage();
+  await page.goto(`${base}/en/login`);
+  await page.getByLabel("Email", { exact: true }).filter({ visible: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).filter({ visible: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page
+    .waitForURL((url) => url.pathname === "/en", { timeout: 30_000 })
+    .catch(() => {
+      throw new Error(`Couldn't sign in as ${email} on ${base}`);
+    });
   const state = `/tmp/perf/auth-${label}.json`;
   mkdirSync(dirname(state), { recursive: true });
-  copyFileSync("playwright/.auth/user.json", state);
+  await context.storageState({ path: state });
+  await browser.close();
   return state;
 }
 
@@ -193,9 +206,6 @@ async function trackBytes(cdp) {
 }
 
 async function newContext(browser, { state, viewport, throttle }) {
-  const proxy = process.env.HTTPS_PROXY
-    ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" }
-    : undefined;
   const context = await browser.newContext({ ...VIEWPORTS[viewport], storageState: state, proxy });
   await context.addInitScript(watchContentReady);
   const page = await context.newPage();
@@ -389,7 +399,7 @@ async function main() {
   const viewports = args.viewports.split(",");
   const throttle = args.phoneThrottle;
   const fetchLog = args.fetchLog;
-  const state = signIn(args.base, args.label);
+  const state = await signIn(args.base, args.label);
   const browser = await chromium.launch();
   const result = {
     base: args.base,
