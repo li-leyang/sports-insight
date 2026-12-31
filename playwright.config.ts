@@ -44,6 +44,8 @@ if (canSignIn) projects.unshift({ name: "sign in", testMatch: /auth\.setup\.ts/ 
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // Stops the run before anything starts unless a secret key belongs to a local Supabase (local-only.ts).
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

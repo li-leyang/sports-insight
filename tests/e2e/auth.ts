@@ -2,21 +2,27 @@
 import { existsSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { assertLocalSupabase, isLocalSupabaseUrl } from "./local-only";
 
 // Next.js reads .env.local for the app; read it here too so the tests see the same Supabase project.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export const E2E_EMAIL = "e2e@example.test";
 /**
- * The password every test account signs in with (the password tests change their own). The site signs in with
- * email and password only, so the tests do it the same way.
+ * The password every test account signs in with, from `E2E_PASSWORD` (the password tests derive theirs from
+ * it). The default is public in this repository, which is fine only because the accounts exist on a local
+ * Supabase alone (local-only.ts). The site signs in with email and password only, so the tests do it the same
+ * way. Never logged.
  */
-const E2E_PASSWORD = "e2e-court-side-2026";
+export const E2E_PASSWORD = process.env.E2E_PASSWORD || "local-only-e2e-password";
 export const STORAGE_STATE = "playwright/.auth/user.json";
 /** The stand-in for the model APIs the app talks to in the tests (tests/e2e/mock-ai.mjs). */
 // Next to the Google mock (tests/e2e/google.ts), which takes the app's port + 99.
 export const mockAiPort = Number(process.env.MOCK_AI_PORT ?? 3298);
-/** Signed-in tests run only when a Supabase project (local in CI, or your own) and its secret key are set. */
+/**
+ * Signed-in tests run when a Supabase and its secret key are set. That Supabase must be local (`supabase start`,
+ * as in CI): the Playwright config and `adminClient` refuse any other (local-only.ts).
+ */
 export const canSignIn = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 
 /** Supabase's admin API, for preparing test accounts. Only the tests use the secret key; the app never does. */
@@ -24,11 +30,13 @@ export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!url || !secret) throw new Error("Signed-in tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY");
+  // Before anything is made: no test account, allowlisted email or password ever lands on a hosted project.
+  assertLocalSupabase(url);
   return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-/** True for the throwaway Supabase that CI starts, where sign-ups don't need to confirm by email. */
-export const isLocalSupabase = /\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+/** True for a throwaway local Supabase, like CI's, where sign-ups don't need to confirm by email. */
+export const isLocalSupabase = isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 /**
  * Allowlists and creates an account (confirmed) with `password` if needed, or gives an account made before

@@ -79,11 +79,27 @@ The token:
 
 - `npm run check` runs lint, unused code, formatting, typecheck and unit tests; `npm run test:e2e` builds the app and runs Playwright on phone and desktop.
 - `npm run lint:unused` (part of `check`) runs [knip](https://knip.dev) with `knip.json`, failing on unused files, exports, types and dependencies; scripts run by hand are listed there as entries.
-- The signed-out pages are always covered; the signed-in tests need `SUPABASE_SECRET_KEY` and sign in as `e2e@example.test`, which they add to the allowlist.
-- Every test account signs in on the sign-in page with its email and password, like a person does (`signIn` in `tests/e2e/auth.ts`); the tests create each account with that password through Supabase's admin API, or set it again on an account made before.
+- The end-to-end tests run only in CI or against a throwaway local Supabase, never against the hosted project.
+  They make accounts, allowlist emails and set passwords with the secret key, and the test password is public in this repository.
+  With a secret key set, Playwright stops before any test runs (in its global setup, and again before any admin call) unless `NEXT_PUBLIC_SUPABASE_URL` is `localhost` or `127.0.0.1` (`tests/e2e/local-only.ts`); there is no override.
+- To run them on your machine, as CI does (Docker needed):
+
+  ```sh
+  npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+  npx supabase status   # API_URL, PUBLISHABLE_KEY and SECRET_KEY
+  export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY> SUPABASE_SECRET_KEY=<SECRET_KEY> BOX_SCORE_TOKEN=local-box-score-token
+  DATASET_WRITE_TOKEN=local-dataset-token node scripts/publish-datasets.mjs data/nba-records.json data/team-records.json
+  npm run test:e2e
+  ```
+
+  Variables set in the shell win over `.env.local`, so its hosted keys stay unused; `npx supabase stop` throws the database away.
+
+- The signed-out pages are always covered; the signed-in tests sign in as `e2e@example.test`, which they add to the local allowlist.
+- Every test account signs in on the sign-in page with its email and password, like a person does (`signIn` in `tests/e2e/auth.ts`); the tests create each account with that password through Supabase's admin API.
+  The password comes from `E2E_PASSWORD`, with a default meant for the local Supabase only.
 - The prep and password tests use their own accounts, so they never sign out the other tests.
 - The prep tests never call Gemini or Claude: Playwright starts stand-in APIs (`tests/e2e/mock-ai.mjs`) and points the app at them with `GEMINI_BASE_URL` and `ANTHROPIC_BASE_URL`.
-- CI runs both against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).
+- The local Supabase is set up by `supabase/config.toml` and `supabase/seed.sql`.
 
 ## Icons and the service worker
 
@@ -97,7 +113,7 @@ The token:
 
 ## Measuring page speed
 
-`scripts/measure-latency.mjs` signs in as the e2e user (so it needs `SUPABASE_SECRET_KEY`) and loads every tab and a team, player and game page, on desktop and phone:
+`scripts/measure-latency.mjs` signs in on the sign-in page with an existing account you name in `MEASURE_EMAIL` and `MEASURE_PASSWORD` (never a test account) and loads every tab and a team, player and game page, on desktop and phone:
 
 ```sh
 node scripts/measure-latency.mjs --base https://sports-insight-delta.vercel.app --label prod --runs 3 --pause 3000

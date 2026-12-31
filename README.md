@@ -33,36 +33,37 @@ npm run test:e2e             # builds the app, runs Playwright on phone and desk
 ```
 
 Set `E2E_PORT` to run the end-to-end tests on a port other than 3200.
-The signed-in end-to-end tests run only when `.env.local` has `SUPABASE_SECRET_KEY`, and never call Gemini or Claude (see [docs/operations.md](docs/operations.md#tests)).
+The end-to-end tests run only in CI or against a local Supabase (`npx supabase start`), never the hosted project; with a secret key for any other Supabase they stop before any test runs.
+They never call Gemini or Claude; see [docs/operations.md](docs/operations.md#tests) for running them locally.
 
 ### Environment variables
 
 Only the Supabase values are required; a feature whose variables are missing is hidden or skipped.
 
-| Name                                                                 | Where it is set                    | What it is for                                                          |
-| -------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`   | .env.local, Vercel, GitHub secrets | The Supabase project; every page is behind sign-in                      |
-| `NEXT_PUBLIC_SITE_URL`                                               | .env.local, Vercel                 | Site address for the links in confirmation and reset emails             |
-| `SUPABASE_SECRET_KEY`                                                | .env.local only                    | Lets the end-to-end tests create test users; never on Vercel            |
-| `BOX_SCORE_TOKEN`                                                    | .env.local, Vercel                 | Saves fetched box scores in Supabase                                    |
-| `BRIEF_WRITE_TOKEN`                                                  | .env.local, Vercel, GitHub secrets | Writes Today's brief, commentator takes and push state                  |
-| `CRON_SECRET`                                                        | Vercel, GitHub secrets             | Bearer token the scheduled routes require                               |
-| `DATASET_WRITE_TOKEN`                                                | .env.local, GitHub secrets         | Stores refreshed data files in the `datasets` table                     |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                           | .env.local, Vercel                 | Gmail OAuth for the travel import                                       |
-| `GMAIL_TOKEN_KEY`                                                    | .env.local, Vercel                 | Encrypts stored Gmail refresh tokens                                    |
-| `TRAVEL_SYNC_TOKEN`                                                  | .env.local, Vercel                 | Lets the app call the Gmail sync's database functions                   |
-| `GEMINI_API_KEY`                                                     | .env.local, Vercel, GitHub secrets | Prep, post-game, Trade take cards and commentator takes (free tier)     |
-| `ANTHROPIC_API_KEY`                                                  | .env.local, Vercel                 | Pregame prep with Claude                                                |
-| `PREP_MODEL_PROVIDER`, `PREP_*_MODEL`                                | .env.local, Vercel                 | Which provider and models write the prep ([docs/prep.md](docs/prep.md)) |
-| `POSTGAME_*_MODEL`                                                   | .env.local, Vercel                 | Post-game interview models ([docs/postgame.md](docs/postgame.md))       |
-| `LIVE_WINDOW_BEFORE_MINUTES`, `LIVE_WINDOW_AFTER_MINUTES`            | .env.local, Vercel                 | When background Gemini jobs pause around a covered game (30 and 120)    |
-| `ESPN_LIVE_BASE_URL`                                                 | Tests only                         | The live game's source; the E2E tests point it at their stand-in        |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | .env.local, Vercel                 | Web Push keys and contact address                                       |
-| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`                           | .env.local, Vercel                 | r/nba on Trending                                                       |
-| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                 | GitHub secrets                     | Deploys each release from the Release workflow                          |
-| `BRIEF_SITE_URL`                                                     | GitHub secrets                     | Site address for the fallback brief schedule                            |
-| `GITHUB_DISPATCH_TOKEN`                                              | Vercel (Production)                | Lets the tick start the Takes and Datasets workflows                    |
-| `HTTPS_PROXY`                                                        | Shell                              | Proxy for the scripts and the latency measurement                       |
+| Name                                                                 | Where it is set                    | What it is for                                                                                         |
+| -------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`   | .env.local, Vercel, GitHub secrets | The Supabase project; every page is behind sign-in                                                     |
+| `NEXT_PUBLIC_SITE_URL`                                               | .env.local, Vercel                 | Site address for the links in confirmation and reset emails                                            |
+| `SUPABASE_SECRET_KEY`                                                | your shell, local Supabase only    | Lets the end-to-end tests create test users on a local Supabase; never the hosted key, never on Vercel |
+| `BOX_SCORE_TOKEN`                                                    | .env.local, Vercel                 | Saves fetched box scores in Supabase                                                                   |
+| `BRIEF_WRITE_TOKEN`                                                  | .env.local, Vercel, GitHub secrets | Writes Today's brief, commentator takes and push state                                                 |
+| `CRON_SECRET`                                                        | Vercel, GitHub secrets             | Bearer token the scheduled routes require                                                              |
+| `DATASET_WRITE_TOKEN`                                                | .env.local, GitHub secrets         | Stores refreshed data files in the `datasets` table                                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                           | .env.local, Vercel                 | Gmail OAuth for the travel import                                                                      |
+| `GMAIL_TOKEN_KEY`                                                    | .env.local, Vercel                 | Encrypts stored Gmail refresh tokens                                                                   |
+| `TRAVEL_SYNC_TOKEN`                                                  | .env.local, Vercel                 | Lets the app call the Gmail sync's database functions                                                  |
+| `GEMINI_API_KEY`                                                     | .env.local, Vercel, GitHub secrets | Prep, post-game, Trade take cards and commentator takes (free tier)                                    |
+| `ANTHROPIC_API_KEY`                                                  | .env.local, Vercel                 | Pregame prep with Claude                                                                               |
+| `PREP_MODEL_PROVIDER`, `PREP_*_MODEL`                                | .env.local, Vercel                 | Which provider and models write the prep ([docs/prep.md](docs/prep.md))                                |
+| `POSTGAME_*_MODEL`                                                   | .env.local, Vercel                 | Post-game interview models ([docs/postgame.md](docs/postgame.md))                                      |
+| `LIVE_WINDOW_BEFORE_MINUTES`, `LIVE_WINDOW_AFTER_MINUTES`            | .env.local, Vercel                 | When background Gemini jobs pause around a covered game (30 and 120)                                   |
+| `ESPN_LIVE_BASE_URL`                                                 | Tests only                         | The live game's source; the E2E tests point it at their stand-in                                       |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | .env.local, Vercel                 | Web Push keys and contact address                                                                      |
+| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`                           | .env.local, Vercel                 | r/nba on Trending                                                                                      |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                 | GitHub secrets                     | Deploys each release from the Release workflow                                                         |
+| `BRIEF_SITE_URL`                                                     | GitHub secrets                     | Site address for the fallback brief schedule                                                           |
+| `GITHUB_DISPATCH_TOKEN`                                              | Vercel (Production)                | Lets the tick start the Takes and Datasets workflows                                                   |
+| `HTTPS_PROXY`                                                        | Shell                              | Proxy for the scripts and the latency measurement                                                      |
 
 The takes job also reads optional repository variables such as `TAKES_PER_RUN` (see [docs/brief.md](docs/brief.md#commentator-takes)).
 

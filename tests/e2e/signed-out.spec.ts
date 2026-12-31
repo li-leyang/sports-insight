@@ -59,7 +59,7 @@ test.describe("signed out", () => {
     const refused = "someone.else@example.test isn't on the list. Ask the site owner to add it.";
     await page.goto("/en/login?next=%2Fen%2Fcalendar");
     await field(page, "Email").fill("Someone.Else@Example.test");
-    await field(page, "Password").fill("court-side-2026");
+    await field(page, "Password").fill("not-their-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(refused);
     await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fcalendar$/);
