@@ -25,12 +25,12 @@ export interface SummaryGroup {
  */
 export function summarize(
   picked: PickedQuestionView[],
-  order: { teams: string[]; confirmedId?: string; ticked: { playerId: string; slot: number }[] },
+  order: { teams: string[]; confirmedIds?: string[]; ticked: { playerId: string; slot: number }[] },
 ): SummaryGroup[] {
   const teamRank = (id: string) => (order.teams.includes(id) ? order.teams.indexOf(id) : order.teams.length);
   const slot = (id: string | undefined) => {
     if (id === undefined) return Number.MAX_SAFE_INTEGER;
-    if (id === order.confirmedId) return -1;
+    if (order.confirmedIds?.includes(id)) return -1;
     return order.ticked.find((e) => e.playerId === id)?.slot ?? 1000;
   };
   const byTeam = new Map<string, Map<string, PickedQuestionView[]>>();
@@ -67,14 +67,19 @@ export interface SummaryWords {
  * The summary as clean text for a message to PR or a producer: a title, then each team, each player (PR's pick
  * marked) and their questions, numbered, each with its angle and the moment and score it was written at.
  */
-export function summaryText(groups: SummaryGroup[], words: SummaryWords, locale: Locale, confirmedId?: string): string {
+export function summaryText(
+  groups: SummaryGroup[],
+  words: SummaryWords,
+  locale: Locale,
+  confirmedIds: string[] = [],
+): string {
   const zh = locale === "zh";
   const lines = [words.title];
   for (const group of groups) {
     lines.push("", zh ? `【${words.team(group.teamId)}】` : `[${words.team(group.teamId)}]`);
     for (const entry of group.entries) {
       const name = entry.playerId ? words.player(entry.playerId) : words.teamQuestions;
-      const pr = entry.playerId && entry.playerId === confirmedId;
+      const pr = entry.playerId && confirmedIds.includes(entry.playerId);
       lines.push(pr ? (zh ? `${name}（${words.prBadge}）` : `${name} (${words.prBadge})`) : name);
       entry.questions.forEach((q, i) => {
         lines.push(`${i + 1}. ${q.question}`);

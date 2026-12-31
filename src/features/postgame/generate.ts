@@ -27,8 +27,8 @@ export interface QuestionRun {
   playerIds: string[];
   /** Teams to write the team questions for, the interviewed one first. */
   teamIds: string[];
-  /** The player PR assigned, when he is among them. */
-  confirmed?: string;
+  /** The players PR assigned, among them. */
+  confirmed: string[];
   notes: StampedNote[];
   style: InterviewStyle;
   models: string[];
@@ -71,9 +71,7 @@ export async function runQuestions(options: QuestionRun): Promise<QuestionOutcom
       style,
       grounding: grounding.text,
       moment: momentOf(game, run.checkpoint),
-      ...(confirmed && askedIds.includes(confirmed)
-        ? { confirmed: { playerId: confirmed, name: name(confirmed) } }
-        : {}),
+      confirmed: confirmed.filter((id) => askedIds.includes(id)).map((id) => ({ playerId: id, name: name(id) })),
     });
     const system = systemPrompt();
     const generate = (model: string, contents: string, signal: AbortSignal) =>

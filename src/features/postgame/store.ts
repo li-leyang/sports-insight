@@ -4,6 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { isSetCheckpoint, type SetCheckpoint } from "./checkpoints";
 import type { Snapshot, StampedNote } from "./grounding";
+import type { PrPick } from "./picks";
 import { freeSlot, readStyle, type InterviewStyle } from "./inputs";
 import { POSTGAME_LIMITS, type PostgameQuota, type RunKind } from "./quota";
 import { readQuestions, type DraftSet } from "./schema";
@@ -45,10 +46,20 @@ const sessionView = (row: Tables<"postgame_sessions">): SessionView => ({
   mode: row.mode,
   ...(row.interview_team_id && { interviewTeamId: row.interview_team_id }),
   ...(row.pr_sent_at && row.pr_sent_players && { prSent: { at: row.pr_sent_at, players: row.pr_sent_players } }),
-  ...(row.confirmed_player_id &&
-    row.confirmed_team_id && {
-      confirmed: { playerId: row.confirmed_player_id, teamId: row.confirmed_team_id, at: row.confirmed_at ?? "" },
-    }),
+  picks: [
+    ...(row.confirmed_player_id && row.confirmed_team_id
+      ? [{ playerId: row.confirmed_player_id, teamId: row.confirmed_team_id, at: row.confirmed_at ?? "" }]
+      : []),
+    ...(row.confirmed_other_player_id && row.confirmed_other_team_id
+      ? [
+          {
+            playerId: row.confirmed_other_player_id,
+            teamId: row.confirmed_other_team_id,
+            at: row.confirmed_other_at ?? "",
+          },
+        ]
+      : []),
+  ],
   ...(row.ended_at && { endedAt: row.ended_at }),
   ...(row.done_at && row.done_by && { doneAt: row.done_at, doneBy: row.done_by }),
 });
@@ -84,7 +95,8 @@ export async function updateSession(
   patch: {
     mode?: Mode;
     interviewTeamId?: string | null;
-    confirmed?: { playerId: string; teamId: string } | null;
+    /** PR's picks, all of them (none: cleared); one a team, the first in the first slot. */
+    picks?: PrPick[];
     /** The players she sent PR (none: not sent). */
     prSent?: string[] | null;
     endedAt?: string;
@@ -105,10 +117,13 @@ export async function updateSession(
         done_at: patch.done ? new Date().toISOString() : null,
         done_by: patch.done?.by ?? null,
       }),
-      ...(patch.confirmed !== undefined && {
-        confirmed_player_id: patch.confirmed?.playerId ?? null,
-        confirmed_team_id: patch.confirmed?.teamId ?? null,
-        confirmed_at: patch.confirmed ? new Date().toISOString() : null,
+      ...(patch.picks && {
+        confirmed_player_id: patch.picks[0]?.playerId ?? null,
+        confirmed_team_id: patch.picks[0]?.teamId ?? null,
+        confirmed_at: patch.picks[0]?.at ?? null,
+        confirmed_other_player_id: patch.picks[1]?.playerId ?? null,
+        confirmed_other_team_id: patch.picks[1]?.teamId ?? null,
+        confirmed_other_at: patch.picks[1]?.at ?? null,
       }),
       updated_at: new Date().toISOString(),
     })

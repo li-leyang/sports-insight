@@ -33,7 +33,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Pick the team you interview, and change it until the final; tick up to 3 players a team, on either team, from those who have played (one who then sits is marked 未上场).
 - Jot sideline notes, stamped with the game clock, from the box that stays on top.
 - One press of **Write questions** writes 5 or 6 tailored English questions, each with its angle in Chinese, for every ticked player and each team, in one model call; nothing is written until you press.
-- Send your players to PR in one tap (the list is copied for your message), and the page waits for PR's answer; then mark PR's pick, on either team, and change it at any time.
+- Clear steps at the top: pick players (3 a team), send them to PR in one tap (the list is copied for your message), PR confirms, the interview; each step can be opened again at any time.
+- When PR confirms a player, his questions are written at once, put first and marked 本场采访, and he is shown at the top with his team, the score and the moment; in a close game PR can confirm one on each team.
 - At the end of Q3, 5:00 and 2:00 left in Q4, overtime and the final, questions are written by themselves: for both teams' players when the margin is 8 or less, otherwise for the team ahead; the 2 newest of each are kept.
 - Tick the questions to ask; the interview summary lists them by team and player with the moment and score, keeps them when their set is replaced, and copies as clean text.
 - Paste or record the answer for a natural Chinese translation, paragraph by paragraph next to the English; an answer the free quota turned away waits for a one-tap translation.

@@ -192,6 +192,9 @@ export interface Database {
         confirmed_player_id: string | null;
         confirmed_team_id: string | null;
         confirmed_at: string | null;
+        confirmed_other_player_id: string | null;
+        confirmed_other_team_id: string | null;
+        confirmed_other_at: string | null;
         ended_at: string | null;
         done_at: string | null;
         done_by: "user" | "auto" | null;
