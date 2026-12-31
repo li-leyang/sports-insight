@@ -30,6 +30,19 @@ import { hammer } from "./hammer";
 import { chicagoAction } from "./chicago-action";
 import { elevatorDoors } from "./elevator-doors";
 import { ghostScreen } from "./ghost-screen";
+import { isolation } from "./isolation";
+import { postUp } from "./post-up";
+import { driveAndKick } from "./drive-and-kick";
+import { fiveOut } from "./five-out";
+import { manToMan } from "./man-to-man";
+import { helpDefense } from "./help-defense";
+import { lowMan } from "./low-man";
+import { closeout } from "./closeout";
+import { doubleTeam } from "./double-team";
+import { frontThePost } from "./front-the-post";
+import { deny } from "./deny";
+import { oneThreeOneZone } from "./one-three-one-zone";
+import { boxAndOne } from "./box-and-one";
 import type { Play } from "./types";
 
 /** Every animated diagram, by glossary term id. Loaded with the board only (see ids.ts for the list on its own). */
@@ -67,5 +80,18 @@ export const PLAYS: Record<string, Play> = Object.fromEntries(
     chicagoAction,
     elevatorDoors,
     ghostScreen,
+    isolation,
+    postUp,
+    driveAndKick,
+    fiveOut,
+    manToMan,
+    helpDefense,
+    lowMan,
+    closeout,
+    doubleTeam,
+    frontThePost,
+    deny,
+    oneThreeOneZone,
+    boxAndOne,
   ].map((play) => [play.termId, play]),
 );

@@ -18,6 +18,8 @@ interface Beat {
   /** Where the players who moved end up. */
   at?: Spots;
   actions: PlayAction[];
+  /** Which way someone faces at the end of this step, when the default would be wrong (see PlayerSpot.facing). */
+  facing?: Partial<Record<PlayerId, number>>;
 }
 
 /**
@@ -28,17 +30,22 @@ export function steps(setup: Setup, ...beats: Beat[]): PlayStep[] {
   const order = Object.keys(setup.at) as PlayerId[];
   let spots: Spots = { ...setup.at };
   let ball: OffenseId = setup.ball;
-  const step = (caption: Bilingual, actions: PlayAction[]): PlayStep => ({
+  const step = (caption: Bilingual, actions: PlayAction[], facing: Beat["facing"] = {}): PlayStep => ({
     caption,
     actions,
-    players: order.map((id): PlayerSpot => ({ id, at: spots[id]!, ...(id === ball ? { ball: true as const } : {}) })),
+    players: order.map((id): PlayerSpot => ({
+      id,
+      at: spots[id]!,
+      ...(id === ball ? { ball: true as const } : {}),
+      ...(facing[id] === undefined ? {} : { facing: facing[id] }),
+    })),
   });
   const out = [step(setup.caption, [])];
   for (const beat of beats) {
     spots = { ...spots, ...beat.at };
     const pass = beat.actions.findLast((a) => a.type === "pass");
     if (pass?.type === "pass") ball = pass.to;
-    out.push(step(beat.caption, beat.actions));
+    out.push(step(beat.caption, beat.actions, beat.facing));
   }
   return out;
 }
