@@ -437,7 +437,34 @@ test.describe("Today's cards fold", () => {
     for (const path of ["/en", "/zh"]) {
       await page.goto(path);
       await expect(page.getByRole("region", { name: path === "/en" ? "Top stories" : "今日要点" })).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+      // Every card streamed in.
+      await page.waitForLoadState("networkidle");
+      const wide = await page.evaluate(() => {
+        // What widens it, if anything: the innermost boxes whose hiding narrows the page.
+        const width = () => document.documentElement.scrollWidth;
+        const base = width();
+        const culprits: string[] = [];
+        const walk = (el: Element) => {
+          let deeper = false;
+          for (const child of el.children as HTMLCollectionOf<HTMLElement>) {
+            const display = child.style.display;
+            child.style.display = "none";
+            const narrower = width() < base;
+            child.style.display = display;
+            if (narrower) {
+              deeper = true;
+              if (!walk(child))
+                culprits.push(
+                  `<${child.tagName.toLowerCase()} class="${child.className}"> "${child.textContent?.slice(0, 60)}"`,
+                );
+            }
+          }
+          return deeper;
+        };
+        if (base > 320) walk(document.body);
+        return { base, culprits };
+      });
+      expect(wide.base, `${path}: ${wide.culprits.join("; ")}`).toBeLessThanOrEqual(320);
       for (const button of await page.locator("main [role=region] button[aria-expanded][aria-controls]").all()) {
         const box = (await button.boundingBox())!;
         expect(box.x + box.width, `${path}: ${await button.getAttribute("aria-label")}`).toBeLessThanOrEqual(320);
