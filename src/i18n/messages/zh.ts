@@ -1717,8 +1717,8 @@ export const zh: Messages = {
       unavailable: "暂时读不到 ESPN 的实时比赛，页面会继续尝试。",
     },
     dual: {
-      title: "比分胶着：两队都在准备。",
-      body: "最后阶段分差在 {margin} 分以内，胜负未定前两队的问题都会更新。",
+      title: "胶着：两队都在准备。",
+      body: "第四节最后 5 分钟或加时，分差 {margin} 分以内：胜负未定前，两队的问题都会更新。",
     },
     team: {
       which: "采访哪队",
@@ -1741,7 +1741,7 @@ export const zh: Messages = {
       and: "和",
       go: "生成问题",
       writing: "正在生成，约 10 秒…",
-      auto: "第3节结束、第4节剩 5 分钟和 2 分钟、加时和终场时会自动生成：分差 8 分以内两队都写，否则写领先的一队。",
+      auto: "第3节结束、第4节剩 5 分钟和 2 分钟、加时和终场时会自动生成：胶着（第四节最后 5 分钟或加时，分差 10 分以内）或平分时两队都写，否则写领先的一队。",
       current: "比分和时间都没变，问题已是最新。",
       anyway: "仍然重新生成",
     },
@@ -1785,7 +1785,7 @@ export const zh: Messages = {
       waiting: "已发给 PR，等待确认",
       copiedHint: "名单已复制，粘贴到发给 PR 的消息里。",
       whoBody: "PR 回复后，点 PR 选的球员，马上为他写问题。不在名单里？先在下面勾上他。",
-      twoBody: "比分接近：PR 可以每队指定一名。",
+      twoBody: "胶着：第四节最后 5 分钟或加时分差 10 分以内，PR 可以每队指定一名。",
       changeBody: "点 PR 新指定的球员，马上为他写问题。之前的问题会保留。",
       copyAgain: "再复制一次名单",
       clear: "清除 PR 指定",
@@ -1803,7 +1803,7 @@ export const zh: Messages = {
       ready: "问题写于{moment}",
       noQuestions: "还没有问题",
       see: "看问题",
-      notClose: "比分已拉开：可以点「取消」只留一名。",
+      notClose: "已不再胶着：可以点「取消」只留一名。",
     },
     picker: {
       title: "选球员",

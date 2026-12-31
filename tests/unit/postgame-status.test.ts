@@ -166,14 +166,18 @@ describe("what a key moment writes by itself", () => {
     awayScore: away,
   });
 
-  it("writes for both teams when it is close (8 or less), the team ahead otherwise, the winner at the final", () => {
-    expect(checkpointTeams(clock(100, 92), ids)).toEqual(["21", "9"]);
+  it("writes for both teams when it is close (late, within 10) or tied, the team ahead otherwise, the winner at the final", () => {
+    expect(checkpointTeams(clock(100, 90), ids)).toEqual(["21", "9"]);
     expect(checkpointTeams(clock(92, 92), ids)).toEqual(["21", "9"]);
-    expect(checkpointTeams(clock(91, 99), ids)).toEqual(["9", "21"]);
-    expect(checkpointTeams(clock(90, 99), ids)).toEqual(["9"]);
-    expect(checkpointTeams(clock(100, 91), ids)).toEqual(["21"]);
-    expect(checkpointTeams(clock(80, 100), ids)).toEqual(["9"]);
+    expect(checkpointTeams(clock(89, 99), ids)).toEqual(["9", "21"]);
+    expect(checkpointTeams(clock(88, 99), ids)).toEqual(["9"]);
+    expect(checkpointTeams(clock(100, 89), ids)).toEqual(["21"]);
     expect(checkpointTeams(clock(101, 100, "post"), ids, "21")).toEqual(["21"]);
+    // Q4 5:00 is close within 10; the end of Q3 never is: the team ahead, both only when tied.
+    expect(checkpointTeams({ ...clock(100, 91), clock: "5:00" }, ids)).toEqual(["21", "9"]);
+    const q3End = { state: "in" as const, period: 3, clock: "0.0", betweenPeriods: true };
+    expect(checkpointTeams({ ...q3End, homeScore: 80, awayScore: 78 }, ids)).toEqual(["21"]);
+    expect(checkpointTeams({ ...q3End, homeScore: 80, awayScore: 80 }, ids)).toEqual(["21", "9"]);
   });
 
   it("writes every ticked player on those teams, PR's pick always, and nothing for a score already written", () => {

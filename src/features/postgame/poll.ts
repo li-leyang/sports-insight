@@ -3,7 +3,7 @@ import "server-only";
 import { getLiveGameFetched } from "@/lib/espn/client";
 import type { Fetched } from "@/lib/freshness";
 import type { LiveGame } from "@/lib/nba/types";
-import { isDualMode, latestCheckpoint, type GameClock, type SetCheckpoint } from "./checkpoints";
+import { isClose, latestCheckpoint, type GameClock, type SetCheckpoint } from "./checkpoints";
 import { runQuestions } from "./generate";
 import { postgameModels } from "./provider";
 import { checkpointPlan, checkpointTeams, interviewStatus, isEmptyPlan, teamsToPrepare, type RunPlan } from "./status";
@@ -140,7 +140,7 @@ export async function checkGame(
   let rateLimitedUntil: string | undefined;
   if (game) {
     const clock = clockOf(game);
-    mode = isDualMode(clock) ? "dual" : "single";
+    mode = isClose(clock) ? "dual" : "single";
     const ended = game.endedAt && game.endedAt !== session.endedAt ? game.endedAt : undefined;
     const done = !session.doneAt && interviewStatus(game, session, Date.now()) === "done";
     if (mode !== session.mode || ended || done) {

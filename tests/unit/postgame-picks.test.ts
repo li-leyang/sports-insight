@@ -1,26 +1,26 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { currentStep } from "@/features/postgame/components/interview-steps";
-import { orderedPicks, twoPicksOpen, withoutPick, withPick, type PrPick } from "@/features/postgame/picks";
+import { isClose } from "@/features/postgame/checkpoints";
+import { orderedPicks, withoutPick, withPick, type PrPick } from "@/features/postgame/picks";
 import type { SessionView } from "@/features/postgame/types";
 
-const game = (homeScore: number, awayScore: number, period = 4, state = "in") => ({
+const game = (homeScore: number, awayScore: number, period = 4, state: "in" | "post" = "in") => ({
   state,
   period,
+  clock: "3:00",
   homeScore,
   awayScore,
 });
 const pick = (playerId: string, teamId: string): PrPick => ({ playerId, teamId, at: "t" });
 
 describe("two picks, one on each team", () => {
-  it("open in a close game: within 8 (a tie too), or in overtime", () => {
-    expect(twoPicksOpen(game(100, 92))).toBe(true);
-    expect(twoPicksOpen(game(90, 90))).toBe(true);
-    expect(twoPicksOpen(game(101, 92))).toBe(false);
-    expect(twoPicksOpen(game(120, 105, 5))).toBe(true);
-    // Over, or not started: one pick.
-    expect(twoPicksOpen(game(100, 98, 4, "post"))).toBe(false);
-    expect(twoPicksOpen(game(0, 0, 1, "pre"))).toBe(false);
+  it("open only in a close game: the last 5 minutes of the fourth or overtime, within 10, never at the final", () => {
+    expect(isClose(game(100, 90))).toBe(true);
+    expect(isClose(game(100, 89))).toBe(false);
+    expect(isClose({ ...game(90, 90), clock: "5:01" })).toBe(false);
+    expect(isClose(game(120, 110, 5))).toBe(true);
+    expect(isClose(game(100, 98, 4, "post"))).toBe(false);
   });
 
   it("outside a close game, a new pick is the only one", () => {

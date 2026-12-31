@@ -1,21 +1,14 @@
 /**
- * PR's picks: the player PR assigned for the interview. In a close game (within `DUAL_MODE_MARGIN`, or overtime)
- * PR can assign one on each team; otherwise one. A game that stops being close keeps the two picks it had, for her
+ * PR's picks: the player PR assigned for the interview. In a close game (isClose: the last 5 minutes of the fourth
+ * or any overtime, within 10) PR can assign one on each team; otherwise one. A game that stops being close keeps the two picks it had, for her
  * to drop one. Pure, shared by the server and the page, unit tested in tests/unit/postgame-picks.test.ts.
  */
-import { DUAL_MODE_MARGIN } from "./checkpoints";
 
 export interface PrPick {
   playerId: string;
   teamId: string;
   /** When PR's pick was set. */
   at: string;
-}
-
-/** A close game, for two picks: on now, and within 8 points or in overtime. */
-export function twoPicksOpen(game: { state: string; period?: number; homeScore: number; awayScore: number }): boolean {
-  if (game.state !== "in") return false;
-  return (game.period ?? 0) > 4 || Math.abs(game.homeScore - game.awayScore) <= DUAL_MODE_MARGIN;
 }
 
 /**
