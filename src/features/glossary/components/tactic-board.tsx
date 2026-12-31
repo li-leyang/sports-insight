@@ -6,7 +6,16 @@ import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { BOARD, COURT, THREE_POINT_BREAK_Y } from "../plays/court";
 import { PLAYS } from "../plays";
-import { advance, frameAt, isDefense, PLAYER_RADIUS, type Clock, type Mark } from "../plays/motion";
+import {
+  advance,
+  frameAt,
+  isDefense,
+  PLAYER_RADIUS,
+  type Clock,
+  type FigurePose,
+  type Frame,
+  type Mark,
+} from "../plays/motion";
 import type { Point } from "../plays/types";
 import { boardGrid, courtBox } from "./board-layout";
 
@@ -27,6 +36,41 @@ function useReducedMotion() {
   );
 }
 
+type BoardStyle = "figures" | "board";
+const STYLE_KEY = "si-play-style";
+const STYLE_EVENT = "si-play-style";
+function subscribeStyle(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(STYLE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(STYLE_EVENT, onChange);
+  };
+}
+const readStyle = (): BoardStyle => {
+  try {
+    return window.localStorage.getItem(STYLE_KEY) === "board" ? "board" : "figures";
+  } catch {
+    return "figures";
+  }
+};
+/**
+ * Players drawn as figures (the default) or the coaching board's circles and X marks: her choice, remembered on
+ * this device for every diagram.
+ */
+function useBoardStyle(): [BoardStyle, (style: BoardStyle) => void] {
+  const style = useSyncExternalStore(subscribeStyle, readStyle, () => "figures" as const);
+  const set = (next: BoardStyle) => {
+    try {
+      window.localStorage.setItem(STYLE_KEY, next);
+    } catch {
+      // Private mode without storage: the choice holds until the page is left.
+    }
+    window.dispatchEvent(new Event(STYLE_EVENT));
+  };
+  return [style, set];
+}
+
 /**
  * A glossary term's animated tactic diagram (plays/): a coaching board that loops through the play's steps, with
  * play and pause, step back and forward, speed, and every step's caption as text. Loaded only when a term's
@@ -36,6 +80,7 @@ export function TacticBoard({ termId }: { termId: string }) {
   const play = PLAYS[termId];
   const { locale, t } = useI18n();
   const reduced = useReducedMotion();
+  const [style, setStyle] = useBoardStyle();
   const [wantsToPlay, setWantsToPlay] = useState(true);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [clock, setClock] = useState<Clock>({ step: 0, progress: 1, held: 0, finishing: false });
@@ -91,26 +136,14 @@ export function TacticBoard({ termId }: { termId: string }) {
             viewBox={`${BOARD.x} ${BOARD.y} ${BOARD.width} ${BOARD.height}`}
             className="block size-full text-white"
             data-court
+            data-style={style}
             aria-hidden
           >
             <Court />
-            {frame.marks.map((mark) => (
-              <MarkPath key={mark.key} mark={mark} />
-            ))}
-            {frame.players
-              .filter((p) => isDefense(p.id))
-              .map((p) => (
-                <Defender key={p.id} id={p.id} at={p.at} />
-              ))}
-            {frame.players
-              .filter((p) => !isDefense(p.id))
-              .map((p) => (
-                <Attacker key={p.id} id={p.id} at={p.at} />
-              ))}
-            <Ball at={frame.ball} />
+            {style === "figures" ? <FigureLayer frame={frame} /> : <BoardLayer frame={frame} />}
           </svg>
         </div>
-        <Legend hasDefense={hasDefense} />
+        <Legend hasDefense={hasDefense} style={style} />
       </div>
 
       <div className="grid content-start gap-3">
@@ -136,7 +169,7 @@ export function TacticBoard({ termId }: { termId: string }) {
             <div
               role="group"
               aria-label={t("glossary.play.speed")}
-              className="flex items-center rounded-full bg-white/[0.06] p-0.5"
+              className="flex items-center rounded-full bg-white/[0.06]"
             >
               {SPEEDS.map((s) => (
                 <button
@@ -146,7 +179,7 @@ export function TacticBoard({ termId }: { termId: string }) {
                   aria-label={t("glossary.play.speedValue", { n: s })}
                   onClick={() => setSpeed(s)}
                   className={cn(
-                    "h-10 min-w-11 rounded-full px-2 text-sm font-semibold tabular transition",
+                    "h-11 min-w-11 rounded-full px-2 text-sm font-semibold tabular transition",
                     speed === s ? "bg-white text-ink-950" : "text-white/65 hover:text-white",
                   )}
                 >
@@ -158,9 +191,31 @@ export function TacticBoard({ termId }: { termId: string }) {
         </div>
         {reduced && <p className="text-xs text-white/50">{t("glossary.play.reducedMotion")}</p>}
 
-        <p className="-mb-1 px-2.5 text-xs font-semibold tracking-wide text-white/55 tabular" data-step-indicator>
-          {t("glossary.play.step", { n: clock.step + 1, total })}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="px-2.5 text-xs font-semibold tracking-wide text-white/55 tabular" data-step-indicator>
+            {t("glossary.play.step", { n: clock.step + 1, total })}
+          </p>
+          <div
+            role="group"
+            aria-label={t("glossary.play.style.label")}
+            className="flex items-center rounded-full bg-white/[0.06]"
+          >
+            {(["figures", "board"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={style === s}
+                onClick={() => setStyle(s)}
+                className={cn(
+                  "h-11 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition",
+                  style === s ? "bg-white text-ink-950" : "text-white/65 hover:text-white",
+                )}
+              >
+                {t(`glossary.play.style.${s}`)}
+              </button>
+            ))}
+          </div>
+        </div>
         <ol aria-label={t("glossary.play.steps")} className="grid gap-1">
           {play.steps.map((step, i) => (
             <li key={i}>
@@ -196,12 +251,161 @@ export function TacticBoard({ termId }: { termId: string }) {
         <p className="sr-only" aria-live={playing ? "off" : "polite"}>
           {t("glossary.play.step", { n: clock.step + 1, total })}: {current.caption[locale]}
         </p>
+        <p className="sr-only">
+          {t(style === "figures" ? "glossary.play.style.figuresNote" : "glossary.play.style.boardNote")}
+        </p>
         <p className="text-xs text-pretty text-white/50">
           <span className="font-semibold text-white/60">{t("glossary.play.assumptions")}</span>{" "}
           <span lang={locale === "zh" ? "zh-CN" : "en"}>{play.assumptions[locale]}</span>
         </p>
       </div>
     </figure>
+  );
+}
+
+/** The coaching board: circles for offense, X marks for defense, the ball on the holder's hip. */
+function BoardLayer({ frame }: { frame: Frame }) {
+  return (
+    <>
+      {frame.marks.map((mark) => (
+        <MarkPath key={mark.key} mark={mark} />
+      ))}
+      {frame.players
+        .filter((p) => isDefense(p.id))
+        .map((p) => (
+          <Defender key={p.id} id={p.id} at={p.at} />
+        ))}
+      {frame.players
+        .filter((p) => !isDefense(p.id))
+        .map((p) => (
+          <Attacker key={p.id} id={p.id} at={p.at} />
+        ))}
+      <Ball at={frame.ball} />
+    </>
+  );
+}
+
+/** Players as figures seen from above; the arrows faint, so the players lead. */
+function FigureLayer({ frame }: { frame: Frame }) {
+  const holder = frame.players.reduce((best, p) =>
+    !isDefense(p.id) &&
+    Math.hypot(p.at[0] - frame.ballInHand[0], p.at[1] - frame.ballInHand[1]) <
+      Math.hypot(best.at[0] - frame.ballInHand[0], best.at[1] - frame.ballInHand[1])
+      ? p
+      : best,
+  );
+  const holding = Math.hypot(holder.at[0] - frame.ballInHand[0], holder.at[1] - frame.ballInHand[1]) < 2;
+  return (
+    <>
+      <g opacity={0.4}>
+        {frame.marks.map((mark) => (
+          <MarkPath key={mark.key} mark={mark} />
+        ))}
+      </g>
+      {frame.pulses.map((p) => (
+        <circle
+          key={p.key}
+          cx={p.at[0]}
+          cy={p.at[1]}
+          r={p.radius}
+          fill="none"
+          stroke="var(--color-court-400)"
+          strokeWidth={0.25}
+          opacity={p.opacity}
+        />
+      ))}
+      {[...frame.players]
+        .sort((a, b) => Number(!isDefense(a.id)) - Number(!isDefense(b.id)))
+        .map((p) => (
+          <PlayerFigure key={p.id} pose={p} holding={holding && p.id === holder.id} />
+        ))}
+      <g
+        transform={`translate(${frame.ballInHand[0].toFixed(3)} ${frame.ballInHand[1].toFixed(3)}) scale(${frame.ballScale.toFixed(3)})`}
+        data-ball
+      >
+        <circle r={0.62} fill="var(--color-court-400)" stroke="var(--color-night)" strokeWidth={0.1} />
+        <path d="M -0.62 0 L 0.62 0 M 0 -0.62 L 0 0.62" stroke="var(--color-night)" strokeWidth={0.08} />
+      </g>
+    </>
+  );
+}
+
+/** A figure's measurements in feet, in its own frame (facing up): a little wider than a player, to read. */
+const FIGURE = {
+  shoulders: { rx: 2.05, ry: 1.25 },
+  head: { y: -0.85, r: 0.55 },
+  foot: { x: 2.25 },
+  arm: { from: 1.6, to: [2.65, -1.3] as const },
+};
+
+/** Hair seen from above: one dark tone in both themes, so heads read on the orange and blue jerseys. */
+const HEAD = "#2b211c";
+
+/**
+ * A player from above: shoulders as a rounded oval with the jersey number on the back, the head toward where he
+ * faces. Offense wears solid orange; defense an outlined, tinted blue jersey, so the two differ without color.
+ * Planted players (a screener, the defender on the ball) show their feet wide; the defender on the ball has his
+ * arms out.
+ */
+function PlayerFigure({ pose, holding }: { pose: FigurePose; holding: boolean }) {
+  const defense = isDefense(pose.id);
+  const color = defense ? "var(--color-sky-400)" : "var(--color-court-400)";
+  const number = defense ? pose.id.slice(1) : pose.id;
+  const { shoulders, head, foot, arm } = FIGURE;
+  const r = (pose.facing * Math.PI) / 180;
+  // The number sits on the back, behind the head, but stays upright to be read.
+  const back: Point = [-Math.sin(r) * 0.4, Math.cos(r) * 0.4];
+  return (
+    <g transform={`translate(${pose.at[0].toFixed(3)} ${pose.at[1].toFixed(3)})`} data-player={pose.id}>
+      <g transform={`rotate(${pose.facing.toFixed(2)})`}>
+        {pose.wide &&
+          [-1, 1].map((side) => (
+            <rect
+              key={side}
+              x={side * foot.x - 0.33}
+              y={-0.25}
+              width={0.66}
+              height={1.1}
+              rx={0.33}
+              fill={color}
+              opacity={0.6}
+            />
+          ))}
+        {pose.arms &&
+          [-1, 1].map((side) => (
+            <g key={side}>
+              <path
+                d={`M ${side * arm.from} -0.25 L ${side * arm.to[0]} ${arm.to[1]}`}
+                stroke={color}
+                strokeWidth={0.45}
+                strokeLinecap="round"
+              />
+              <circle cx={side * arm.to[0]} cy={arm.to[1]} r={0.32} fill={color} />
+            </g>
+          ))}
+        {holding && <path d="M 1.45 -0.3 L 1.25 -1.05" stroke={color} strokeWidth={0.5} strokeLinecap="round" />}
+        <ellipse
+          rx={shoulders.rx}
+          ry={shoulders.ry}
+          fill={defense ? "var(--color-card)" : color}
+          stroke={color}
+          strokeWidth={defense ? 0.36 : 0.15}
+        />
+        {defense && <ellipse rx={shoulders.rx} ry={shoulders.ry} fill={color} opacity={0.22} />}
+        <circle cy={head.y} r={head.r} fill={HEAD} stroke={color} strokeWidth={0.14} />
+      </g>
+      <text
+        x={back[0]}
+        y={back[1]}
+        textAnchor="middle"
+        dy="0.36em"
+        fontSize={1.4}
+        fontWeight={800}
+        fill={defense ? "currentColor" : "var(--color-night)"}
+      >
+        {number}
+      </text>
+    </g>
   );
 }
 
@@ -364,34 +568,40 @@ function Ball({ at }: { at: Point }) {
 }
 
 /** What each mark means, drawn the way the board draws it. */
-function Legend({ hasDefense }: { hasDefense: boolean }) {
+function Legend({ hasDefense, style }: { hasDefense: boolean; style: BoardStyle }) {
   const { t } = useI18n();
   const items: { key: string; label: string; icon: React.ReactNode }[] = [
     {
       key: "offense",
       label: t("glossary.play.legend.offense"),
-      icon: (
-        <g transform="translate(3 0)">
-          <circle r={2.2} fill="var(--color-card)" stroke="var(--color-court-400)" strokeWidth={0.45} />
-          <text textAnchor="middle" dy="0.36em" fontSize={2.6} fontWeight={700} fill="currentColor">
-            1
-          </text>
-        </g>
-      ),
+      icon:
+        style === "figures" ? (
+          <LegendFigure defense={false} />
+        ) : (
+          <g transform="translate(3 0)">
+            <circle r={2.2} fill="var(--color-card)" stroke="var(--color-court-400)" strokeWidth={0.45} />
+            <text textAnchor="middle" dy="0.36em" fontSize={2.6} fontWeight={700} fill="currentColor">
+              1
+            </text>
+          </g>
+        ),
     },
     ...(hasDefense
       ? [
           {
             key: "defense",
             label: t("glossary.play.legend.defense"),
-            icon: (
-              <path
-                d="M 1.4 -1.6 L 4.6 1.6 M 4.6 -1.6 L 1.4 1.6"
-                stroke="var(--color-sky-400)"
-                strokeWidth={0.6}
-                strokeLinecap="round"
-              />
-            ),
+            icon:
+              style === "figures" ? (
+                <LegendFigure defense />
+              ) : (
+                <path
+                  d="M 1.4 -1.6 L 4.6 1.6 M 4.6 -1.6 L 1.4 1.6"
+                  stroke="var(--color-sky-400)"
+                  strokeWidth={0.6}
+                  strokeLinecap="round"
+                />
+              ),
           },
         ]
       : []),
@@ -452,6 +662,24 @@ function Legend({ hasDefense }: { hasDefense: boolean }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A figure for the legend: solid orange for offense, outlined blue for defense. */
+function LegendFigure({ defense }: { defense: boolean }) {
+  const color = defense ? "var(--color-sky-400)" : "var(--color-court-400)";
+  return (
+    <g transform="translate(3.5 0.3)">
+      <ellipse
+        rx={3.2}
+        ry={1.9}
+        fill={defense ? "var(--color-card)" : color}
+        stroke={color}
+        strokeWidth={defense ? 0.55 : 0.2}
+      />
+      {defense && <ellipse rx={3.2} ry={1.9} fill={color} opacity={0.16} />}
+      <circle cy={-0.6} r={1.1} fill={HEAD} />
+    </g>
   );
 }
 

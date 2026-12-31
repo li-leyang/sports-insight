@@ -384,6 +384,13 @@ export const zh: Messages = {
       goToStep: "跳到第 {n} 步",
       assumptions: "前提假设：",
       reducedMotion: "设备开启了“减少动态效果”，动画已关闭，可逐步查看。",
+      style: {
+        label: "图示样式",
+        figures: "球员",
+        board: "战术板",
+        figuresNote: "球员以俯视人形显示：进攻方（O）穿实心橙色球衣，防守方（D）穿蓝色描边球衣。",
+        boardNote: "战术板记法：进攻方（O）为带号码的圆圈，防守方（D）为 X。",
+      },
       legend: {
         label: "图例",
         offense: "进攻",

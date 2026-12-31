@@ -113,10 +113,62 @@ export interface Mark {
   opacity: number;
 }
 
+/** A player as the figure style draws him: where, which way he faces, and his stance. */
+export interface FigurePose {
+  id: PlayerId;
+  at: Point;
+  /** Degrees clockwise from facing the baseline (see PlayerSpot.facing). */
+  facing: number;
+  /** Planted with a wide base: a screener setting his screen, or the defender on the ball. */
+  wide: boolean;
+  /** Arms out: the defender on the ball. */
+  arms: boolean;
+}
+
 export interface Frame {
-  players: { id: PlayerId; at: Point }[];
+  players: FigurePose[];
+  /** The ball on the coaching board: on its holder's hip. */
   ball: Point;
+  /** The ball for the figures: in the holder's hand, or in the air on a pass. */
+  ballInHand: Point;
+  /** Above 1 while it bounces on a dribble (seen from above, a ball coming up looks bigger). */
+  ballScale: number;
+  /** The moment a screen lands: a ring at the point of contact, growing and fading. */
+  pulses: { key: string; at: Point; radius: number; opacity: number }[];
   marks: Mark[];
+}
+
+const RIM: Point = [0, 5.25];
+/** The direction from `a` to `b`, in degrees clockwise from facing the baseline. */
+const heading = (a: Point, b: Point) => (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI;
+/** Turns the short way round from `a` to `b`. */
+function lerpAngle(a: number, b: number, t: number): number {
+  const d = ((((b - a) % 360) + 540) % 360) - 180;
+  return a + d * t;
+}
+const angleBetween = (a: number, b: number) => Math.abs(((((b - a) % 360) + 540) % 360) - 180);
+const rotate = ([x, y]: Point, degrees: number): Point => {
+  const r = (degrees * Math.PI) / 180;
+  return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+};
+
+/** Where the ball sits in a figure's hand, in the figure's own frame (facing up): right hand, in front. */
+const HAND: Point = [1.25, -1.35];
+
+/**
+ * Which way a player faces once a step's moves are done, unless the data says (`facing`): the ball handler
+ * faces the rim, a screener the defender he screens (or his spot), everyone else, offense and defense, the ball.
+ */
+export function restingFacing(step: PlayStep, id: PlayerId): number {
+  const spot = step.players.find((p) => p.id === id)!;
+  if (spot.facing !== undefined) return spot.facing;
+  const screen = step.actions.find(
+    (a): a is Extract<PlayAction, { type: "screen" }> => a.type === "screen" && a.player === id,
+  );
+  const target = screen ? (screen.on ? spotOf(step, screen.on) : screen.toward) : undefined;
+  if (target) return heading(spot.at, target);
+  if (spot.ball) return heading(spot.at, RIM);
+  return heading(spot.at, spotOf(step, holderOf(step)));
 }
 
 /** What the board shows `progress` (0 to 1) of the way through the moves of step `index`. */
@@ -124,18 +176,67 @@ export function frameAt(play: Play, index: number, progress: number): Frame {
   const step = play.steps[index];
   const before = previousStep(play, index);
   const t = easeInOut(clamp01(progress));
+  const onBefore = (id: PlayerId) => before.players.some((p) => p.id === id);
 
-  const position = (id: PlayerId): Point => {
-    const from = before.players.some((p) => p.id === id) ? spotOf(before, id) : spotOf(step, id);
-    return quadratic(from, moveOf(step, id)?.via, spotOf(step, id), t);
-  };
-  const players = step.players.map((p) => ({ id: p.id, at: position(p.id) }));
+  const startOf = (id: PlayerId) => (onBefore(id) ? spotOf(before, id) : spotOf(step, id));
+  const position = (id: PlayerId): Point => quadratic(startOf(id), moveOf(step, id)?.via, spotOf(step, id), t);
 
   const passer = holderOf(before);
   const receiver = holderOf(step);
+  const holderNow = t < 0.5 ? passer : receiver;
+  const holderAt = position(holderNow);
+  // The defender on the ball: the nearest one, if he is close enough to guard it.
+  const defenders = step.players
+    .filter((p) => isDefense(p.id))
+    .map((p) => ({ id: p.id, d: distance(position(p.id), holderAt) }));
+  const onBall = defenders.sort((a, b) => a.d - b.d).find((d) => d.d < 6.5)?.id;
+
+  const facingOf = (id: PlayerId): number => {
+    const end = restingFacing(step, id);
+    const resting = lerpAngle(onBefore(id) ? restingFacing(before, id) : end, end, t);
+    const move = moveOf(step, id);
+    const from = startOf(id);
+    const to = spotOf(step, id);
+    if (distance(from, to) < 1 || t <= 0 || t >= 1) return resting;
+    // Turn toward where he runs, most in mid-run; a defender sliding or backpedaling keeps his eyes on the ball.
+    const via = move?.via;
+    const velocity: Point = via
+      ? [
+          2 * (1 - t) * (via[0] - from[0]) + 2 * t * (to[0] - via[0]),
+          2 * (1 - t) * (via[1] - from[1]) + 2 * t * (to[1] - via[1]),
+        ]
+      : [to[0] - from[0], to[1] - from[1]];
+    const running = heading([0, 0], velocity);
+    let weight = clamp01(Math.sin(Math.PI * t) * 1.6);
+    if (isDefense(id)) weight = angleBetween(resting, running) > 100 ? 0 : weight * 0.6;
+    return lerpAngle(resting, running, weight);
+  };
+
+  const players: FigurePose[] = step.players.map((p) => {
+    const screening = step.actions.some((a) => a.type === "screen" && a.player === p.id);
+    const settled = !moveOf(step, p.id) || distance(startOf(p.id), spotOf(step, p.id)) < 0.5 || t > 0.6;
+    return {
+      id: p.id,
+      at: position(p.id),
+      facing: facingOf(p.id),
+      wide: (screening && settled) || p.id === onBall,
+      arms: p.id === onBall,
+    };
+  });
+  const pose = (id: PlayerId) => players.find((p) => p.id === id)!;
+
   const ballOn = (at: Point): Point => [at[0] + BALL_OFFSET[0], at[1] + BALL_OFFSET[1]];
   const ball = lerp(ballOn(position(passer)), ballOn(position(receiver)), t);
+  const handOf = (id: PlayerId): Point => {
+    const { at, facing } = pose(id);
+    const [x, y] = rotate(HAND, facing);
+    return [at[0] + x, at[1] + y];
+  };
+  const ballInHand = passer === receiver ? handOf(passer) : lerp(handOf(passer), handOf(receiver), t);
+  const dribbling = step.actions.some((a) => a.type === "dribble") && t > 0 && t < 1;
+  const ballScale = dribbling ? 1 + 0.22 * Math.abs(Math.sin(Math.PI * 7 * t)) : 1;
 
+  const pulses: Frame["pulses"] = [];
   const marks: Mark[] = [];
   step.actions.forEach((action, i) => {
     const key = `${index}-${i}`;
@@ -171,6 +272,10 @@ export function frameAt(play: Play, index: number, progress: number): Frame {
         ],
         opacity: moved ? clamp01((t - 0.55) / 0.45) : t,
       });
+      // Contact: as the screener arrives, or early in the step when he is already there.
+      const pulse = (t - (moved ? 0.7 : 0.25)) / 0.3;
+      if (pulse > 0 && pulse < 1)
+        pulses.push({ key, at: along(PLAYER_RADIUS * 0.9), radius: 0.6 + 1.8 * pulse, opacity: 0.7 * (1 - pulse) });
       return;
     }
     const line = trimEnd(path, PLAYER_RADIUS + 0.4);
@@ -184,7 +289,7 @@ export function frameAt(play: Play, index: number, progress: number): Frame {
     });
   });
 
-  return { players, ball, marks };
+  return { players, ball, ballInHand, ballScale, pulses, marks };
 }
 
 /** The board's clock: the step on show, how far through its moves (0 to 1) and how long it has been held. */

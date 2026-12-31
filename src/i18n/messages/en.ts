@@ -392,6 +392,14 @@ export const en = {
       goToStep: "Go to step {n}",
       assumptions: "Assumptions:",
       reducedMotion: "Animation is off (your device asks for reduced motion): step through it.",
+      style: {
+        label: "Diagram style",
+        figures: "Players",
+        board: "Board",
+        figuresNote:
+          "Players are drawn as figures from above: offense (O) in solid orange jerseys, defense (D) in outlined blue jerseys.",
+        boardNote: "Coaching-board notation: offense (O) as numbered circles, defense (D) as X marks.",
+      },
       legend: {
         label: "Key",
         offense: "Offense",
