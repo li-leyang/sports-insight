@@ -14,6 +14,10 @@
 // (E2E_COUNT_MISMATCH drops one, E2E_FREE_QUOTA is refused for the daily free quota).
 // GET /espn/summary?event=<id> stands in for ESPN's live game (ESPN_LIVE_BASE_URL): a game a test scripted with
 // PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
+// Weather (OPEN_METEO_FORECAST_URL, OPEN_METEO_GEOCODE_URL, NWS_ALERTS_URL): GET /open-meteo/forecast,
+// /open-meteo/geocode and /nws/alerts stand in for Open-Meteo and the National Weather Service. "E2E Snowfield",
+// a made-up town, has heavy snow the day after tomorrow, a big swing in temperature the day after, and a Winter
+// Storm Warning over both (dates from today, in its time zone); every other place gets the real services' answer.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
 // the tests to check what the app sent (tests run side by side, so each marks its own).
 //
@@ -379,6 +383,105 @@ const ESPN_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/n
 
 const REDIRECTS = { preview: SEARCH_URL, injuries: FETCH_URL };
 
+/** The made-up town the weather tests plan a trip to. */
+const SNOWFIELD = { name: "E2E Snowfield", latitude: 46.123, longitude: -101.456, timezone: "America/Chicago" };
+const OPEN_METEO_FORECAST = "https://api.open-meteo.com/v1/forecast";
+const OPEN_METEO_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
+const NWS_ALERTS = "https://api.weather.gov/alerts/active";
+
+/** `YYYY-MM-DD` in Snowfield, `n` days from today. */
+function snowfieldDay(n) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: SNOWFIELD.timezone }).format(new Date());
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Sixteen days in Snowfield: mild, then 22 cm of snow on day 2, and a thaw of 15° on day 3. */
+function snowfieldForecast() {
+  const days = Array.from({ length: 16 }, (_, i) =>
+    i === 2
+      ? { code: 75, max: -3, min: -9, snow: 22 }
+      : i === 3
+        ? { code: 3, max: 12, min: 2, snow: 0 }
+        : { code: 3, max: 2, min: -4, snow: 0 },
+  );
+  return {
+    timezone: SNOWFIELD.timezone,
+    current: { temperature_2m: 1, weather_code: 3 },
+    daily: {
+      time: days.map((_, i) => snowfieldDay(i)),
+      weather_code: days.map((d) => d.code),
+      temperature_2m_max: days.map((d) => d.max),
+      temperature_2m_min: days.map((d) => d.min),
+      precipitation_probability_max: days.map((d) => (d.snow ? 95 : 10)),
+      wind_gusts_10m_max: days.map(() => 20),
+      rain_sum: days.map(() => 0),
+      showers_sum: days.map(() => 0),
+      snowfall_sum: days.map((d) => d.snow),
+    },
+  };
+}
+
+/** A Winter Storm Warning over Snowfield from the morning of day 2 to the evening of day 3 (Central time). */
+function snowfieldAlerts() {
+  return {
+    features: [
+      {
+        properties: {
+          id: "urn:oid:e2e.snowfield.winter-storm",
+          event: "Winter Storm Warning",
+          severity: "Severe",
+          status: "Actual",
+          headline: "Winter Storm Warning issued for E2E Snowfield",
+          effective: new Date().toISOString(),
+          onset: `${snowfieldDay(2)}T06:00:00-06:00`,
+          ends: `${snowfieldDay(3)}T18:00:00-06:00`,
+          expires: `${snowfieldDay(3)}T18:00:00-06:00`,
+        },
+      },
+    ],
+  };
+}
+
+/** Answers with JSON. */
+function json(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(typeof body === "string" ? body : JSON.stringify(body));
+}
+
+/** Passes a request on to the real service, as is. */
+function passThrough(res, url, headers = {}) {
+  fetch(url, { headers: { accept: "application/json", ...headers } })
+    .then(async (r) => json(res, r.status, await r.text()))
+    .catch(() => res.writeHead(502).end());
+}
+
+/** The weather stand-ins; true when the request was one of them. */
+function weather(url, res) {
+  if (url.pathname === "/open-meteo/geocode") {
+    if (url.searchParams.get("name") === SNOWFIELD.name)
+      json(res, 200, { results: [{ ...SNOWFIELD, country_code: "US" }] });
+    else passThrough(res, `${OPEN_METEO_GEOCODE}${url.search}`);
+    return true;
+  }
+  if (url.pathname === "/open-meteo/forecast") {
+    const here =
+      url.searchParams.get("latitude") === SNOWFIELD.latitude.toFixed(2) &&
+      url.searchParams.get("longitude") === SNOWFIELD.longitude.toFixed(2);
+    if (here) json(res, 200, snowfieldForecast());
+    else passThrough(res, `${OPEN_METEO_FORECAST}${url.search}`);
+    return true;
+  }
+  if (url.pathname === "/nws/alerts") {
+    if (url.searchParams.get("point") === `${SNOWFIELD.latitude.toFixed(3)},${SNOWFIELD.longitude.toFixed(3)}`)
+      json(res, 200, snowfieldAlerts());
+    else passThrough(res, `${NWS_ALERTS}${url.search}`, { "user-agent": "NBA-Journalist-Insight/1.0" });
+    return true;
+  }
+  return false;
+}
+
 /** Starts the stand-in on a port (0 for any free one); resolves to its server once it listens. */
 export function startMock(port) {
   const requests = [];
@@ -394,6 +497,7 @@ export function startMock(port) {
       res.end(JSON.stringify(found ?? null));
       return;
     }
+    if (req.method === "GET" && weather(url, res)) return;
     if (req.method === "GET" && url.pathname === "/health") {
       res.end("ok");
       return;
