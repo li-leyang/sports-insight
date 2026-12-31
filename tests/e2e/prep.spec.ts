@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { adminClient, ensureAccount, isLocalSupabase, mockAiPort, signIn } from "./auth";
 import { seedBrief } from "./brief-seed";
 
@@ -35,14 +35,22 @@ async function resetPreps() {
   expect((await admin.from("pregame_prep_runs").delete().eq("user_id", userId)).error).toBeNull();
 }
 
+/**
+ * Clicks a link and waits for the page it opens. The team page and Today stream their games in, and a click that
+ * lands while that part is still hydrating can be dropped with no navigation at all (seen in CI traces on the
+ * phone), so it clicks again until the address changes.
+ */
+async function follow(page: Page, link: Locator, url: RegExp) {
+  await expect(async () => {
+    if (!url.test(page.url())) await link.click();
+    await expect(page).toHaveURL(url, { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /** An upcoming Lakers game's page, opened from the team page's schedule. */
 async function openGame(page: Page): Promise<string> {
   await page.goto("/en/teams/13");
-  await page
-    .getByRole("link", { name: /^Pregame prep for / })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/en\/games\/\d+$/);
+  await follow(page, page.getByRole("link", { name: /^Pregame prep for / }).first(), /\/en\/games\/\d+$/);
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 }
 
@@ -206,8 +214,7 @@ test("the next game on Today opens its prep", async ({ page }) => {
   await admin.from("my_games").delete().eq("user_id", userId);
   expect((await admin.from("my_games").insert({ user_id: userId, game_id: gameId, team_id: "13" })).error).toBeNull();
   await page.goto("/en");
-  await page.getByRole("link", { name: "Pregame broadcast prep" }).click();
-  await expect(page).toHaveURL(new RegExp(`/en/games/${gameId}$`));
+  await follow(page, page.getByRole("link", { name: "Pregame broadcast prep" }), new RegExp(`/en/games/${gameId}$`));
   await admin.from("my_games").delete().eq("user_id", userId);
 });
 
