@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUserClient } from "@/lib/auth";
+import { tripSchema } from "./schema";
 
-/** Trips show on the Trips page and on Today (travel today); other pages keep their cached data. */
+/** Trips show on the Trips page, the calendar and Today (travel today); other pages keep their cached data. */
 function refreshTripPages() {
   revalidatePath("/[locale]", "page");
   revalidatePath("/[locale]/trips", "page");
+  revalidatePath("/[locale]/calendar", "page");
 }
 
 export type FormState = { ok: boolean; error?: boolean };
@@ -30,16 +32,6 @@ function done(): FormState {
   refreshTripPages();
   return { ok: true };
 }
-
-const tripSchema = z
-  .object({
-    id: z.union([id, z.literal("")]),
-    name: z.string().trim().min(1).max(200),
-    city: text(120),
-    starts_on: day,
-    ends_on: day,
-  })
-  .refine((t) => t.ends_on >= t.starts_on);
 
 export async function saveTrip(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = tripSchema.safeParse(fields(form, ["id", "name", "city", "starts_on", "ends_on"]));

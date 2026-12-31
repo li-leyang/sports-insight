@@ -67,7 +67,20 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Games in the home city (set in **Profile**) need no travel.
 - Each day shows the weather; severe weather and US National Weather Service warnings are flagged, about two weeks ahead.
 - NBA key dates and Chinese and US holidays are shown, and each holiday set can be hidden.
-- Tap a day, then **Add**, for an interview or personal event.
+- Tap a day, then **Add**, for an event, a travel day, a trip, or a flight on that day's trip; **Add event** and **Add trip** are in the header too.
+- A trip's row in a day's details edits it, adds a flight or deletes it; a travel day's row moves it to another day, drops it (she drives, or stays on) or puts it back.
+- Games in one city on a booked trip are one stay, however far apart: she doesn't fly home in between.
+- Clashes are checked at each item's real time in its own time zone (a covered game takes from two hours before tip-off to an hour after the final; an event lasts to its end time, else an hour; a flight from an hour before departure to landing):
+  - **Two cities in one day**: two covered games on a day in different cities.
+  - **Two cities on one trip**: a booked trip whose games aren't all in its city; the Knicks and the Nets, or the Lakers and the Clippers, are one city.
+  - **At the same time**: a game, event or flight while she is busy with another; an interview fits before tip-off or after the final, just not during the game.
+  - **On a travel day**: an event on a day she spends getting somewhere.
+- A clash shows on its days, is counted above the month, and its card says why and offers fixes: drop a game, change or delete the event, travel on another day, shorten the trip, or split it in two with a travel day between the cities; **Keep it** keeps it knowingly, with **Undo**.
+- Adding a game, an event or a trip that clashes is refused with the reasons until **Add anyway** or **Save anyway**; the game picker marks the games that would clash before they are tapped.
+- Events are interviews, team practices, other games she goes to without covering them, travel, NBA key days, personal or anything else.
+- Drag the first or last day of a trip, a stay or an event to change its days (on a phone, hold the day first); clashes show as it moves, and one that clashes opens its form to save anyway.
+- An event on a travel day her games call for takes that day: the form moves the travel to the day before or after (her pick, defaulting to arriving early for work there and leaving after something at home), or keeps both.
+- How it works is in [calendar.md](calendar.md).
 - **Trips** keeps flights and hotels with the trip city's weather.
 - **Connect Gmail** imports booking emails from American, Delta, United, Southwest, Alaska, JetBlue, Marriott, Hilton, Hyatt and IHG; **Add from an email** takes a saved `.eml` file or pasted text.
 - How imports work is in [travel.md](travel.md).
@@ -76,6 +89,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 - **Profile** keeps home city, name, phone, United MileagePlus and Marriott Bonvoy numbers (shown with a copy button in Trips), and the password.
 - **Social** has a card each for Rednote, Instagram, Weibo and TikTok.
+- The bell in the top bar lists what is new, unread first; an item is read once the mouse rests on it, it is tapped, or on a phone it has been in view in the open list for a moment, and **Mark all read** clears the rest.
+  What has been read is kept with the account, so its dot is gone on every device.
 - **Notifications** are turned on per device from Today or **Profile → Notification settings**: a morning brief (08:00 by default) and breaking news, with quiet hours (00:00 to 07:00 by default) that hold everything but trades.
 - A story is pushed once, and at most three breaking pushes go out an hour.
 

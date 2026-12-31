@@ -1,5 +1,5 @@
 import { type BrowserContext, devices, expect, type Page, test } from "@playwright/test";
-import { E2E_EMAIL } from "./auth";
+import { adminClient, E2E_EMAIL } from "./auth";
 import { test as ownTest } from "./own-account";
 
 /** The league's time zone: its day (ESPN's scoreboard date) runs from midnight Eastern to after the last game. */
@@ -1100,7 +1100,6 @@ test.describe("trending", () => {
     await page.goto("/zh");
     await page.evaluate(() => {
       localStorage.setItem("trending:seen", "{}");
-      localStorage.setItem("trending:read", "{}");
       localStorage.setItem("trending:announced", "{}");
     });
     await page.reload();
@@ -1133,84 +1132,207 @@ test.describe("trending", () => {
     await expect(page.getByRole("button", { name: /条未读/ })).toHaveCount(0);
   });
 
-  test("on Trending nothing stays unread, even an entry the page's own read of the lists missed", async ({ page }) => {
-    // The alert and the page read the lists at different moments: here the alert finds one the page doesn't list.
-    let checks = 0;
-    await page.route("**/api/trending", (route) => {
-      checks++;
-      return route.fulfill({
-        json: { items: [{ key: "douyin:e2e-not-on-page", platform: "douyin", title: "E2E 页面上没有的话题" }] },
+  // What she reads is kept on her account, so these start from an account of their own with nothing read.
+  ownTest(
+    "on Trending nothing stays unread, even an entry the page's own read of the lists missed",
+    async ({ page, account }) => {
+      // The alert and the page read the lists at different moments: here the alert finds one the page doesn't list.
+      let checks = 0;
+      await page.route("**/api/trending", (route) => {
+        checks++;
+        return route.fulfill({
+          json: { items: [{ key: "douyin:e2e-not-on-page", platform: "douyin", title: "E2E 页面上没有的话题" }] },
+        });
       });
-    });
-    await page.goto("/zh/calendar");
-    await page.evaluate(() => {
-      localStorage.setItem("trending:seen", "{}");
-      localStorage.setItem("trending:read", "{}");
-      localStorage.setItem("trending:announced", "{}");
-    });
-    await page.goto("/zh/trending");
-    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
-    await expect.poll(() => checks).toBeGreaterThan(0);
-    const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
-    await expect(bell).toHaveAccessibleName("通知");
-    // And it stays read elsewhere.
-    await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
-    await expect(page).toHaveURL(/\/zh\/calendar$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(bell).toHaveAccessibleName("通知");
-  });
+      await freshBrowser(page);
+      await page.goto("/zh/trending");
+      await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+      await expect.poll(() => checks).toBeGreaterThan(0);
+      const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+      await expect(bell).toHaveAccessibleName("通知");
+      // Read on her account, so it stays read elsewhere, and on her other devices.
+      await expect.poll(() => readKeys(account)).toEqual(["trending:douyin:e2e-not-on-page"]);
+      await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
+      await expect(page).toHaveURL(/\/zh\/calendar$/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(bell).toHaveAccessibleName("通知");
+    },
+  );
 
-  test("new entries are notifications that say what they are, and the toast goes once the reader opens Trending", async ({
-    page,
-  }) => {
-    // Two new entries, from a list the alert watches, whatever is on the lists today.
-    await page.route("**/api/trending", (route) =>
-      route.fulfill({
-        json: {
-          items: [
-            { key: "douyin:e2e-1", platform: "douyin", title: "E2E 测试话题一" },
-            { key: "douyin:e2e-2", platform: "douyin", title: "E2E 测试话题二" },
-          ],
-        },
-      }),
-    );
-    await page.goto("/zh/calendar");
-    await page.evaluate(() => {
-      localStorage.setItem("trending:seen", "{}");
-      localStorage.setItem("trending:read", "{}");
-      localStorage.setItem("trending:announced", "{}");
-    });
-    await page.reload();
-    const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题一" });
-    await expect(toast).toBeVisible();
-    await expect(toast).toHaveCount(1);
-    await expect(toast).toContainText("抖音热榜 · 新上榜");
-    await expect(toast).toContainText("另有 1 条");
+  ownTest(
+    "new entries are notifications that say what they are, and the toast goes once the reader opens Trending",
+    async ({ page, account }) => {
+      void account;
+      // Two new entries, from a list the alert watches, whatever is on the lists today.
+      await mockAlerts(page, 2);
+      await freshBrowser(page);
+      await page.reload();
+      const toast = page.getByRole("status").filter({ hasText: "E2E 测试话题 1" });
+      await expect(toast).toBeVisible();
+      await expect(toast).toHaveCount(1);
+      await expect(toast).toContainText("抖音热榜 · 新上榜");
+      await expect(toast).toContainText("另有 1 条");
 
-    // The bell: two unread, each with where it trends and what it says. Opening the panel reads them.
-    const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
-    await expect(bell).toHaveAccessibleName("通知，2 条未读");
-    await bell.click();
-    const panel = page.getByRole("dialog", { name: "通知" });
-    for (const title of ["E2E 测试话题一", "E2E 测试话题二"])
-      await expect(panel.getByRole("link").filter({ hasText: title })).toContainText("抖音热榜 · 新上榜");
-    // The panel has what the toast said, so the toast steps aside; closing the panel reads them.
-    await expect(toast).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(bell).toHaveAccessibleName("通知");
-    await bell.click();
+      // The bell: two unread, each with where it trends and what it says.
+      const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+      await expect(bell).toHaveAccessibleName("通知，2 条未读");
+      await bell.click();
+      const panel = page.getByRole("dialog", { name: "通知" });
+      for (const title of ["E2E 测试话题 1", "E2E 测试话题 2"])
+        await expect(panel.getByRole("link").filter({ hasText: title })).toContainText("抖音热榜 · 新上榜");
+      // The panel has what the toast said, so the toast steps aside. Opening it reads nothing by itself.
+      await expect(toast).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await bell.click();
 
-    // Into Trending from the panel, not the toast: the toast still goes, and stays gone on the next tab.
-    await panel.getByRole("link").filter({ hasText: "E2E 测试话题一" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
-    await expect(panel).toHaveCount(0);
-    await expect(toast).toHaveCount(0);
-    await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
-    await expect(page).toHaveURL(/\/zh\/calendar$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(toast).toHaveCount(0);
-  });
+      // Into Trending from the panel, not the toast: the toast still goes, and stays gone on the next tab.
+      await panel.getByRole("link").filter({ hasText: "E2E 测试话题 1" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "热搜" })).toBeVisible();
+      await expect(panel).toHaveCount(0);
+      await expect(toast).toHaveCount(0);
+      await expect(bell).toHaveAccessibleName("通知");
+      await page.getByRole("link", { name: "日程" }).filter({ visible: true }).first().click();
+      await expect(page).toHaveURL(/\/zh\/calendar$/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(toast).toHaveCount(0);
+    },
+  );
+
+  ownTest(
+    "an item the mouse rests on loses its dot and the count drops, for good; passing over it reads nothing",
+    async ({ page, account }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "hovering needs a mouse");
+      // The clock is the test's, so how long the mouse rests is exact.
+      await page.clock.install();
+      await mockAlerts(page, 3);
+      await freshBrowser(page);
+      await page.reload();
+      await page.clock.runFor(2_000); // the alert's first check
+      const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+      await expect(bell).toHaveAccessibleName("通知，3 条未读");
+      await bell.click();
+      const panel = page.getByRole("dialog", { name: "通知" });
+      const row = (n: number) => panel.getByRole("link").filter({ hasText: new RegExp(`E2E 测试话题 ${n}$`) });
+      const dot = (n: number) => row(n).getByRole("img", { name: "未读" });
+      await expect(dot(1)).toBeVisible();
+
+      // Passing over the second on the way to the first reads neither.
+      await row(2).hover();
+      await page.clock.runFor(100);
+      await row(1).hover();
+      await page.clock.runFor(100);
+      await expect(dot(2)).toBeVisible();
+      await expect(dot(1)).toBeVisible();
+      // Resting on the first reads it: its dot goes, the count drops, and it keeps its place in the list.
+      await page.clock.runFor(300);
+      await expect(dot(1)).toHaveCount(0);
+      await expect(dot(2)).toBeVisible();
+      await expect(bell).toHaveAccessibleName("通知，2 条未读");
+      await expect(panel.getByRole("listitem").first()).toContainText("E2E 测试话题 1");
+      await expect(row(1).locator("span.line-clamp-2")).not.toHaveClass(/font-semibold/);
+
+      // Saved on her account, so it is still read after a reload.
+      await page.clock.runFor(500);
+      await expect.poll(() => readKeys(account)).toEqual(["trending:douyin:e2e-1"]);
+      await page.reload();
+      await page.clock.runFor(2_000);
+      await expect(bell).toHaveAccessibleName("通知，2 条未读");
+      await bell.click();
+      await expect(dot(1)).toHaveCount(0);
+      // Read first, last in the list now.
+      await expect(panel.getByRole("listitem").last()).toContainText("E2E 测试话题 1");
+
+      // Mark all read clears the rest.
+      await panel.getByRole("button", { name: "全部已读" }).click();
+      await expect(panel.getByRole("img", { name: "未读" })).toHaveCount(0);
+      await expect(bell).toHaveAccessibleName("通知");
+      await expect(panel.getByRole("button", { name: "全部已读" })).toHaveCount(0);
+      await page.clock.runFor(500);
+      await expect.poll(() => readKeys(account)).toHaveLength(3);
+    },
+  );
+
+  ownTest(
+    "on a phone, a tap reads an item, and so does scrolling it into view in the open list",
+    async ({ page, account }, testInfo) => {
+      test.skip(testInfo.project.name !== "phone", "touch");
+      await page.clock.install();
+      await mockAlerts(page, 20);
+      await freshBrowser(page);
+      await page.reload();
+      await page.clock.runFor(2_000);
+      const bell = page.getByRole("button", { name: /^通知/ }).filter({ visible: true });
+      await expect(bell).toHaveAccessibleName("通知，20 条未读");
+      // A tapped item's link is held back here, so its panel stays to be looked at.
+      await page.evaluate(() =>
+        document.addEventListener(
+          "click",
+          (e) => (e.target as Element).closest("[data-key]") && e.preventDefault(),
+          true,
+        ),
+      );
+      await bell.tap();
+      const panel = page.getByRole("dialog", { name: "通知" });
+      const row = (n: number) => panel.getByRole("link").filter({ hasText: new RegExp(`E2E 测试话题 ${n}$`) });
+      const dot = (n: number) => row(n).getByRole("img", { name: "未读" });
+      await expect(dot(1)).toBeVisible();
+
+      // A tap reads it at once.
+      await row(2).tap();
+      await expect(dot(2)).toHaveCount(0);
+      await expect(dot(1)).toBeVisible();
+      await page.goto("/zh/calendar");
+      await page.clock.runFor(2_000);
+      await bell.tap();
+
+      // The items in view are read after a moment there; the last, below the fold, isn't, until it is scrolled to.
+      await expect(dot(20)).toBeAttached();
+      await expect(row(20)).not.toBeInViewport({ ratio: 0.75 });
+      await page.clock.runFor(1_200);
+      await expect(dot(1)).toHaveCount(0);
+      await expect(dot(20)).toBeAttached();
+      await row(20).scrollIntoViewIfNeeded();
+      await page.clock.runFor(500);
+      await expect(dot(20)).toBeAttached(); // not yet: only just shown
+      await page.clock.runFor(800);
+      await expect(dot(20)).toHaveCount(0);
+      await page.clock.runFor(500);
+      await expect.poll(async () => (await readKeys(account)).includes("trending:douyin:e2e-20")).toBe(true);
+      expect(await readKeys(account)).toContain("trending:douyin:e2e-2");
+    },
+  );
 });
+
+/** The alert finds `n` new entries on Douyin's list, "E2E 测试话题 1" first. */
+async function mockAlerts(page: Page, n: number) {
+  await page.route("**/api/trending", (route) =>
+    route.fulfill({
+      json: {
+        items: Array.from({ length: n }, (_, i) => ({
+          key: `douyin:e2e-${i + 1}`,
+          platform: "douyin",
+          title: `E2E 测试话题 ${i + 1}`,
+        })),
+      },
+    }),
+  );
+}
+
+/** A returning reader in this browser who hasn't seen today's lists: what is on them counts as new. */
+async function freshBrowser(page: Page) {
+  await page.goto("/zh/calendar");
+  await page.evaluate(() => {
+    localStorage.setItem("trending:seen", "{}");
+    localStorage.setItem("trending:announced", "{}");
+  });
+}
+
+/** The notifications read on her account, in key order. */
+async function readKeys(account: { admin: ReturnType<typeof adminClient>; id: string }): Promise<string[]> {
+  const { data } = await account.admin.from("notification_reads").select("key").eq("user_id", account.id);
+  return (data ?? []).map((r) => r.key).sort();
+}
 
 test.describe("calendar", () => {
   // Tests that save data use an account of their own (see own-account.ts), so they run on every device, alone.
@@ -1688,14 +1810,12 @@ test.describe("home city and holidays", () => {
       await expect(cell(back).locator("[data-destination]")).toHaveText("San Francisco");
       await open("zh", out);
       await expect(cell(out).locator("[data-destination]")).toHaveText("菲尼克斯");
-      // The day's details list the flight, and offer nothing to add: the trip fills the day. A home day does.
+      // The day's details list the flight and the trip, and still take more: an interview on the trip, say.
       const card = page.getByRole("dialog");
       const addButton = card.getByRole("button", { name: "添加", exact: true });
       await cell(out).click();
       await expect(card.getByText("SFO → PHX")).toBeVisible();
-      await expect(addButton).toHaveCount(0);
-      const homeDay = page.locator("[data-day]:not([data-away])").first();
-      await homeDay.click();
+      await expect(card.getByRole("region", { name: "E2E Phoenix trip" })).toBeVisible();
       await expect(addButton).toBeVisible();
       // The same from the keyboard: focus shows the day's card.
       await page.keyboard.press("Escape");
@@ -1703,7 +1823,7 @@ test.describe("home city and holidays", () => {
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
       await expect(card).toBeVisible();
-      await expect(addButton).toHaveCount(0);
+      await expect(card.getByText("SFO → PHX")).toBeVisible();
       // And on a touch screen, where the day opens in a sheet.
       const phone = await browser.newContext({
         ...phoneDevice,
@@ -1716,9 +1836,6 @@ test.describe("home city and holidays", () => {
         const sheet = tap.getByRole("dialog");
         await tap.locator(`[data-day="${out}"]`).tap();
         await expect(sheet.getByText("SFO → PHX")).toBeVisible();
-        await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
-        await tap.keyboard.press("Escape");
-        await tap.locator("[data-day]:not([data-away])").first().tap();
         await expect(sheet.getByRole("button", { name: "Add", exact: true })).toBeVisible();
       } finally {
         await phone.close();

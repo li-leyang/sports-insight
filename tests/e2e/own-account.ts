@@ -82,7 +82,16 @@ export const test = base.extend<{ account: OwnAccount }, { ownSession: OwnSessio
     const admin = adminClient();
     const { id, email } = ownSession;
     // Empty, whatever the last test on this worker left.
-    for (const table of ["my_games", "trips", "events", "social_accounts", "profiles"] as const) {
+    for (const table of [
+      "my_games",
+      "trips",
+      "events",
+      "travel_day_moves",
+      "calendar_conflict_acks",
+      "social_accounts",
+      "profiles",
+      "notification_reads",
+    ] as const) {
       expect((await admin.from(table).delete().eq("user_id", id)).error).toBeNull();
     }
     await provide({

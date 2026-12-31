@@ -9,7 +9,7 @@ type Json = string | number | boolean | null | { [key: string]: Json | undefined
 
 type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [] };
 
-export type EventType = "travel" | "interview" | "key" | "personal";
+export type EventType = "travel" | "interview" | "practice" | "other_game" | "key" | "personal" | "other";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
 type TripItemSource = "manual" | "email";
@@ -150,6 +150,8 @@ export interface Database {
         team_id: string;
         added_at: string;
       }>;
+      /** Notifications she has read (src/features/notifications), by the notification's key. */
+      notification_reads: Row<{ user_id: string; key: string; read_at: string }>;
       pregame_preps: Row<{
         id: string;
         user_id: string;
@@ -283,9 +285,22 @@ export interface Database {
         type: EventType;
         starts_on: string;
         start_time: string | null;
+        end_time: string | null;
         ends_on: string | null;
         location: string | null;
         notes: string | null;
+        created_at: string;
+      }>;
+      travel_day_moves: Row<{
+        user_id: string;
+        stay_id: string;
+        leg: "in" | "out";
+        day: string | null;
+        updated_at: string;
+      }>;
+      calendar_conflict_acks: Row<{
+        user_id: string;
+        conflict_key: string;
         created_at: string;
       }>;
       trips: Row<{
