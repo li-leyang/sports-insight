@@ -315,7 +315,13 @@ test.describe("News", () => {
           "aria-current",
           "location",
         );
-      } else if (id !== "listen") expect(top).toBeLessThan(60);
+      } else if (id !== "listen") {
+        // At the top, unless the page ends first: on a tall screen the last row of cards can't scroll that far.
+        const atEnd = await page.evaluate(
+          () => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1,
+        );
+        if (!atEnd) expect(top, id).toBeLessThan(60);
+      }
     }
     // A phone's row scrolls sideways instead of overflowing the page.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -420,6 +426,59 @@ test.describe("Today's cards fold", () => {
     await expect(page.getByRole("button", { name: "收起伤病" })).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: "展开昨晚最佳表现" })).toBeVisible();
   });
+
+  test("on the narrowest phone every card's header fits: its stamp gives way, the page never scrolls sideways", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
+    await stubRefresh(page);
+    // An iPhone SE: the title, the stamp, the link and the chevron share the least room.
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const path of ["/en", "/zh"]) {
+      await page.goto(path);
+      await expect(page.getByRole("region", { name: path === "/en" ? "Top stories" : "今日要点" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+      for (const button of await page.locator("main [role=region] button[aria-expanded][aria-controls]").all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x + box.width, `${path}: ${await button.getAttribute("aria-label")}`).toBeLessThanOrEqual(320);
+      }
+    }
+  });
+
+  test.describe("away from the server's zone", () => {
+    // The server runs in UTC; she reads in Beijing, so any time the server and her browser format apart shows.
+    test.use({ timezoneId: "Asia/Shanghai" });
+
+    test("hydrates with no console error, folded or not, in either language", async ({ page, context, baseURL }) => {
+      await stubRefresh(page);
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => {
+        // A logo the network didn't serve is the network's; anything else the page logs is a bug.
+        if (/^Failed to load resource/.test(m.text())) return;
+        if (m.type() === "error" || /hydrat/i.test(m.text())) errors.push(`${m.type()}: ${m.text()}`);
+      });
+      const ids = ["commentators", "injuries", "last-night", "listen", "moves", "scores", "top-stories", "x-trends"];
+      for (const folded of [false, true]) {
+        if (folded) await context.addCookies([{ name: "si-folded", value: ids.join("."), url: baseURL! }]);
+        for (const path of ["/zh", "/en"]) {
+          await page.goto(path);
+          const title = path === "/zh" ? "今日要点" : "Top stories";
+          const button = page
+            .getByRole("region", { name: title, exact: true })
+            .getByRole("button", { name: /^(收起|展开|Collapse|Expand)/ });
+          await expect(button).toHaveAttribute("aria-expanded", String(!folded));
+          // Hydrated: the button answers a tap (then put back).
+          await button.click();
+          await expect(button).toHaveAttribute("aria-expanded", String(folded));
+          await button.click();
+          await expect(button).toHaveAttribute("aria-expanded", String(!folded));
+          await page.waitForLoadState("networkidle");
+          expect(errors, `${path}, ${folded ? "folded" : "unfolded"}`).toEqual([]);
+        }
+      }
+    });
+  });
 });
 
 test.describe("Injuries", () => {
@@ -522,6 +581,11 @@ test.describe("今日要点's digest", () => {
     await expect(digest.getByRole("listitem")).toHaveCount(2);
     const first = digest.getByRole("link", { name: /^E2E-DIGEST：库里膝盖超伸/ });
     await expect(first).toHaveAttribute("href", "#story-e2e_espn_curry");
+    // The Chinese key points first, then the headlines, in Chinese where translated.
+    const card = page.getByRole("region", { name: "今日要点" });
+    const headline = card.locator("h3[lang=zh-CN]").filter({ hasText: "勇士斯蒂芬·库里将接受膝盖核磁共振检查" });
+    await expect(headline).toBeVisible();
+    expect((await digest.boundingBox())!.y).toBeLessThan((await card.locator("h3").first().boundingBox())!.y);
     await first.click();
     await expect(page.locator("#story-e2e_espn_curry")).toBeInViewport();
 

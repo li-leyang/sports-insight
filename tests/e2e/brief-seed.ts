@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "./auth";
 
 /**
  * The Today brief's rows, written the way the ingest writes them (through the token-checked functions of the
@@ -300,6 +301,13 @@ export async function seedBrief() {
       },
     ],
   });
+  // A replayed game keeps its first tip-off (the writer updates the line, not the time): on a database that
+  // outlives a day, move it back to last night, or last night's best goes empty.
+  const { error } = await adminClient()
+    .from("performances")
+    .update({ played_at: ago(20) })
+    .eq("game_id", "401999001");
+  if (error) throw new Error(`performances: ${error.message}`);
   await call("add_media_episodes", {
     episodes: [
       {

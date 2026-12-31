@@ -39,8 +39,10 @@ export function CardHeader({
     );
   return (
     <div className={cn("mb-4 flex items-start justify-between gap-x-3", className)}>
-      {/* Title and stamp wrap within their own box: a stamp alone on its line starts under the title. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      {/* Title and stamp wrap within their own box: a stamp alone on its line starts under the title. The box
+          takes the room the action leaves and asks for none (inline-size containment): a long stamp truncates
+          instead of widening the card, and with it the page, past a phone's screen. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1 [contain:inline-size]">
         {heading}
         {stamp}
       </div>

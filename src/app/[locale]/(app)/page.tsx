@@ -217,11 +217,12 @@ async function Greeting() {
 
 /** When the brief was read, and the refresh it starts on open when that was more than five minutes ago. */
 async function Freshness() {
-  const times = await updatedTimes();
+  const [times, tz] = await Promise.all([updatedTimes(), getTimeZone()]);
   // On phones its line starts at the page's edge, the button first, so a longer label never moves the button.
   return (
     <BriefFreshness
       updatedAt={times.news}
+      timeZone={tz}
       className="max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-end max-sm:[&>button]:-ml-2 max-sm:[&>span]:text-left"
     />
   );
