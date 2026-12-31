@@ -517,7 +517,7 @@ export function CalendarView({
       </Button>
     );
     return (
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {!inSheet && (
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{formatDay(day, locale, { weekday: "long" })}</h2>
@@ -1615,7 +1615,7 @@ function TripRow({
     <section
       aria-label={trip.name}
       data-trip={trip.id}
-      className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-2.5"
+      className="flex min-w-0 items-center gap-3 rounded-2xl bg-white/[0.04] p-2.5"
     >
       <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-trip text-on-trip">
         <Luggage aria-hidden className="size-5" />
