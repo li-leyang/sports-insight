@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, isLocalSupabase } from "./auth";
+import { adminClient, ensureAccount, field, isLocalSupabase } from "./auth";
 
 /**
  * Password accounts, signed out at the start of each test. Each device gets its own account, since these
@@ -16,26 +16,7 @@ test.beforeEach(async ({}, testInfo) => {
 });
 
 /** An allowlisted, confirmed account with `PASSWORD`, created or reset for each test. */
-async function resetAccount() {
-  const admin = adminClient();
-  expect((await admin.from("allowed_emails").upsert({ email })).error).toBeNull();
-  const created = await admin.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
-  if (created.error) {
-    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
-    const user = data.users.find((u) => u.email === email);
-    expect(user).toBeTruthy();
-    const updated = await admin.auth.admin.updateUserById(user?.id ?? "", { password: PASSWORD });
-    expect(updated.error).toBeNull();
-  }
-}
-
-/**
- * A visible field by label. Clicking a tab before the page has hydrated briefly leaves React's hidden
- * copy of the previous form in the page, so plain label lookups can match twice.
- */
-function field(page: Page, label: string | RegExp) {
-  return page.getByLabel(label, typeof label === "string" ? { exact: true } : undefined).filter({ visible: true });
-}
+const resetAccount = () => ensureAccount(email, PASSWORD);
 
 async function signIn(page: Page, password: string) {
   await field(page, "Email").fill(email);
@@ -93,6 +74,20 @@ test("a password reset link opens the new-password page and signs you in", async
   await field(page, "确认密码").fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "保存密码" }).click();
   await expect(page).toHaveURL(/\/zh$/);
+});
+
+test("a one-time sign-in link, even one Supabase mints, doesn't sign in", async ({ page }) => {
+  await resetAccount();
+  // What signInWithOtp would email, asked for straight from Supabase's API rather than through the site.
+  const { data, error } = await adminClient().auth.admin.generateLink({ type: "magiclink", email });
+  expect(error).toBeNull();
+  const tokenHash = data.properties?.hashed_token ?? "";
+  for (const type of ["email", "magiclink"]) {
+    await page.goto(`/en/auth/callback?${new URLSearchParams({ token_hash: tokenHash, type, next: "/en" })}`);
+    await expect(page).toHaveURL(/\/en\/login\?error=link$/);
+  }
+  await page.goto("/en/rankings");
+  await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Frankings$/);
 });
 
 test("the reset page without a valid link goes back to sign-in", async ({ page }) => {

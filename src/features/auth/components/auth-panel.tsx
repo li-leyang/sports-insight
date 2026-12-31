@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Mail, MailCheck } from "lucide-react";
+import { KeyRound, MailCheck } from "lucide-react";
 import { type ReactNode, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -8,23 +8,21 @@ import { PasswordField } from "@/components/ui/password-input";
 import { useI18n } from "@/i18n/client";
 import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import {
-  type AuthState,
-  requestPasswordReset,
-  sendMagicLink,
-  signInWithPassword,
-  signUpWithPassword,
-} from "../actions";
+import { type AuthState, requestPasswordReset, signInWithPassword, signUpWithPassword } from "../actions";
 import { PASSWORD_MAX, PASSWORD_MIN } from "../password";
 
-type Mode = "signIn" | "signUp" | "forgot" | "link";
+type Mode = "signIn" | "signUp" | "forgot";
 type Action = (prev: AuthState, form: FormData) => Promise<AuthState>;
 
-/** Why the visitor is back on the sign-in page: an expired link, or an email that was removed from the list. */
+/**
+ * Why the visitor is back on the sign-in page: an expired confirmation or reset link, or an email that was removed
+ * from the list.
+ */
 export type LoginNotice = "link" | "notAllowed";
 
 /**
- * The sign-in card: password sign-in, account creation, password reset, and a one-time email link.
+ * The sign-in card: email and password sign-in, account creation and password reset. There is no passwordless
+ * option: every way in needs the account's password, or a reset email that sets one.
  * The email typed in one mode carries over to the others. `next` is where to land after signing in.
  */
 export function AuthPanel({ next = "", notice }: { next?: string; notice?: LoginNotice }) {
@@ -64,16 +62,13 @@ export function AuthPanel({ next = "", notice }: { next?: string; notice?: Login
         </>
       ) : (
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {t(mode === "forgot" ? "auth.forgotTitle" : "auth.linkTitle")}
-          </h2>
-          <p className="mt-1 text-sm text-white/60">{t(mode === "forgot" ? "auth.forgotBody" : "auth.linkBody")}</p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("auth.forgotTitle")}</h2>
+          <p className="mt-1 text-sm text-white/60">{t("auth.forgotBody")}</p>
         </div>
       )}
-      {mode === "signIn" && <SignInForm {...shared} onForgot={() => go("forgot")} onLink={() => go("link")} />}
+      {mode === "signIn" && <SignInForm {...shared} onForgot={() => go("forgot")} />}
       {mode === "signUp" && <SignUpForm {...shared} />}
-      {mode === "forgot" && <EmailOnlyForm {...shared} kind="forgot" onBack={() => go("signIn")} />}
-      {mode === "link" && <EmailOnlyForm {...shared} kind="link" onBack={() => go("signIn")} />}
+      {mode === "forgot" && <ForgotForm {...shared} onBack={() => go("signIn")} />}
     </div>
   );
 }
@@ -85,7 +80,7 @@ interface FormProps {
   notice?: LoginNotice;
 }
 
-function SignInForm({ onForgot, onLink, ...props }: FormProps & { onForgot: () => void; onLink: () => void }) {
+function SignInForm({ onForgot, ...props }: FormProps & { onForgot: () => void }) {
   const { t } = useI18n();
   return (
     <AuthForm
@@ -105,14 +100,6 @@ function SignInForm({ onForgot, onLink, ...props }: FormProps & { onForgot: () =
             </button>
           }
         />
-      }
-      footer={
-        <>
-          <Divider label={t("auth.or")} />
-          <Button type="button" variant="secondary" size="lg" onClick={onLink}>
-            <Mail className="size-[18px]" /> {t("auth.useLink")}
-          </Button>
-        </>
       }
     />
   );
@@ -152,12 +139,12 @@ function SignUpForm(props: FormProps) {
   );
 }
 
-function EmailOnlyForm({ kind, onBack, ...props }: FormProps & { kind: "forgot" | "link"; onBack: () => void }) {
+function ForgotForm({ onBack, ...props }: FormProps & { onBack: () => void }) {
   const { t } = useI18n();
   return (
     <AuthForm
-      action={kind === "forgot" ? requestPasswordReset : sendMagicLink}
-      submit={t(kind === "forgot" ? "auth.sendReset" : "auth.send")}
+      action={requestPasswordReset}
+      submit={t("auth.sendReset")}
       {...props}
       footer={
         <Button type="button" variant="ghost" onClick={onBack} className="justify-self-center">
@@ -250,16 +237,6 @@ function Sent({ state, onBack }: { state: Extract<AuthState, { status: "sent" }>
       <Button variant="ghost" onClick={onBack}>
         {t("auth.useAnother")}
       </Button>
-    </div>
-  );
-}
-
-function Divider({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-3 text-xs tracking-wide text-white/40 uppercase" aria-hidden>
-      <span className="h-px flex-1 bg-white/10" />
-      {label}
-      <span className="h-px flex-1 bg-white/10" />
     </div>
   );
 }

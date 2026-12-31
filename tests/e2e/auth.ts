@@ -1,11 +1,17 @@
 /** Shared by the Playwright config and the sign-in setup. */
 import { existsSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 // Next.js reads .env.local for the app; read it here too so the tests see the same Supabase project.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export const E2E_EMAIL = "e2e@example.test";
+/**
+ * The password every test account signs in with (the password tests change their own). The site signs in with
+ * email and password only, so the tests do it the same way.
+ */
+const E2E_PASSWORD = "e2e-court-side-2026";
 export const STORAGE_STATE = "playwright/.auth/user.json";
 /** The stand-in for the model APIs the app talks to in the tests (tests/e2e/mock-ai.mjs). */
 // Next to the Google mock (tests/e2e/google.ts), which takes the app's port + 99.
@@ -25,25 +31,43 @@ export function adminClient() {
 export const isLocalSupabase = /\/\/(localhost|127\.0\.0\.1)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
 
 /**
- * Allowlists and creates an account (confirmed) if needed, and returns its id. Each device gets its own in
- * the tests that change account data, so tests running side by side never share one.
+ * Allowlists and creates an account (confirmed) with `password` if needed, or gives an account made before
+ * the password again, and returns its id. Each device gets its own in the tests that change account data, so
+ * tests running side by side never share one.
  */
-export async function ensureAccount(email: string): Promise<string> {
+export async function ensureAccount(email: string, password = E2E_PASSWORD): Promise<string> {
   const admin = adminClient();
   const allow = await admin.from("allowed_emails").upsert({ email });
   if (allow.error) throw new Error(allow.error.message);
-  const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.data.user) return created.data.user.id;
-  const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  const user = data.users.find((u) => u.email === email);
-  if (!user) throw new Error(`No account for ${email}`);
+  const id = await accountId(email);
+  const updated = await admin.auth.admin.updateUserById(id, { password, email_confirm: true });
+  if (updated.error) throw new Error(`Can't set the password for ${email}: ${updated.error.message}`);
+  return id;
+}
+
+/** The id of the account with this email. */
+async function accountId(email: string): Promise<string> {
+  const { data, error } = await adminClient().auth.admin.listUsers({ perPage: 1000 });
+  const user = data?.users.find((u) => u.email === email);
+  if (!user) throw new Error(`No account for ${email}: ${error?.message ?? "not found"}`);
   return user.id;
 }
 
-/** The one-time sign-in link the email contains, as a path on the site (Supabase's admin API mints it). */
-export async function signInPath(email: string, next: string): Promise<string> {
-  const { data, error } = await adminClient().auth.admin.generateLink({ type: "magiclink", email });
-  if (error || !data.properties?.hashed_token) throw new Error(`No sign-in link for ${email}: ${error?.message}`);
-  const link = new URLSearchParams({ token_hash: data.properties.hashed_token, type: "email", next });
-  return `/en/auth/callback?${link}`;
+/**
+ * A visible field by label. Clicking a tab before the page has hydrated briefly leaves React's hidden copy of
+ * the previous form in the page, so plain label lookups can match twice.
+ */
+export function field(page: Page, label: string | RegExp) {
+  return page.getByLabel(label, typeof label === "string" ? { exact: true } : undefined).filter({ visible: true });
+}
+
+/** Signs in on the sign-in page with email and password, like a person, and waits to land on `next`. */
+export async function signIn(page: Page, email: string, next = "/en", password = E2E_PASSWORD) {
+  await page.goto(`/en/login?${new URLSearchParams({ next })}`);
+  await field(page, "Email").fill(email);
+  await field(page, "Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname + url.search === next);
 }

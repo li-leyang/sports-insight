@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { expect, test as base } from "@playwright/test";
-import { adminClient } from "./auth";
+import { adminClient, ensureAccount, signIn } from "./auth";
 
 /**
  * An account of the test's own, for tests that save data (games, trips, events, profile settings). On the
@@ -35,14 +35,10 @@ const checkout = createHash("sha256").update(process.cwd()).digest("hex").slice(
 export const test = base.extend<{ account: OwnAccount }, { ownSession: OwnSession }>({
   ownSession: [
     async ({ browser }, provide, workerInfo) => {
-      const admin = adminClient();
       const name = workerInfo.project.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
       const email = `${OWN_ACCOUNT_PREFIX}${checkout}-${name}-${workerInfo.parallelIndex}@example.test`;
       const storageState = `playwright/.auth/own-${checkout}-${name}-${workerInfo.parallelIndex}.json`;
-      expect((await admin.from("allowed_emails").upsert({ email })).error).toBeNull();
-      await admin.auth.admin.createUser({ email, email_confirm: true }); // "already exists" on reruns is fine
-      const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
-      const id = data.users.find((u) => u.email === email)!.id;
+      const id = await ensureAccount(email);
 
       const baseURL = workerInfo.project.use.baseURL;
       const signedIn = async () => {
@@ -57,18 +53,9 @@ export const test = base.extend<{ account: OwnAccount }, { ownSession: OwnSessio
         return ok;
       };
       if (!(await signedIn())) {
-        // Signed in the way the sign-in email's link does it.
         const context = await browser.newContext({ baseURL });
         const page = await context.newPage();
-        const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
-        expect(link.error).toBeNull();
-        const query = new URLSearchParams({
-          token_hash: link.data.properties?.hashed_token ?? "",
-          type: "email",
-          next: "/en",
-        });
-        await page.goto(`/en/auth/callback?${query}`);
-        await expect(page).toHaveURL(/\/en$/);
+        await signIn(page, email);
         await context.storageState({ path: storageState });
         await context.close();
       }

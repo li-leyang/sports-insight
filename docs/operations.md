@@ -9,7 +9,9 @@ This page has the one-time setup and the longer procedures.
 2. In **SQL Editor**, run each file in `supabase/migrations/` in order; later, run each new file once.
 3. Add allowed emails to `public.allowed_emails` (see the README); the database refuses accounts for any other email.
 4. In **Authentication → URL Configuration**, set **Site URL** to the site address, and add `http://localhost:3000/**` and the deployed address with `/**` to **Redirect URLs**.
-5. In **Authentication → Emails**, paste each template from `supabase/templates/` (`magic-link.html`, `confirm-signup.html`, `reset-password.html`) with the subject from `supabase/config.toml`; their links carry a one-time token, so they work on any device.
+5. In **Authentication → Emails**, paste each template from `supabase/templates/` (`confirm-signup.html`, `reset-password.html`, `magic-link.html`) with the subject from `supabase/config.toml`.
+   The confirmation and reset links carry a one-time token, so they work on any device.
+   The site signs in with a password only, and Supabase can't turn one-time sign-in links off on their own, so the **Magic link** template (`magic-link.html`) carries no link or code; the link landing route (`/auth/callback`) refuses sign-in links as well.
 6. In **Authentication → Emails → SMTP Settings**, turn on custom SMTP, since the built-in sender only delivers to the team's own addresses; with Gmail, use `smtp.gmail.com`, port `465` and an [app password](https://myaccount.google.com/apppasswords).
 7. In **Authentication → Sign In / Providers → Email**, keep **Confirm email** on and set the minimum password length to 8.
 8. Copy the **Project URL** and **publishable key** from **Project Settings → API Keys** into `.env.local`, Vercel and the GitHub secrets.
@@ -78,6 +80,7 @@ The token:
 - `npm run check` runs lint, unused code, formatting, typecheck and unit tests; `npm run test:e2e` builds the app and runs Playwright on phone and desktop.
 - `npm run lint:unused` (part of `check`) runs [knip](https://knip.dev) with `knip.json`, failing on unused files, exports, types and dependencies; scripts run by hand are listed there as entries.
 - The signed-out pages are always covered; the signed-in tests need `SUPABASE_SECRET_KEY` and sign in as `e2e@example.test`, which they add to the allowlist.
+- Every test account signs in on the sign-in page with its email and password, like a person does (`signIn` in `tests/e2e/auth.ts`); the tests create each account with that password through Supabase's admin API, or set it again on an account made before.
 - The prep and password tests use their own accounts, so they never sign out the other tests.
 - The prep tests never call Gemini or Claude: Playwright starts stand-in APIs (`tests/e2e/mock-ai.mjs`) and points the app at them with `GEMINI_BASE_URL` and `ANTHROPIC_BASE_URL`.
 - CI runs both against a throwaway local Supabase (`supabase/config.toml`, `supabase/seed.sql`).

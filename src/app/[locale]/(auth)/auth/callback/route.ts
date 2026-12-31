@@ -4,10 +4,15 @@ import { hasLocale } from "@/i18n/config";
 import { localePath, safeNextPath } from "@/i18n/paths";
 import { createClient } from "@/lib/supabase/server";
 
-const OTP_TYPES: EmailOtpType[] = ["email", "magiclink", "signup", "invite", "recovery", "email_change"];
+/**
+ * The emailed links the site accepts: account confirmation, password reset, an invite from the dashboard and an
+ * email change. Not one-time sign-in links ("email", "magiclink"): signing in always takes the password, so such
+ * a link, even one asked for straight from Supabase's API, is turned away here.
+ */
+const OTP_TYPES: EmailOtpType[] = ["signup", "invite", "recovery", "email_change"];
 
 /**
- * Landing point of every emailed link: sign-in, account confirmation and password reset.
+ * Landing point of every emailed link: account confirmation and password reset.
  * A password reset link signs the user in and always opens the "set a new password" page.
  * Supports both link styles:
  * - `token_hash` + `type` (our email template): works even when the link is opened on another device.

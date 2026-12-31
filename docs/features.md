@@ -99,8 +99,9 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 
 ## Signing in
 
+- Sign in with email and password; only invited emails can.
 - The first time, tap **Create account** and pick a password, then confirm the email.
-- **Forgot password?** emails a reset link, and **Email me a sign-in link** sends a one-time link that works on any device.
+- **Forgot password?** emails a link, which works on any device, to set a new password; an account made before passwords (with an emailed sign-in link) sets its first one the same way.
 - Everything syncs between devices.
 
 ## Install the app
@@ -112,7 +113,7 @@ On iPhone or iPad:
 1. Open [the site](https://sports-insight-delta.vercel.app) in Safari.
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. Open **NBA Insight** and sign in with email and password.
-   The installed app keeps its own sign-in and email links open in Safari, so use the password.
+   The installed app keeps its own sign-in; a reset email's link opens in Safari, so set the password there, then sign in to the app with it.
    Notifications need the installed app and iOS 16.4 or later.
 
 On Android:

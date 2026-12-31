@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClient, ensureAccount, signInPath } from "./auth";
+import { adminClient, ensureAccount, signIn } from "./auth";
 
 /**
  * The Prep tab, against the stand-in model APIs (tests/e2e/mock-ai.mjs): it is in the navigation, centers on her
@@ -21,8 +21,7 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   const email = `e2e-prep-tab-${device}@example.test`;
   userId = await ensureAccount(email);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(await signInPath(email, "/en"));
-  await expect(page).toHaveURL(/\/en$/);
+  await signIn(page, email);
 });
 
 /** No preps, no runs and no covered games: a fresh start. */
