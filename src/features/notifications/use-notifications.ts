@@ -1,11 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PLATFORMS, type PlatformId } from "@/features/trending/platforms";
 import { useTrendingAlerts } from "@/features/trending/components/trending-alert";
 import { unseen } from "@/features/trending/seen";
+import type { WeatherAlert } from "@/features/weather/alerts";
+import { alertReason, alertTitle } from "@/features/weather/components/weather-alert-list";
 import { useI18n } from "@/i18n/client";
+import { formatDay } from "@/lib/format";
 import { localePath } from "@/i18n/paths";
 import { markNotificationsRead } from "./actions";
 import { createReadStore } from "./read-store";
@@ -95,11 +98,60 @@ function useTrendingNotifications(): NotificationItem[] {
   return items;
 }
 
+/** How often the weather alerts are asked for again while a page stays open. */
+const WEATHER_EVERY_MS = 30 * 60_000;
+
+/**
+ * Weather alerts where her games and trips take her in the days ahead, each opening its day on the calendar.
+ * Asked for again on every page she goes to (a trip just added has its alerts at once) and every half hour.
+ */
+function useWeatherNotifications(): NotificationItem[] {
+  const { locale, t } = useI18n();
+  const pathname = usePathname();
+  const [alerts, setAlerts] = useState<WeatherAlert[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      fetch("/api/weather-alerts", { cache: "no-store" })
+        .then(async (res) => (res.ok ? ((await res.json()) as { alerts: WeatherAlert[] }).alerts : undefined))
+        .then((found) => live && found && setAlerts(found))
+        .catch(() => undefined);
+    void load();
+    const timer = setInterval(load, WEATHER_EVERY_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [pathname]);
+  return useMemo(
+    () =>
+      alerts.map((a): NotificationItem => {
+        const first = a.days[0];
+        const last = a.days.at(-1)!;
+        const when =
+          first === last
+            ? formatDay(first, locale)
+            : t("calendar.stayDays", { from: formatDay(first, locale), to: formatDay(last, locale) });
+        return {
+          key: a.key,
+          source: "weather",
+          title: alertTitle(a, locale, t),
+          detail: `${when} · ${t(`calendar.alertLevels.${a.level}`)}`,
+          body: alertReason(a, t),
+          href: `${localePath(locale, "/calendar")}?month=${first.slice(0, 7)}&day=${first}`,
+          level: a.level,
+        };
+      }),
+    [alerts, locale, t],
+  );
+}
+
 /**
  * Every source's notifications, in the sources' order. To add a source, write a hook returning its items
  * (keys prefixed with the source) and list it here.
  */
 export function useNotificationItems(): NotificationItem[] {
+  const weather = useWeatherNotifications();
   const trending = useTrendingNotifications();
-  return trending;
+  return useMemo(() => [...weather, ...trending], [weather, trending]);
 }

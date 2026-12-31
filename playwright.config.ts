@@ -100,6 +100,11 @@ export default defineConfig({
               POSTGAME_TRANSCRIBE_MODEL: "",
               POSTGAME_TRANSCRIBE_FALLBACK_MODEL: "",
               ESPN_LIVE_BASE_URL: `http://127.0.0.1:${mockAiPort}/espn`,
+              // Weather from the stand-in too: a made-up town with a storm on the way, and the real services'
+              // answers everywhere else.
+              OPEN_METEO_FORECAST_URL: `http://127.0.0.1:${mockAiPort}/open-meteo/forecast`,
+              OPEN_METEO_GEOCODE_URL: `http://127.0.0.1:${mockAiPort}/open-meteo/geocode`,
+              NWS_ALERTS_URL: `http://127.0.0.1:${mockAiPort}/nws/alerts`,
               // A public key for the notification controls (tests/e2e/push.spec.ts fakes the push service); no
               // private key, so nothing is ever sent.
               NEXT_PUBLIC_VAPID_PUBLIC_KEY: E2E_VAPID_PUBLIC_KEY,

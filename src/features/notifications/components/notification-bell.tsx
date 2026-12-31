@@ -205,6 +205,7 @@ function NotificationRow({ item, isNew }: { item: NotificationItem; isNew: boole
         <span className={cn("line-clamp-2 text-sm transition-colors", isNew ? "font-semibold" : "text-white/70")}>
           {item.title}
         </span>
+        {item.body && <span className="line-clamp-2 text-xs text-white/55">{item.body}</span>}
       </span>
       {/* Always there, so reading an item doesn't shift its text; only its color goes. */}
       <span

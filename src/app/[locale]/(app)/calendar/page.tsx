@@ -9,6 +9,7 @@ import { AddToCalendarButtons, CalendarRequests } from "@/features/calendar/comp
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
 import { getMyGameRefs, getMyGames } from "@/features/calendar/my-games";
+import { getWeatherAlerts } from "@/features/calendar/weather-alerts";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { leagueToday, scoreRows, type ScoreRow } from "@/features/today/scoreboard";
 import { getTrips } from "@/features/trips/api";
@@ -60,7 +61,7 @@ async function CalendarContent({
   userId: string;
   searchParams: PageProps<"/[locale]/calendar">["searchParams"];
 }) {
-  const [{ month: monthParam }, profile, tz, locale, trips] = await Promise.all([
+  const [{ month: monthParam, day: dayParam }, profile, tz, locale, trips] = await Promise.all([
     searchParams,
     getProfile(userId),
     getTimeZone(),
@@ -88,12 +89,14 @@ async function CalendarContent({
     getMyGameRefs(),
   ]);
   const myTeams = Object.fromEntries(refs.map((r) => [r.gameId, r.teamId]));
-  const [weather, travelWeather] = await Promise.all([
+  const [weather, travelWeather, weatherAlerts] = await Promise.all([
     Promise.all(stays.map(async (s) => [s.id, await getStayWeather(s, today)] as const)).then(
       (entries): Record<string, StayWeather> => Object.fromEntries(entries),
     ),
     getTravelWeather(items, profile.home, today),
+    getWeatherAlerts({ stays, trips, today }),
   ]);
+  const openDay = typeof dayParam === "string" && dayParam.startsWith(month) ? dayParam : undefined;
   return (
     <CalendarView
       key={month}
@@ -103,6 +106,8 @@ async function CalendarContent({
       stays={stays}
       weather={weather}
       travelWeather={travelWeather}
+      weatherAlerts={weatherAlerts}
+      openDay={openDay}
       trips={trips}
       plan={plan}
       homeCity={profile.home.name}
