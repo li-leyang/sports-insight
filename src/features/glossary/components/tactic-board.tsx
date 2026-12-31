@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Pause, Play as PlayIcon } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { BOARD, COURT, THREE_POINT_BREAK_Y } from "../plays/court";
@@ -16,7 +16,7 @@ import {
   type Frame,
   type Mark,
 } from "../plays/motion";
-import type { Point } from "../plays/types";
+import type { PlayAction, Point } from "../plays/types";
 import { boardGrid, courtBox } from "./board-layout";
 
 const SPEEDS = [0.5, 1, 2] as const;
@@ -121,6 +121,8 @@ export function TacticBoard({ termId }: { termId: string }) {
   const frame = frameAt(play, clock.step, clock.progress);
   const current = play.steps[clock.step];
   const hasDefense = current.players.some((p) => isDefense(p.id));
+  // The marks this play draws, over all its steps so the legend stays put while it runs.
+  const marks = new Set(play.steps.flatMap((s) => s.actions.map((a) => a.type)));
 
   return (
     <figure
@@ -143,7 +145,7 @@ export function TacticBoard({ termId }: { termId: string }) {
             {style === "figures" ? <FigureLayer frame={frame} /> : <BoardLayer frame={frame} />}
           </svg>
         </div>
-        <Legend hasDefense={hasDefense} style={style} />
+        <Legend hasDefense={hasDefense} marks={marks} style={style} />
       </div>
 
       <div className="grid content-start gap-3">
@@ -568,7 +570,15 @@ function Ball({ at }: { at: Point }) {
 }
 
 /** What each mark means, drawn the way the board draws it. */
-function Legend({ hasDefense, style }: { hasDefense: boolean; style: BoardStyle }) {
+function Legend({
+  hasDefense,
+  marks,
+  style,
+}: {
+  hasDefense: boolean;
+  marks: ReadonlySet<PlayAction["type"]>;
+  style: BoardStyle;
+}) {
   const { t } = useI18n();
   const items: { key: string; label: string; icon: React.ReactNode }[] = [
     {
@@ -651,18 +661,33 @@ function Legend({ hasDefense, style }: { hasDefense: boolean; style: BoardStyle 
       ),
     },
   ];
+  const shown = items.filter((item) => !isMark(item.key) || marks.has(item.key));
   return (
     <ul aria-label={t("glossary.play.legend.label")} className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-white/60">
-      {items.map((item) => (
-        <li key={item.key} className="flex items-center gap-1">
-          <svg viewBox="-0.5 -2.75 8.5 5.5" className="h-3.5 w-[22px] shrink-0 overflow-visible text-white" aria-hidden>
-            {item.icon}
-          </svg>
-          {item.label}
-        </li>
+      {shown.map((item, i) => (
+        <Fragment key={item.key}>
+          {/* Who is on the floor on one line, the marks on the next, so a long legend never leaves one item alone. */}
+          {isMark(item.key) && !isMark(shown[i - 1].key) && <li aria-hidden className="basis-full" />}
+          <li className="flex items-center gap-1">
+            <svg
+              viewBox="-0.5 -2.75 8.5 5.5"
+              className="h-3.5 w-[22px] shrink-0 overflow-visible text-white"
+              aria-hidden
+            >
+              {item.icon}
+            </svg>
+            {item.label}
+          </li>
+        </Fragment>
       ))}
     </ul>
   );
+}
+
+const MARKS: readonly string[] = ["dribble", "pass", "cut", "screen"] satisfies PlayAction["type"][];
+
+function isMark(key: string): key is PlayAction["type"] {
+  return MARKS.includes(key);
 }
 
 /** A figure for the legend: solid orange for offense, outlined blue for defense. */
