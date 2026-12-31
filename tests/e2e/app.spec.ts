@@ -2041,6 +2041,45 @@ test.describe("glossary", () => {
     await expect(board).toHaveCount(0);
   });
 
+  test("the board draws players as figures by default, or as the coaching board, and remembers the choice", async ({
+    page,
+  }) => {
+    await page.goto("/zh/glossary?q=horns");
+    const horns = page.locator("li#horns");
+    await horns.getByRole("button", { name: "看动画演示" }).click();
+    const board = horns.getByRole("figure", { name: /^牛角战术：/ });
+    const court = board.locator("svg[data-court]");
+    const style = board.getByRole("group", { name: "图示样式" });
+    await expect(court).toHaveAttribute("data-style", "figures");
+    await expect(style.getByRole("button", { name: "球员" })).toHaveAttribute("aria-pressed", "true");
+    await expect(board.getByText(/进攻方（O）穿实心橙色球衣/)).toBeAttached();
+    // Where the court sits in the board (the page may scroll to reach the toggle on a phone).
+    const placement = async () => {
+      const [c, f] = [(await court.boundingBox())!, (await board.boundingBox())!];
+      return { x: c.x - f.x, y: c.y - f.y, width: c.width, height: c.height };
+    };
+    const before = await placement();
+
+    await style.getByRole("button", { name: "战术板" }).click();
+    await expect(court).toHaveAttribute("data-style", "board");
+    await expect(style.getByRole("button", { name: "战术板" })).toHaveAttribute("aria-pressed", "true");
+    await expect(board.getByText(/进攻方（O）为带号码的圆圈/)).toBeAttached();
+    // Nothing moves when the style changes.
+    expect(await placement()).toEqual(before);
+    for (const name of ["球员", "战术板"]) {
+      const size = (await style.getByRole("button", { name }).boundingBox())!;
+      expect(size.height, name).toBeGreaterThanOrEqual(44);
+    }
+
+    // Remembered after a reload.
+    await page.reload();
+    const again = page.locator("li#horns");
+    await again.getByRole("button", { name: "看动画演示" }).click();
+    await expect(again.locator("svg[data-court]")).toHaveAttribute("data-style", "board");
+    await again.getByRole("button", { name: "球员" }).click();
+    await expect(again.locator("svg[data-court]")).toHaveAttribute("data-style", "figures");
+  });
+
   test("with reduced motion the board doesn't play on its own and only steps", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/glossary?q=spain");
