@@ -13,8 +13,11 @@ export interface ReadStore {
   get(key: string): boolean | undefined;
   /** Asks the server about the keys not known or being asked about yet. */
   want(keys: readonly string[]): void;
-  /** Marks keys read now, and saves them shortly after. */
-  mark(keys: readonly string[]): void;
+  /**
+   * Marks keys read now, and saves them shortly after with any others read meanwhile; `now` saves at once (a
+   * tap or a click, which may well take her to another page).
+   */
+  mark(keys: readonly string[], now?: boolean): void;
   /** Marks keys read that were saved somewhere else (another tab), without saving them again. */
   learn(keys: readonly string[]): void;
   /** Changes on every update, for `useSyncExternalStore`. */
@@ -95,11 +98,14 @@ export function createReadStore({
           });
       }
     },
-    mark(keys) {
+    mark(keys, now = false) {
       const fresh = keys.filter((k) => state.get(k) !== true);
       if (!setRead(fresh)) return;
       fresh.forEach((k) => unsaved.add(k));
-      timer ??= setTimeout(flush, saveDelayMs);
+      if (now) {
+        clearTimeout(timer);
+        void flush();
+      } else timer ??= setTimeout(flush, saveDelayMs);
       changed();
     },
     learn(keys) {
