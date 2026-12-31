@@ -85,7 +85,7 @@ export function ScoreboardList({
             >
               <div className="grid min-w-0 flex-1 gap-2">
                 {g.sides.map((s) => (
-                  <Link key={s.id} href={s.href} className="flex items-center gap-2 hover:text-court-300">
+                  <Link key={s.id} href={s.href} className="flex min-w-0 items-center gap-2 hover:text-court-300">
                     <span
                       className={cn(
                         // One width for both, so the team names line up ("Home" is wider than "Away").

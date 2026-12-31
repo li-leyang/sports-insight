@@ -70,7 +70,10 @@ export function FoldButton() {
   );
 }
 
-/** What folding hides; `secondary` for a second piece of it, besides the body the button names. */
+/**
+ * What folding hides; `secondary` for a second piece of it, besides the body the button names. A secondary piece
+ * sits in a header's flex row (a stamp), so its box may shrink: a truncated stamp inside never widens the page.
+ */
 export function FoldBody({
   children,
   className,
@@ -83,7 +86,11 @@ export function FoldBody({
   const fold = useContext(Fold);
   if (!fold) return className ? <div className={className}>{children}</div> : children;
   return (
-    <div id={secondary ? undefined : fold.bodyId} hidden={fold.folded} className={className}>
+    <div
+      id={secondary ? undefined : fold.bodyId}
+      hidden={fold.folded}
+      className={secondary ? cn("max-w-full min-w-0", className) : className}
+    >
       {children}
     </div>
   );

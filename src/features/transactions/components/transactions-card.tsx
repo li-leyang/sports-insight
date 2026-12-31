@@ -71,7 +71,8 @@ export async function TransactionsCard({
         icon={<ArrowLeftRight className="size-4" />}
         stamp={stamp}
         action={
-          <div className="flex items-center gap-3">
+          // No gap, as in Section: the chevron's own target spaces it from the link.
+          <div className="flex items-center">
             <Link
               href={localePath(locale, `/transactions?year=${year}${team ? `&team=${team}` : ""}`)}
               className="flex items-center gap-0.5 text-sm font-medium whitespace-nowrap text-court-300 hover:text-court-400"

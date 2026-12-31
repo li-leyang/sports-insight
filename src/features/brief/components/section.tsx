@@ -67,7 +67,9 @@ export function BriefSection({
         stamp={stamp}
         action={
           (link || fold) && (
-            <div className="flex items-center gap-3">
+            // No gap: the chevron's 44px target already keeps its icon clear of the link, and every pixel the
+            // action takes is one the stamp loses on a phone.
+            <div className="flex items-center">
               {link}
               <FoldButton />
             </div>

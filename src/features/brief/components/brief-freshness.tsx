@@ -32,7 +32,16 @@ async function refresh(manual: boolean): Promise<{ ran: boolean; ok: boolean; di
  * starts a refresh in the background: the stored brief shows at once, "Updating…" while it runs, and the fresh
  * stories swap in when it is done. Same width either way, so nothing moves.
  */
-export function BriefFreshness({ updatedAt, className }: { updatedAt?: string; className?: string }) {
+export function BriefFreshness({
+  updatedAt,
+  timeZone,
+  className,
+}: {
+  updatedAt?: string;
+  /** Her zone, the one the server formats in too: the browser's own may differ, and the time must not change on hydration. */
+  timeZone: string;
+  className?: string;
+}) {
   const { locale, t } = useI18n();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -66,7 +75,9 @@ export function BriefFreshness({ updatedAt, className }: { updatedAt?: string; c
 
   const busy = phase === "updating" || reloading;
   const time = updatedAt
-    ? new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit" }).format(new Date(updatedAt))
+    ? new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone }).format(
+        new Date(updatedAt),
+      )
     : undefined;
   const label = busy
     ? t("brief.updating")
