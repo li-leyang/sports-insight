@@ -9,7 +9,8 @@ import {
   isCurrent,
   isEmptyPlan,
   keepNewest,
-  refreshPlan,
+  checkpointPlan,
+  checkpointTeams,
   sameMoment,
   teamsToPrepare,
 } from "@/features/postgame/status";
@@ -139,14 +140,49 @@ describe("what Generate writes", () => {
   });
 });
 
-describe("what a key moment refreshes", () => {
-  it("refreshes only what she has on the teams prepared, once the score moved; never a player just ticked", () => {
+describe("what a key moment writes by itself", () => {
+  const ids = { home: "21", away: "9" };
+  const clock = (home: number, away: number, state: "in" | "post" = "in") => ({
+    state,
+    period: 4,
+    clock: "2:00",
+    homeScore: home,
+    awayScore: away,
+  });
+
+  it("writes for both teams when it is close (8 or less), the team ahead otherwise, the winner at the final", () => {
+    expect(checkpointTeams(clock(100, 92), ids)).toEqual(["21", "9"]);
+    expect(checkpointTeams(clock(92, 92), ids)).toEqual(["21", "9"]);
+    expect(checkpointTeams(clock(91, 99), ids)).toEqual(["9", "21"]);
+    expect(checkpointTeams(clock(90, 99), ids)).toEqual(["9"]);
+    expect(checkpointTeams(clock(100, 91), ids)).toEqual(["21"]);
+    expect(checkpointTeams(clock(80, 100), ids)).toEqual(["9"]);
+    expect(checkpointTeams(clock(101, 100, "post"), ids, "21")).toEqual(["21"]);
+  });
+
+  it("writes every ticked player on those teams, PR's pick always, and nothing for a score already written", () => {
     const old = snap({ home: 90 });
-    const sets = [set({ playerId: "b", teamId: "21" }, old), set({ teamId: "21" }, old), set({ teamId: "9" }, old)];
-    expect(refreshPlan({ sets, ticked, teams: ["21"], game })).toEqual({ playerIds: ["b"], teamIds: ["21"] });
-    expect(refreshPlan({ sets, ticked, teams: ["21", "9"], game })).toEqual({ playerIds: ["b"], teamIds: ["21", "9"] });
-    const fresh = [set({ playerId: "b", teamId: "21" }), set({ teamId: "21" })];
-    expect(isEmptyPlan(refreshPlan({ sets: fresh, ticked, teams: ["21"], game }))).toBe(true);
+    const both = [...ticked, { teamId: "9", playerId: "c" }];
+    // Nobody written yet: all of them, by themselves.
+    expect(checkpointPlan({ sets: [], ticked: both, teams: ["21", "9"], game })).toEqual({
+      playerIds: ["b", "m", "w", "c"],
+      teamIds: ["21", "9"],
+    });
+    // The team ahead only; PR's pick on the other team still.
+    expect(checkpointPlan({ sets: [], ticked: both, teams: ["21"], game, confirmed: "c" }).playerIds[0]).toBe("c");
+    expect(checkpointPlan({ sets: [], ticked: both, teams: ["21"], game }).teamIds).toEqual(["21"]);
+    // Written for an earlier score: again; for this one: not.
+    const sets = [
+      set({ playerId: "b", teamId: "21" }, old),
+      set({ playerId: "m", teamId: "21" }),
+      set({ teamId: "21" }),
+    ];
+    expect(checkpointPlan({ sets, ticked: ticked.slice(0, 2), teams: ["21"], game })).toEqual({
+      playerIds: ["b"],
+      teamIds: [],
+    });
+    // Nobody ticked and no questions: nothing.
+    expect(isEmptyPlan(checkpointPlan({ sets: [], ticked: [], teams: ["21", "9"], game }))).toBe(true);
   });
 });
 

@@ -59,6 +59,15 @@ export function TeamTile({ team, size = 32 }: { team: TeamInfo; size?: number })
   );
 }
 
+/**
+ * Whether a player has played in the game: on the floor at some point (minutes), or in the starting five. ESPN's
+ * box score leaves out (or marks) those who haven't, so they can't be picked.
+ */
+export function hasPlayed(live: LiveView | undefined, id: string): boolean {
+  const l = live?.lines[id];
+  return Boolean(l && (l.min > 0 || l.starter));
+}
+
 /** "21分 · 8板 · 2助" so far, or nothing before he plays. */
 export function lineOf(live: LiveView | undefined, id: string, t: ReturnType<typeof useI18n>["t"]): string | undefined {
   const l = live?.lines[id];

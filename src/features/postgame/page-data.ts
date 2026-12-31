@@ -13,6 +13,7 @@ import {
   ensureSession,
   NotReady,
   readNotes,
+  readPicked,
   readRuns,
   readSets,
   readShortlist,
@@ -22,6 +23,7 @@ import {
 import type {
   LiveView,
   NoteView,
+  PickedQuestionView,
   QuestionSetView,
   RunView,
   SessionView,
@@ -49,6 +51,8 @@ export interface PostgameData {
   shortlist: ShortlistEntry[];
   notes: NoteView[];
   sets: QuestionSetView[];
+  /** The questions she picked, kept apart from their sets. */
+  picked: PickedQuestionView[];
   runs: RunView[];
   translations: TranslationView[];
   usage: Usage;
@@ -89,10 +93,11 @@ export async function loadPostgame(
       }),
       ...teamIds.map((id) => getRosterFetched(id).catch(() => undefined)),
     ]);
-    const [shortlist, notes, sets, runs, translations, usage] = await Promise.all([
+    const [shortlist, notes, sets, picked, runs, translations, usage] = await Promise.all([
       readShortlist(supabase, session.id),
       readNotes(supabase, session.id),
       readSets(supabase, session.id),
+      readPicked(supabase, session.id),
       readRuns(supabase, session.id),
       readTranslations(supabase, session.id),
       readUsage(supabase),
@@ -110,6 +115,7 @@ export async function loadPostgame(
       shortlist,
       notes,
       sets,
+      picked,
       runs,
       translations,
       usage,

@@ -195,6 +195,8 @@ export interface Database {
         ended_at: string | null;
         done_at: string | null;
         done_by: "user" | "auto" | null;
+        pr_sent_at: string | null;
+        pr_sent_players: string[] | null;
         created_at: string;
         updated_at: string;
       }>;
@@ -246,6 +248,21 @@ export interface Database {
         questions: Json;
         model: string | null;
         created_at: string;
+      }>;
+      postgame_picked_questions: Row<{
+        id: string;
+        session_id: string;
+        user_id: string;
+        set_id: string;
+        question_index: number;
+        scenario: "player" | "team";
+        team_id: string;
+        player_id: string | null;
+        question: string;
+        intent: string;
+        checkpoint: string;
+        snapshot: Json;
+        picked_at: string;
       }>;
       postgame_translations: Row<{
         id: string;

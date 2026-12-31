@@ -6,7 +6,7 @@ import type { LiveGame } from "@/lib/nba/types";
 import { isDualMode, latestCheckpoint, type GameClock, type SetCheckpoint } from "./checkpoints";
 import { runQuestions } from "./generate";
 import { postgameModels } from "./provider";
-import { interviewStatus, isEmptyPlan, refreshPlan, teamsToPrepare, type RunPlan } from "./status";
+import { checkpointPlan, checkpointTeams, interviewStatus, isEmptyPlan, teamsToPrepare, type RunPlan } from "./status";
 import {
   findSession,
   readNotes,
@@ -49,7 +49,7 @@ export function liveView({ data: game, fetchedAt }: Fetched<LiveGame>): LiveView
     away: side(game.away),
     lines: Object.fromEntries(
       [game.home, game.away].flatMap((s) =>
-        s.players.map((p) => [p.id, { pts: p.pts, reb: p.reb, ast: p.ast, min: p.min }] as const),
+        s.players.map((p) => [p.id, { pts: p.pts, reb: p.reb, ast: p.ast, min: p.min, starter: p.starter }] as const),
       ),
     ),
     ...(game.endedAt && { endedAt: game.endedAt }),
@@ -64,7 +64,7 @@ export interface ScheduleOptions {
   supabase: Client;
   session: SessionView;
   game: LiveGame;
-  /** What to write (generatePlan, refreshPlan): not empty. */
+  /** What to write (generatePlan, checkpointPlan): not empty. */
   plan: RunPlan;
   checkpoint: SetCheckpoint;
   trigger: "checkpoint" | "manual";
@@ -155,10 +155,10 @@ export async function checkGame(
     const checkpoint = latestCheckpoint(clock);
     if (checkpoint && !session.doneAt) {
       const [ticked, all] = await Promise.all([readShortlist(supabase, session.id), readSets(supabase, session.id)]);
-      const plan = refreshPlan({
+      const plan = checkpointPlan({
         sets: all,
         ticked,
-        teams: preparedTeams(game, session),
+        teams: checkpointTeams(clock, { home: game.home.teamId, away: game.away.teamId }, winnerOf(game)),
         game,
         confirmed: session.confirmed?.playerId,
       });

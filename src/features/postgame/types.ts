@@ -13,6 +13,8 @@ export interface SessionView {
   mode: Mode;
   /** The team she chose to interview; unset, the page follows the game (the team ahead, the winner once over). */
   interviewTeamId?: string;
+  /** When she sent her players to PR, and whom; then the page waits for PR's answer. */
+  prSent?: { at: string; players: string[] };
   /** The player PR assigned. */
   confirmed?: { playerId: string; teamId: string; at: string };
   /** When ESPN says the game ended. */
@@ -55,6 +57,24 @@ export interface QuestionSetView {
   createdAt: string;
 }
 
+/**
+ * A question she picked to ask, copied from its set when picked: it stays (for her summary) when the set is
+ * replaced and deleted.
+ */
+export interface PickedQuestionView {
+  id: string;
+  setId: string;
+  index: number;
+  scenario: "player" | "team";
+  teamId: string;
+  playerId?: string;
+  question: string;
+  intent: string;
+  checkpoint: SetCheckpoint;
+  snapshot: Snapshot;
+  pickedAt: string;
+}
+
 export interface RunView {
   id: string;
   trigger: "checkpoint" | "manual";
@@ -89,7 +109,7 @@ export interface LiveView {
   home: { id: string; abbreviation: string; score: number; winner?: boolean };
   away: { id: string; abbreviation: string; score: number; winner?: boolean };
   /** Who has played, with their points so far, by team id: for the stat line beside each pick. */
-  lines: Record<string, { pts: number; reb: number; ast: number; min: number }>;
+  lines: Record<string, { pts: number; reb: number; ast: number; min: number; starter: boolean }>;
   endedAt?: string;
   fetchedAt: string;
 }

@@ -23,24 +23,49 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - **Which team** picks the team she interviews, and she can change it until the final; unset, it is the team ahead.
 - At the final the team is the winner, and it can't be changed any more.
 - Dual mode: in the last 5 minutes of Q4 or an overtime with the margin at 8 or less, both teams are prepared, and a banner says so.
-- She ticks up to 3 players a team, on either team, from both rosters, with headshots and their live lines; the database holds the limit too (one row per slot, slots 1 to 3).
-- Ticking writes nothing: questions are written only when she presses **Write questions**, the page's one main action.
+- She ticks up to 3 players a team, on either team, with headshots and their live lines; the database holds the limit too (one row per slot, slots 1 to 3).
+- Only players who have played are offered: in ESPN's box score with minutes, or a starter.
+- A ticked player who then doesn't play stays ticked and is marked 未上场 (Hasn't played); no new set is written for him.
+- Ticking writes nothing by itself.
 - Her players are grouped by team, the interviewed team first, each team with its own team questions (for when PR assigns someone she didn't tick).
-- **PR's pick** marks the player PR assigned; he moves to the top and his team becomes the one she interviews, and she can change it at any time.
+
+## PR's pick
+
+- **PR 指定** (PR's pick) is a step of its own, in three parts shown at the top: 1 选球员, 2 发给 PR, 3 PR 确认.
+- Each part has one main button: 去选球员 (go pick players), then 复制名单，发给 PR (copy the list for PR).
+- The list is copied in English, for the team's PR: "Post-game interview request, GS @ PHX:", then each team's players, the interviewed team first.
+- Once sent, the step says 已发给 PR，等待确认 (sent to PR, waiting for confirmation), and the sent list is saved, so it says so after a reload too.
+- If she changes her players after sending, the step says the list changed, and offers to send it again.
+- When PR answers, one tap on the player PR picked, on either team, marks him; he moves to the top, his team becomes the one she interviews, and the page reorders around him.
+- **PR 换人了** (PR changed the pick) shows both teams' players again, and one tap switches the pick and the team.
+- While the PR step needs her, **Write questions** stays a quiet button, so there is one obvious action at a time.
 - Each set shows the moment and the score it was written at, and a badge: Latest, Score has moved, or Previous.
 - Only the 2 newest sets of each player and each team are kept, and the one before is a tap away.
 - The notes box stays on top while she scrolls; Enter saves a note, and the server stamps it with the game's period, clock and score.
 - Notes are append only and weigh most in the questions.
-- She ticks the questions she'll ask (usually 3 or 4), in order, and copies them.
+- Each question has a check box: she ticks the ones she'll ask.
 - Everything she taps is at least 44 pixels high and wide, and the questions and intents are in large type.
+
+## Interview summary
+
+- **采访汇总** (Interview summary) lists the ticked questions by team (the interviewed one first) and player (PR's pick first, then her players in order).
+- Each has the question in English, its intent in Chinese, and the moment and score it was written at.
+- **复制汇总** (Copy the summary) copies it all as clean text, to message PR or a producer.
+- A bar at the bottom counts the ticked questions, with **看汇总** (See the summary).
+- A ticked question is saved as a copy of its own, so it stays when its set is replaced and deleted by the keep-2 rule.
+- Each can be removed from the summary, or unticked in its set.
 
 ## Writing the questions
 
 - One press writes every ticked player's set and each prepared team's team set in one model call, keyed by player and team, and split into sets when saved.
 - When the score, the period and the clock are all as they were for the newest sets, nothing is sent to the model: the page says 比分和时间都没变，问题已是最新 (the questions are up to date), with a quiet **仍然重新生成** (write them again anyway).
 - The page checks ESPN's live game every 25 seconds (every 4 while a set is being written, and at once when the page comes back into view).
-- At the key moments (the end of Q3, 5:00 and 3:00 left in Q4, 2:00 left and the end of each overtime, and the final) a check refreshes the questions she already has for the teams being prepared, in one run, in the background of the check (`after()`).
-- A key moment is claimed once per game (a unique index), and it never writes questions for a player she hasn't asked for yet.
+- At the key moments (the end of Q3, 5:00 and 2:00 left in Q4, 2:00 left and the end of each overtime, and the final) a check writes the questions by itself, in one run, in the background of the check (`after()`).
+- At a key moment with the margin at 8 or less (a tie too), it writes for both teams' ticked players; otherwise only for the team ahead (the winner at the final).
+- PR's pick is always written for, and team sets only for a team with a ticked player or a team set already.
+- A key moment writes only what isn't current already (the no-op rule above), and is claimed once per game (a unique index).
+- She can still press **Write questions** at any time.
+- `q4_2min` replaced `q4_3min`; runs and sets from before keep their old moment.
 - Under the button the page says how many runs she has left, in plain words (本小时还能生成 N 次); the translation and the transcription say the same.
 
 ## Questions
@@ -49,6 +74,8 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
 - `prompt.ts` holds the hard rules (only this data, never a new number, digits only), the default style (`default-style.ts`) and a fixed slot for her own style.
 - Her style is edited in **Profile** (a description and up to 20 example questions with their situation and answer), stored in `interview_styles`, and never in the repo.
 - Questions are in English, conversational and immediate, about feelings, moments and teammates, never X's and O's.
+- They are asked by a neutral reporter: the player is "you", the team "you guys", "your team" or its name, never "we", "our", "us" or "ourselves" (a hard rule in the prompt).
+- `voice.ts` checks it: a set with a question in the team's voice (those words, outside quoted speech) is asked for once more in the same run, and any question still in the team's voice is dropped.
 - Each question's intent is in Simplified Chinese, for her to read at a glance.
 - The answer is JSON in a schema (`schema.ts`), checked with zod: up to 10 sets, each naming its player or team, with 5 or 6 questions a set.
 - A set the model left out is reported, and the others are still saved.
@@ -91,6 +118,10 @@ It has its own tab, **Post-game** (`/postgame`), and a workspace per game (`/gam
   - Question sets keep the 2 newest of each player and team, by a trigger, and the older ones already there are deleted once.
   - Translations can be pending.
   - `open_postgame_games` and `end_postgame_game` let the schedule finish interviews with the brief writer's token; they see only game ids and end times.
+- Migration `0029_postgame_round_three.sql` adds, on a database that already has rows:
+  - Sessions: when she sent her players to PR, and whom (`pr_sent_at`, `pr_sent_players`).
+  - The `q4_2min` key moment (`q4_3min` stays allowed for earlier rows).
+  - `postgame_picked_questions`: the questions she ticked, copied from their set with its moment and score, and no foreign key to the set, so a pick outlives it.
 - Runs are started, finished and refunded through security definer functions that hold the limits.
 - Before the migrations are applied, the page and the Profile card say they are needed, and nothing else changes.
 

@@ -9,6 +9,7 @@ import { failureCode, tryModels, type Failure } from "./models";
 import { buildUserMessage, systemPrompt } from "./prompt";
 import { ANSWER_JSON_SCHEMA, checkAnswer, type DraftSet } from "./schema";
 import { finishRun, refundRun, saveSets, type Client } from "./store";
+import { settleTeamVoice } from "./voice";
 
 /**
  * The sets for both teams are wanted in about 10 seconds; one model may take this long before the next takes
@@ -75,23 +76,25 @@ export async function runQuestions(options: QuestionRun): Promise<QuestionOutcom
         : {}),
     });
     const system = systemPrompt();
+    const generate = (model: string, contents: string, signal: AbortSignal) =>
+      ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction: system,
+          responseMimeType: "application/json",
+          responseJsonSchema: ANSWER_JSON_SCHEMA,
+          temperature: 0.8,
+          maxOutputTokens: 16_384,
+          // Fast at the buzzer: the data and the rules do the work, not long thinking.
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          abortSignal: signal,
+        },
+      });
     const tried = await tryModels<{ sets: DraftSet[]; model: string }>(
       models,
       async (model, signal) => {
-        const res = await ai.models.generateContent({
-          model,
-          contents: user,
-          config: {
-            systemInstruction: system,
-            responseMimeType: "application/json",
-            responseJsonSchema: ANSWER_JSON_SCHEMA,
-            temperature: 0.8,
-            maxOutputTokens: 16_384,
-            // Fast at the buzzer: the data and the rules do the work, not long thinking.
-            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-            abortSignal: signal,
-          },
-        });
+        const res = await generate(model, user, signal);
         const checked = checkAnswer(res.text ?? "", grounding, grounding.known);
         if (!checked.ok) return { unusable: checked.error };
         // A set missing: the next model may write them all; the last one's answer is kept anyway.
@@ -100,20 +103,40 @@ export async function runQuestions(options: QuestionRun): Promise<QuestionOutcom
       },
       { perTryMs: PER_TRY_MS, deadline: started + RUN_BUDGET_MS },
     );
-    const latencyMs = Date.now() - started;
     if (!tried.ok) {
       if (tried.failure.code === "provider_quota" || tried.failure.code === "provider_busy") {
         await refundRun(supabase, run.id);
       }
+      const latencyMs = Date.now() - started;
       await finishRun(supabase, run.id, { status: "failed", error: failureCode(tried.failure), latencyMs });
       return { ok: false, failure: tried.failure };
     }
-    await saveSets(supabase, run, tried.value.sets, grounding.snapshot, tried.value.model);
+    // A question in the team's voice ("our home floor"): its set is asked for once more, by the model that
+    // answered, then what is still in the team's voice is dropped.
+    const abbreviation = (id: string) => grounding.teams.find((t) => t.id === id)?.abbreviation ?? id;
+    const voice = await settleTeamVoice({
+      sets: tried.value.sets,
+      asked: grounding,
+      known: grounding.known,
+      label: (s) => (s.playerId ? `${name(s.playerId)} (id ${s.playerId})` : `the ${abbreviation(s.teamId)} team set`),
+      ask: async (note) => {
+        const left = started + RUN_BUDGET_MS - Date.now();
+        if (left <= 1000) return undefined;
+        const res = await generate(tried.model, `${user}\n${note}`, AbortSignal.timeout(Math.min(PER_TRY_MS, left)));
+        return res.text ?? undefined;
+      },
+    });
+    if (voice.retried.length) {
+      console.log(
+        `Post-game sets in the team's voice, asked again: ${voice.retried.join(", ")}; dropped ${voice.dropped}`,
+      );
+    }
+    const sets = voice.sets;
+    const latencyMs = Date.now() - started;
+    await saveSets(supabase, run, sets, grounding.snapshot, tried.value.model);
     await finishRun(supabase, run.id, { status: "done", model: tried.value.model, latencyMs });
-    console.log(
-      `Post-game sets (${tried.value.sets.length}) at ${run.checkpoint}: ${tried.value.model}, ${latencyMs} ms`,
-    );
-    return { ok: true, sets: tried.value.sets, model: tried.value.model, latencyMs };
+    console.log(`Post-game sets (${sets.length}) at ${run.checkpoint}: ${tried.value.model}, ${latencyMs} ms`);
+    return { ok: true, sets, model: tried.value.model, latencyMs };
   } catch (error) {
     console.error(`Post-game run ${run.id} failed`, error);
     await finishRun(supabase, run.id, { status: "failed", error: "api", latencyMs: Date.now() - started });

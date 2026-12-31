@@ -313,12 +313,16 @@ function postgameAnswer(user) {
   const teams = [...block("team_sets").matchAll(/- ([A-Z]{2,4}): (.+)$/gm)];
   const note = user.match(/<sideline_notes>\n- \[[^\]]*\] (.+)/)?.[1];
   const moment = user.match(/Moment: (.+)\./)?.[1] ?? "";
+  // A note with E2E_TEAM_VOICE: question 2 speaks as the team ("our"), until the app asks for the set again.
+  const teamVoice = note?.includes("E2E_TEAM_VOICE") && !user.includes("Write these sets again");
   const set = (who) =>
     [1, 2, 3, 4, 5, 6].map((n) => ({
       question:
         n === 1 && note
-          ? `${who}, we saw this from the sideline: ${note.slice(0, 80)}. What was going on?`
-          : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
+          ? `${who}, I saw this from the sideline: ${note.slice(0, 80)}. What was going on?`
+          : n === 2 && teamVoice
+            ? `${who}, how did our defense hold on at ${moment.slice(0, 60)}?`
+            : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
       intent: n === 1 && note ? "用场边笔记切入。" : `角度 ${n}：这个时刻和比赛走势。`,
     }));
   return {

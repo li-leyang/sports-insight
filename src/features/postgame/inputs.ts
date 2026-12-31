@@ -44,6 +44,17 @@ export const prPickSchema = z.object({
   pick: z.object({ teamId, playerId: id }).nullable(),
 });
 
+/** She sent her players to PR (or takes that back, to send again). */
+export const prSentSchema = z.object({ gameId: id, sent: z.boolean() });
+
+/** A question she picks to ask (or takes back): its set and its place in it. */
+export const pickSchema = z.object({
+  gameId: id,
+  setId: z.uuid(),
+  index: z.number().int().min(0).max(7),
+  on: z.boolean(),
+});
+
 /** She finished the interview (or opened it again). */
 export const doneSchema = z.object({ gameId: id, done: z.boolean() });
 
