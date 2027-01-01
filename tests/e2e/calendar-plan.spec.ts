@@ -2,16 +2,19 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 import { test } from "./own-account";
 
 /**
- * Planning on the calendar: clashes (a second city on one trip is refused, the same city is fine), trips and
- * travel days added and changed from the calendar, an event on a travel day moving the travel, and the days of
- * trips and events changed by dragging their edges (or, from a keyboard, in their forms). Every test saves
- * data, so each has an account of its own (own-account.ts).
+ * Planning on the calendar: clashes (a second city on one trip is refused, the same city is fine, games back to
+ * back in two cities far apart), trips and travel days added and changed from the calendar, where the travel
+ * after a stay goes and the route with it, an event on a travel day moving the travel, and the days of trips and
+ * events changed by dragging their edges (or, from a keyboard, in their forms). Every test saves data, so each
+ * has an account of its own (own-account.ts).
  */
 
 const EASTERN = "America/New_York";
 const KNICKS = "18";
 const NETS = "17";
 const CELTICS = "2";
+const NUGGETS = "7";
+const SIXERS = "20";
 
 interface HomeGame {
   id: string;
@@ -180,10 +183,15 @@ test.describe("calendar planning", () => {
     test.skip(!game, "No Celtics home game ahead on the schedule");
     const { admin, id: userId } = account;
 
-    // A trip, from the header.
+    // A trip, from a day's Add (the header has Add event and Add games only).
     const tripStart = addDays(game!.day, 10);
-    await page.goto(`/en/calendar?month=${tripStart.slice(0, 7)}`);
-    await page.getByRole("button", { name: "Add trip" }).click();
+    let details = await openDay(page, tripStart, testInfo);
+    await expect(page.getByRole("button", { name: "Add trip" })).toHaveCount(0);
+    await details.getByRole("button", { name: "Add", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: /^Add to / })
+      .getByRole("button", { name: "Trip" })
+      .click();
     let form = page.getByRole("dialog", { name: "Add trip" });
     await form.getByLabel("Trip name").fill("E2E Phoenix trip");
     await form.getByLabel(/^Main city/).fill("Phoenix");
@@ -195,7 +203,7 @@ test.describe("calendar planning", () => {
 
     // A travel day, from a day's Add.
     const travelDay = addDays(tripStart, 5);
-    let details = await openDay(page, travelDay, testInfo);
+    details = await openDay(page, travelDay, testInfo);
     await details.getByRole("button", { name: "Add", exact: true }).click();
     await page
       .getByRole("dialog", { name: /^Add to / })
@@ -247,6 +255,148 @@ test.describe("calendar planning", () => {
     await form.getByRole("button", { name: /^Back to / }).click();
     await expect(form).toBeHidden();
     await expect(page.locator(`[data-day="${before}"]`)).toHaveAttribute("data-conflict", "soft");
+  });
+
+  test("sends the travel after a game to another city, and the next trip sets off from there", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    // A Nuggets home game, then a Celtics or 76ers home game three to six days later: from San Francisco she
+    // would fly home in between.
+    const [denver, ...east] = await Promise.all([NUGGETS, CELTICS, SIXERS].map((id) => homeGames(page, id)));
+    const today = easternDay(new Date().toISOString());
+    let pair: { d: HomeGame; e: HomeGame; team: string; city: string } | undefined;
+    for (const d of denver.filter((g) => between(today, g.day) >= 2))
+      for (const [i, games] of east.entries()) {
+        const e = games.find((g) => between(d.day, g.day) >= 3 && between(d.day, g.day) <= 6);
+        if (e && !pair) pair = { d, e, team: [CELTICS, SIXERS][i], city: ["Boston", "Philadelphia"][i] };
+      }
+    test.skip(!pair, "No Nuggets home game with a Celtics or 76ers home game a few days after it");
+    const { d, e, team, city } = pair!;
+    const { admin, id: userId } = account;
+    for (const [game_id, team_id] of [
+      [d.id, NUGGETS],
+      [e.id, team],
+    ])
+      expect((await admin.from("my_games").insert({ user_id: userId, game_id, team_id })).error).toBeNull();
+
+    // The day after the Denver game she flies home; she goes to Chicago instead.
+    const outDay = addDays(d.day, 1);
+    let details = await openDay(page, outDay, testInfo);
+    await expect(details.getByRole("region", { name: "Route" }).locator("[data-route-chain]")).toHaveText(
+      "San Francisco → Denver → San Francisco",
+    );
+    await details.getByRole("button", { name: /^Leave Denver, Change travel day/ }).click();
+    let form = page.getByRole("dialog", { name: "Travel day" });
+    const where = form.getByRole("group", { name: "Where to after the games" });
+    await expect(where.getByRole("radio", { name: "Home (San Francisco)" })).toBeChecked();
+    await where.getByRole("radio", { name: "Another city" }).check();
+    await where.getByRole("combobox", { name: "City" }).fill("Chicago");
+    // Before saving, the route says what changes: from Chicago on to the next game, then home.
+    await expect(form.getByRole("region", { name: "Route" }).locator("[data-route-chain]")).toHaveText(
+      `San Francisco → Denver → Chicago → ${city} → San Francisco`,
+    );
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect
+      .poll(async () => (await admin.from("travel_destinations").select("stay_id, city").eq("user_id", userId)).data)
+      .toEqual([{ stay_id: d.id, city: "Chicago" }]);
+
+    // On the calendar: Denver to Chicago, and the trip to the next game sets off from Chicago, not home.
+    details = await openDay(page, outDay, testInfo);
+    const row = details.getByRole("button", { name: /^Denver → Chicago, Change travel day/ });
+    await expect(row).toContainText("Not going home");
+    const route = details.getByRole("region", { name: "Route" });
+    await expect(route.locator("[data-route-chain]")).toHaveText(
+      `San Francisco → Denver → Chicago → ${city} → San Francisco`,
+    );
+    const inDay = addDays(e.day, -1);
+    await expect(route.locator("li")).toHaveCount(4);
+    await expect(route.locator("li").nth(2)).toContainText(`Chicago → ${city}`);
+    details = await openDay(page, inDay, testInfo);
+    await expect(
+      details.getByRole("button", { name: new RegExp(`^Chicago → ${city}, Change travel day`) }),
+    ).toBeVisible();
+    // The days in Chicago are days away.
+    await expect(page.locator(`[data-day="${addDays(outDay, 1)}"]`)).toHaveAttribute("data-away", "true");
+
+    // Home instead: back as it was.
+    await details
+      .getByRole("region", { name: "Route" })
+      .getByRole("button", { name: /Denver → Chicago, Change$/ })
+      .click();
+    form = page.getByRole("dialog", { name: "Travel day" });
+    await form.getByRole("button", { name: "Go home instead" }).click();
+    await expect(form).toBeHidden();
+    await expect
+      .poll(async () => (await admin.from("travel_destinations").select("stay_id").eq("user_id", userId)).data)
+      .toEqual([]);
+    details = await openDay(page, outDay, testInfo);
+    await expect(details.getByRole("button", { name: /^Leave Denver, Change travel day/ })).toBeVisible();
+  });
+
+  test("flags games back to back in two cities far apart, but not a short drive", async ({
+    page,
+    account,
+  }, testInfo) => {
+    test.slow();
+    const schedules = new Map<string, HomeGame[]>();
+    const games = async (team: string) => {
+      if (!schedules.has(team)) schedules.set(team, await homeGames(page, team));
+      return schedules.get(team)!;
+    };
+    /** Home games of two teams on consecutive days, the first team's first, at least 3 days from `avoid`. */
+    const consecutive = async (pairs: [string, string][], avoid: string[] = []) => {
+      for (const [a, b] of pairs) {
+        const later = await games(b);
+        for (const g of await games(a)) {
+          const next = later.find((h) => h.day === addDays(g.day, 1));
+          if (next && avoid.every((day) => Math.abs(between(day, g.day)) > 3)) return { a, b, first: g, second: next };
+        }
+      }
+      return undefined;
+    };
+    // Far: Denver and Boston, New York or Los Angeles. Short: the Knicks and the Nets, the 76ers and the Knicks.
+    const far = await consecutive([
+      [NUGGETS, CELTICS],
+      [CELTICS, NUGGETS],
+      [NUGGETS, KNICKS],
+      [KNICKS, NUGGETS],
+      [CELTICS, "13"],
+      ["13", CELTICS],
+    ]);
+    const near = await consecutive(
+      [
+        [SIXERS, KNICKS],
+        [KNICKS, SIXERS],
+        [SIXERS, NETS],
+        [NETS, SIXERS],
+        [KNICKS, NETS],
+        [NETS, KNICKS],
+      ],
+      far ? [far.first.day] : [],
+    );
+    test.skip(!far || !near, "No back-to-back home games of those teams on the schedule");
+    const { admin, id: userId } = account;
+    for (const p of [far!, near!])
+      for (const [game_id, team_id] of [
+        [p.first.id, p.a],
+        [p.second.id, p.b],
+      ])
+        expect((await admin.from("my_games").insert({ user_id: userId, game_id, team_id })).error).toBeNull();
+
+    const details = await openDay(page, far!.second.day, testInfo);
+    await expect(page.locator(`[data-day="${far!.second.day}"]`)).toHaveAttribute("data-conflict", "hard");
+    await expect(details.getByRole("region", { name: "Back to back in two cities" })).toContainText(
+      /are on consecutive days, about .+ (km apart: a flight|h apart by car)/,
+    );
+    // The short drive: no clash, and the travel day says how long the drive is.
+    const nearDetails = await openDay(page, near!.second.day, testInfo);
+    await expect(page.locator(`[data-day="${near!.second.day}"]`)).not.toHaveAttribute("data-conflict");
+    await expect(nearDetails.getByRole("region", { name: "Back to back in two cities" })).toHaveCount(0);
+    if (near!.a === SIXERS || near!.b === SIXERS)
+      await expect(nearDetails.getByRole("button", { name: /Change travel day/ })).toContainText(/About 2 h by car/);
   });
 
   /**

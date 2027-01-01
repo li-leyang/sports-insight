@@ -9,7 +9,7 @@ import { knownCity, sameCity } from "./metros";
 import type { UserEvent } from "./model";
 import { getMyGames } from "./my-games";
 import type { PlanData } from "./plan-data";
-import { addDays, type GamePlace, type TravelMove } from "./stays";
+import { addDays, type GamePlace, type TravelDestination, type TravelMove } from "./stays";
 
 /** Clashes are checked this many days either side of what is shown or changed, so a trip over a month's end counts. */
 const PLAN_MARGIN_DAYS = 21;
@@ -45,6 +45,18 @@ export async function getTravelMoves(): Promise<TravelMove[]> {
   const { data, error } = await supabase.from("travel_day_moves").select("stay_id, leg, day");
   if (error) throw new Error(`Could not load travel days: ${error.message}`);
   return data.map((m) => ({ stayId: m.stay_id, leg: m.leg, day: m.day }));
+}
+
+/** Where she goes after a stay instead of home, when she changed it. */
+export async function getTravelDestinations(): Promise<TravelDestination[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("travel_destinations").select("stay_id, city, lat, lon, time_zone");
+  if (error) throw new Error(`Could not load travel destinations: ${error.message}`);
+  return data.map((d) => ({
+    stayId: d.stay_id,
+    place: { city: d.city, lat: d.lat, lon: d.lon, timeZone: d.time_zone },
+  }));
 }
 
 async function getAcks(): Promise<string[]> {
@@ -85,13 +97,14 @@ export async function loadPlanData(
   to: string,
   { home, trips }: { home: HomeCity; trips: Trip[] },
 ): Promise<PlanData> {
-  const [games, events, moves, acks, homeAt, places] = await Promise.all([
+  const [games, events, moves, destinations, acks, homeAt, places] = await Promise.all([
     getMyGames(),
     getEvents(addDays(from, -PLAN_MARGIN_DAYS), addDays(to, PLAN_MARGIN_DAYS)),
     getTravelMoves(),
+    getTravelDestinations(),
     getAcks(),
     homePlace(home),
     tripPlaces(trips),
   ]);
-  return { games, events, trips, moves, acks, home: homeAt, tripPlaces: places };
+  return { games, events, trips, moves, destinations, acks, home: homeAt, tripPlaces: places };
 }

@@ -11,7 +11,9 @@ import { WeatherIcon } from "@/features/weather/components/weather-icon";
 import { cityName, gameNote, teamName } from "@/i18n/names";
 import { gameTimeZone } from "@/features/games/time";
 import { holidayStyle, kindStyle } from "../kinds";
+import { driveBetween, shortDrive } from "../drive";
 import type { CalendarItem } from "../model";
+import { driveHours, travelLabel } from "./travel-label";
 
 function formatClock(hhmm: string, locale: "en" | "zh"): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -83,29 +85,34 @@ export function CalendarItemRow({
       .filter(Boolean)
       .join(" · ");
   } else if (item.travel) {
-    const { from, to } = item.travel;
-    const city = (stay: NonNullable<typeof from>) => cityName(stay.place.city, locale);
-    title =
-      from && to
-        ? t("calendar.travelBetween", { from: city(from), to: city(to) })
-        : to
-          ? t("calendar.travelTo", { city: city(to) })
-          : t("calendar.travelFrom", { city: city(from!) });
-    detail = item.travel.planned
-      ? t("calendar.travelDay.movedFrom", { day: formatDay(item.travel.planned, locale) })
-      : to && to.firstDay === item.day
-        ? t("calendar.travelSameDay")
-        : to
-          ? [
-              to.games.length === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: to.games.length }),
-              to.firstDay === to.lastDay
-                ? formatDay(to.firstDay, locale)
-                : t("calendar.stayDays", {
-                    from: formatDay(to.firstDay, locale, { weekday: undefined }),
-                    to: formatDay(to.lastDay, locale, { weekday: undefined }),
-                  }),
-            ].join(" · ")
-          : t("calendar.types.travel");
+    const { from, to, toCity, planned } = item.travel;
+    title = travelLabel(item.travel, locale, t);
+    // A drive between two of her cities, when it's short enough to skip the flight.
+    const drive = from && to ? driveBetween(from.place, to.place) : undefined;
+    detail = [
+      drive &&
+        drive.minutes > 0 &&
+        shortDrive(drive) &&
+        t("calendar.driveAbout", { hours: driveHours(drive.minutes, locale) }),
+      toCity && t("calendar.destination.changed"),
+      planned
+        ? t("calendar.travelDay.movedFrom", { day: formatDay(planned, locale) })
+        : to && to.firstDay === item.day
+          ? t("calendar.travelSameDay")
+          : to
+            ? [
+                to.games.length === 1 ? t("calendar.oneGame") : t("calendar.stayGames", { n: to.games.length }),
+                to.firstDay === to.lastDay
+                  ? formatDay(to.firstDay, locale)
+                  : t("calendar.stayDays", {
+                      from: formatDay(to.firstDay, locale, { weekday: undefined }),
+                      to: formatDay(to.lastDay, locale, { weekday: undefined }),
+                    }),
+              ].join(" · ")
+            : !toCity && t("calendar.types.travel"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   } else if (item.holiday) {
     title = item.holiday[locale];
     detail = t(`calendar.holidayRegions.${item.holiday.region}`);

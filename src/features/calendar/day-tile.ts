@@ -10,10 +10,16 @@ import type { Trip } from "@/features/trips/types";
 import type { Locale } from "@/i18n/config";
 import type { Game, GameState } from "@/lib/nba/types";
 import { eachDay, type CalendarItem } from "./model";
-import { roadDays, type Stay, type TravelDay } from "./stays";
+import { arrivesAt, roadDays, type Stay, type TravelDay } from "./stays";
 
-/** Where a travel day takes her: a city, home, or an airport when that is all a flight says. */
-export type Destination = { kind: "city"; name: string } | { kind: "home" } | { kind: "airport"; code: string };
+/**
+ * Where a travel day takes her: a city (with where it is, when known), home, or an airport when that is all a
+ * flight says.
+ */
+export type Destination =
+  | { kind: "city"; name: string; at?: { lat: number; lon: number } }
+  | { kind: "home" }
+  | { kind: "airport"; code: string };
 
 /**
  * How a day block is laid out: one game fills it, two or more share it, a travel day shows a big plane, a
@@ -65,7 +71,10 @@ export function destinationOf(item: CalendarItem): Destination | undefined {
     if (flight.toAirport) return { kind: "airport", code: flight.toAirport };
     return trip.city ? { kind: "city", name: trip.city } : undefined;
   }
-  if (item.travel) return item.travel.to ? { kind: "city", name: item.travel.to.place.city } : { kind: "home" };
+  if (item.travel) {
+    const to = arrivesAt(item.travel);
+    return to ? { kind: "city", name: to.city, at: { lat: to.lat, lon: to.lon } } : { kind: "home" };
+  }
   if (item.event?.type === "travel") return { kind: "city", name: item.event.location ?? item.event.title };
   return undefined;
 }

@@ -9,6 +9,7 @@ import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import type { Conflict, Party, Resolution } from "../conflicts";
+import { driveHours, travelLabel } from "./travel-label";
 
 /** What a party in a clash is called: "Celtics @ Knicks", an event's title, "SFO → PHX", a trip's name. */
 export function partyLabel(party: Party, locale: Locale, t: Translate): string {
@@ -21,12 +22,8 @@ export function partyLabel(party: Party, locale: Locale, t: Translate): string {
       return `${party.flight.fromAirport ?? "?"} → ${party.flight.toAirport ?? "?"}`;
     case "trip":
       return party.trip.name;
-    case "travel": {
-      const { from, to } = party.travel;
-      const city = (s: NonNullable<typeof from>) => cityName(s.place.city, locale);
-      if (from && to) return t("calendar.travelBetween", { from: city(from), to: city(to) });
-      return to ? t("calendar.travelTo", { city: city(to) }) : t("calendar.travelFrom", { city: city(from!) });
-    }
+    case "travel":
+      return travelLabel(party.travel, locale, t);
   }
 }
 
@@ -39,6 +36,15 @@ export function conflictReason(conflict: Conflict, locale: Locale, t: Translate)
   switch (conflict.kind) {
     case "twoCities":
       return t("calendar.conflicts.why.twoCities", { items: list(conflict.parties) });
+    case "backToBack": {
+      const city = (p: Party) => cityName(p.kind === "game" ? (p.place?.city ?? "") : "", locale);
+      const vars = { a: label(a), b: label(b), from: city(a), to: city(b) };
+      const drive = conflict.drive;
+      // A drive of more than a day's work: it takes a flight.
+      return drive && drive.minutes <= 8 * 60
+        ? t("calendar.conflicts.why.backToBack", { ...vars, hours: driveHours(drive.minutes, locale) })
+        : t("calendar.conflicts.why.backToBackFly", { ...vars, km: Math.round((drive?.km ?? 0) / 10) * 10 });
+    }
     case "tripCities": {
       const trip = conflict.parties.find((p) => p.kind === "trip")!;
       const outside = conflict.parties.filter((p) => conflict.outside?.includes(p.id));

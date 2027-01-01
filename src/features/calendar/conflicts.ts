@@ -3,6 +3,7 @@
  * days her games call for, each at its real time in its own time zone:
  *
  * - two cities in one day: two covered games on one day in different cities;
+ * - back to back in two cities: covered games on consecutive days more than a three-hour drive apart;
  * - two cities on one trip: a trip (from Trips) whose games aren't all in its city (the Knicks and the Nets are
  *   one city, the Lakers and the Clippers too);
  * - at the same time: a game, an event or a flight while she is busy with another;
@@ -16,6 +17,7 @@ import type { Flight, Trip } from "@/features/trips/types";
 import { airportTimeZone } from "@/lib/airports";
 import type { Game } from "@/lib/nba/types";
 import { tripSpan } from "./day-tile";
+import { driveBetween, shortDrive, type Drive } from "./drive";
 import { knownCity, sameCity } from "./metros";
 import { dayIn, eachDay, zonedInstant, type UserEvent } from "./model";
 import {
@@ -23,10 +25,12 @@ import {
   buildStays,
   daysBetween,
   legOf,
+  stopsOf,
   travelDays,
   type GamePlace,
   type Stay,
   type TravelDay,
+  type TravelDestination,
   type TravelLeg,
   type TravelMove,
 } from "./stays";
@@ -78,6 +82,8 @@ export interface PlanInput {
   trips: Trip[];
   /** Her changes to the travel days her games call for. */
   moves?: readonly TravelMove[];
+  /** Where she goes after a stay instead of home, when she changed it. */
+  destinations?: readonly TravelDestination[];
   /** Her home city, with its time zone. */
   home: GamePlace;
   /** Where each trip is, by trip id, when its city is known. */
@@ -97,7 +103,7 @@ export interface Plan extends PlanInput {
 export function buildPlan(input: PlanInput): Plan {
   const homeAt = { lat: input.home.lat, lon: input.home.lon };
   const stays = buildStays(input.games, input.placeOf, homeAt, input.trips.map(tripSpan));
-  return { ...input, stays, travel: travelDays(stays, input.moves) };
+  return { ...input, stays, travel: travelDays(stays, input.moves, input.destinations) };
 }
 
 /** One of the things in a clash. */
@@ -108,14 +114,14 @@ export type Party =
   | { kind: "travel"; id: string; travel: TravelDay; leg: TravelLeg }
   | { kind: "trip"; id: string; trip: Trip; place?: GamePlace };
 
-export type ConflictKind = "twoCities" | "tripCities" | "sameTime" | "travelDay";
+export type ConflictKind = "twoCities" | "backToBack" | "tripCities" | "sameTime" | "travelDay";
 
 /** A way out of a clash, as the calendar offers it. */
 export type Resolution =
   | { kind: "removeGame"; gameId: string }
   | { kind: "deleteEvent"; eventId: string }
   | { kind: "editEvent"; eventId: string }
-  | { kind: "moveTravel"; stayId: string; leg: "in" | "out"; day: string }
+  | { kind: "moveTravel"; stayId: string; leg: TravelLeg["leg"]; day: string }
   | { kind: "setTripDates"; tripId: string; startsOn: string; endsOn: string }
   /** Ends the trip on `travelDay` and starts a new one in `city` that day: a travel day between the cities. */
   | { kind: "splitTrip"; tripId: string; travelDay: string; city: string; part: "before" | "after" }
@@ -133,6 +139,8 @@ export interface Conflict {
   /** For a trip in two cities: the trip's own city, and the games outside it. */
   tripCity?: string;
   outside?: string[];
+  /** For games back to back in two cities: the drive between them. */
+  drive?: Drive;
   resolutions: Resolution[];
   /** She chose to keep it. */
   kept: boolean;
@@ -142,7 +150,10 @@ export function conflictKey(kind: ConflictKind, ids: string[]): string {
   return `${kind}:${[...new Set(ids)].sort().join("+")}`;
 }
 
-/** Where she wakes up on a day: in a stay between travelling there and leaving, on a trip, else at home. */
+/**
+ * Where she wakes up on a day: in a stay between travelling there and leaving, in a city she went on to after
+ * one, on a trip, else at home.
+ */
 export function placeOn(plan: Plan, day: string): GamePlace {
   for (const stay of plan.stays) {
     if (stay.atHome) continue;
@@ -150,6 +161,7 @@ export function placeOn(plan: Plan, day: string): GamePlace {
     const outDay = plan.travel.find((t) => t.from?.id === stay.id)?.day ?? addDays(stay.lastDay, 1);
     if (inDay < day && day <= outDay) return stay.place;
   }
+  for (const stop of stopsOf(plan.travel)) if (stop.from < day && day <= stop.to) return stop.place;
   for (const trip of plan.trips) {
     const place = plan.tripPlaces?.[trip.id];
     const span = tripSpan(trip);
@@ -306,17 +318,21 @@ const overlaps = (a: { start: number; end: number }, b: { start: number; end: nu
 
 /** Days a travel day could move to instead, nearest first, within the days her games leave for it. */
 function travelAlternatives(plan: Plan, travel: TravelDay, avoid: ReadonlySet<string>): string[] {
-  const { leg } = legOf(travel);
-  const stay = leg === "in" ? travel.to! : travel.from!;
-  const index = plan.stays.findIndex((s) => s.id === stay.id);
+  const { leg, stayId } = legOf(travel);
+  const index = plan.stays.findIndex((s) => s.id === stayId);
+  const stay = plan.stays[index];
   const prev = plan.stays[index - 1];
   const next = plan.stays[index + 1];
   // To a stay: after the game before it, and by its first game day (the morning of). From one: after its
-  // last game (the night of), and before the next stay's first game day.
+  // last game (the night of), and before the next stay's first game day. Home from a city she went on to:
+  // after getting there, within the week.
+  const arrived = leg === "back" ? plan.travel.find((t) => t.from?.id === stayId && t.toCity)?.day : undefined;
   const [lo, hi] =
     leg === "in"
       ? [prev ? prev.lastDay : addDays(stay.firstDay, -7), stay.firstDay]
-      : [stay.lastDay, next ? next.firstDay : addDays(stay.lastDay, 7)];
+      : leg === "out"
+        ? [stay.lastDay, next ? next.firstDay : addDays(stay.lastDay, 7)]
+        : [addDays(arrived ?? travel.day, 1), addDays(arrived ?? travel.day, 7)];
   const busy = new Set(avoid);
   return [addDays(travel.day, -1), addDays(travel.day, 1), addDays(travel.day, -2), addDays(travel.day, 2)].filter(
     (day) => day >= lo && day <= hi && !busy.has(day),
@@ -361,6 +377,30 @@ export function findConflicts(plan: Plan): Conflict[] {
       parties: list,
       resolutions: [...list.map((g) => ({ kind: "removeGame" as const, gameId: g.game.id })), { kind: "keep" }],
     });
+  }
+
+  // Covered games on consecutive days in two cities: normally not planned, unless a short drive apart (she drives
+  // over the morning after). Her own travel days can't fix that: one of the games has to go, or she keeps both.
+  for (const [day, list] of byDay) {
+    const nextDay = byDay.get(addDays(day, 1)) ?? [];
+    for (const a of list)
+      for (const b of nextDay) {
+        if (sameCity(a.place!, b.place!)) continue;
+        const drive = driveBetween(a.place!, b.place!);
+        if (shortDrive(drive)) continue;
+        add({
+          kind: "backToBack",
+          severity: "hard",
+          days: [a.day, b.day],
+          parties: [a, b],
+          drive,
+          resolutions: [
+            { kind: "removeGame", gameId: b.game.id },
+            { kind: "removeGame", gameId: a.game.id },
+            { kind: "keep" },
+          ],
+        });
+      }
   }
 
   // A trip whose games aren't all in its city.
@@ -475,10 +515,14 @@ function resolutionsFor(plan: Plan, parties: Party[], kind: ConflictKind): Resol
   return out;
 }
 
-/** The clashes in `after` that `before` didn't have and involve `id` (e.g. "game:401"), not kept already. */
-export function newConflicts(before: Conflict[], after: Conflict[], id: string): Conflict[] {
+/**
+ * The clashes in `after` that `before` didn't have and involve `id` (e.g. "game:401", or any of several), not
+ * kept already.
+ */
+export function newConflicts(before: Conflict[], after: Conflict[], id: string | readonly string[]): Conflict[] {
   const known = new Set(before.map((c) => c.key));
-  return after.filter((c) => !known.has(c.key) && !c.kept && c.parties.some((p) => p.id === id));
+  const ids = new Set(typeof id === "string" ? [id] : id);
+  return after.filter((c) => !known.has(c.key) && !c.kept && c.parties.some((p) => ids.has(p.id)));
 }
 
 /** Clashes by the days they show on. */

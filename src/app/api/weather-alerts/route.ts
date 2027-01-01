@@ -17,7 +17,7 @@ export async function GET() {
   if (!user) return Response.json({ error: "Not signed in" }, { status: 401 });
   const [profile, trips, tz] = await Promise.all([getProfile(user.id), getTrips(), getTimeZone()]);
   const today = dayIn(new Date().toISOString(), tz);
-  const { stays } = await getCalendar(today, addDays(today, ALERT_DAYS - 1), { home: profile.home, trips });
-  const alerts = await getWeatherAlerts({ stays, trips, today });
+  const { stays, stops } = await getCalendar(today, addDays(today, ALERT_DAYS - 1), { home: profile.home, trips });
+  const alerts = await getWeatherAlerts({ stays, stops, trips, today });
   return Response.json({ alerts }, { headers: { "cache-control": "private, no-store" } });
 }

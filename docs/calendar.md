@@ -11,6 +11,16 @@ The same code runs in the browser (so clashes show while she types or drags) and
 - Her changes to those travel days are saved in `travel_day_moves` (migration `0025`): another day, or none.
 - A flight or a travel event on a travel day stands for it.
 
+## Where the travel goes
+
+- The travel day after a stay takes her home unless she picks another city in its form (**Where to after the games**), say Chicago after a game in Denver; it is saved in `travel_destinations` (migration `0031`) with the place looked up once: one of the NBA's cities, else by name.
+- From there she goes on to her next stay when its first game is at most a week away: that stay's travel sets off from the chosen city (Denver → Chicago → Boston), or isn't needed at all when the stay is in that city.
+- With no stay that soon, a travel day home (`back` in `travel_day_moves`) follows the next day, and moves like the others.
+- While she is there, her events take that city's time zone, its days count as days away, and its weather alerts show; the travel day there shows that city's forecast.
+- **Go home instead** puts it back, dropping the travel day home with it.
+- A day's details show the route of the run it is in, from leaving home to getting back (San Francisco → Denver → Chicago → San Francisco), each travel day with its date, opening its form.
+- The Trips page shows a booked trip's route from its flights, when it has two or more.
+
 ## Time
 
 - Each item is placed at its real instant: games from ESPN's UTC tip-off, events in the time zone of where she is that day (the game's city, a stay's or a trip's city, else home), flights in each airport's time zone (`src/lib/airports.ts`).
@@ -24,10 +34,13 @@ The same code runs in the browser (so clashes show while she types or drags) and
 | Kind                   | When                                                              | Severity                                                            |
 | ---------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Two cities in one day  | Two covered games on one day in different cities                  | Needs a fix                                                         |
+| Back to back           | Covered games on consecutive days more than a 3-hour drive apart  | Needs a fix                                                         |
 | Two cities on one trip | A booked trip's games outside its city (or its first game's city) | Needs a fix                                                         |
 | At the same time       | Two of games, timed events and flights overlap                    | Needs a fix for two games or a game and a flight, else worth a look |
 | On a travel day        | An event on a travel day                                          | Worth a look                                                        |
 
+- Back-to-back games in one city (the Knicks and the Nets, the Lakers and the Clippers) or a drive of three hours or less apart (Philadelphia and New York, Milwaukee and Chicago) are fine, and the travel day between says how long the drive is.
+  Drive times are a table of arena-to-arena times for the nearby NBA cities (`src/features/calendar/drive.ts`, unit tested in `tests/unit/calendar-drive.test.ts`); other places get an estimate from the distance that errs long.
 - A clash's key is its kind and the ids of what clashes; **Keep it** saves the key in `calendar_conflict_acks`, so the clash stays listed as kept.
 - Saving a game, event or trip compares the clashes with and without it; any new one that isn't kept refuses the save, with the clashes, until it is saved anyway.
 

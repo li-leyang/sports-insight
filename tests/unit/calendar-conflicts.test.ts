@@ -9,6 +9,7 @@ import {
 } from "@/features/calendar/conflicts";
 import { knownCity } from "@/features/calendar/metros";
 import { zonedInstant, type UserEvent } from "@/features/calendar/model";
+import { draftParties, withDraft } from "@/features/calendar/plan-data";
 import type { GamePlace } from "@/features/calendar/stays";
 import type { Trip } from "@/features/trips/types";
 import type { Game } from "@/lib/nba/types";
@@ -21,6 +22,10 @@ const BROOKLYN = place("Brooklyn", 40.683, -73.975, "America/New_York");
 const BOSTON = place("Boston", 42.366, -71.062, "America/New_York");
 const SF = place("San Francisco", 37.768, -122.388, "America/Los_Angeles");
 const SACRAMENTO = place("Sacramento", 38.58, -121.5, "America/Los_Angeles");
+const PHILADELPHIA = place("Philadelphia", 39.901, -75.172, "America/New_York");
+const MILWAUKEE = place("Milwaukee", 43.045, -87.917, "America/Chicago");
+const CHICAGO = place("Chicago", 41.881, -87.674, "America/Chicago");
+const DENVER = place("Denver", 39.749, -105.008, "America/Denver");
 /** Home teams' arenas by ESPN id. */
 const arenas: Record<string, GamePlace> = {
   "13": LA,
@@ -30,6 +35,10 @@ const arenas: Record<string, GamePlace> = {
   "2": BOSTON,
   "9": SF,
   "23": SACRAMENTO,
+  "20": PHILADELPHIA,
+  "15": MILWAUKEE,
+  "4": CHICAGO,
+  "7": DENVER,
 };
 
 const side = (id: string) => ({ team: { id, abbreviation: id, name: id, shortName: id, logo: "" } });
@@ -177,9 +186,9 @@ describe("two cities", () => {
     ]);
   });
 
-  it("allows games in two cities on two days when they aren't one trip", () => {
-    // Boston, then New York the next night: she travels that morning.
-    expect(kinds({ games: [game("1", "2", "2027-01-10"), game("2", "18", "2027-01-11")] })).toEqual([]);
+  it("allows games in two cities a day apart when they aren't one trip", () => {
+    // Boston, then New York two nights later: she travels the day between.
+    expect(kinds({ games: [game("1", "2", "2027-01-10"), game("2", "18", "2027-01-12")] })).toEqual([]);
   });
 });
 
@@ -233,6 +242,85 @@ describe("one trip, one city", () => {
     const key = conflictKey("tripCities", ["trip:t", "game:c"]);
     const [c] = findConflicts(plan({ games: [knicks, celtics], trips: [nyTrip], acks: new Set([key]) }));
     expect(c.kept).toBe(true);
+  });
+});
+
+describe("where she goes after a stay", () => {
+  const denver = game("1", "7", "2027-01-10");
+  const toChicago = { stayId: "1", place: CHICAGO };
+
+  it("wakes up in the city she chose until she travels on, and plans its events in its time zone", () => {
+    const p = plan({ games: [denver], destinations: [toChicago] });
+    expect(placeOn(p, "2027-01-11").city).toBe("Denver");
+    expect(placeOn(p, "2027-01-12").city).toBe("Chicago");
+    expect(placeOn(p, "2027-01-13").city).toBe("San Francisco");
+    // A morning interview on the 12th, the day she flies home from Chicago: on a travel day.
+    const onTheWayHome = event("e", "2027-01-12", { startTime: "10:00" });
+    expect(kinds({ games: [denver], destinations: [toChicago], events: [onTheWayHome] })).toEqual(["travelDay"]);
+  });
+
+  it("finds the clashes a new destination brings, through the travel on from it", () => {
+    const base = { games: [denver], events: [event("e", "2027-01-12", { startTime: "10:00" })] };
+    const data = {
+      ...base,
+      trips: [],
+      moves: [],
+      destinations: [],
+      acks: [],
+      home: SF,
+      tripPlaces: {},
+    };
+    const draft = {
+      kind: "move" as const,
+      move: { stayId: "1", leg: "out" as const, day: "2027-01-11" },
+      destination: toChicago,
+    };
+    const parties = draftParties(data, draft);
+    expect(parties).toEqual(["travel:1:out", "travel:1:back"]);
+    const before = findConflicts(plan(base));
+    const after = findConflicts(plan({ ...base, destinations: withDraft(data, draft).destinations }));
+    expect(newConflicts(before, after, parties).map((c) => c.kind)).toEqual(["travelDay"]);
+  });
+});
+
+describe("back to back", () => {
+  it("flags games on consecutive days more than a three-hour drive apart, with the drive", () => {
+    // Boston, then New York the next night: about 3 h 45 by car, over the limit.
+    const [clash] = findConflicts(plan({ games: [game("1", "2", "2027-01-10"), game("2", "18", "2027-01-11")] }));
+    expect(clash).toMatchObject({
+      kind: "backToBack",
+      severity: "hard",
+      days: ["2027-01-10", "2027-01-11"],
+      drive: { minutes: 225, estimated: false },
+      resolutions: [{ kind: "removeGame", gameId: "2" }, { kind: "removeGame", gameId: "1" }, { kind: "keep" }],
+    });
+    expect(clash.key).toBe(conflictKey("backToBack", ["game:1", "game:2"]));
+  });
+
+  it("flags a flight's worth of distance too", () => {
+    const [clash] = findConflicts(plan({ games: [game("1", "7", "2027-01-10"), game("2", "4", "2027-01-11")] }));
+    expect(clash.kind).toBe("backToBack");
+    expect(clash.drive!.km).toBeGreaterThan(1400);
+  });
+
+  it("allows one city, or a drive of three hours or less", () => {
+    // The Knicks, then the Nets; the Lakers, then the Clippers.
+    expect(kinds({ games: [game("1", "18", "2027-01-10"), game("2", "17", "2027-01-11")] })).toEqual([]);
+    expect(kinds({ games: [game("1", "13", "2027-01-10"), game("2", "12", "2027-01-11")] })).toEqual([]);
+    // Philadelphia to New York, Milwaukee to Chicago, San Francisco to Sacramento: under two hours.
+    expect(kinds({ games: [game("1", "20", "2027-01-10"), game("2", "18", "2027-01-11")] })).toEqual([]);
+    expect(kinds({ games: [game("1", "15", "2027-01-10"), game("2", "4", "2027-01-11")] })).toEqual([]);
+    expect(kinds({ games: [game("1", "9", "2027-01-10"), game("2", "23", "2027-01-11")] })).toEqual([]);
+  });
+
+  it("only looks at the next day, not two days on", () => {
+    expect(kinds({ games: [game("1", "7", "2027-01-10"), game("2", "4", "2027-01-12")] })).toEqual([]);
+  });
+
+  it("is new for the game that makes it, so adding that game asks first", () => {
+    const before = findConflicts(plan({ games: [game("1", "2", "2027-01-10")] }));
+    const after = findConflicts(plan({ games: [game("1", "2", "2027-01-10"), game("2", "18", "2027-01-11")] }));
+    expect(newConflicts(before, after, "game:2").map((c) => c.kind)).toEqual(["backToBack"]);
   });
 });
 

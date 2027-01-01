@@ -143,7 +143,7 @@ describe("trips on the calendar", () => {
   });
 
   it("takes a planned travel day to the stay's city, or home when leaving the last one", () => {
-    expect(destinationOf(travel("Toronto"))).toEqual({ kind: "city", name: "Toronto" });
+    expect(destinationOf(travel("Toronto"))).toMatchObject({ kind: "city", name: "Toronto" });
     expect(destinationOf(travel())).toEqual({ kind: "home" });
     expect(destinationOf(holiday)).toBeUndefined();
   });

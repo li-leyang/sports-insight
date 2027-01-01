@@ -673,6 +673,7 @@ export const zh: Messages = {
     travelFrom: "离开{city}",
     travelBetween: "{from} → {to}",
     travelSameDay: "当天出行，晚上比赛",
+    driveAbout: "开车约 {hours} 小时",
     stay: "{city}之行",
     stayDays: "{from} - {to}",
     stayGames: "{n} 场比赛",
@@ -764,6 +765,21 @@ export const zh: Messages = {
       reset: "改回{day}",
       dropped: "不需要旅行日：开车过去，或者留在当地",
     },
+    destination: {
+      legend: "比赛结束后去哪里",
+      home: "回家（{city}）",
+      other: "去其他城市",
+      city: "城市",
+      cityPlaceholder: "例如 芝加哥",
+      cityHint: "之后从那里去下一场比赛；近期没有比赛的话，第二天回家。",
+      changed: "不回家",
+      reset: "改回回家",
+      notFound: "没找到这个城市。请检查拼写，或者换成附近的大城市。",
+    },
+    route: {
+      title: "行程路线",
+      change: "修改",
+    },
     onTravelDay: {
       title: "{day}是旅行日",
       body: "{travel}。这个日程占用了那天，旅行改到：",
@@ -786,12 +802,17 @@ export const zh: Messages = {
       willClash: "和你的安排冲突",
       kinds: {
         twoCities: "同一天在两个城市",
+        backToBack: "隔天换城市",
         tripCities: "一个行程有两个城市",
         sameTime: "时间重叠",
         travelDay: "在旅行日",
       },
       why: {
         twoCities: "{items}在同一天、不同城市。你只能在一个城市。",
+        backToBack:
+          "{a}（{from}）和{b}（{to}）隔天换城市，车程约 {hours} 小时。隔天的比赛一般不换场地，除非在同一城市，或者车程在 3 小时以内。",
+        backToBackFly:
+          "{a}（{from}）和{b}（{to}）隔天换城市，两地相距约 {km} 公里，要坐飞机。隔天的比赛一般不换场地，除非在同一城市，或者车程在 3 小时以内。",
         tripCities:
           "{trip}在{city}，但你还要报道{other}的{items}。一个行程只能报道一个城市：在两地之间加一个旅行日，或者只保留一个。",
         sameTime: "{a}和{b}时间重叠（按各自当地时间）。",
@@ -814,6 +835,7 @@ export const zh: Messages = {
     title: "行程",
     subtitle: "关联邮箱，管理未来的出差行程，可以同步到日历。这个功能还在完善中。",
     addTrip: "新建行程",
+    route: "行程路线",
     editTrip: "编辑行程",
     noTrips: "还没有行程",
     noTripsBody: "添加航班和酒店，所有信息集中在一起。",

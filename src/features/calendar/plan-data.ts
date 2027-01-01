@@ -5,9 +5,10 @@
 import type { Trip } from "@/features/trips/types";
 import type { Game } from "@/lib/nba/types";
 import { buildPlan, type Plan } from "./conflicts";
+import { tripSpan } from "./day-tile";
 import type { UserEvent } from "./model";
 import { gamePlace } from "./places";
-import type { GamePlace, TravelMove } from "./stays";
+import { buildStays, type GamePlace, type TravelDestination, type TravelMove } from "./stays";
 
 export interface PlanData {
   /** Every game she covers. */
@@ -16,6 +17,8 @@ export interface PlanData {
   events: UserEvent[];
   trips: Trip[];
   moves: TravelMove[];
+  /** Where she goes after a stay instead of home. */
+  destinations: TravelDestination[];
   /** Keys of the clashes she keeps on purpose. */
   acks: string[];
   home: GamePlace;
@@ -32,7 +35,11 @@ export type Draft =
   | { kind: "game"; game: Game }
   | { kind: "event"; event: UserEvent }
   | { kind: "trip"; trip: Trip; place?: GamePlace }
-  | { kind: "move"; move: TravelMove };
+  /**
+   * A travel day moved, and for a stay's travel out, where it takes her: `destination` another city, null home
+   * again, left out unchanged.
+   */
+  | { kind: "move"; move: TravelMove; destination?: TravelDestination | null };
 
 export function withDraft(data: PlanData, draft: Draft): PlanData {
   switch (draft.kind) {
@@ -49,7 +56,10 @@ export function withDraft(data: PlanData, draft: Draft): PlanData {
     case "move": {
       const { stayId, leg } = draft.move;
       const moves = data.moves.filter((m) => !(m.stayId === stayId && m.leg === leg));
-      return { ...data, moves: [...moves, draft.move] };
+      if (draft.destination === undefined) return { ...data, moves: [...moves, draft.move] };
+      const destinations = data.destinations.filter((d) => d.stayId !== stayId);
+      if (draft.destination) destinations.push(draft.destination);
+      return { ...data, moves: [...moves, draft.move], destinations };
     }
   }
 }
@@ -66,6 +76,18 @@ export function draftPartyId(draft: Draft): string {
     case "move":
       return `travel:${draft.move.stayId}:${draft.move.leg}`;
   }
+}
+
+/**
+ * The ids in clashes that are the draft's doing: its own, and for a new destination after a stay, also the travel
+ * on from there (home, or to the next stay).
+ */
+export function draftParties(data: PlanData, draft: Draft): string[] {
+  if (draft.kind !== "move" || draft.destination === undefined) return [draftPartyId(draft)];
+  const { stayId } = draft.move;
+  const stays = buildStays(data.games, gamePlace, data.home, data.trips.map(tripSpan));
+  const next = stays[stays.findIndex((s) => s.id === stayId) + 1];
+  return [draftPartyId(draft), `travel:${stayId}:back`, ...(next ? [`travel:${next.id}:in`] : [])];
 }
 
 /** The id a draft not saved yet has until it is. */

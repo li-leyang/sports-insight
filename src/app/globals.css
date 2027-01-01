@@ -171,14 +171,9 @@
     background: rgb(255 107 44 / 0.35);
   }
 
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator,
-  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
+  /* Date, time and suggestion pickers: the color scheme already draws them light on dark and dark on light. */
+  input::-webkit-calendar-picker-indicator {
     opacity: 0.6;
-  }
-  [data-theme="light"] input::-webkit-calendar-picker-indicator {
-    filter: none;
   }
 }
 

@@ -33,8 +33,9 @@ export interface Stay {
 }
 
 /**
- * A day on the road between stays. `from` is the stay she leaves, `to` the one she heads to; one of them is
- * missing at the start or end of a run of stays.
+ * A day on the road between places: `from` is the stay she leaves, `to` the one she heads to. Neither is there
+ * at home, or at a city she chose to go on to after a stay (`toCity`, and `fromCity` on the travel that takes her
+ * on from it).
  */
 export interface TravelDay {
   day: string;
@@ -42,15 +43,24 @@ export interface TravelDay {
   to?: Stay;
   /** The day worked out from her games, when she moved it to `day`. */
   planned?: string;
+  /** Where she goes after `from` instead of home: a city she chose (travel_destinations). */
+  toCity?: GamePlace;
+  /** Where she sets off from when it is that chosen city: on the travel to the next stay, or back home. */
+  fromCity?: GamePlace;
+  /** On the travel on from a chosen city: the stay whose travel took her there. */
+  stopOf?: string;
+  /** With `toCity`: the stay she goes straight on to there, whose own travel in she no longer needs. */
+  into?: Stay;
 }
 
 /**
- * Which travel day this is: the one that takes her to a stay ("in", also the one between two stays), or the
- * one that takes her away from the last stay of a run ("out"). Her changes are saved by it.
+ * Which travel day this is: the one that takes her to a stay ("in", also the one between two stays), the one
+ * that takes her away from the last stay of a run ("out"), or the one home from the city she went on to after a
+ * stay ("back"). Her changes are saved by it.
  */
 export interface TravelLeg {
   stayId: string;
-  leg: "in" | "out";
+  leg: "in" | "out" | "back";
 }
 
 /** Her change to a travel day: travel on another day instead, or (null) no travel day at all. */
@@ -58,11 +68,23 @@ export interface TravelMove extends TravelLeg {
   day: string | null;
 }
 
+/** Her change to where a stay's travel out takes her: another city instead of home. */
+export interface TravelDestination {
+  stayId: string;
+  place: GamePlace;
+}
+
 export function legOf(travel: TravelDay): TravelLeg {
-  return travel.to ? { stayId: travel.to.id, leg: "in" } : { stayId: travel.from!.id, leg: "out" };
+  if (travel.to) return { stayId: travel.to.id, leg: "in" };
+  if (travel.from) return { stayId: travel.from.id, leg: "out" };
+  return { stayId: travel.stopOf!, leg: "back" };
 }
 
 export const legKey = (leg: TravelLeg) => `${leg.stayId}:${leg.leg}`;
+
+/** Where a travel day sets off from, or takes her: a stay's or a chosen city's place, or (undefined) home. */
+export const departsFrom = (travel: TravelDay): GamePlace | undefined => travel.from?.place ?? travel.fromCity;
+export const arrivesAt = (travel: TravelDay): GamePlace | undefined => travel.to?.place ?? travel.toCity;
 
 /** Arenas closer than this are the same city (the Lakers and the Clippers in Inglewood are 14 km apart). */
 export const SAME_CITY_KM = 50;
@@ -136,12 +158,26 @@ export function buildStays(
 }
 
 /**
+ * A city she goes on to after a stay leads on to her next stay when its first game is at most this many days
+ * after she gets there; later than that, she goes home in between.
+ */
+const STOP_DAYS = 7;
+
+/**
  * Travel days for the stays away from home: the day before each and the day after it. When one stay ends
  * two days before the next begins, the day between is a single trip from one to the other; when the next
  * game is the very next day, she travels that morning. Home games need no travel, but she can't leave
  * before one: with a home game the day before, she flies on game day.
+ *
+ * Her changes win: a moved travel day keeps the planned one to go back to, a dropped one is gone, and a stay's
+ * travel out can take her to another city instead of home. From there she travels on to her next stay (or is
+ * already there, when it is in that city), or, with no stay soon after, back home the next day.
  */
-export function travelDays(stays: Stay[], moves: readonly TravelMove[] = []): TravelDay[] {
+export function travelDays(
+  stays: Stay[],
+  moves: readonly TravelMove[] = [],
+  destinations: readonly TravelDestination[] = [],
+): TravelDay[] {
   const days: TravelDay[] = [];
   const joined = (a: Stay | undefined, b: Stay | undefined) =>
     a && b && !a.atHome && !b.atHome && daysBetween(a.lastDay, b.firstDay) <= 2;
@@ -158,15 +194,85 @@ export function travelDays(stays: Stay[], moves: readonly TravelMove[] = []): Tr
     }
     if (!joined(stay, next)) days.push({ day: addDays(stay.lastDay, 1), from: stay });
   });
-  if (!moves.length) return days;
-  // Her own changes win: a moved travel day keeps the planned one to go back to, a dropped one is gone.
   const byLeg = new Map(moves.map((m) => [legKey(m), m]));
-  return days.flatMap((travel) => {
+  const moved = (travel: TravelDay): TravelDay[] => {
     const move = byLeg.get(legKey(legOf(travel)));
     if (!move) return [travel];
     if (move.day === null) return [];
     return move.day === travel.day ? [travel] : [{ ...travel, day: move.day, planned: travel.day }];
+  };
+  const planned = days.flatMap(moved);
+  if (!destinations.length) return planned;
+
+  const chosen = new Map(destinations.map((d) => [d.stayId, d.place]));
+  const out: TravelDay[] = [];
+  /** Travel in to a stay that now sets off from a chosen city (or isn't needed at all), by stay id. */
+  const onward = new Map<string, { place: GamePlace; stopOf: string } | "none">();
+  for (const travel of planned) {
+    const into = travel.to && !travel.from ? onward.get(travel.to.id) : undefined;
+    if (into === "none") continue;
+    if (into) {
+      out.push({ ...travel, fromCity: into.place, stopOf: into.stopOf });
+      continue;
+    }
+    const place = !travel.to && travel.from ? chosen.get(travel.from.id) : undefined;
+    if (!place) {
+      out.push(travel);
+      continue;
+    }
+    const stay = travel.from!;
+    const next = stays[stays.indexOf(stay) + 1];
+    const soon = next && !next.atHome && daysBetween(travel.day, next.firstDay) <= STOP_DAYS;
+    if (soon && distanceKm(next.place, place) < SAME_CITY_KM) {
+      // Already there for the next stay.
+      out.push({ ...travel, toCity: place, into: next });
+      onward.set(next.id, "none");
+    } else if (soon) {
+      out.push({ ...travel, toCity: place });
+      onward.set(next.id, { place, stopOf: stay.id });
+    } else {
+      out.push({ ...travel, toCity: place });
+      out.push(...moved({ day: addDays(travel.day, 1), fromCity: place, stopOf: stay.id }));
+    }
+  }
+  return out;
+}
+
+/**
+ * The cities she chose to go on to after a stay, and when she is there: she gets there on `from` and wakes up
+ * there every day after it, to `to`, the day she travels on (or, going straight on to a stay there, that stay's
+ * first day).
+ */
+export interface Stop {
+  stayId: string;
+  place: GamePlace;
+  from: string;
+  to: string;
+}
+
+export function stopsOf(travel: readonly TravelDay[]): Stop[] {
+  return travel.flatMap((t) => {
+    if (!t.toCity || !t.from) return [];
+    const on = travel.find((u) => u.stopOf === t.from!.id);
+    const to = t.into?.firstDay ?? on?.day ?? t.day;
+    return [{ stayId: t.from.id, place: t.toCity, from: t.day, to: to < t.day ? t.day : to }];
   });
+}
+
+/**
+ * Her runs away from home, each as the travel days that make it, in order: from leaving home to getting back
+ * (or the last travel day there is). A travel day from home starts one; a travel day home ends one.
+ */
+export function routesOf(travel: readonly TravelDay[]): TravelDay[][] {
+  const sorted = [...travel].sort((a, b) => a.day.localeCompare(b.day));
+  const routes: TravelDay[][] = [];
+  let current: TravelDay[] | undefined;
+  for (const t of sorted) {
+    if (!current || !departsFrom(t)) routes.push((current = []));
+    current.push(t);
+    if (!arrivesAt(t)) current = undefined;
+  }
+  return routes;
 }
 
 /**
@@ -182,5 +288,7 @@ export function roadDays(stays: Stay[], travel: TravelDay[]): Set<string> {
     const end = [travel.find((t) => t.from?.id === stay.id)?.day ?? stay.lastDay, stay.lastDay].sort()[1];
     for (let day = start; day <= end; day = addDays(day, 1)) days.add(day);
   }
+  // The cities she went on to, from getting there to leaving.
+  for (const stop of stopsOf(travel)) for (let day = stop.from; day <= stop.to; day = addDays(day, 1)) days.add(day);
   return days;
 }

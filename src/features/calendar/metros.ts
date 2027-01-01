@@ -80,6 +80,20 @@ const CITIES: (GamePlace & { aliases?: string[] })[] = [
   { city: "Shanghai", lat: 31.23, lon: 121.474, timeZone: "Asia/Shanghai" },
 ];
 
+/** The listed city a place is in (within SAME_CITY_KM of it), nearest first. */
+export function metroOf(place: { lat: number; lon: number }): GamePlace | undefined {
+  let best: (typeof CITIES)[number] | undefined;
+  let bestKm = SAME_CITY_KM;
+  for (const city of CITIES) {
+    const km = distanceKm(place, city);
+    if (km < bestKm) [best, bestKm] = [city, km];
+  }
+  return best && { city: best.city, lat: best.lat, lon: best.lon, timeZone: best.timeZone };
+}
+
+/** The listed cities' English names, for suggesting where she goes. */
+export const CITY_NAMES: readonly string[] = CITIES.map((c) => c.city);
+
 const normalize = (name: string) => name.trim().toLowerCase().replace(/[.,]/g, "").replace(/\s+/g, " ");
 
 const byName = new Map<string, GamePlace>();

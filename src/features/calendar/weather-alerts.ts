@@ -7,18 +7,20 @@ import { getForecast } from "@/lib/open-meteo/client";
 import { tripSpan } from "./day-tile";
 import { eachDay } from "./model";
 import { placeOfCity } from "./plan";
-import { addDays, type GamePlace, type Stay } from "./stays";
+import { addDays, type GamePlace, type Stay, type Stop } from "./stays";
 
 /** How far ahead alerts look: the days a forecast is good enough to plan travel around. */
 export const ALERT_DAYS = 10;
 
 /**
  * Weather alerts for the days ahead where she will be: the cities of the games she covers (from the day she
- * travels there to the day she travels on) and her trips' cities (every day of the trip). Official NWS alerts
+ * travels there to the day she travels on), the cities she goes on to after them (from getting there to
+ * leaving), and her trips' cities (every day of the trip). Official NWS alerts
  * (US only) and the ones read from the forecast. Places whose weather can't be had are left out.
  */
 export async function getWeatherAlerts(input: {
   stays: Stay[];
+  stops: Stop[];
   trips: Trip[];
   today: string;
 }): Promise<WeatherAlert[]> {
@@ -32,6 +34,7 @@ export async function getWeatherAlerts(input: {
       place: s.place,
       days: s.atHome ? ahead(s.firstDay, s.lastDay) : ahead(addDays(s.firstDay, -1), addDays(s.lastDay, 1)),
     })),
+    ...input.stops.map((s) => ({ place: s.place, days: ahead(s.from, s.to) })),
     ...(await Promise.all(
       input.trips.map(async (trip) => {
         const span = tripSpan(trip);

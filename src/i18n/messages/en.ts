@@ -691,6 +691,7 @@ export const en = {
     travelFrom: "Leave {city}",
     travelBetween: "{from} → {to}",
     travelSameDay: "Travel day, game tonight",
+    driveAbout: "About {hours} h by car",
     stay: "{city} trip",
     stayDays: "{from} - {to}",
     stayGames: "{n} games",
@@ -783,6 +784,21 @@ export const en = {
       reset: "Back to {day}",
       dropped: "No travel day: you drive over, or stay on",
     },
+    destination: {
+      legend: "Where to after the games",
+      home: "Home ({city})",
+      other: "Another city",
+      city: "City",
+      cityPlaceholder: "e.g. Chicago",
+      cityHint: "From there you go on to your next game, or home the day after.",
+      changed: "Not going home",
+      reset: "Go home instead",
+      notFound: "Couldn't find that city. Check the spelling, or try a nearby big city.",
+    },
+    route: {
+      title: "Route",
+      change: "Change",
+    },
     onTravelDay: {
       title: "{day} is a travel day",
       body: "{travel}. The event takes that day, so the travel moves:",
@@ -805,12 +821,17 @@ export const en = {
       willClash: "Clashes with your plans",
       kinds: {
         twoCities: "Two cities in one day",
+        backToBack: "Back to back in two cities",
         tripCities: "Two cities on one trip",
         sameTime: "At the same time",
         travelDay: "On a travel day",
       },
       why: {
         twoCities: "{items} are in different cities on the same day. You can only be in one.",
+        backToBack:
+          "{a} in {from} and {b} in {to} are on consecutive days, about {hours} h apart by car. Back-to-back games are usually planned only in one city or within a 3-hour drive.",
+        backToBackFly:
+          "{a} in {from} and {b} in {to} are on consecutive days, about {km} km apart: a flight. Back-to-back games are usually planned only in one city or within a 3-hour drive.",
         tripCities:
           "{trip} is in {city}, but you also cover {items} in {other}. One trip covers one city: add a travel day between them, or keep one.",
         sameTime: "{a} and {b} overlap, in each one's local time.",
@@ -833,6 +854,7 @@ export const en = {
     title: "Trips",
     subtitle: "Link your email to manage upcoming work trips and add them to your calendar. Still a work in progress.",
     addTrip: "New trip",
+    route: "Route",
     editTrip: "Edit trip",
     noTrips: "No trips yet",
     noTripsBody: "Add your flights and hotel so everything is in one place.",
