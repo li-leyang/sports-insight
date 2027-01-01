@@ -8,9 +8,14 @@ import {
   buildStays,
   daysBetween,
   distanceKm,
+  legOf,
+  routesOf,
+  stopsOf,
   travelDays,
   roadDays,
   type GamePlace,
+  type TravelDay,
+  type TravelDestination,
 } from "@/features/calendar/stays";
 import type { Game } from "@/lib/nba/types";
 
@@ -33,7 +38,17 @@ const game = (id: string, day: string, homeId = "13", utcHour = "03:30"): Game =
 const LA: GamePlace = { city: "Los Angeles", lat: 34.043, lon: -118.267, timeZone: "America/Los_Angeles" };
 const INGLEWOOD: GamePlace = { city: "Inglewood", lat: 33.945, lon: -118.343, timeZone: "America/Los_Angeles" };
 const SF: GamePlace = { city: "San Francisco", lat: 37.768, lon: -122.388, timeZone: "America/Los_Angeles" };
-const placeById: Record<string, GamePlace> = { "13": LA, "12": INGLEWOOD, "9": SF };
+const DENVER: GamePlace = { city: "Denver", lat: 39.749, lon: -105.008, timeZone: "America/Denver" };
+const CHICAGO: GamePlace = { city: "Chicago", lat: 41.881, lon: -87.674, timeZone: "America/Chicago" };
+const BOSTON: GamePlace = { city: "Boston", lat: 42.366, lon: -71.062, timeZone: "America/New_York" };
+const placeById: Record<string, GamePlace> = {
+  "13": LA,
+  "12": INGLEWOOD,
+  "9": SF,
+  "7": DENVER,
+  "4": CHICAGO,
+  "2": BOSTON,
+};
 const placeOf = (g: Game) => placeById[g.home.team.id];
 
 describe("dates", () => {
@@ -153,6 +168,101 @@ describe("home city", () => {
   it("flies on game day when there is a home game the day before", () => {
     const stays = withHome([game("1", "2027-01-05", "9"), game("2", "2027-01-06")]);
     expect(travelDays(stays)[0]).toMatchObject({ day: "2027-01-06", to: { id: "2" } });
+  });
+});
+
+describe("where she goes after a stay", () => {
+  const SF_HOME = { lat: 37.775, lon: -122.419 };
+  const staysOf = (games: Game[]) => buildStays(games, placeOf, SF_HOME);
+  const toChicago: TravelDestination = { stayId: "1", place: CHICAGO };
+  /** Each travel day as [day, leg, from, to], home as "home". */
+  const legs = (travel: TravelDay[]) =>
+    travel.map((t) => {
+      const { leg } = legOf(t);
+      return [t.day, leg, (t.from?.place ?? t.fromCity)?.city ?? "home", (t.to?.place ?? t.toCity)?.city ?? "home"];
+    });
+
+  it("flies on to another city instead of home, and home from there the day after", () => {
+    const travel = travelDays(staysOf([game("1", "2027-01-05", "7")]), [], [toChicago]);
+    expect(legs(travel)).toEqual([
+      ["2027-01-04", "in", "home", "Denver"],
+      ["2027-01-06", "out", "Denver", "Chicago"],
+      ["2027-01-07", "back", "Chicago", "home"],
+    ]);
+    expect(legOf(travel[2])).toEqual({ stayId: "1", leg: "back" });
+  });
+
+  it("goes on from there to her next stay, which sets off from the new city", () => {
+    const travel = travelDays(staysOf([game("1", "2027-01-05", "7"), game("2", "2027-01-09", "2")]), [], [toChicago]);
+    expect(legs(travel)).toEqual([
+      ["2027-01-04", "in", "home", "Denver"],
+      ["2027-01-06", "out", "Denver", "Chicago"],
+      ["2027-01-08", "in", "Chicago", "Boston"],
+      ["2027-01-10", "out", "Boston", "home"],
+    ]);
+    expect(travel[2]).toMatchObject({ stopOf: "1", to: { id: "2" } });
+  });
+
+  it("needs no travel to a next stay in that city: she is already there", () => {
+    const travel = travelDays(staysOf([game("1", "2027-01-05", "7"), game("2", "2027-01-09", "4")]), [], [toChicago]);
+    expect(legs(travel)).toEqual([
+      ["2027-01-04", "in", "home", "Denver"],
+      ["2027-01-06", "out", "Denver", "Chicago"],
+      ["2027-01-10", "out", "Chicago", "home"],
+    ]);
+    expect(travel[1].into?.id).toBe("2");
+  });
+
+  it("goes home in between when the next stay is more than a week away", () => {
+    const travel = travelDays(staysOf([game("1", "2027-01-05", "7"), game("2", "2027-01-20", "2")]), [], [toChicago]);
+    expect(legs(travel)).toEqual([
+      ["2027-01-04", "in", "home", "Denver"],
+      ["2027-01-06", "out", "Denver", "Chicago"],
+      ["2027-01-07", "back", "Chicago", "home"],
+      ["2027-01-19", "in", "home", "Boston"],
+      ["2027-01-21", "out", "Boston", "home"],
+    ]);
+  });
+
+  it("moves the day home like any travel day, and follows a moved day there", () => {
+    const stays = staysOf([game("1", "2027-01-05", "7")]);
+    const later = travelDays(stays, [{ stayId: "1", leg: "back", day: "2027-01-09" }], [toChicago]);
+    expect(later[2]).toMatchObject({ day: "2027-01-09", planned: "2027-01-07", fromCity: CHICAGO });
+    const outLater = travelDays(stays, [{ stayId: "1", leg: "out", day: "2027-01-07" }], [toChicago]);
+    expect(legs(outLater).slice(1)).toEqual([
+      ["2027-01-07", "out", "Denver", "Chicago"],
+      ["2027-01-08", "back", "Chicago", "home"],
+    ]);
+    // Without a travel day out, there is nowhere to go on to.
+    const none = travelDays(stays, [{ stayId: "1", leg: "out", day: null }], [toChicago]);
+    expect(legs(none)).toEqual([["2027-01-04", "in", "home", "Denver"]]);
+  });
+
+  it("leaves the other stays' travel as it was", () => {
+    const games = [game("1", "2027-01-05", "7"), game("2", "2027-01-09", "2")];
+    const mine = travelDays(staysOf(games), [], [{ stayId: "2", place: CHICAGO }]);
+    expect(legs(mine).slice(0, 3)).toEqual(legs(travelDays(staysOf(games))).slice(0, 3));
+  });
+
+  it("is away from home while she's there, and the route runs home to home", () => {
+    const stays = staysOf([game("1", "2027-01-05", "7"), game("2", "2027-01-09", "2")]);
+    const travel = travelDays(stays, [], [toChicago]);
+    expect(stopsOf(travel)).toEqual([{ stayId: "1", place: CHICAGO, from: "2027-01-06", to: "2027-01-08" }]);
+    expect([...roadDays(stays, travel)].sort()).toEqual([
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08",
+      "2027-01-09",
+      "2027-01-10",
+    ]);
+    expect(routesOf(travel).map((r) => r.map((t) => t.day))).toEqual([
+      ["2027-01-04", "2027-01-06", "2027-01-08", "2027-01-10"],
+    ]);
+    // Home in between: two routes.
+    const apart = travelDays(stays, [], []);
+    expect(routesOf(apart).map((r) => r.length)).toEqual([2, 2]);
   });
 });
 

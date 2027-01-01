@@ -82,7 +82,6 @@ export function arenaName(arena: string, locale: Locale): string {
   return locale === "zh" ? (arenasZh.get(arena.toLowerCase()) ?? arena) : arena;
 }
 
-/** City name, e.g. "San Francisco" or "旧金山". Unknown cities stay in English. */
 /** English name of a city typed in Chinese, e.g. 旧金山 -> San Francisco; undefined when it isn't listed. */
 export function cityFromChinese(zh: string): string | undefined {
   const wanted = zh.trim();
@@ -90,6 +89,7 @@ export function cityFromChinese(zh: string): string | undefined {
   return undefined;
 }
 
+/** City name, e.g. "San Francisco" or "旧金山". Unknown cities stay in English. */
 export function cityName(city: string, locale: Locale): string {
   return locale === "zh" ? (citiesZh.get(city.toLowerCase()) ?? city) : city;
 }

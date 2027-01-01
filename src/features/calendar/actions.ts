@@ -10,11 +10,12 @@ import { requireUserClient } from "@/lib/auth";
 import { getTeamSchedule } from "@/lib/espn/client";
 import type { Game } from "@/lib/nba/types";
 import { findConflicts, newConflicts, type Conflict } from "./conflicts";
+import { sameCity } from "./metros";
 import { dayIn } from "./model";
 import { gamePlace } from "./places";
 import { loadPlanData, placeOfCity } from "./plan";
-import { draftPartyId, NEW_ID, planOf, withDraft, type Draft, type PlanData } from "./plan-data";
-import { addDays } from "./stays";
+import { draftParties, NEW_ID, planOf, withDraft, type Draft, type PlanData } from "./plan-data";
+import { addDays, type TravelDestination, type TravelLeg } from "./stays";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^\d{2}:\d{2}$/);
@@ -45,7 +46,7 @@ const eventSchema = z
 /** A travel day the event form moves out of the event's way (see EventForm). */
 const travelMoveSchema = z.object({
   stay: z.string().regex(/^[0-9]{1,20}$/),
-  leg: z.enum(["in", "out"]),
+  leg: z.enum(["in", "out", "back"]),
   day,
 });
 
@@ -64,7 +65,7 @@ function refreshTripPages() {
 }
 
 /** A save that would clash and wasn't confirmed comes back with the clashes, and nothing saved. */
-export type GuardedResult = { ok: boolean; error?: "invalid" | "save"; conflicts?: Conflict[] };
+export type GuardedResult = { ok: boolean; error?: "invalid" | "save" | "place"; conflicts?: Conflict[] };
 
 async function myPlan(from: string, to = from): Promise<PlanData> {
   const { user } = await requireUserClient();
@@ -83,13 +84,13 @@ async function guard(
   save: () => Promise<string | undefined>,
 ): Promise<GuardedResult> {
   const before = findConflicts(planOf(data));
-  const fresh = newConflicts(before, findConflicts(planOf(withDraft(data, draft))), draftPartyId(draft));
+  const fresh = newConflicts(before, findConflicts(planOf(withDraft(data, draft))), draftParties(data, draft));
   if (fresh.length && !keep) return { ok: false, conflicts: fresh };
   const id = await save();
   if (id === undefined) return { ok: false, error: "save" };
   if (fresh.length) {
     const saved = withId(draft, id);
-    const kept = newConflicts(before, findConflicts(planOf(withDraft(data, saved))), draftPartyId(saved));
+    const kept = newConflicts(before, findConflicts(planOf(withDraft(data, saved))), draftParties(data, saved));
     await keepConflicts(kept.map((c) => c.key));
   }
   refreshCalendarPages();
@@ -217,7 +218,7 @@ export async function listUpcomingGames(
   return { games, conflicts };
 }
 
-async function saveTravelMove(stayId: string, leg: "in" | "out", to: string | null) {
+async function saveTravelMove(stayId: string, leg: TravelLeg["leg"], to: string | null) {
   const { supabase } = await requireUserClient();
   const { error } = await supabase
     .from("travel_day_moves")
@@ -228,10 +229,10 @@ async function saveTravelMove(stayId: string, leg: "in" | "out", to: string | nu
   if (error) throw new Error(`Could not move the travel day: ${error.message}`);
 }
 
-const legSchema = z.object({ stayId: espnId, leg: z.enum(["in", "out"]) });
+const legSchema = z.object({ stayId: espnId, leg: z.enum(["in", "out", "back"]) });
 
 /** Moves a travel day her games call for to another day, or (null) drops it. */
-export async function moveTravelDay(stayId: string, leg: "in" | "out", to: string | null): Promise<void> {
+export async function moveTravelDay(stayId: string, leg: TravelLeg["leg"], to: string | null): Promise<void> {
   const parsed = legSchema.parse({ stayId, leg });
   await saveTravelMove(parsed.stayId, parsed.leg, to === null ? null : day.parse(to));
   refreshCalendarPages();
@@ -240,22 +241,70 @@ export async function moveTravelDay(stayId: string, leg: "in" | "out", to: strin
 /**
  * A travel day moved to `to`, checked for clashes first like anything else she plans (TravelDayForm, or a stay's
  * edge dragged on the calendar). With `keep`, she has seen them and they are kept.
+ *
+ * For a stay's travel out, `destination` also says where it takes her: a city she typed (one of the NBA's, else
+ * looked up), or null for home again; left out, it stays as it is.
  */
 export async function saveTravelDay(
   stayId: string,
-  leg: "in" | "out",
+  leg: TravelLeg["leg"],
   to: string,
   keep = false,
+  destination?: string | null,
 ): Promise<GuardedResult> {
   const parsed = legSchema.safeParse({ stayId, leg });
   const target = day.safeParse(to);
-  if (!parsed.success || !target.success) return { ok: false, error: "invalid" };
+  const city = z.string().trim().min(1).max(120).nullable().optional().safeParse(destination);
+  if (!parsed.success || !target.success || !city.success) return { ok: false, error: "invalid" };
+  if (city.data !== undefined && parsed.data.leg !== "out") return { ok: false, error: "invalid" };
   const move = { stayId: parsed.data.stayId, leg: parsed.data.leg, day: target.data };
   const data = await myPlan(target.data);
-  return guard(data, { kind: "move", move }, keep, async () => {
+  let goesTo: TravelDestination | null | undefined;
+  if (city.data) {
+    const place = await placeOfCity(city.data);
+    if (!place) return { ok: false, error: "place" };
+    // Her home city is where the travel out goes anyway.
+    goesTo = sameCity(place, data.home) ? null : { stayId: move.stayId, place };
+  } else if (city.data === null) goesTo = null;
+  return guard(data, { kind: "move", move, destination: goesTo }, keep, async () => {
     await saveTravelMove(move.stayId, move.leg, move.day);
+    if (goesTo) await saveDestination(goesTo);
+    else if (goesTo === null) await dropDestination(move.stayId);
     return move.stayId;
   });
+}
+
+async function saveDestination({ stayId, place }: TravelDestination) {
+  const { supabase } = await requireUserClient();
+  const { error } = await supabase.from("travel_destinations").upsert(
+    {
+      stay_id: stayId,
+      city: place.city,
+      lat: place.lat,
+      lon: place.lon,
+      time_zone: place.timeZone,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,stay_id" },
+  );
+  if (error) throw new Error(`Could not save where the travel goes: ${error.message}`);
+}
+
+/** Home again: the chosen city goes, and the travel day home from it with it. */
+async function dropDestination(stayId: string) {
+  const { supabase } = await requireUserClient();
+  const [dropped, back] = await Promise.all([
+    supabase.from("travel_destinations").delete().eq("stay_id", stayId),
+    supabase.from("travel_day_moves").delete().eq("stay_id", stayId).eq("leg", "back"),
+  ]);
+  for (const { error } of [dropped, back])
+    if (error) throw new Error(`Could not reset where the travel goes: ${error.message}`);
+}
+
+/** Puts a stay's travel out back on going home, as her games call for. */
+export async function resetTravelDestination(stayId: string): Promise<void> {
+  await dropDestination(espnId.parse(stayId));
+  refreshCalendarPages();
 }
 
 /** New days for one of her events (its edge dragged on the calendar), checked for clashes first. */
@@ -314,7 +363,7 @@ export async function resizeTrip(
 }
 
 /** Puts a travel day back on the day her games call for. */
-export async function resetTravelDay(stayId: string, leg: "in" | "out"): Promise<void> {
+export async function resetTravelDay(stayId: string, leg: TravelLeg["leg"]): Promise<void> {
   const parsed = legSchema.parse({ stayId, leg });
   const { supabase } = await requireUserClient();
   const { error } = await supabase.from("travel_day_moves").delete().eq("stay_id", parsed.stayId).eq("leg", parsed.leg);

@@ -11,6 +11,7 @@ import {
   Plane,
   PlaneTakeoff,
   Plus,
+  Route,
   Trash2,
 } from "lucide-react";
 import { useCallback, useState, useTransition } from "react";
@@ -27,6 +28,7 @@ import type { DayForecast } from "@/lib/open-meteo/types";
 import { isMarriottHotel, isUnitedFlight } from "@/features/profile/loyalty";
 import { ForecastStrip, type TempUnit } from "@/features/weather/components/forecast-strip";
 import { deleteTripItem } from "../actions";
+import { flightRoute } from "../route";
 import type { Flight, Hotel, Trip } from "../types";
 import { FlightForm, HotelForm, TripForm } from "./trip-forms";
 
@@ -220,6 +222,7 @@ function TripCard({
     start(() => deleteTripItem(table, id));
   };
   const n = nights(trip.startsOn, trip.endsOn);
+  const route = flightRoute(trip.flights);
 
   return (
     <Card className={muted ? "opacity-70" : undefined} aria-busy={pending} data-trip={trip.name}>
@@ -262,6 +265,33 @@ function TripCard({
           </Button>
         </div>
       </div>
+
+      {route.length > 0 && (
+        <section aria-label={t("trips.route")} data-trip-route className="mt-4 grid gap-1.5 text-sm">
+          <p className="flex items-start gap-2 font-semibold">
+            <Route aria-hidden className="mt-0.5 size-4 shrink-0 text-sky-400" />
+            <span>
+              {[route[0].from, ...route.map((leg) => leg.to)].map((c, i) => (
+                <span key={i}>
+                  {i > 0 && " → "}
+                  <span className="whitespace-nowrap">{cityName(c, locale)}</span>
+                </span>
+              ))}
+            </span>
+          </p>
+          <ol className="grid gap-1 pl-6 text-white/60">
+            {route.map((leg, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="w-24 shrink-0 tabular">{formatDay(leg.day, locale)}</span>
+                <span className="min-w-0">
+                  <span className="whitespace-nowrap">{cityName(leg.from, locale)}</span> →{" "}
+                  <span className="whitespace-nowrap">{cityName(leg.to, locale)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {forecast && (
         <div className="mt-5">

@@ -64,16 +64,18 @@ import type { HolidayRegion } from "../holidays";
 import { holidayStyle, kindStyle } from "../kinds";
 import { dayIn, eachDay, groupByDay, monthGrid, shiftMonth, type CalendarItem, type UserEvent } from "../model";
 import { draftPartyId, planOf, withDraft, type PlanData } from "../plan-data";
-import { buildStays, legKey, travelDays, type Stay, type TravelDay } from "../stays";
+import { buildStays, legKey, legOf, routesOf, travelDays, type Stay, type TravelDay } from "../stays";
 import { gamePlace } from "../places";
 import { useCalendarRequest } from "./calendar-requests";
 import { CalendarItemRow } from "./calendar-item-row";
 import { ConflictCard, conflictReason } from "./conflict-card";
 import { EventForm } from "./event-form";
+import { RouteCard } from "./route-card";
 import { StayCard } from "./stay-card";
 import { TeamSchedulePicker } from "./team-schedule-picker";
 import { CalendarTripForm } from "./trip-form";
 import { TravelDayForm } from "./travel-day-form";
+import { travelLabel } from "./travel-label";
 import { useEdgeDrag } from "./use-edge-drag";
 
 type AlertLevel = "severe" | "warning";
@@ -214,16 +216,17 @@ export function CalendarView({
     }
     return { ...plan, games: plan.games.filter((g) => !removed.has(g.id)), acks: [...acks] };
   }, [plan, removed, keptNow]);
-  const settled = useMemo(() => (livePlan ? findConflicts(planOf(livePlan)) : []), [livePlan]);
+  const livePlanned = useMemo(() => (livePlan ? planOf(livePlan) : undefined), [livePlan]);
+  const settled = useMemo(() => (livePlanned ? findConflicts(livePlanned) : []), [livePlanned]);
+  // Her runs away from home, each from leaving to getting back, for the route on their days.
+  const routes = useMemo(() => (livePlanned ? routesOf(livePlanned.travel) : []), [livePlanned]);
 
   // Travel days she dropped, on the day her games called for, so she can put them back.
   const dropped = useMemo(() => {
     if (!plan) return [];
     const stays = buildStays(plan.games, gamePlace, plan.home, plan.trips.map(tripSpan));
     const off = new Set(plan.moves.filter((m) => m.day === null).map(legKey));
-    return travelDays(stays).filter((t) =>
-      off.has(legKey(t.to ? { stayId: t.to.id, leg: "in" } : { stayId: t.from!.id, leg: "out" })),
-    );
+    return travelDays(stays).filter((t) => off.has(legKey(legOf(t))));
   }, [plan]);
   const visible = useMemo(
     () =>
@@ -241,8 +244,14 @@ export function CalendarView({
   const alerts = useMemo(() => alertsByDay(stays, weather, weatherAlerts), [stays, weather, weatherAlerts]);
   const { working, away } = useMemo(
     () =>
-      dayMarks({ stays, travel: visible.flatMap((i) => (i.travel ? [i.travel] : [])), trips: spans, items: visible }),
-    [stays, visible, spans],
+      dayMarks({
+        stays,
+        // All of it, so a stay's travel on from a city she went on to counts across a month's end.
+        travel: livePlanned?.travel ?? visible.flatMap((i) => (i.travel ? [i.travel] : [])),
+        trips: spans,
+        items: visible,
+      }),
+    [stays, livePlanned, visible, spans],
   );
   // Today's scores, checked again every 20 seconds while one of this month's games on the calendar is on.
   const shownGameIds = useMemo(() => new Set(visible.flatMap((i) => (i.game ? [i.game.id] : []))), [visible]);
@@ -287,15 +296,9 @@ export function CalendarView({
   // in a sheet on a touch screen.
   const [shownDay, setShownDay] = useState<{ day: string; anchor: DOMRect; held: boolean; sheet: boolean }>();
   const [editingHere, setEditing] = useState<Editing | null>(null);
-  // "Add event" and "Add trip" in the page header open here, where her plans are; closing the dialog takes both.
+  // "Add event" in the page header opens here, where her plans are; closing the dialog takes both.
   const { request, done } = useCalendarRequest();
-  const editing: Editing | null =
-    editingHere ??
-    (request
-      ? request.kind === "trip"
-        ? { kind: "trip", day: request.day }
-        : { kind: "event", day: request.day }
-      : null);
+  const editing: Editing | null = editingHere ?? (request ? { kind: "event", day: request.day } : null);
   const close = useCallback(() => {
     setEditing(null);
     done?.();
@@ -337,9 +340,7 @@ export function CalendarView({
       ? edge.trip.name
       : edge.kind === "event"
         ? edge.event.title
-        : edge.travel.to
-          ? t("calendar.travelTo", { city: cityName(edge.travel.to.place.city, locale) })
-          : t("calendar.travelFrom", { city: cityName(edge.travel.from!.place.city, locale) });
+        : travelLabel(edge.travel, locale, t);
 
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pointer = useRef<string>("mouse");
@@ -530,6 +531,7 @@ export function CalendarView({
     const clashes = clashesByDay.get(day) ?? [];
     const dayTrips = tripsOn(day);
     const droppedHere = dropped.filter((d) => d.day === day);
+    const dayRoutes = routes.filter((r) => r[0].day <= day && day <= r.at(-1)!.day);
     const dayAlerts = weatherAlerts.filter((a) => a.days.includes(day));
     const add = (size: "sm" | "md") => (
       <Button
@@ -581,9 +583,10 @@ export function CalendarView({
                   size="sm"
                   variant="ghost"
                   disabled={resolving}
-                  onClick={() =>
-                    startTransition(() => resetTravelDay(travel.to?.id ?? travel.from!.id, travel.to ? "in" : "out"))
-                  }
+                  onClick={() => {
+                    const { stayId, leg } = legOf(travel);
+                    startTransition(() => resetTravelDay(stayId, leg));
+                  }}
                 >
                   {t("calendar.travelDay.reset", { day: formatDay(travel.day, locale) })}
                 </Button>
@@ -591,8 +594,17 @@ export function CalendarView({
             ))}
           </ul>
         ) : (
-          !dayTrips.length && <p className="py-4 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
+          !dayTrips.length &&
+          !dayRoutes.length && <p className="py-4 text-center text-white/45">{t("calendar.nothingThisDay")}</p>
         )}
+        {dayRoutes.map((route) => (
+          <RouteCard
+            key={legKey(legOf(route[0]))}
+            route={route}
+            homeCity={homeCity}
+            onEdit={(travel) => setEditing({ kind: "travelDay", travel })}
+          />
+        ))}
         {dayTrips.map((trip) => (
           <TripRow
             key={trip.id}
@@ -1127,7 +1139,13 @@ export function CalendarView({
           </div>
         )}
         {editing?.kind === "travelDay" && (
-          <TravelDayForm travel={editing.travel} initialDay={editing.day} plan={plan} onDone={close} />
+          <TravelDayForm
+            travel={editing.travel}
+            initialDay={editing.day}
+            plan={plan}
+            homeCity={homeCity}
+            onDone={close}
+          />
         )}
       </Dialog>
     </div>

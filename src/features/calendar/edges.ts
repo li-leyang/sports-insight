@@ -13,7 +13,7 @@ type EdgeSide = "start" | "end";
 export type Edge =
   | { kind: "trip"; side: EdgeSide; trip: Trip }
   | { kind: "event"; side: EdgeSide; event: UserEvent }
-  /** The travel day to a stay is its start; the one back home, its end. */
+  /** The travel day to a stay is its start; the one back home (or on from where she went after it), its end. */
   | { kind: "travel"; side: EdgeSide; travel: TravelDay };
 
 /** A stable id for an edge, for the grip that drags it: "trip:<id>:start", "travel:<stay>:in". */
@@ -85,6 +85,10 @@ export function resize(edge: Edge, day: string, plan?: Pick<PlanData, "tripPlace
     case "travel": {
       const { travel } = edge;
       const leg = legOf(travel);
+      if (leg.leg === "back") {
+        // Home from a city she went on to: any day, it only ends her time there.
+        return { from: day, to: day, day, draft: { kind: "move", move: { ...leg, day } }, changed: day !== travel.day };
+      }
       const stay = leg.leg === "in" ? travel.to! : travel.from!;
       const landed = leg.leg === "in" ? min(day, stay.firstDay) : max(day, stay.lastDay);
       return {

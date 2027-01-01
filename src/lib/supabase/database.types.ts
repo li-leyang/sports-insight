@@ -326,8 +326,17 @@ export interface Database {
       travel_day_moves: Row<{
         user_id: string;
         stay_id: string;
-        leg: "in" | "out";
+        leg: "in" | "out" | "back";
         day: string | null;
+        updated_at: string;
+      }>;
+      travel_destinations: Row<{
+        user_id: string;
+        stay_id: string;
+        city: string;
+        lat: number;
+        lon: number;
+        time_zone: string;
         updated_at: string;
       }>;
       calendar_conflict_acks: Row<{

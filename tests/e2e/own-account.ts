@@ -74,6 +74,7 @@ export const test = base.extend<{ account: OwnAccount }, { ownSession: OwnSessio
       "trips",
       "events",
       "travel_day_moves",
+      "travel_destinations",
       "calendar_conflict_acks",
       "social_accounts",
       "profiles",

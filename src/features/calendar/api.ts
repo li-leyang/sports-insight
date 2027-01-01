@@ -16,9 +16,9 @@ import { buildCalendar, seasonEndYear, zonedInstant, type CalendarItem } from ".
 import type { HomeCity } from "@/features/profile/api";
 import { getMyGames } from "./my-games";
 import { gamePlace } from "./places";
-import { getEvents, getTravelMoves, loadPlanData } from "./plan";
+import { getEvents, getTravelDestinations, getTravelMoves, loadPlanData } from "./plan";
 import type { PlanData } from "./plan-data";
-import { addDays, buildStays, travelDays, type Stay } from "./stays";
+import { addDays, buildStays, stopsOf, travelDays, type Stay, type Stop } from "./stays";
 
 /** League dates for the seasons touching [from, to]: curated key dates, else ESPN's season phases. */
 async function getLeagueDates(from: string, to: string): Promise<{ keyDates: KeyDate[]; seasonDates: SeasonDate[] }> {
@@ -39,6 +39,8 @@ export interface Calendar {
   items: CalendarItem[];
   /** Stays whose weather window overlaps the range. */
   stays: Stay[];
+  /** The cities she goes on to after a stay, overlapping the range. */
+  stops: Stop[];
   /** All the games she covers, so the picker can show what's already added. */
   games: Game[];
   /** Her plans around the range, for the clash checks, when asked for. */
@@ -73,12 +75,16 @@ export async function getCalendar(from: string, to: string, options: CalendarOpt
       : Promise.resolve(undefined),
   ]);
   const stays = buildStays(games, gamePlace, options.home, (options.trips ?? []).map(tripSpan));
+  const [moves, destinations] = plan
+    ? [plan.moves, plan.destinations]
+    : await Promise.all([getTravelMoves(), getTravelDestinations()]);
+  const travel = travelDays(stays, moves, destinations);
   const items = buildCalendar({
     games: stays.flatMap((s) => s.games),
     teamGames: teamGames.flat(),
     gameTimeZone: (g) => gameTimeZone(g) ?? "America/New_York",
     events,
-    travel: travelDays(stays, plan?.moves ?? (await getTravelMoves())),
+    travel,
     trips: options.trips,
     holidays: holidaysBetween(from, to, options.holidays ?? []),
     ...league,
@@ -86,6 +92,7 @@ export async function getCalendar(from: string, to: string, options: CalendarOpt
   return {
     items: items.filter((i) => i.day >= from && i.day <= to),
     stays: stays.filter((s) => s.weatherFrom <= to && s.weatherTo >= from),
+    stops: stopsOf(travel).filter((s) => s.from <= to && s.to >= from),
     games,
     plan,
   };
@@ -127,8 +134,9 @@ export async function getStayWeather(stay: Stay, today: string): Promise<StayWea
 
 /**
  * The weather where each travel day takes her, by item key, for the travel days the forecast reaches that the
- * stays' own weather doesn't cover: going home (from a trip or a run of games), flights to a trip's city, and
- * travel events with a place. Travel days to a stay take that stay's weather in the view.
+ * stays' own weather doesn't cover: going home (from a trip or a run of games), on to a city she chose after a
+ * stay, flights to a trip's city, and travel events with a place. Travel days to a stay take that stay's weather
+ * in the view.
  */
 export async function getTravelWeather(
   items: CalendarItem[],
@@ -139,7 +147,7 @@ export async function getTravelWeather(
   const wanted = items.flatMap((item) => {
     if (item.kind !== "travel" || item.day < today || item.day > last) return [];
     const to = destinationOf(item);
-    if (!to || to.kind === "airport" || (item.travel && to.kind === "city")) return [];
+    if (!to || to.kind === "airport" || item.travel?.to) return [];
     return [{ item, to }];
   });
   if (!wanted.length) return {};
@@ -147,7 +155,8 @@ export async function getTravelWeather(
   const homeForecast = home ? getForecast(home.lat, home.lon).catch(() => undefined) : Promise.resolve(undefined);
   const forecastFor = (to: NonNullable<ReturnType<typeof destinationOf>>) => {
     if (to.kind !== "city") return homeForecast;
-    if (!byCity.has(to.name)) byCity.set(to.name, getCityForecast(to.name));
+    if (!byCity.has(to.name))
+      byCity.set(to.name, to.at ? getForecast(to.at.lat, to.at.lon).catch(() => undefined) : getCityForecast(to.name));
     return byCity.get(to.name)!;
   };
   const found = await Promise.all(

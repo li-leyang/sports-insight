@@ -1,13 +1,12 @@
 "use client";
 
-import { CalendarPlus, Luggage } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/client";
 
-/** What the page header asks the calendar to open: a new event or a new trip, from a day. */
-export interface CalendarRequest {
-  kind: "event" | "trip";
+/** What the page header asks the calendar to open: a new event, on a day. */
+interface CalendarRequest {
   day: string;
 }
 
@@ -18,8 +17,8 @@ const Context = createContext<{
 } | null>(null);
 
 /**
- * Lets the page header's buttons open the calendar's own forms, which know her plans and so show clashes as she
- * types. A request made before the calendar has loaded waits for it.
+ * Lets the page header's button open the calendar's own event form, which knows her plans and so shows clashes
+ * as she types. A request made before the calendar has loaded waits for it.
  */
 export function CalendarRequests({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<CalendarRequest>();
@@ -34,18 +33,13 @@ export function useCalendarRequest() {
   return { request: context?.request, done: context?.done };
 }
 
-/** "Add event" and "Add trip", beside "Add games" in the calendar's header. */
-export function AddToCalendarButtons({ defaultDay }: { defaultDay: string }) {
+/** "Add event", beside "Add games" in the calendar's header. */
+export function AddEventRequestButton({ defaultDay }: { defaultDay: string }) {
   const { t } = useI18n();
   const context = useContext(Context);
   return (
-    <>
-      <Button variant="secondary" onClick={() => context?.ask({ kind: "event", day: defaultDay })}>
-        <CalendarPlus className="size-4" /> {t("calendar.addEventButton")}
-      </Button>
-      <Button variant="secondary" onClick={() => context?.ask({ kind: "trip", day: defaultDay })}>
-        <Luggage className="size-4" /> {t("calendar.addTrip")}
-      </Button>
-    </>
+    <Button variant="secondary" onClick={() => context?.ask({ day: defaultDay })}>
+      <CalendarPlus className="size-4" /> {t("calendar.addEventButton")}
+    </Button>
   );
 }

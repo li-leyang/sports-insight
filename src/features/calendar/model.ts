@@ -161,7 +161,7 @@ export function buildCalendar(input: {
   }
   for (const travel of input.travel ?? []) {
     items.push({
-      key: `travel-${travel.day}-${travel.from?.id ?? ""}-${travel.to?.id ?? ""}`,
+      key: `travel-${travel.day}-${travel.from?.id ?? ""}-${travel.to?.id ?? ""}-${travel.stopOf ?? ""}`,
       kind: "travel",
       day: travel.day,
       time: "00:00",
