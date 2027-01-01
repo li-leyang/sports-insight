@@ -1,11 +1,12 @@
 "use client";
 
 import { RefreshCw, TriangleAlert } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
+import { intlLocale } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
-import { agoText, type Cadence, dayText, exactText, isLate } from "@/lib/freshness";
+import { agoIn, agoText, type Cadence, dayText, exactText, isLate } from "@/lib/freshness";
 
 const TICK = 30_000;
 const subscribe = (onTick: () => void) => {
@@ -14,6 +15,18 @@ const subscribe = (onTick: () => void) => {
 };
 /** The time, rounded to the tick, so React sees the same value until the next one. */
 const clock = () => Math.floor(Date.now() / TICK) * TICK;
+
+/**
+ * Written into the server's HTML after the stamp: sets "3 min ago" (and the latest content's time) in the
+ * browser as the HTML is read, before the first paint, where the server could only write the date. Without it
+ * the text changes when React hydrates the stamp, which can be the moment she taps: a stamp that grows wraps its
+ * header onto a second line, everything under it moves down, and the tap lands beside the link she aimed at.
+ * React keeps the text (suppressHydrationWarning) and renders the same from the same clock.
+ */
+function inlineScript(entries: { id: string; at: string; template: string }[], tag: string, justNow: string) {
+  const args = JSON.stringify([entries, tag, justNow]).replace(/</g, "\\u003c");
+  return `(function(e,g,j){var f=${agoIn.toString()};var n=Math.floor(Date.now()/${TICK})*${TICK};e.forEach(function(x){var el=document.getElementById(x.id);if(el){var a=f(x.at,n,g);el.textContent=x.template.replace("{time}",a===undefined?j:a)}})}).apply(null,${args})`;
+}
 
 /** A day without a time (`YYYY-MM-DD`): known to the day only, so shown as a date in UTC, where it was written. */
 const isDay = (at: string) => /^\d{4}-\d{2}-\d{2}$/.test(at);
@@ -56,7 +69,9 @@ export function FreshnessStamp({
   className,
 }: FreshnessStampProps) {
   const { locale, t } = useI18n();
-  // The server renders the date; the client switches to "3 min ago" and ticks every 30 seconds.
+  const id = useId();
+  // The server renders the date; its inline script (below) and then React switch to "3 min ago", ticking every
+  // 30 seconds.
   const now = useSyncExternalStore(subscribe, clock, () => undefined);
   const day = isDay(at);
   const iso = day ? `${at}T00:00:00Z` : at;
@@ -89,6 +104,14 @@ export function FreshnessStamp({
     .filter(Boolean)
     .join(" ");
   const Icon = late ? TriangleAlert : RefreshCw;
+  // The texts that change once the clock is known: not a day's date, which reads the same everywhere.
+  const relative = [
+    ...(day
+      ? []
+      : [{ id: `${id}t`, at: iso, template: t(verb === "checked" ? "freshness.checked" : "freshness.updated") }]),
+    ...(latest ? [{ id: `${id}l`, at: latest.at, template: ` · ${t(latest.label)}` }] : []),
+  ];
+  const script = relative.length > 0 ? inlineScript(relative, intlLocale[locale], t("freshness.justNow")) : undefined;
   return (
     <span
       // The exact time is in her time zone, which the server doesn't know: set once the page runs in her browser.
@@ -102,13 +125,12 @@ export function FreshnessStamp({
     >
       <Icon className="size-3 shrink-0" aria-hidden />
       <span className="truncate">
-        <time dateTime={iso} suppressHydrationWarning>
+        <time id={`${id}t`} dateTime={iso} suppressHydrationWarning>
           {text}
         </time>
         {latestText && (
-          <span suppressHydrationWarning>
-            {" · "}
-            {latestText}
+          <span id={`${id}l`} suppressHydrationWarning>
+            {` · ${latestText}`}
           </span>
         )}
         {(source || manual) && (
@@ -119,6 +141,15 @@ export function FreshnessStamp({
         )}
         {now !== undefined && <span className="sr-only">{`. ${detail}`}</span>}
       </span>
+      {/* It runs from the server's HTML only: in the browser it is text/plain, as a soft navigation renders the
+          times itself (React warns about scripts it renders, and wouldn't run them anyway). */}
+      {script && (
+        <script
+          type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: script }}
+        />
+      )}
     </span>
   );
 }

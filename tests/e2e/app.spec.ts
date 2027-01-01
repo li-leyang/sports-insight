@@ -2172,6 +2172,38 @@ test.describe("layout", () => {
     }
   });
 
+  test("a team's games hold still when the page hydrates, so a tap as it loads lands on what she aimed at", async ({
+    page,
+  }) => {
+    // React hydrates a streamed part when it is first tapped, if it hasn't yet: anything that changes then moves
+    // the games between the finger going down and coming up, and the tap opens nothing (it did, on phones, when
+    // the schedule's update stamp switched from the date to "3 min ago" and wrapped its header onto a new line).
+    // So: the page as the HTML draws it, with the app's code held back, then hydrated; nothing may move.
+    for (const path of ["/en/teams/13", "/zh/teams/13"]) {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/_next/static/chunks/*.js", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(path, { waitUntil: "commit" });
+      const prep = page.getByRole("link", { name: /^Pregame prep for |赛前直播稿$/ });
+      await expect(prep.first()).toBeVisible();
+      const stamp = prep.first().locator("xpath=ancestor::ul/..").locator("[data-freshness]");
+      // The stamp already says how long ago, before any of the app's code has run (its inline script).
+      await expect(stamp.locator("time")).toHaveText(/ago|just now|前|刚刚/);
+      const boxes = () => prep.evaluateAll((links) => links.map((a) => JSON.stringify(a.getBoundingClientRect())));
+      const before = await boxes();
+      release();
+      // Hydrated: React's handle is on the link.
+      await expect
+        .poll(() => prep.first().evaluate((a) => Object.keys(a).some((k) => k.startsWith("__reactFiber"))))
+        .toBe(true);
+      expect(await boxes(), path).toEqual(before);
+      await page.unroute("**/_next/static/chunks/*.js");
+    }
+  });
+
   test("no page is wider than the screen or spills into the page margins", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "phone", "narrow screens are where this breaks");
     // A dozen pages, each loaded in full.

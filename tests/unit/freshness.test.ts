@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoText, dayInNote, dayText, exactText, isLate, LATE_AFTER, oldest } from "@/lib/freshness";
+import { agoIn, agoText, dayInNote, dayText, exactText, isLate, LATE_AFTER, oldest } from "@/lib/freshness";
 
 const NOW = Date.parse("2026-12-29T20:00:00Z");
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -30,6 +30,27 @@ describe("agoText", () => {
     expect(agoText("2026-12-20T12:00:00Z", NOW, "en", "UTC")).toBe("Dec 20");
     expect(agoText("2026-12-20T12:00:00Z", NOW, "zh", "UTC")).toBe("12月20日");
     expect(agoText("2025-11-02T12:00:00Z", NOW, "en", "UTC")).toBe("Nov 2, 2025");
+  });
+});
+
+describe("agoIn", () => {
+  it("runs from its own source alone, as the stamp's inline script runs it, and says what agoText says", () => {
+    // Nothing from outside its body: rebuilt from its text with no module around it, it still works.
+    const inline = new Function(`return ${agoIn.toString()}`)() as typeof agoIn;
+    const cases: [string, number, string | undefined][] = [
+      [ago(20_000), NOW, undefined],
+      [ago(3 * MIN), NOW, undefined],
+      [ago(2 * HOUR), NOW, undefined],
+      [ago(26 * HOUR), NOW, "UTC"],
+      [ago(3 * DAY), NOW, "UTC"],
+      ["2026-12-20T12:00:00Z", NOW, "UTC"],
+      ["2025-11-02T12:00:00Z", NOW, "UTC"],
+    ];
+    for (const [at, now, zone] of cases) {
+      expect(inline(at, now, "en-US", zone)).toBe(agoText(at, now, "en", zone));
+      expect(inline(at, now, "zh-CN", zone)).toBe(agoText(at, now, "zh", zone));
+    }
+    expect(inline(ago(3 * MIN), NOW, "en-US")).toBe("3 min ago");
   });
 });
 

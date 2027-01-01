@@ -284,7 +284,7 @@ async function Schedule({ teamId }: { teamId: string }) {
   return (
     <>
       <Card>
-        <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} action={stamp} />
+        <CardHeader title={t("team.upcomingGames")} icon={<CalendarClock className="size-4" />} stamp={stamp} />
         <ul>
           {/* As many as the results next to it, so the two cards line up. */}
           {upcoming.slice(0, 10).map((g) => (
