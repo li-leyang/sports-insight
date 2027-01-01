@@ -226,7 +226,7 @@ test.describe("today's brief", () => {
       const width = page.viewportSize()!.width;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-      // Each take, and everything in it, inside its box: the longest line under a take (Straight Shooter, three
+      // Each take, and everything in it, inside its box: the longest line under a take (The Stephen A. Smith Show, three
       // days ago, over an hour in) keeps its moment to listen from whole.
       const items = section.getByRole("listitem");
       await expect(items.getByRole("link", { name: /^(从 1:02:18 开始听|Listen from 1:02:18)$/ })).toBeVisible();
