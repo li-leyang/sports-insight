@@ -467,6 +467,8 @@ test("ticks players on both teams without writing anything, then one press write
   // A reporter never says "our": those sets were asked for again (in the same run) and came back clean.
   await expect(page.getByText(/our defense/)).toHaveCount(0);
   await expect(booker.getByText(`${home.players[0].name}, question 2 at`, { exact: false })).toBeVisible();
+  // The reporter's own "we saw" is kept: it's the people asking, not the team.
+  await expect(booker.getByText(`We saw ${home.players[0].name} attack the rim at`, { exact: false })).toBeVisible();
   for (const s of [home, away]) await expect(group(page, s).getByText("Team questions")).toBeVisible();
   await expect(group(page, away).getByRole("listitem")).toHaveCount(6 + 5);
   await expect(page.getByText("29 left this hour (1 used)")).toBeVisible();

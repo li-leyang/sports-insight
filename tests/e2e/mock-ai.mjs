@@ -315,6 +315,8 @@ function postgameAnswer(user) {
   const moment = user.match(/Moment: (.+)\./)?.[1] ?? "";
   // A note with E2E_TEAM_VOICE: question 2 speaks as the team ("our"), until the app asks for the set again.
   const teamVoice = note?.includes("E2E_TEAM_VOICE") && !user.includes("Write these sets again");
+  // With it too, in every answer: question 4 has the reporter's own "we saw", which is not the team's voice.
+  const reporterWe = note?.includes("E2E_TEAM_VOICE");
   const set = (who) =>
     [1, 2, 3, 4, 5, 6].map((n) => ({
       question:
@@ -322,7 +324,9 @@ function postgameAnswer(user) {
           ? `${who}, I saw this from the sideline: ${note.slice(0, 80)}. What was going on?`
           : n === 2 && teamVoice
             ? `${who}, how did our defense hold on at ${moment.slice(0, 60)}?`
-            : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
+            : n === 4 && reporterWe
+              ? `We saw ${who} attack the rim at ${moment.slice(0, 60)}: was that the plan?`
+              : `${who}, question ${n} at ${moment.slice(0, 60)}: what was going through your mind?`,
       intent: n === 1 && note ? "用场边笔记切入。" : `角度 ${n}：这个时刻和比赛走势。`,
     }));
   return {
