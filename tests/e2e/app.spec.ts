@@ -1176,7 +1176,6 @@ test.describe("trending", () => {
   ownTest(
     "new entries are notifications that say what they are, and the toast goes once the reader opens Trending",
     async ({ page, account }) => {
-      void account;
       // Two new entries, from a list the alert watches, whatever is on the lists today.
       await mockAlerts(page, 2);
       await freshBrowser(page);
@@ -1210,6 +1209,9 @@ test.describe("trending", () => {
       await expect(page).toHaveURL(/\/zh\/calendar$/);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(toast).toHaveCount(0);
+      // Opening Trending read both, on her account. Waited for here, too: the second is saved a moment later, and
+      // saved after this test it landed on the next test's fresh account (one fewer unread there, on and off in CI).
+      await expect.poll(() => readKeys(account)).toEqual(["trending:douyin:e2e-1", "trending:douyin:e2e-2"]);
     },
   );
 
