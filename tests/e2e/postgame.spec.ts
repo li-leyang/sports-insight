@@ -189,7 +189,12 @@ function summary(at: {
   };
 }
 
-/** Puts the game at a moment, and waits until the app's check of the game sees it (its read lasts 8 seconds). */
+/**
+ * Puts the game at a moment, waits until the app's check of the game sees it (its read lasts 8 seconds), then has
+ * the open page check at once, as it does when she comes back to it. Left to its own timer (every 25 seconds) the
+ * page could take up to 25 seconds to show each moment, and a test that plays a game through several moments
+ * spent most of its time budget waiting on that timer (it ran out of time on and off in CI).
+ */
 async function playTo(page: Page, at: Parameters<typeof summary>[0]) {
   const put = await page.request.put(`${MOCK}/_test/live/${gameId}`, { data: summary(at) });
   expect(put.ok()).toBeTruthy();
@@ -207,6 +212,7 @@ async function playTo(page: Page, at: Parameters<typeof summary>[0]) {
     .toBe(
       `${at.state} ${at.home}-${at.away} ${at.state === "pre" ? undefined : at.clock}${at.endedAt ? " ended" : ""}`,
     );
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 }
 
 /** A team's group of her players and its questions. */
