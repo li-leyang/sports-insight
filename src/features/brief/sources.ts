@@ -180,12 +180,12 @@ export const MEDIA_SOURCES: MediaSource[] = [
   {
     id: "straight-shooter",
     kind: "podcast",
-    name: "Straight Shooter with Stephen A.",
+    name: "The Stephen A. Smith Show",
     hosts: ["Stephen A. Smith"],
     feed: "https://feeds.simplecast.com/e9PEEGqn",
-    home: "https://podcasts.apple.com/us/podcast/straight-shooter-with-stephen-a/id1645921498",
+    home: "https://podcasts.apple.com/us/podcast/the-stephen-a-smith-show/id1645921498",
     weight: 2,
-    // Weekly, mostly politics now.
+    // Formerly "Straight Shooter with Stephen A."; weekly, mostly politics now.
     nbaOnly: true,
     takes: true,
     aliases: { "Stephen A.": "Stephen A. Smith", "Stephen A": "Stephen A. Smith" },
