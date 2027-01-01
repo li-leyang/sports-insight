@@ -29,7 +29,7 @@ function Take({ take, locale, t }: { take: TakeView; locale: Locale; t: Translat
     ...take.teams.map((x) => ({ key: `t${x.id}`, name: x.name, href: `/teams/${x.id}` })),
   ];
   return (
-    <li className="grid gap-2 rounded-2xl bg-white/[0.04] p-3">
+    <li className="grid grid-cols-1 gap-2 rounded-2xl bg-white/[0.04] p-3">
       <p className="text-sm leading-relaxed text-white/85" lang={locale === "zh" ? "zh-CN" : "en"}>
         {take.summary}
       </p>
@@ -55,20 +55,22 @@ function Take({ take, locale, t }: { take: TakeView; locale: Locale; t: Translat
             ))}
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-white/45">
+        {/* On a narrow phone the show's name gives way, never the day or the moment to listen from (a long name, a
+            few days back and over an hour in don't fit 320px whole). */}
+        <span className="ml-auto flex max-w-full min-w-0 items-center gap-1.5 text-xs text-white/45">
           {take.person !== take.show && (
-            <span className="max-w-40 truncate" title={take.episodeTitle}>
+            <span className="max-w-40 min-w-0 truncate" title={take.episodeTitle}>
               {take.show}
             </span>
           )}
           {take.person !== take.show && <span aria-hidden>·</span>}
-          <TimeAgo at={take.publishedAt} />
+          <TimeAgo at={take.publishedAt} className="shrink-0 whitespace-nowrap" />
           <a
             href={take.url}
             {...external}
             title={`${take.episodeTitle} · ${t("brief.listenAt", { time: take.time })}`}
             aria-label={t("brief.listenAt", { time: take.time })}
-            className="ml-1 inline-flex items-center gap-1 rounded-full bg-court-400/15 px-2 py-0.5 font-medium text-court-300 tabular hover:bg-court-400/25"
+            className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-court-400/15 px-2 py-0.5 font-medium whitespace-nowrap text-court-300 tabular hover:bg-court-400/25"
           >
             <Play className="size-3 fill-current" aria-hidden />
             {take.time}

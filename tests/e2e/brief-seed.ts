@@ -401,6 +401,8 @@ export async function seedBrief() {
 /**
  * Two digested episodes, as the takes job writes them (scripts/digest-takes.mts): First Take with Stephen A. Smith
  * and a guest the audio didn't name, and The Hoop Collective with Brian Windhorst. From real digests, shortened.
+ * Stephen A.'s other take is from his own show three days back, over an hour in: the longest line under a take
+ * (show, day and an hour-long moment), which must still fit a phone.
  */
 async function seedTakes(
   call: (fn: string, args: Record<string, unknown>) => Promise<unknown>,
@@ -417,6 +419,17 @@ async function seedTakes(
         published_at: ago(6),
         duration_seconds: 2800,
         players: ["1966"],
+        teams: ["20"],
+      },
+      {
+        id: "e2e:straight-shooter:1",
+        source: "straight-shooter",
+        kind: "podcast",
+        title: "E2E: Embiid, the 76ers and a title window",
+        url: "https://example.com/e2e/straight-shooter-1.mp3",
+        published_at: ago(72),
+        duration_seconds: 4200,
+        players: ["3059318"],
         teams: ["20"],
       },
       {
@@ -443,7 +456,7 @@ async function seedTakes(
   await call("save_episode_takes", {
     episode_id: "e2e:first-take:1",
     model: "gemini-helium",
-    players: ["1966", "3059318"],
+    players: ["1966"],
     teams: ["20"],
     takes: [
       take({
@@ -457,22 +470,30 @@ async function seedTakes(
         at: 1115,
       }),
       take({
+        zh: "嘉宾认为 76ers 拥有联盟最佳首发五人组。",
+        en: "A guest says the 76ers have the best starting five in the league.",
+        teams: ["20"],
+        names: ["Philadelphia 76ers"],
+        at: 1076,
+      }),
+    ],
+  });
+  await call("save_episode_takes", {
+    episode_id: "e2e:straight-shooter:1",
+    model: "gemini-helium",
+    players: ["3059318"],
+    teams: ["20"],
+    takes: [
+      take({
         speaker: "Stephen A. Smith",
         players: ["3059318"],
         teams: ["20"],
         names: ["Joel Embiid", "Philadelphia 76ers"],
         zh: "Stephen A. Smith 担心 76ers 的阵容深度，但预测只要 Joel Embiid 恢复七成状态，76ers 就能夺冠。",
         en: "Stephen A. Smith worries about the 76ers' depth but predicts a title if Joel Embiid gets back to 70 percent.",
-        at: 1185,
+        at: 3738,
         strong: true,
         check: "subject",
-      }),
-      take({
-        zh: "嘉宾认为 76ers 拥有联盟最佳首发五人组。",
-        en: "A guest says the 76ers have the best starting five in the league.",
-        teams: ["20"],
-        names: ["Philadelphia 76ers"],
-        at: 1076,
       }),
     ],
   });
