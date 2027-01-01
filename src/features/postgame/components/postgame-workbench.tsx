@@ -242,7 +242,7 @@ export function PostgameWorkbench({
     // (a run of her own, unless they are already written at this very moment).
     changeSession(
       { picks: withPick(session.picks, { ...pick, at: new Date().toISOString() }, two), interviewTeamId: pick.teamId },
-      () => prPickAction({ gameId, set: pick }),
+      () => prPickAction({ gameId, set: pick, two }),
       () => void generate(false, [pick.playerId]),
     );
     requestAnimationFrame(() => scrollTo("postgame-interview"));

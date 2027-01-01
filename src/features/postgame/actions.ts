@@ -26,7 +26,6 @@ import {
   setPicked,
   updateSession,
 } from "./store";
-import { isClose } from "./checkpoints";
 import { withoutPick, withPick } from "./picks";
 import type { NoteView, PickedQuestionView, SessionView, ShortlistEntry } from "./types";
 
@@ -111,25 +110,23 @@ export async function interviewTeamAction(input: {
 
 /**
  * PR's pick, changed as often as PR changes its mind: set (his team becomes the one she interviews), dropped, or
- * all cleared. In a close game, as ESPN has it now, PR can pick one on each team (picks.ts). The page writes his
- * questions next.
+ * all cleared. In a close game PR can pick one on each team (picks.ts): `two` is whether the page she picked on
+ * showed the game close. It comes from the page, not from another read here: this server's last read of the game
+ * can be a check behind the page's, and her second pick would then replace the first instead of joining it. The
+ * page writes his questions next.
  */
 export async function prPickAction(input: {
   gameId: string;
   set?: { teamId: string; playerId: string };
+  two?: boolean;
   drop?: string;
 }): Promise<Result<SessionView>> {
   const parsed = prPickSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const { gameId, set, drop } = parsed.data;
+  const { gameId, set, two, drop } = parsed.data;
   return guarded(async () => {
     const { supabase } = await requireUserClient();
-    const [session, live] = await Promise.all([
-      ensureSession(supabase, gameId),
-      set ? getLiveGameFetched(gameId).catch(() => undefined) : undefined,
-    ]);
-    const game = live?.data;
-    const two = game ? isClose({ ...game, homeScore: game.home.score, awayScore: game.away.score }) : false;
+    const session = await ensureSession(supabase, gameId);
     const picks = set
       ? withPick(session.picks, { ...set, at: new Date().toISOString() }, two)
       : drop

@@ -87,6 +87,12 @@ describe("post-game inputs", () => {
     expect(prPickSchema.safeParse({ gameId: "1" }).success).toBe(true);
     expect(prPickSchema.safeParse({ gameId: "1", set: { teamId: "21" } }).success).toBe(false);
     expect(prPickSchema.safeParse({ gameId: "1", drop: "Booker" }).success).toBe(false);
+    // One on each team only when the page showed a close game.
+    expect(prPickSchema.parse({ gameId: "1", set: { teamId: "21", playerId: "3136193" } }).two).toBe(false);
+    expect(prPickSchema.parse({ gameId: "1", set: { teamId: "21", playerId: "3136193" }, two: true }).two).toBe(true);
+    expect(
+      prPickSchema.safeParse({ gameId: "1", set: { teamId: "21", playerId: "3136193" }, two: "yes" }).success,
+    ).toBe(false);
     expect(interviewTeamSchema.safeParse({ gameId: "1", teamId: "9" }).success).toBe(true);
     expect(interviewTeamSchema.safeParse({ gameId: "1", teamId: "Suns" }).success).toBe(false);
     expect(doneSchema.safeParse({ gameId: "1", done: true }).success).toBe(true);
