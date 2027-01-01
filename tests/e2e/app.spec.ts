@@ -1784,12 +1784,8 @@ test.describe("home city and holidays", () => {
         { user_id: userId, trip_id: trip!.id, from_airport: "SFO", to_airport: "PHX", departs_at: `${out}T10:00` },
         { user_id: userId, trip_id: trip!.id, from_airport: "PHX", to_airport: "SFO", departs_at: `${back}T18:00` },
       ]);
-      const weatherUp = await page.request
-        .get("https://api.open-meteo.com/v1/forecast?latitude=33.45&longitude=-112.07&daily=weather_code", {
-          timeout: 5_000,
-        })
-        .then((r) => r.ok())
-        .catch(() => false);
+      // The weather there comes from the stand-in (tests/e2e/mock-ai.mjs): the same fair 21° (70°F) every run.
+      const standIn = !process.env.E2E_BASE_URL;
 
       const cell = (day: string) => page.locator(`[data-day="${day}"]`);
       const open = async (locale: string, day: string) => {
@@ -1803,7 +1799,8 @@ test.describe("home city and holidays", () => {
         const travel = cell(out).locator('[data-tile="travel"]');
         await expect(travel.locator("svg").first()).toBeVisible();
         await expect(travel.locator("[data-destination]")).toHaveText("Phoenix");
-        if (weatherUp) await expect(travel.locator("[data-weather]")).toContainText("°");
+        if (standIn) await expect(travel.locator("[data-weather]")).toContainText(/\b(21|70)°/);
+        else await expect(travel.locator("[data-weather]")).toContainText("°");
         const bg = (day: string) => cell(day).evaluate((el) => getComputedStyle(el).backgroundColor);
         const trip = await bg(out);
         // A pale warm yellow, not a blue, in both themes.
