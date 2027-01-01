@@ -19,8 +19,8 @@
 // a made-up town, has heavy snow the day after tomorrow, a big swing in temperature the day after, and a Winter
 // Storm Warning over both (dates from today, in its time zone). Every other place has the same fair forecast
 // (FAIR: sunny, 21° / 9°, in the zone its longitude puts it in) and no alerts, so no test depends on the live
-// services' weather or on their being up. Place names other than Snowfield are sent on (a redirect) to
-// Open-Meteo's real lookup, so the app fetches them itself as it would without the stand-in.
+// services' weather or on their being up. Place names are looked up in PLACES, the ones the tests use, and any
+// other is unknown (no results), so no test waits on Open-Meteo's real lookup either.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
 // the tests to check what the app sent (tests run side by side, so each marks its own).
 //
@@ -396,7 +396,95 @@ const REDIRECTS = { preview: SEARCH_URL, injuries: FETCH_URL };
 
 /** The made-up town the weather tests plan a trip to. */
 const SNOWFIELD = { name: "E2E Snowfield", latitude: 46.123, longitude: -101.456, timezone: "America/Chicago" };
-const OPEN_METEO_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
+/**
+ * The places the tests look up, as Open-Meteo's geocoding has them: trips, home cities and neutral-site venues.
+ * Any other name is unknown, as a misspelt one is.
+ */
+const PLACES = [
+  { ...SNOWFIELD, country_code: "US", admin1: "North Dakota" },
+  {
+    name: "Boston",
+    latitude: 42.35843,
+    longitude: -71.05977,
+    timezone: "America/New_York",
+    country_code: "US",
+    admin1: "Massachusetts",
+  },
+  {
+    name: "Denver",
+    latitude: 39.73915,
+    longitude: -104.9847,
+    timezone: "America/Denver",
+    country_code: "US",
+    admin1: "Colorado",
+  },
+  {
+    name: "Indianapolis",
+    latitude: 39.76838,
+    longitude: -86.15804,
+    timezone: "America/Indiana/Indianapolis",
+    country_code: "US",
+    admin1: "Indiana",
+  },
+  {
+    name: "Los Angeles",
+    latitude: 34.05223,
+    longitude: -118.24368,
+    timezone: "America/Los_Angeles",
+    country_code: "US",
+    admin1: "California",
+  },
+  {
+    name: "Manchester",
+    latitude: 53.48095,
+    longitude: -2.23743,
+    timezone: "Europe/London",
+    country_code: "GB",
+    admin1: "England",
+  },
+  {
+    name: "Mexico City",
+    latitude: 19.42847,
+    longitude: -99.12766,
+    timezone: "America/Mexico_City",
+    country_code: "MX",
+    admin1: "Mexico City",
+  },
+  {
+    name: "New York",
+    latitude: 40.71427,
+    longitude: -74.00597,
+    timezone: "America/New_York",
+    country_code: "US",
+    admin1: "New York",
+  },
+  {
+    name: "Paris",
+    latitude: 48.85341,
+    longitude: 2.3488,
+    timezone: "Europe/Paris",
+    country_code: "FR",
+    admin1: "Île-de-France",
+  },
+  {
+    name: "Phoenix",
+    latitude: 33.44838,
+    longitude: -112.07404,
+    timezone: "America/Phoenix",
+    country_code: "US",
+    admin1: "Arizona",
+  },
+  {
+    name: "San Francisco",
+    latitude: 37.77493,
+    longitude: -122.41942,
+    timezone: "America/Los_Angeles",
+    country_code: "US",
+    admin1: "California",
+  },
+];
+/** The made-up name a test looks up to see that no place is found. */
+const NOWHERE = "Qqqzzzville";
 
 /** `YYYY-MM-DD` in Snowfield, `n` days from today. */
 function snowfieldDay(n) {
@@ -495,17 +583,14 @@ function json(res, status, body) {
   res.end(typeof body === "string" ? body : JSON.stringify(body));
 }
 
-/** Sends the app on to the real service with the same query. */
-function sendOn(res, url) {
-  res.writeHead(307, { location: url }).end();
-}
-
 /** The weather stand-ins; true when the request was one of them. */
 function weather(url, res) {
   if (url.pathname === "/open-meteo/geocode") {
-    if (url.searchParams.get("name") === SNOWFIELD.name)
-      json(res, 200, { results: [{ ...SNOWFIELD, country_code: "US" }] });
-    else sendOn(res, `${OPEN_METEO_GEOCODE}${url.search}`);
+    const name = url.searchParams.get("name") ?? "";
+    const place = PLACES.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    // Open-Meteo answers a name it doesn't know without results.
+    if (!place && name !== NOWHERE) console.warn(`Geocode stand-in: no place "${name}"; add it to PLACES`);
+    json(res, 200, place ? { results: [place] } : {});
     return true;
   }
   if (url.pathname === "/open-meteo/forecast") {
