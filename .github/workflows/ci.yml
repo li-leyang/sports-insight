@@ -52,3 +52,31 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  # Migrations are run by hand in Supabase's SQL editor, and the Release workflow deploys nothing until production
+  # has them (docs/operations.md, Migrations). A reminder on the pull request, never a failure.
+  migrations:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Remind to run new or changed migrations
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD -- 'supabase/migrations/*.sql')
+          if [ -z "$files" ]; then
+            echo "No migrations in this pull request."
+            exit 0
+          fi
+          list=$(echo "$files" | paste -sd ' ' - | sed 's/ /, /g')
+          message="Run in the Supabase SQL editor, in this order, before merging or right after: $list. Until production has them, the Release workflow tags but doesn't deploy this change (docs/operations.md, Migrations)."
+          echo "::warning title=This pull request has migrations::$message"
+          {
+            echo "## This pull request has migrations"
+            echo
+            echo "$message"
+          } >> "$GITHUB_STEP_SUMMARY"

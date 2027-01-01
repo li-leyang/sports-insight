@@ -717,6 +717,8 @@ export const en = {
     weatherFrom: "Forecast from {day}",
     weatherPast: "Trip is over",
     weatherUnavailable: "Weather isn't available right now",
+    changesUnavailable:
+      "Your travel day changes can't be loaded right now, so travel days are shown as your games call for them.",
     noAlerts: "No severe weather expected",
     alertsLabel: "Weather alerts",
     official: "National Weather Service",

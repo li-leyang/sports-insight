@@ -2,6 +2,7 @@ import "server-only";
 
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/lib/supabase/database.types";
+import { isMissingSchema } from "@/lib/supabase/optional";
 import { isSetCheckpoint, type SetCheckpoint } from "./checkpoints";
 import type { Snapshot, StampedNote } from "./grounding";
 import type { PrPick } from "./picks";
@@ -30,11 +31,9 @@ export type Client = SupabaseClient<Database>;
  */
 export class NotReady extends Error {}
 
-const MISSING = new Set(["PGRST205", "PGRST204", "PGRST202", "42P01", "42703", "42883"]);
-
 function check(error: PostgrestError | null, what: string): void {
   if (!error) return;
-  if (MISSING.has(error.code)) throw new NotReady(what);
+  if (isMissingSchema(error.code)) throw new NotReady(what);
   throw new Error(`${what} failed: ${error.message}`);
 }
 
@@ -523,7 +522,7 @@ export async function saveTranslation(
 /** Her interview style; the empty one when she has none (or before migration 0019). */
 export async function readStyleOf(supabase: Client): Promise<InterviewStyle> {
   const { data, error } = await supabase.from("interview_styles").select("description, examples").maybeSingle();
-  if (error && MISSING.has(error.code)) return readStyle(null);
+  if (error && isMissingSchema(error.code)) return readStyle(null);
   check(error, "Reading the interview style");
   return readStyle(data);
 }

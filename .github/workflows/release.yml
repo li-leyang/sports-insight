@@ -6,6 +6,8 @@ name: Release
 # 2. that release is deployed to Vercel production, with its version built in, and the live site is checked
 #    to report it. This is the only way production is deployed automatically; Vercel's Git integration stays
 #    off (vercel.json). See docs/operations.md, Versions, releases and deploys.
+# A release whose migrations production hasn't run yet is tagged but not deployed, and the run fails saying which
+# files to run in the SQL editor; after running them, re-run the failed job (docs/operations.md, Migrations).
 
 on:
   push:
@@ -54,6 +56,17 @@ jobs:
           else
             echo "::notice title=Not deployed::${{ steps.release.outputs.tag }} is tagged but not deployed: add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (see docs/operations.md) to deploy every release."
           fi
+
+      # Migrations are run by hand in Supabase's SQL editor. Code that reads a table production doesn't have yet
+      # takes whole pages down, so nothing is deployed until production has every migration in this commit; the
+      # failed run names the files to run (docs/operations.md, Migrations). One read-only call with the
+      # publishable key, the same secrets the Datasets workflow uses.
+      - name: Check that production's database has this release's migrations
+        if: steps.vercel.outputs.ready == 'true'
+        run: node scripts/check-schema-version.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Check the Vercel token
         if: steps.vercel.outputs.ready == 'true'

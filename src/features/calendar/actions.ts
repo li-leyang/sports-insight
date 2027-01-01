@@ -70,7 +70,9 @@ export type GuardedResult = { ok: boolean; error?: "invalid" | "save" | "place";
 async function myPlan(from: string, to = from): Promise<PlanData> {
   const { user } = await requireUserClient();
   const [profile, trips] = await Promise.all([getProfile(user.id), getTrips()]);
-  return loadPlanData(from, to, { home: profile.home, trips });
+  // Her changes are optional reads here too (src/lib/supabase/optional.ts): without them the clash checks see
+  // what her games call for, and a save still goes ahead.
+  return (await loadPlanData(from, to, { home: profile.home, trips })).plan;
 }
 
 /**

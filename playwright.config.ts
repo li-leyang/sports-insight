@@ -40,7 +40,13 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
       ]
     : []),
 ]);
-if (canSignIn) projects.unshift({ name: "sign in", testMatch: /auth\.setup\.ts/ });
+if (canSignIn) {
+  // Every signed-in project starts after the sign-in setup, so its teardown runs once they have all finished,
+  // passed or not: tests/e2e/missing-table.spec.ts renames a table away for a moment, with no other test running.
+  for (const p of projects) if (!p.name?.endsWith("signed out")) p.dependencies = ["sign in"];
+  projects.unshift({ name: "sign in", testMatch: /auth\.setup\.ts/, teardown: "missing table" });
+  projects.push({ name: "missing table", use: devicesUnderTest.desktop, testMatch: /missing-table\.spec\.ts/ });
+}
 
 export default defineConfig({
   testDir: "tests/e2e",
