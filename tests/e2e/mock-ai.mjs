@@ -17,8 +17,10 @@
 // Weather (OPEN_METEO_FORECAST_URL, OPEN_METEO_GEOCODE_URL, NWS_ALERTS_URL): GET /open-meteo/forecast,
 // /open-meteo/geocode and /nws/alerts stand in for Open-Meteo and the National Weather Service. "E2E Snowfield",
 // a made-up town, has heavy snow the day after tomorrow, a big swing in temperature the day after, and a Winter
-// Storm Warning over both (dates from today, in its time zone); every other place is sent on (a redirect) to the
-// real services, so the app fetches them itself as it would without the stand-in.
+// Storm Warning over both (dates from today, in its time zone). Every other place has the same fair forecast
+// (FAIR: sunny, 21° / 9°, in the zone its longitude puts it in) and no alerts, so no test depends on the live
+// services' weather or on their being up. Place names other than Snowfield are sent on (a redirect) to
+// Open-Meteo's real lookup, so the app fetches them itself as it would without the stand-in.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
 // the tests to check what the app sent (tests run side by side, so each marks its own).
 //
@@ -394,9 +396,7 @@ const REDIRECTS = { preview: SEARCH_URL, injuries: FETCH_URL };
 
 /** The made-up town the weather tests plan a trip to. */
 const SNOWFIELD = { name: "E2E Snowfield", latitude: 46.123, longitude: -101.456, timezone: "America/Chicago" };
-const OPEN_METEO_FORECAST = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
-const NWS_ALERTS = "https://api.weather.gov/alerts/active";
 
 /** `YYYY-MM-DD` in Snowfield, `n` days from today. */
 function snowfieldDay(n) {
@@ -428,6 +428,42 @@ function snowfieldForecast() {
       rain_sum: days.map(() => 0),
       showers_sum: days.map(() => 0),
       snowfall_sum: days.map((d) => d.snow),
+    },
+  };
+}
+
+/** Everywhere but Snowfield: sunny, 21° / 9° (Celsius), dry and calm, for sixteen days. */
+const FAIR = { code: 0, max: 21, min: 9 };
+
+/** A fixed zone from the longitude ("Etc/GMT+7" at Phoenix): what "today" is there, for the forecast's days. */
+function zoneAt(longitude) {
+  const hours = Math.round(longitude / 15);
+  return hours === 0 ? "UTC" : `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}`;
+}
+
+/** The fair forecast anywhere but Snowfield, dated from today where it is. */
+function fairForecast(longitude) {
+  const timezone = zoneAt(longitude);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+  const time = Array.from({ length: 16 }, (_, i) => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+  const each = (value) => time.map(() => value);
+  return {
+    timezone,
+    current: { temperature_2m: 15, weather_code: FAIR.code },
+    daily: {
+      time,
+      weather_code: each(FAIR.code),
+      temperature_2m_max: each(FAIR.max),
+      temperature_2m_min: each(FAIR.min),
+      precipitation_probability_max: each(0),
+      wind_gusts_10m_max: each(12),
+      rain_sum: each(0),
+      showers_sum: each(0),
+      snowfall_sum: each(0),
     },
   };
 }
@@ -476,14 +512,13 @@ function weather(url, res) {
     const here =
       url.searchParams.get("latitude") === SNOWFIELD.latitude.toFixed(2) &&
       url.searchParams.get("longitude") === SNOWFIELD.longitude.toFixed(2);
-    if (here) json(res, 200, snowfieldForecast());
-    else sendOn(res, `${OPEN_METEO_FORECAST}${url.search}`);
+    json(res, 200, here ? snowfieldForecast() : fairForecast(Number(url.searchParams.get("longitude") ?? 0)));
     return true;
   }
   if (url.pathname === "/nws/alerts") {
     if (url.searchParams.get("point") === `${SNOWFIELD.latitude.toFixed(3)},${SNOWFIELD.longitude.toFixed(3)}`)
       json(res, 200, snowfieldAlerts());
-    else sendOn(res, `${NWS_ALERTS}${url.search}`);
+    else json(res, 200, { features: [] });
     return true;
   }
   return false;

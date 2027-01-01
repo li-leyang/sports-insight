@@ -50,3 +50,4 @@ The same code runs in the browser (so clashes show while she types or drags) and
 - Every alert has a reason (`AlertReason`) that says why it matters on the road; official ones get theirs from the NWS event's name.
 - The calendar marks the days and lists each day's alerts at the top of its details; the bell gets them from `GET /api/weather-alerts` (a route, not a server action, so the read never holds up her saves), each opening its day (`/calendar?month=…&day=…`) and read like any notification.
 - The end-to-end tests point `OPEN_METEO_FORECAST_URL`, `OPEN_METEO_GEOCODE_URL` and `NWS_ALERTS_URL` at the stand-in in `tests/e2e/mock-ai.mjs`, whose made-up "E2E Snowfield" has a storm on the way.
+  Everywhere else the stand-in gives the same fair forecast (sunny, 21° / 9°) and no alerts, so no test depends on the live services; only place-name lookups go on to Open-Meteo.
