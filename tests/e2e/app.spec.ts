@@ -2286,6 +2286,10 @@ test.describe("phone tab bar", () => {
     test.skip(testInfo.project.name !== "phone", "the tab bar is for phones");
     await page.goto("/zh");
     const bar = page.getByRole("navigation", { name: "Main" });
+    // The bar the page is served with is a plain one; the one with her page highlighted streams in and replaces it,
+    // and React reveals streamed parts in batches (up to 300 ms after the last), so that can be after "load".
+    // Measured before, the plain bar's tabs were gone by the time their boxes were read (null, on and off in CI).
+    await expect(bar.getByRole("link", { name: "今日速览" })).toHaveAttribute("aria-current", "page");
     const width = page.viewportSize()!.width;
     // Each tab is fully on screen and wide enough to tap.
     for (const link of await bar.getByRole("link").all()) {
