@@ -215,18 +215,34 @@ test.describe("today's brief", () => {
   test("commentators fit a phone's width, with nothing cut off", async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith("phone"), "phone layout");
     await stubRefresh(page);
-    await page.goto("/zh");
-    const section = page.getByRole("region", { name: "评论员观点" });
-    await section.scrollIntoViewIfNeeded();
-    const box = (await section.boundingBox())!;
-    const width = page.viewportSize()!.width;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    for (const item of await section.getByRole("listitem").all()) {
-      const b = (await item.boundingBox())!;
-      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    for (const [path, name] of [
+      ["/zh", "评论员观点"],
+      ["/en", "Commentators"],
+    ]) {
+      await page.goto(path);
+      const section = page.getByRole("region", { name });
+      await section.scrollIntoViewIfNeeded();
+      const box = (await section.boundingBox())!;
+      const width = page.viewportSize()!.width;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // Each take, and everything in it, inside its box: the longest line under a take (Straight Shooter, three
+      // days ago, over an hour in) keeps its moment to listen from whole.
+      const items = section.getByRole("listitem");
+      await expect(items.getByRole("link", { name: /^(从 1:02:18 开始听|Listen from 1:02:18)$/ })).toBeVisible();
+      for (const item of await items.all()) {
+        const b = (await item.boundingBox())!;
+        expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+        const spill = await item.evaluate((li) => {
+          const edge = li.getBoundingClientRect().right;
+          return [...li.querySelectorAll("a, span, p")]
+            .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+            .map((el) => el.textContent);
+        });
+        expect(spill, `${path}: past the take's edge`).toEqual([]);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 
   test("lays out as a column on phones and beside a rail on desktops", async ({ page }, testInfo) => {
