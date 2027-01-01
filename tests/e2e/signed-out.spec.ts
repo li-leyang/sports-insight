@@ -85,54 +85,74 @@ test.describe("signed out", () => {
 });
 
 test.describe("sign-in page background", () => {
-  /** The backdrop's running CSS animations: the players, the ball and the trails (court-backdrop.tsx). */
-  const playing = (page: Page) =>
-    page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((a) => /^cb-(p\d|ball|t\d)$/.test((a as CSSAnimation).animationName))
-        .map((a) => a.playState),
-    );
+  /** The poster every visitor sees first, and the LCP image. */
+  const poster = (page: Page) => page.locator("[data-login-backdrop] img");
+  const video = (page: Page) => page.locator("[data-login-backdrop] video");
 
-  test("a court where players run a play, behind the form, and paused while the tab is hidden", async ({ page }) => {
+  test("shows the poster first, then plays the muted court video behind the form, paused while hidden", async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto("/en/login");
-    const backdrop = page.locator("[data-court-backdrop]");
-    await expect(backdrop.locator("svg")).toHaveAttribute("aria-hidden", "true");
+    const backdrop = page.locator("[data-login-backdrop]");
+    await expect(backdrop).toHaveAttribute("aria-hidden", "true");
     await expect(backdrop).toHaveCSS("pointer-events", "none");
-    await expect(backdrop.locator(".cb-player")).toHaveCount(10);
-    await expect.poll(() => playing(page)).toContain("running");
-    // Something moves: a player isn't where he was a moment ago.
-    const where = () => backdrop.locator(".cb-p0").evaluate((el) => getComputedStyle(el).transform);
-    const before = await where();
-    await expect.poll(where).not.toBe(before);
+    await expect(poster(page)).toHaveAttribute("fetchpriority", "high");
+    await expect
+      .poll(() => poster(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBeGreaterThan(0);
+
+    // The upright cut on a phone, 1080p on a wide desktop.
+    await expect(video(page)).toHaveAttribute("data-video", isMobile ? "court-portrait-720" : "court-landscape-1080");
+    await expect(video(page)).toHaveAttribute("data-playing", "true");
+    const state = () =>
+      video(page).evaluate((v: HTMLVideoElement) => ({ paused: v.paused, muted: v.muted, loop: v.loop }));
+    expect(await state()).toEqual({ paused: false, muted: true, loop: true });
+    expect(await video(page).evaluate((v: HTMLVideoElement) => v.currentSrc)).toMatch(/\/login-video\/v1\/court-/);
 
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect.poll(async () => [...new Set(await playing(page))]).toEqual(["paused"]);
+    await expect.poll(async () => (await state()).paused).toBe(true);
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect.poll(async () => [...new Set(await playing(page))]).toEqual(["running"]);
+    await expect.poll(async () => (await state()).paused).toBe(false);
+  });
+
+  test("caches the files for a year", async ({ request }) => {
+    for (const file of ["court-landscape-1080.webm", "court-portrait-720.mp4", "poster-landscape-1920.jpg"]) {
+      const res = await request.get(`/login-video/v1/${file}`);
+      expect(res.status()).toBe(200);
+      expect(res.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+    }
+  });
+
+  test("keeps the poster alone with Save-Data", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        get: () => ({ saveData: true, effectiveType: "4g", addEventListener() {}, removeEventListener() {} }),
+      });
+    });
+    await page.goto("/en/login");
+    await expect(poster(page)).toBeVisible();
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(500);
+    await expect(video(page)).toHaveCount(0);
   });
 
   test.describe("with reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 
-    test("is a still picture, mid-play", async ({ page }) => {
+    test("is the still poster, with no video", async ({ page }) => {
       await page.goto("/en/login");
-      const backdrop = page.locator("[data-court-backdrop]");
-      await expect(backdrop.locator(".cb-player")).toHaveCount(10);
-      expect(
-        await page.evaluate(
-          () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith("cb-")).length,
-        ),
-      ).toBe(0);
-      // The players stand mid-play, away from the corner they'd sit in without a position.
-      const box = await backdrop.locator(".cb-p0").boundingBox();
-      expect(box?.x).toBeGreaterThan(20);
+      await expect(poster(page)).toBeVisible();
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(500);
+      await expect(video(page)).toHaveCount(0);
     });
   });
 });

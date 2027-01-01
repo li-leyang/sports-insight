@@ -31,6 +31,16 @@ const nextConfig = (phase: string): NextConfig => ({
   devIndicators: false,
   // Saved booking emails (.eml) can be uploaded on Trips; Vercel caps a request at 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // The sign-in page's video and posters (public/login-video/v1/): a new cut goes in a new folder, so a year's
+  // immutable caching never serves a stale file.
+  async headers() {
+    return [
+      {
+        source: "/login-video/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   images: {
     remotePatterns: [new URL("https://a.espncdn.com/**")],
     // ESPN resizes its own images, so Vercel's image optimization (billed per transformation) is never used.
