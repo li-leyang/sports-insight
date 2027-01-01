@@ -12,6 +12,11 @@ describe("a question in the team's voice", () => {
     "Did you guys have to dig deep and prove it to ourselves?",
     "WE were down 10. What changed?",
     "We're up 10 with 1:52 left: what's the message?",
+    // The reporter watching, but the team's voice elsewhere in the question.
+    "We saw our lead slip in the third. What happened?",
+    "We've seen you guys do this before, but how did we let it get close?",
+    // Seeing, said by the team.
+    "We see ourselves as contenders: do you?",
   ])("is caught: %s", (q) => expect(teamVoice(q)).toBe(true));
 
   it.each([
@@ -22,6 +27,15 @@ describe("a question in the team's voice", () => {
     'Coach said "we never stopped believing": did you feel that in the huddle?',
     "You told the bench “that's us, that's our game”: what did you mean?",
     "Was it a usual night, or a power surge? Are you trusting the ourselvesque process?",
+    // The reporter (and the room) watching: that "we" is the people asking.
+    "We saw you attack the rim early. Was that the plan coming in?",
+    "We've seen this lineup close games all month: what makes it work?",
+    "We’ve seen you guys come back before. Did it feel different tonight?",
+    "We have seen Devin take those shots all year: do you trust him there?",
+    "We noticed you were limping after the third. How's the ankle?",
+    "What we saw in the fourth looked like a different team: what changed?",
+    "We all watched that dunk a dozen times already. What did it feel like?",
+    "We heard the crowd chanting MVP. Did that get to you?",
   ])("is not flagged: %s", (q) => expect(teamVoice(q)).toBe(false));
 
   it("is a hard rule in the prompt: a neutral reporter, never we, our, us", () => {

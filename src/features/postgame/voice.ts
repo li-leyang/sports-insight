@@ -7,11 +7,20 @@ import { checkAnswer, type DraftSet } from "./schema";
 
 /** Quoted speech: what someone said, in their own words, may say "we". */
 const QUOTED = /"[^"]*"|“[^”]*”/g;
+/**
+ * The reporter (with the room, or the viewers) watching: "We saw you go to the rim", "we've seen this lineup",
+ * "what we noticed". That "we" is the people asking, not the team; any other "we", "our" or "us" in the
+ * question still counts ("We saw our lead slip" is in the team's voice).
+ */
+const WATCHING = /\bwe(?:['’]ve|\s+have|\s+all)?\s+(?:all\s+)?(?:saw|seen|noticed|watched|heard)\b/gi;
 const FIRST_PLURAL = /\b(?:we|our|ours|us|ourselves)\b/i;
 
-/** True when a question speaks as the team: "we", "our", "ours", "us" or "ourselves", outside quoted speech. */
+/**
+ * True when a question speaks as the team: "we", "our", "ours", "us" or "ourselves", outside quoted speech and
+ * outside the reporter's own "we saw", "we've seen", "we noticed".
+ */
 export function teamVoice(question: string): boolean {
-  return FIRST_PLURAL.test(question.replace(QUOTED, " "));
+  return FIRST_PLURAL.test(question.replace(QUOTED, " ").replace(WATCHING, " "));
 }
 
 const keyOf = (set: { scenario: string; teamId: string; playerId?: string }) =>
