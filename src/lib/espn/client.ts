@@ -301,7 +301,13 @@ export const getLiveScoreboardFetched = cachedLiveScoreboard;
 
 /** How long one server instance reuses a game's live summary: the post-game page checks every 20-30 seconds. */
 const LIVE_SUMMARY_TTL_MS = 8_000;
-const liveSummaries = new Map<string, { at: number; read: Promise<Fetched<LiveGame | undefined>> }>();
+type LiveSummaries = Map<string, { at: number; read: Promise<Fetched<LiveGame | undefined>> }>;
+/**
+ * On the process, not the module: the server bundles each route and page on its own, with its own copy of this
+ * module, and the post-game page, its checks and its actions would otherwise each keep their own read, seconds
+ * apart.
+ */
+const liveSummaries: LiveSummaries = ((globalThis as { liveSummaries?: LiveSummaries }).liveSummaries ??= new Map());
 
 /**
  * A game as it stands right now (score, clock, every player's line, the plays so far), for the post-game

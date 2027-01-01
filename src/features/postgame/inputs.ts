@@ -43,6 +43,8 @@ export const prPickSchema = z.object({
   gameId: id,
   /** PR's pick to set, or a pick to drop; neither clears them all. */
   set: z.object({ teamId, playerId: id }).optional(),
+  /** The page showed a close game: the pick set joins the other team's, one on each (picks.ts). */
+  two: z.boolean().default(false),
   drop: id.optional(),
 });
 
