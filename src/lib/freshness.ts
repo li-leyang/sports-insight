@@ -71,32 +71,44 @@ export function oldest(...times: (string | undefined)[]): string | undefined {
  * when it is not this year's), as "3 weeks ago" says less.
  */
 export function agoText(at: string, now: number, locale: Locale, timeZone?: string): string | undefined {
+  return agoIn(at, now, intlLocale[locale], timeZone);
+}
+
+/**
+ * `agoText` for an Intl locale tag ("en-US", "zh-CN"). Self-contained: it names nothing from outside its own
+ * body but built-ins, so the stamp can write its source into the page as an inline script that runs before
+ * the first paint (src/components/ui/freshness-stamp.tsx); tests/unit/freshness.test.ts runs it that way.
+ */
+export function agoIn(at: string, now: number, tag: string, timeZone?: string): string | undefined {
+  const DAY_MS = 86_400_000;
   const time = Date.parse(at);
   const seconds = Math.round((now - time) / 1000);
   if (seconds < 45) return undefined;
-  const format = new Intl.RelativeTimeFormat(intlLocale[locale], { numeric: "auto", style: "short" });
+  const format = new Intl.RelativeTimeFormat(tag, { numeric: "auto", style: "short" });
   // English short units end in a period ("3 min. ago"); the stamp reads better without.
-  const tidy = (s: string) => (locale === "en" ? s.replace(/\b(sec|min|hr|wk|mo|yr)\./g, "$1") : s);
+  const tidy = (s: string) => (tag.startsWith("en") ? s.replace(/\b(sec|min|hr|wk|mo|yr)\./g, "$1") : s);
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return tidy(format.format(-minutes, "minute"));
   const hours = Math.round(minutes / 60);
   if (hours < 24) return tidy(format.format(-hours, "hour"));
-  const days = calendarDaysBetween(time, now, timeZone);
-  if (days < 7) return tidy(format.format(-Math.max(1, days), "day"));
-  const year = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(ms);
-  return dayText(at, locale, { timeZone, withYear: year(time) !== year(now) });
-}
-
-/** Days between two times by the calendar in `timeZone` (yesterday at 11 PM is 1 day ago at 1 AM). */
-function calendarDaysBetween(from: number, to: number, timeZone?: string): number {
-  const day = (ms: number) => {
+  // Days by the calendar in `timeZone` (yesterday at 11 PM is 1 day ago at 1 AM).
+  const calendarDay = (ms: number) => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
       .format(ms)
       .split("-")
       .map(Number);
-    return Date.UTC(parts[0], parts[1] - 1, parts[2]) / DAY;
+    return Date.UTC(parts[0], parts[1] - 1, parts[2]) / DAY_MS;
   };
-  return Math.round(day(to) - day(from));
+  const days = Math.round(calendarDay(now) - calendarDay(time));
+  if (days < 7) return tidy(format.format(-Math.max(1, days), "day"));
+  const year = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(ms);
+  const withYear = year(time) !== year(now);
+  return new Intl.DateTimeFormat(tag, {
+    month: "short",
+    day: "numeric",
+    year: withYear ? "numeric" : undefined,
+    timeZone,
+  }).format(new Date(at));
 }
 
 /** "Dec 20" / "12月20日", or with the year: "Dec 20, 2025" / "2025年12月20日". */
