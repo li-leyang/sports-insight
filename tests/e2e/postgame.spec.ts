@@ -524,10 +524,12 @@ test("ticks players on both teams without writing anything, then one press write
   await picker(page).getByRole("button", { name: "Change players" }).click();
   await expect(steps.getByText("Change your players below.", { exact: false })).toBeVisible();
   const third = home.players[2];
-  await picker(page)
-    .getByRole("button", { name: new RegExp(`^${third.name}`) })
-    .click();
+  const tick = picker(page).getByRole("button", { name: new RegExp(`^${third.name}`) });
+  await tick.click();
   await expect(picker(page).getByText("3 picked on this team: remove one to pick another.")).toBeVisible();
+  // Saved: the page shows the tick at once and holds the button until the server has it. A key moment writes for
+  // the players saved when it comes, so the end of the third must not come before.
+  await expect(tick).toBeEnabled();
   await expect(picker(page).getByRole("button", { name: new RegExp(`^${home.players[3].name}`) })).toBeDisabled();
   const admin = adminClient();
   const fourth = { session_id: await sessionId(), user_id: userId, team_id: home.id, player_id: home.players[3].id };
