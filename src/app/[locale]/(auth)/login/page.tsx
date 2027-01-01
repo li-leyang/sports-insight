@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthPanel } from "@/features/auth/components/auth-panel";
-import { CourtBackdrop } from "@/features/auth/components/court-backdrop";
+import { LoginBackdrop } from "@/features/auth/components/login-backdrop";
 import { getT } from "@/i18n/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
   const t = await getT();
   return (
     <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[auto_auto] lg:gap-x-16 lg:gap-y-8">
-      <CourtBackdrop />
+      <LoginBackdrop />
       <section className="lg:self-end">
         <BrandMark className="size-12 rounded-[1.1rem] sm:size-14 sm:rounded-[1.25rem] [&>svg]:size-7 sm:[&>svg]:size-8" />
         <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:mt-6 sm:text-5xl">{t("app.name")}</h1>
