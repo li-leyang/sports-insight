@@ -12,6 +12,12 @@
 // with a set per player in its <players> block and per team in its <team_sets>, and a recording with a
 // transcript; a streamed request with numbered paragraphs gets them back "translated", one to one
 // (E2E_COUNT_MISMATCH drops one, E2E_FREE_QUOTA is refused for the daily free quota).
+// The prep's fact check (src/features/prep/verify): a generateContent request with <prep> and <site_data> gets
+// the prep's claims held against the data (one matches, one contradicts it, the rest need the web); a Live API
+// session (WebSocket, /ws/...BidiGenerateContent) with Google Search answers each claim in its prompt, in turn
+// 已核实, 未核实, 有冲突, as a transcript with Search Suggestions, the way Gemini Live 1 does on the free tier
+// (E2E_SEARCH_QUOTA in a claim closes it for quota, E2E_SEARCH_FAIL drops it); a generateContent request with
+// Google Search and the same prompt answers the same, with pages and supports, the way a paid project does.
 // GET /espn/summary?event=<id> stands in for ESPN's live game (ESPN_LIVE_BASE_URL): a game a test scripted with
 // PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
 // GET /espn/athletes/<id>/<stats|gamelog>[?season=<end year>] stands in for ESPN's player numbers
@@ -25,11 +31,12 @@
 // services' weather or on their being up. Place names are looked up in PLACES, the ones the tests use, and any
 // other is unknown (no results), so no test waits on Open-Meteo's real lookup either.
 // GET /requests?contains=<text> returns the latest request (to either API) whose prompt contains the text, for
-// the tests to check what the app sent (tests run side by side, so each marks its own).
+// the tests to check what the app sent (tests run side by side, so each marks its own); with &count, how many.
 //
 // Run: node tests/e2e/mock-ai.mjs (port from MOCK_AI_PORT, default 3298), or import startMock for unit tests.
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { WebSocketServer } from "ws";
 
 const SEARCH_URL = "https://www.espn.com/nba/story/_/id/1/e2e-pregame-preview";
 const FETCH_URL = "https://www.nba.com/news/e2e-injury-report";
@@ -358,8 +365,189 @@ const freeQuotaGone = (res) =>
     },
   ]);
 
-async function generateGemini(res, body, model) {
+/**
+ * The fact check's claims in a prep (its first step): the claims the stand-in prep always has, held against the
+ * site's data as the real model would (one agrees, one contradicts it and is corrected, the rest need the web),
+ * plus her notes, which only she knows.
+ */
+function checkClaims(user) {
+  const prep = user.split("<prep>\n")[1]?.split("\n</prep>")[0] ?? "";
+  const notes = prep.match(/- 现场更新：(.+)/)?.[1];
+  const claims = [
+    { section: "brief", quote: "主队近 10 场 7 胜 3 负", kind: "data", data: "match", basis: "主队近 10 场战绩" },
+    {
+      section: "brief",
+      quote: "核心后卫最近五场场均 28.6 分",
+      kind: "data",
+      data: "conflict",
+      correction: "核心后卫最近五场场均 27.1 分",
+      basis: "主队后卫近 5 场场均得分",
+    },
+    { section: "brief", quote: "官方伤病报告暂无新增", kind: "web", data: "absent" },
+    ...(notes ? [{ section: "brief", quote: notes, kind: "web", data: "absent" }] : []),
+    { section: "brief", quote: "两队三分出手都排在联盟前列", kind: "web", data: "absent" },
+    { section: "brief", quote: "主队替补前锋周四过生日", kind: "web", data: "absent" },
+    { section: "monologue", quote: "主队最近五场赢了四场", kind: "web", data: "absent" },
+    // Not in the prep: the app must drop it.
+    { section: "brief", quote: "一句稿子里没有的话", kind: "web", data: "absent" },
+  ];
+  return { claims: claims.filter((c) => c.quote === "一句稿子里没有的话" || prep.includes(c.quote)) };
+}
+
+const VERDICTS = [
+  ["已核实", "据 NBA 官网（2027年1月2日）和 ESPN 报道属实。"],
+  ["未核实", "没有找到可靠的公开报道。"],
+  ["有冲突", "ESPN（2027年1月1日）的说法不同。"],
+];
+
+/** The grounded answer to the fact check's second step: one line per claim asked about. */
+function webAnswer(user) {
+  const asked = [...user.matchAll(/^\[(c\d+)\] (.+)$/gm)];
+  const lines = asked.map(([, id], i) => `[${id}] ${VERDICTS[i % 3][0]}：${VERDICTS[i % 3][1]}`);
+  const queries = ["E2E 伤病报告 今晚", "E2E 首发阵容"];
+  return { lines, queries, failing: asked.find(([, , q]) => /E2E_SEARCH_(QUOTA|FAIL)/.test(q))?.[2] };
+}
+
+/** Search Suggestions as Google sends them: their own styles, a logo and a chip per search, no script. */
+function suggestions(queries) {
+  const chips = queries
+    .map(
+      (q) =>
+        `<a class="chip" href="https://www.google.com/search?q=${encodeURIComponent(q)}&client=app-vertex-grounding">${q}</a>`,
+    )
+    .join("\n");
+  return `<style>
+.container { align-items: center; border-radius: 8px; display: flex; font-family: Google Sans, Roboto, sans-serif; font-size: 14px; line-height: 20px; padding: 8px 12px; }
+.chip { display: inline-block; border: solid 1px; border-radius: 16px; min-width: 14px; padding: 5px 16px; text-align: center; user-select: none; margin: 0 8px; }
+.carousel { overflow: auto; scrollbar-width: none; white-space: nowrap; margin-right: -12px; }
+.headline { display: flex; margin-right: 4px; }
+@media (prefers-color-scheme: light) { .container { background-color: #fafafa; box-shadow: 0 0 0 1px #0000000f; } .chip { background-color: #ffffff; border-color: #d2d2d2; color: #5e5e5e; text-decoration: none; } }
+@media (prefers-color-scheme: dark) { .container { background-color: #1f1f1f; box-shadow: 0 0 0 1px #ffffff26; } .chip { background-color: #2c2c2c; border-color: #3c4043; color: #fff; text-decoration: none; } }
+</style>
+<div class="container">
+  <div class="headline"><svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="20" fill="#4285F4"/></svg></div>
+  <div class="carousel">
+${chips}
+  </div>
+</div>`;
+}
+
+/** The fact check's Google Search step on a model that answers REST (a paid project): pages and supports too. */
+function groundedGenerate(res, user, model, base) {
+  const { lines, queries, failing } = webAnswer(user);
+  if (failing?.includes("E2E_SEARCH_QUOTA")) return freeQuotaGone(res);
+  const text = lines.join("\n");
+  let at = 0;
+  const supports = lines.map((line, i) => {
+    const start = at;
+    at += Buffer.byteLength(line) + 1;
+    return {
+      segment: { startIndex: start, endIndex: start + Buffer.byteLength(line), text: line },
+      groundingChunkIndices: [i % 2],
+    };
+  });
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      modelVersion: model,
+      candidates: [
+        {
+          content: { role: "model", parts: [{ text }] },
+          finishReason: "STOP",
+          index: 0,
+          groundingMetadata: {
+            webSearchQueries: queries,
+            searchEntryPoint: { renderedContent: suggestions(queries) },
+            groundingChunks: [
+              { web: { uri: `${base}/grounding-api-redirect/preview`, title: "espn.com" } },
+              { web: { uri: `${base}/grounding-api-redirect/injuries`, title: "nba.com" } },
+            ],
+            groundingSupports: supports,
+          },
+        },
+      ],
+      usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 300, totalTokenCount: 900 },
+    }),
+  );
+}
+
+/**
+ * A Live API session as Gemini Live 1 holds one: setup, then one turn answered in speech (a few bytes of silence
+ * here) with its transcript in pieces, then the grounding (queries and Search Suggestions, no pages), then the
+ * turn's end.
+ */
+function liveSession(ws, requests, url) {
+  let setup;
+  ws.on("message", async (data) => {
+    const message = JSON.parse(data.toString());
+    if (message.setup) {
+      setup = message.setup;
+      ws.send(JSON.stringify({ setupComplete: {} }));
+      return;
+    }
+    const user = message.clientContent?.turns?.[0]?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    if (!user) return;
+    requests.push({ api: "gemini-live", url, body: { setup, clientContent: message.clientContent }, prompt: user });
+    if (requests.length > 50) requests.shift();
+    const { lines, queries, failing } = webAnswer(user);
+    await sleep(400);
+    if (failing?.includes("E2E_SEARCH_QUOTA")) {
+      return ws.close(1011, "You exceeded your current quota, please check your plan and billing details.");
+    }
+    if (failing) return ws.terminate();
+    const send = (m) => ws.send(JSON.stringify(m));
+    for (const line of lines) {
+      for (let i = 0; i < line.length; i += 8) {
+        send({ serverContent: { outputTranscription: { text: line.slice(i, i + 8) } } });
+        send({
+          serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AAAA" } }] } },
+        });
+        await sleep(10);
+      }
+      send({ serverContent: { outputTranscription: { text: "\n\n" } } });
+    }
+    send({
+      serverContent: {
+        groundingMetadata: { searchEntryPoint: { renderedContent: suggestions(queries) }, webSearchQueries: queries },
+      },
+    });
+    send({ serverContent: { generationComplete: true } });
+    send({
+      serverContent: { turnComplete: true },
+      usageMetadata: {
+        promptTokenCount: 200,
+        responseTokenCount: 500,
+        totalTokenCount: 1900,
+        thoughtsTokenCount: 1200,
+      },
+    });
+  });
+}
+
+async function generateGemini(res, body, model, base) {
   const user = geminiText(body);
+  if ((body.tools ?? []).some((t) => t.googleSearch) && user.includes("请用 Google 搜索逐条核实")) {
+    return groundedGenerate(res, user, model, base);
+  }
+  if (user.includes("<prep>") && user.includes("<site_data>")) {
+    if (user.includes("E2E_CHECK_BUSY")) {
+      return geminiError(res, 503, "UNAVAILABLE", "This model is currently experiencing high demand.");
+    }
+    await sleep(300);
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(
+      JSON.stringify({
+        modelVersion: model,
+        candidates: [
+          {
+            content: { role: "model", parts: [{ text: JSON.stringify(checkClaims(user)) }] },
+            finishReason: "STOP",
+            index: 0,
+          },
+        ],
+      }),
+    );
+  }
   if (user.includes("E2E_BUSY")) {
     return geminiError(res, 503, "UNAVAILABLE", "This model is currently experiencing high demand.");
   }
@@ -633,7 +821,9 @@ export function startMock(port) {
     const base = `http://127.0.0.1:${server.address().port}`;
     if (req.method === "GET" && url.pathname === "/requests") {
       const contains = url.searchParams.get("contains") ?? "";
-      const found = requests.findLast((r) => r.prompt.includes(contains));
+      const matching = requests.filter((r) => r.prompt.includes(contains));
+      if (url.searchParams.has("count")) return json(res, 200, { count: matching.length });
+      const found = matching.at(-1);
       res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
       res.end(JSON.stringify(found ?? null));
       return;
@@ -721,7 +911,7 @@ export function startMock(port) {
         const run = !gemini
           ? streamClaude(res, body)
           : gemini[2] === "generateContent"
-            ? generateGemini(res, body, gemini[1])
+            ? generateGemini(res, body, gemini[1], base)
             : /\[\[1\]\]/.test(prompt)
               ? streamTranslation(res, body, gemini[1])
               : streamGemini(res, body, gemini[1], base);
@@ -730,6 +920,11 @@ export function startMock(port) {
       return;
     }
     res.writeHead(404).end();
+  });
+  const liveApi = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (req, socket, head) => {
+    if (!/BidiGenerateContent/.test(req.url ?? "")) return socket.destroy();
+    liveApi.handleUpgrade(req, socket, head, (ws) => liveSession(ws, requests, req.url));
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
 }

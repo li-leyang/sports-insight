@@ -181,6 +181,8 @@ export interface Database {
         model: string | null;
         web_search: boolean | null;
         usage: Json | null;
+        /** The web check (src/features/prep/verify/types.ts); read back with readVerification. */
+        verification: Json | null;
         created_at: string;
         finished_at: string | null;
       }>;
@@ -292,6 +294,16 @@ export interface Database {
         id: string;
         user_id: string;
         prep_id: string | null;
+        started_at: string;
+      }>;
+      /** Every Google Search call for the preps' web check: the site's shared daily limit. */
+      prep_web_checks: Row<{
+        id: string;
+        user_id: string;
+        prep_id: string | null;
+        model: string;
+        day: string;
+        outcome: "started" | "done" | "failed" | "quota";
         started_at: string;
       }>;
       profiles: Row<{
@@ -476,6 +488,18 @@ export interface Database {
       };
       refund_pregame_prep_run: {
         Args: { prep: string };
+        Returns: boolean;
+      };
+      prep_web_check_quota: {
+        Args: Record<string, never>;
+        Returns: { day_left: number; retry_at: string | null }[];
+      };
+      start_prep_web_check: {
+        Args: { prep: string; model_id: string };
+        Returns: { check_id: string | null; day_left: number; retry_at: string | null }[];
+      };
+      finish_prep_web_check: {
+        Args: { check_id: string; result: "done" | "failed" | "quota" };
         Returns: boolean;
       };
       save_dataset: {

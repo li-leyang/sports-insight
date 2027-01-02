@@ -171,7 +171,7 @@ async function ArchivedPrep({ params }: Pick<PageProps<"/[locale]/prep/archive/[
           )}
         </dl>
       </Card>
-      <PrepResult view={savedView(open)} timeZone={timeZone} />
+      <PrepResult view={savedView(open)} timeZone={timeZone} check={{ verification: open.verification }} />
     </>
   );
 }

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page, context }, testInfo) => {
 /** No preps, no runs and no covered games: a fresh start. */
 async function reset() {
   const admin = adminClient();
-  for (const table of ["pregame_preps", "pregame_prep_runs", "my_games"]) {
+  for (const table of ["pregame_preps", "pregame_prep_runs", "prep_web_checks", "my_games"]) {
     expect((await admin.from(table).delete().eq("user_id", userId)).error).toBeNull();
   }
 }

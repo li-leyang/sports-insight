@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { PartialReason, Source } from "./events";
 import { readSavedInput, type PrepInput } from "./inputs";
 import { PROVIDERS, type Provider } from "./provider";
-import type { Quota } from "./quota";
+import type { Quota, WebCheckQuota } from "./quota";
+import { readVerification, type Verification } from "./verify/types";
 
 type Client = SupabaseClient<Database>;
 type Row = Tables<"pregame_preps">;
@@ -29,6 +30,7 @@ export interface PrepSummary {
 }
 
 export interface SavedPrep extends PrepSummary {
+  gameId: string;
   content: string;
   sources: Source[];
   knownUrls: string[];
@@ -37,6 +39,8 @@ export interface SavedPrep extends PrepSummary {
   error?: string;
   /** False when it was written without web search (only the site's data and her notes). */
   webSearch?: boolean;
+  /** The web check of its facts, once one has run. */
+  verification?: Verification;
 }
 
 export function modelOf(row: Pick<Row, "provider" | "model">): { provider?: Provider; model?: string } {
@@ -75,10 +79,10 @@ const sources = (value: unknown): Source[] =>
 export async function loadGamePreps(
   gameId: string,
   openId?: string,
-): Promise<{ list: PrepSummary[]; open?: SavedPrep; quota: Quota } | undefined> {
+): Promise<{ list: PrepSummary[]; open?: SavedPrep; quota: Quota; webChecks?: WebCheckQuota } | undefined> {
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;
-  const [list, quota] = await Promise.all([
+  const [list, quota, webChecks] = await Promise.all([
     supabase
       .from("pregame_preps")
       .select("id, created_at, status, inputs, provider, model")
@@ -86,6 +90,7 @@ export async function loadGamePreps(
       .order("created_at", { ascending: false })
       .limit(50),
     readQuota(supabase),
+    readWebCheckQuota(supabase),
   ]);
   if (list.error) throw new Error(`Reading preps failed: ${list.error.message}`);
   const summaries = list.data.map((row) => ({
@@ -96,14 +101,14 @@ export async function loadGamePreps(
     ...modelOf(row),
   }));
   const pick = summaries.find((s) => s.id === openId) ?? summaries[0];
-  return { list: summaries, open: pick && (await readPrep(supabase, pick.id)), quota };
+  return { list: summaries, open: pick && (await readPrep(supabase, pick.id)), quota, webChecks };
 }
 
-async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undefined> {
+export async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undefined> {
   const { data, error } = await supabase
     .from("pregame_preps")
     .select(
-      "id, created_at, status, inputs, provider, model, content, sources, known_urls, searches, error, web_search",
+      "id, game_id, created_at, status, inputs, provider, model, content, sources, known_urls, searches, error, web_search, verification",
     )
     .eq("id", id)
     .maybeSingle();
@@ -112,6 +117,7 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
   const status = statusOf(data);
   return {
     id: data.id,
+    gameId: data.game_id,
     createdAt: data.created_at,
     status,
     input: readSavedInput(data.inputs),
@@ -123,6 +129,7 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
     searches: strings(data.searches),
     error: data.error ?? (status === "partial" && data.status === "running" ? "interrupted" : undefined),
     webSearch: data.web_search ?? undefined,
+    verification: readVerification(data.verification),
   };
 }
 
@@ -130,6 +137,53 @@ async function readQuota(supabase: Client): Promise<Quota> {
   const { data, error } = await supabase.rpc("pregame_prep_quota").single();
   if (error || !data) throw new Error(`Reading the prep quota failed: ${error?.message}`);
   return { hourLeft: data.hour_left, dayLeft: data.day_left, retryAt: data.retry_at ?? undefined };
+}
+
+/**
+ * How many web checks the site has left today (shared by everyone), or undefined before the migration that
+ * adds them has run, so the page still shows without them.
+ */
+async function readWebCheckQuota(supabase: Client): Promise<WebCheckQuota | undefined> {
+  const { data, error } = await supabase.rpc("prep_web_check_quota").single();
+  if (error || !data) {
+    console.error(`Reading the web check quota failed: ${error?.message}`);
+    return undefined;
+  }
+  return { dayLeft: data.day_left, retryAt: data.retry_at ?? undefined };
+}
+
+/** Takes one of the day's web checks for her prep: its id, or how many are left today and when one can run. */
+export async function startWebCheck(
+  supabase: Client,
+  prepId: string,
+  model: string,
+): Promise<{ id: string } | { dayLeft: number; retryAt?: string }> {
+  const { data, error } = await supabase.rpc("start_prep_web_check", { prep: prepId, model_id: model }).single();
+  if (error || !data) throw new Error(`Starting a web check failed: ${error?.message}`);
+  return data.check_id ? { id: data.check_id } : { dayLeft: data.day_left, retryAt: data.retry_at ?? undefined };
+}
+
+export async function finishWebCheck(supabase: Client, id: string, result: "done" | "failed" | "quota") {
+  const { error } = await supabase.rpc("finish_prep_web_check", { check_id: id, result });
+  if (error) console.error(`Finishing web check ${id} failed`, error.message);
+}
+
+/** Saves a prep's web check, and its text when the check corrected it. */
+export async function saveVerification(
+  supabase: Client,
+  id: string,
+  verification: Verification,
+  content?: string,
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("pregame_preps")
+    .update({
+      verification: verification as unknown as Row["verification"],
+      ...(content !== undefined ? { content } : {}),
+    })
+    .eq("id", id);
+  if (error) console.error(`Saving the check of prep ${id} failed`, error.message);
+  return !error;
 }
 
 /** Starts a prep if she has runs left: its id, or when she can try again. */

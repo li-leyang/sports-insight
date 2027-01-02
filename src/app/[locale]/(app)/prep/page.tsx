@@ -179,6 +179,7 @@ async function FocusPrep({ game, prep, timeZone }: { game: Game; prep?: string; 
       list={data.list}
       open={data.open}
       quota={data.quota}
+      webChecks={data.webChecks}
       timeZone={timeZone}
     />
   );

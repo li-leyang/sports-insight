@@ -3,6 +3,7 @@
  * Shared by the server and the browser.
  */
 import type { Provider } from "./provider";
+import type { Verification } from "./verify/types";
 
 export interface Source {
   url: string;
@@ -41,7 +42,11 @@ export type PrepEvent =
   | { type: "content"; text: string }
   | { type: "sources"; sources: Source[]; knownUrls: string[] }
   | { type: "done"; status: "done" | "partial"; reason?: PartialReason }
-  | { type: "error"; code: FailureCode; retryAt?: string };
+  | { type: "error"; code: FailureCode; retryAt?: string }
+  /** The web check (POST /api/games/<id>/prep/<prep>/verify): checking against the site's data, then Google. */
+  | { type: "check"; phase: "data" | "search" }
+  /** The check's result, with the prep's text (corrected from the site's data where it contradicted it). */
+  | { type: "checked"; verification: Verification; content: string; error?: string };
 
 export function encodeEvent(event: PrepEvent): string {
   return `${JSON.stringify(event)}\n`;

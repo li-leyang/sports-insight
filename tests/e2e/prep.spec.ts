@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { adminClient, ensureAccount, isLocalSupabase, mockAiPort, signIn } from "./auth";
 import { seedBrief } from "./brief-seed";
 
@@ -33,6 +33,13 @@ async function resetPreps() {
   const admin = adminClient();
   expect((await admin.from("pregame_preps").delete().eq("user_id", userId)).error).toBeNull();
   expect((await admin.from("pregame_prep_runs").delete().eq("user_id", userId)).error).toBeNull();
+  expect((await admin.from("prep_web_checks").delete().eq("user_id", userId)).error).toBeNull();
+}
+
+/** How many requests the stand-in APIs have had whose prompt contains the text. */
+async function requestCount(request: APIRequestContext, contains: string): Promise<number> {
+  const res = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, { params: { contains, count: "1" } });
+  return ((await res.json()) as { count: number }).count;
 }
 
 /** An upcoming Lakers game's page, opened from the team page's schedule. */
@@ -79,11 +86,47 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   // It streams in, written by Gemini without web search (the free tier has none), and says so.
   await expect(page.getByRole("status").getByText("Done")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("status").getByText("Written by Gemini Helium")).toBeVisible();
-  await expect(page.getByRole("note").filter({ hasText: "No web search on the free tier" })).toBeVisible();
+  await expect(
+    page.getByRole("note").filter({ hasText: "No web search while writing on the free tier" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\?prep=[0-9a-f-]{36}$/);
+
+  // Once saved, its facts are checked by themselves: against the site's data first, then on Google Search.
+  const checkBar = page.getByRole("status", { name: "Fact check · 7" });
+  await expect(checkBar).toContainText("Verified 3", { timeout: 60_000 });
+  await expect(checkBar).toContainText("Unverified 2");
+  await expect(checkBar).toContainText("In conflict 2");
+  await expect(
+    page.getByText("Checked ", { exact: false }).filter({ hasText: "on Google Search with Gemini Live 1" }),
+  ).toHaveText(/^Checked .+: 2 against this site's ESPN data, 5 on Google Search with Gemini Live 1\.$/);
 
   const brief = page.getByRole("region", { name: "Research brief" });
   await expect(brief.getByText(marker)).toBeVisible();
+  // The site's numbers win: a claim that contradicts them is corrected in the prep, and the check says so.
+  await expect(brief).toContainText("核心后卫最近五场场均 27.1 分");
+  await expect(brief).not.toContainText("28.6");
+  // Each claim is marked where it is, with its status and number, linking to it in the check.
+  await expect(brief.getByRole("link", { name: "Claim 1: Verified" })).toHaveAttribute("href", /#check-c1$/);
+  await expect(brief.getByRole("link", { name: "Claim 2: In conflict" })).toBeVisible();
+  await expect(brief.getByRole("link", { name: "Claim 4: Unverified" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Monologue" }).getByRole("link", { name: "Claim 7: Unverified" }),
+  ).toBeVisible();
+  const check = page.getByRole("region", { name: "Fact check · 7" });
+  await expect(check.getByRole("heading", { name: "Against this site's data" })).toBeVisible();
+  await expect(check.locator("#check-c2")).toContainText(
+    "Corrected from this site's data; it said: 核心后卫最近五场场均 28.6 分",
+  );
+  await expect(check.locator("#check-c2").getByRole("link", { name: /^espn\.com · ESPN data as of / })).toHaveAttribute(
+    "href",
+    `https://www.espn.com/nba/game/_/gameId/${gameId}`,
+  );
+  // Google's grounded answer, line by line as given, then Google's Search Suggestions, which open Google.
+  await expect(check.getByRole("heading", { name: "On Google Search" })).toBeVisible();
+  await expect(check.locator("#check-c3")).toContainText("已核实：据 NBA 官网（2027年1月2日）和 ESPN 报道属实。");
+  await expect(check.locator("#check-c5")).toContainText("有冲突：ESPN（2027年1月1日）的说法不同。");
+  const suggestion = check.getByRole("group", { name: "Searches" }).getByRole("link", { name: "E2E 伤病报告 今晚" });
+  await expect(suggestion).toHaveAttribute("href", /^https:\/\/www\.google\.com\/search\?q=E2E/);
   // A link to the site's own source reads as a source; one from nowhere is marked.
   const espn = brief.getByRole("link", { name: "ESPN", exact: true }).first();
   await expect(espn).toHaveAttribute("target", "_blank");
@@ -113,7 +156,9 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
 
   // What the app sent Gemini: the template as the system prompt (for writing without the web), the choices,
   // her notes and the site's data.
-  const sent = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, { params: { contains: marker } });
+  const sent = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, {
+    params: { contains: `<first_hand_notes>\n${marker}` },
+  });
   expect(sent.ok()).toBeTruthy();
   const {
     url,
@@ -152,9 +197,38 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
     await expect(page.getByText("How does the new trade change the rotation tonight? (主队跟队记者 1)")).toBeVisible();
   }
 
+  // What the check sent: the prep and the site's data to the fastest free model, then the claims the data can't
+  // settle to Gemini Live 1 with Google Search, over the Live API.
+  const claimsSent = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, {
+    params: { contains: `<prep>` },
+  });
+  expect(((await claimsSent.json()) as { url: string }).url).toContain("/models/gemini-3.5-flash-lite:generateContent");
+  const liveSent = await request.get(`http://127.0.0.1:${mockAiPort}/requests`, {
+    params: { contains: `[c4] ${marker}` },
+  });
+  const live = (await liveSent.json()) as {
+    api: string;
+    body: { setup: { model: string; tools: unknown[] } };
+    prompt: string;
+  };
+  expect(live.api).toBe("gemini-live");
+  expect(live.body.setup.model).toBe("models/gemini-live-1");
+  expect(live.body.setup.tools).toEqual([{ googleSearch: {} }]);
+  expect(live.prompt).toContain("[c3] 官方伤病报告暂无新增");
+  expect(live.prompt).not.toContain("主队近 10 场");
+
   // Saved: a reload shows the same prep, listed in the history, with the form as it was submitted.
   await page.reload();
   await expect(page.getByText(marker).first()).toBeVisible();
+  await expect(page.getByRole("status", { name: "Fact check · 7" })).toContainText("Verified 3");
+  await expect(page.getByText(/^\d+ of 20 web checks left today, shared by the site$/)).toBeVisible();
+  // Checking it again with nothing changed asks no model: the saved check answers.
+  const liveAsk = `[c4] ${marker}`;
+  const asked = await requestCount(request, liveAsk);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("status", { name: "Fact check · 7" })).toContainText("Verified 3");
+  await expect(page.getByRole("button", { name: "Check again" })).toBeEnabled();
+  expect(await requestCount(request, liveAsk)).toBeLessThanOrEqual(asked);
   await expect(page.getByRole("heading", { name: "Earlier preps · 1" })).toBeVisible();
   await expect(page.getByLabel("Courtside warm-up")).toBeChecked();
   await expect(page.getByText("1:30 · Courtside warm-up · Gemini Helium").filter({ visible: true })).toBeVisible();
@@ -198,6 +272,49 @@ test("writes a prep from the form, streams it in, saves it and copies each secti
   await expect(page.getByRole("note").filter({ hasText: "可能由人工审核员阅读" })).toBeVisible();
   await expect(page.getByRole("status").getByText("由 Gemini Helium 生成")).toBeVisible();
   await expect(page.getByRole("button", { name: "重新生成" })).toBeVisible();
+  // The fact check in Chinese: 已核实 / 未核实 / 与资料冲突, the same Google answer and Search Suggestions.
+  const zhBar = page.getByRole("status", { name: "事实核查 · 7 条" });
+  await expect(zhBar).toContainText("已核实 3");
+  await expect(zhBar).toContainText("未核实 2");
+  await expect(zhBar).toContainText("与资料冲突 2");
+  const zhCheck = page.getByRole("region", { name: "事实核查 · 7 条" });
+  await expect(zhCheck.getByRole("heading", { name: "Google 搜索联网核实" })).toBeVisible();
+  await expect(zhCheck.locator("#check-c2")).toContainText("已按本站数据更正，原文：");
+  await expect(zhCheck.getByRole("group", { name: "搜索" }).getByRole("link", { name: "E2E 首发阵容" })).toBeVisible();
+});
+
+test("when Google turns the web check away, the prep says it wasn't checked on the web", async ({ page, request }) => {
+  await resetPreps();
+  await openGame(page);
+  // The stand-in closes the Live session the way Gemini does when the free tier's grounded requests run out.
+  const marker = `E2E_SEARCH_QUOTA ${device} locker room`;
+  await page.getByPlaceholder(/What you saw or heard/).fill(marker);
+  await page.getByRole("button", { name: "Write the prep" }).click();
+  await expect(page.getByRole("status").getByText("Done")).toBeVisible({ timeout: 60_000 });
+  const bar = page.getByRole("status", { name: "Fact check · 7" });
+  await expect(bar).toContainText("Not checked on the web", { timeout: 60_000 });
+  // What the site's data settles is still checked; the rest is marked unverified, and the page says why.
+  await expect(bar).toContainText("Verified 1");
+  await expect(bar).toContainText("Unverified 5");
+  const check = page.getByRole("region", { name: "Fact check · 7" });
+  const note = check.getByRole("note");
+  await expect(note).toContainText("Google's free quota for web search has run out for now.");
+  await expect(note).toContainText("Only this site's data was checked: check the rest yourself before air.");
+  await expect(check.getByRole("heading", { name: "Not checked on the web" })).toBeVisible();
+  await expect(check.getByRole("heading", { name: "On Google Search" })).toHaveCount(0);
+  await expect(check.getByRole("group", { name: "Searches" })).toHaveCount(0);
+  const liveAsk = `[c4] ${marker}`;
+  expect(await requestCount(request, liveAsk)).toBeGreaterThan(0);
+
+  // Asked again right away, it doesn't ask Google again: her last check was turned away minutes ago.
+  const asked = await requestCount(request, liveAsk);
+  await page.getByRole("button", { name: "Check again" }).click();
+  // (The claims are listed again, from the prep as corrected, so their number may change.)
+  await expect(page.getByRole("region", { name: /^Fact check · \d+$/ }).getByRole("note")).toContainText(
+    /Web checks come back at .*\d{1,2}:\d\d [AP]M/,
+  );
+  expect(await requestCount(request, liveAsk)).toBe(asked);
+  await resetPreps();
 });
 
 test("the next game on Today opens its prep", async ({ page }) => {
