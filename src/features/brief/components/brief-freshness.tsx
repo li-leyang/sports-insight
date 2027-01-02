@@ -8,6 +8,7 @@ import { isOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { BUSY_WAIT_MS, canRefreshManually, isStale } from "../freshness";
+import { dateTimeFormat } from "@/lib/intl";
 
 type Phase = "idle" | "updating" | "failed";
 
@@ -77,9 +78,7 @@ export function BriefFreshness({
 
   const busy = phase === "updating" || reloading;
   const time = updatedAt
-    ? new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone }).format(
-        new Date(updatedAt),
-      )
+    ? dateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(updatedAt))
     : undefined;
   const label = busy
     ? t("brief.updating")

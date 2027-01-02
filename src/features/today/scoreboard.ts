@@ -10,6 +10,7 @@ import { timeZoneName, utcOffset } from "@/lib/time-zone-name";
 import { getLiveScoreboardFetched } from "@/lib/espn/client";
 import { type Fetched, oldest } from "@/lib/freshness";
 import type { Game, GameState } from "@/lib/nba/types";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** One game on the Today page's scoreboard, ready to show: names, times and status in the reader's words. */
 export interface ScoreRow {
@@ -58,7 +59,7 @@ export async function leagueTodayFetched(timeZone: string, now = new Date()): Pr
 
 /** Tip-off times are in the reader's own time zone (the device's, see TimeZoneSync), named under each time. */
 export function scoreRows(games: Game[], timeZone: string, locale: Locale, t: Translate): ScoreRow[] {
-  const time = new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone });
+  const time = dateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit", timeZone });
   const live = (g: Game): Pick<ScoreRow, "status" | "clock" | "zone"> => {
     if (g.state === "pre") {
       const at = new Date(g.date);

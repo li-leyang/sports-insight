@@ -21,6 +21,7 @@ import { resolveRedirect } from "../writers/gemini";
 import { applyCorrections, CLAIMS_JSON_SCHEMA, claimsPrompt, readClaims, webClaims, type FoundClaim } from "./claims";
 import { readWebLines, safeSuggestions, searchPrompt } from "./search";
 import { CHECK_VERSION, type CheckedClaim, type OfflineReason, type Verification, type WebLine } from "./types";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** Most the claims step may take on one model. */
 const CHECK_TIMEOUT_MS = 60_000;
@@ -45,7 +46,7 @@ export interface CheckOptions {
 const hash = (...parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 
 /** "2027-01-02": the day in US Eastern time, as the prompts give it. */
-const easternDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const easternDay = (at: Date) => dateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(at);
 
 export async function checkPrep(
   options: CheckOptions,

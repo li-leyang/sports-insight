@@ -7,6 +7,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { useI18n } from "@/i18n/client";
 import { intlLocale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { collator } from "@/lib/intl";
 
 /** One milestone row, ready to show: everything localized on the server. */
 export interface MilestoneRow {
@@ -33,12 +34,12 @@ export function MilestoneList({ rows, empty }: { rows: MilestoneRow[]; empty: st
   const [player, setPlayer] = useState("");
   const [all, setAll] = useState(false);
   // By pinyin in Chinese.
-  const collator = new Intl.Collator(intlLocale[locale]);
+  const byName = collator(intlLocale[locale]);
   const players: ComboboxOption[] = [
     ...new Map(
       rows.map((r) => [r.player, { value: r.player, label: r.playerName, keywords: r.playerEn, image: r.photo ?? "" }]),
     ).values(),
-  ].sort((a, b) => collator.compare(a.label, b.label));
+  ].sort((a, b) => byName.compare(a.label, b.label));
   const shown = player ? rows.filter((r) => r.player === player) : rows;
   if (rows.length === 0) return <p className="text-white/50">{empty}</p>;
   return (

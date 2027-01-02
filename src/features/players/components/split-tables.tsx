@@ -6,6 +6,7 @@ import type { MessageKey, Translate } from "@/i18n/translator";
 import type { SplitGroup, SplitRow } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { type StatColumn, StatTable, type StatTableRow } from "./stat-table";
+import { dateTimeFormat } from "@/lib/intl";
 
 const MONTHS = [
   "january",
@@ -61,7 +62,7 @@ export function SplitTables({
   locale: Locale;
   t: Translate;
 }) {
-  const monthName = new Intl.DateTimeFormat(intlLocale[locale], { month: "long", timeZone: "UTC" });
+  const monthName = dateTimeFormat(intlLocale[locale], { month: "long", timeZone: "UTC" });
   const columns: StatColumn[] = [
     { key: "gamesPlayed", label: t("stats.gpShort") },
     { key: "minutes", label: t("stats.minShort"), wide: true },

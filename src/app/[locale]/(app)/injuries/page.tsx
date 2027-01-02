@@ -16,6 +16,7 @@ import { getLocale, getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { formatDay } from "@/lib/format";
 import { getTimeZone } from "@/lib/time-zone";
+import { dateTimeFormat } from "@/lib/intl";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("injuries.title") };
@@ -75,7 +76,7 @@ async function Report({ searchParams }: Pick<PageProps<"/[locale]/injuries">, "s
   });
   const since =
     historySince &&
-    new Intl.DateTimeFormat(intlLocale[locale], {
+    dateTimeFormat(intlLocale[locale], {
       month: "short",
       day: "numeric",
       hour: "numeric",

@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { dateTimeFormat } from "@/lib/intl";
 
 const TZ_COOKIE = "si-tz";
 const FALLBACK = "America/New_York";
@@ -15,7 +16,7 @@ export async function getTimeZone(): Promise<string> {
   const value = (await cookies()).get(TZ_COOKIE)?.value;
   if (value) {
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone: value });
+      dateTimeFormat("en-US", { timeZone: value });
       return value;
     } catch {
       // Ignore an invalid cookie value.

@@ -8,6 +8,7 @@ import { storyAnchor } from "@/features/brief/model";
 import type { Piece } from "@/features/transactions/render";
 import type { Locale } from "@/i18n/config";
 import type { Breaking } from "./select";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** What the service worker shows (src/features/pwa/service-worker.js reads these fields). */
 export interface PushPayload {
@@ -46,7 +47,7 @@ export const storyUrl = (locale: Locale, storyId: string) => `/${locale}/news#${
 /** The morning brief: today's top stories, a line each, in one notification. */
 export function morningPayload(stories: StoryView[], locale: Locale, date: string): PushPayload {
   const day = new Date(`${date}T12:00:00Z`);
-  const when = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+  const when = dateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
     month: locale === "zh" ? "long" : "short",
     day: "numeric",
     timeZone: "UTC",

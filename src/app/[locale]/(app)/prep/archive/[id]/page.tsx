@@ -19,6 +19,7 @@ import type { Translate } from "@/i18n/translator";
 import { cn } from "@/lib/cn";
 import { getGame } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
+import { dateTimeFormat } from "@/lib/intl";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,7 +74,7 @@ function savedView(prep: SavedPrep): ResultView {
 }
 
 const stamp = (iso: string, timeZone: string, locale: Locale) =>
-  new Intl.DateTimeFormat(intlLocale[locale], {
+  dateTimeFormat(intlLocale[locale], {
     month: "short",
     day: "numeric",
     hour: "numeric",

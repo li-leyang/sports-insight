@@ -6,11 +6,12 @@ import { formatDay } from "@/lib/format";
 import { optionalRead } from "@/lib/supabase/optional";
 import { sourceOf } from "../sources";
 import { readPlayerReports } from "../store";
+import { dateTimeFormat } from "@/lib/intl";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** The day an instant falls on in a time zone, `YYYY-MM-DD`. */
-const dayIn = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
+const dayIn = (iso: string, timeZone: string) => dateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
 
 /**
  * "Public reports": what reputable outlets published about a player off the court (the brief's items the news job

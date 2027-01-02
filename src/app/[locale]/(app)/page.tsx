@@ -50,6 +50,7 @@ import type { Game } from "@/lib/nba/types";
 import { cn } from "@/lib/cn";
 import { foldedCards } from "@/lib/folded";
 import { getTimeZone } from "@/lib/time-zone";
+import { dateTimeFormat } from "@/lib/intl";
 
 /**
  * Today, a daily brief: greeting, her day in a strip, then the brief (top stories, commentators' takes, injuries,
@@ -189,12 +190,10 @@ function GreetingSkeleton() {
 async function Greeting() {
   const [t, locale, tz] = await Promise.all([getT(), getLocale(), getTimeZone()]);
   const now = new Date();
-  const hour = Number(
-    new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now),
-  );
+  const hour = Number(dateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now));
   const greeting =
     hour < 12 ? t("today.greetingMorning") : hour < 18 ? t("today.greetingAfternoon") : t("today.greetingEvening");
-  const date = new Intl.DateTimeFormat(intlLocale[locale], {
+  const date = dateTimeFormat(intlLocale[locale], {
     weekday: "long",
     month: "long",
     day: "numeric",

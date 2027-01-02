@@ -3,6 +3,7 @@
  * source (ESPN, read by this app) and check against what it finds on the web. Pure, unit tested in
  * tests/unit/prep-grounding.test.ts; src/features/prep/grounding-data.ts gathers the facts.
  */
+import { dateTimeFormat, numberFormat } from "@/lib/intl";
 
 export interface PlayerFacts {
   id: string;
@@ -154,14 +155,14 @@ const one = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ?
 
 /** "2026-12-30" in US Eastern time, the league's calendar. */
 export function easternDay(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(iso));
+  return dateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(iso));
 }
 
 /** A tip-off in US Eastern and Beijing time, as the template's audience reads it. */
 export function tipOffLine(iso: string): string {
   const at = new Date(iso);
   const fmt = (timeZone: string) =>
-    new Intl.DateTimeFormat("zh-CN", {
+    dateTimeFormat("zh-CN", {
       timeZone,
       year: "numeric",
       month: "long",
@@ -272,7 +273,7 @@ function teamSection(team: TeamFacts, role: "主队" | "客队", gameIso: string
 }
 
 /** "$54,126,450". */
-const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const dollars = (n: number) => `$${numberFormat("en-US").format(Math.round(n))}`;
 
 const OPTION_ZH = { player: "球员选项", team: "球队选项", mutual: "双方选项" } as const;
 const GUARANTEE_ZH = { none: "非保障", partial: "部分保障" } as const;

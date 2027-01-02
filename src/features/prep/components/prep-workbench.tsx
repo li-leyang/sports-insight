@@ -28,6 +28,7 @@ import type { PrepSummary, SavedPrep } from "../store";
 import type { Verification } from "../verify/types";
 import type { CheckView } from "./fact-check";
 import { loadPrepMarkdown, PrepResult, type ResultView } from "./prep-result";
+import { dateTimeFormat } from "@/lib/intl";
 
 export interface WorkbenchProps {
   gameId: string;
@@ -303,7 +304,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
   const set = <K extends keyof PrepInput>(key: K, value: PrepInput[K]) => setInput((i) => ({ ...i, [key]: value }));
   const retryTime =
     problem?.retryAt &&
-    new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    dateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
       hour: "numeric",
       minute: "2-digit",
       timeZone,
@@ -480,7 +481,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
       <ul className="grid grid-cols-1 gap-1">
         {list.map((item) => {
           const current = open?.id === item.id && !live;
-          const when = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+          const when = dateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
             month: "short",
             day: "numeric",
             hour: "numeric",

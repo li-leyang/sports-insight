@@ -4,6 +4,7 @@ import type { Translate } from "@/i18n/translator";
 import type { StatLine } from "@/lib/nba/types";
 import type { FormerPlayerWiki } from "../all-time";
 import { ShootingBars } from "./shooting-bars";
+import { numberFormat } from "@/lib/intl";
 
 const headline = [
   ["points", "pts"],
@@ -46,7 +47,7 @@ export function CareerTiles({
 }) {
   const number = (v?: string | number) => {
     const n = typeof v === "number" ? v : Number(v?.replaceAll(",", ""));
-    return Number.isFinite(n) ? new Intl.NumberFormat(intlLocale[locale]).format(n) : undefined;
+    return Number.isFinite(n) ? numberFormat(intlLocale[locale]).format(n) : undefined;
   };
   const tiles = headline.map(([key, wikiKey]) => ({
     key,

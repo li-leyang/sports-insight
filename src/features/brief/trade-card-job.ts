@@ -29,6 +29,7 @@ import {
   withCard,
   withFailure,
 } from "./trade-card";
+import { numberFormat } from "@/lib/intl";
 
 /** The free tier's strongest model, then its own-quota fallback (as for preps, src/features/prep/provider.ts). */
 const MODELS = ["gemini-helium", "gemini-3.5-flash-lite"];
@@ -47,7 +48,7 @@ const LINE_EN = {
   secondApron: "second apron",
 } as const;
 
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const money = (n: number) => `$${numberFormat("en-US").format(Math.round(n))}`;
 const season = (end: number) => `${end - 1}-${String(end % 100).padStart(2, "0")}`;
 
 /** Writes a card for the trade that should have one, if any; returns whether it wrote one. Never throws. */

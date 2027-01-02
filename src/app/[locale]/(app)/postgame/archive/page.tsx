@@ -20,6 +20,7 @@ import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translator";
 import type { GameSide } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
+import { dateTimeFormat } from "@/lib/intl";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -55,9 +56,9 @@ const side = (s: GameSide, locale: Locale): ArchiveSide => ({
 
 function groups(items: PostgameTabItem[], timeZone: string, locale: Locale, t: Translate): ArchiveGroup[] {
   const tag = intlLocale[locale];
-  const monthLabel = new Intl.DateTimeFormat(tag, { year: "numeric", month: "long", timeZone });
-  const day = new Intl.DateTimeFormat(tag, { day: "numeric", timeZone });
-  const weekday = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone });
+  const monthLabel = dateTimeFormat(tag, { year: "numeric", month: "long", timeZone });
+  const day = dateTimeFormat(tag, { day: "numeric", timeZone });
+  const weekday = dateTimeFormat(tag, { weekday: "short", timeZone });
   const rows = items.map((item) => ({ ...item, date: item.game.date }));
   return groupByMonth(rows, timeZone).map((group) => ({
     label: monthLabel.format(new Date(group.items[0].date)),

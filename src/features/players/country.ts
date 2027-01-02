@@ -4,6 +4,7 @@
  * Unit tested in tests/unit/country.test.ts.
  */
 import countryData from "../../../data/player-countries.json";
+import { displayNames } from "@/lib/intl";
 
 const COUNTRIES: Record<string, string> = countryData.countries;
 
@@ -37,7 +38,7 @@ let byName: Map<string, string> | undefined;
 function codeOf(name: string): string | undefined {
   if (!byName) {
     byName = new Map(Object.entries(ALIASES));
-    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    const names = displayNames(["en"], { type: "region" });
     for (let a = 65; a <= 90; a++) {
       for (let b = 65; b <= 90; b++) {
         const code = String.fromCharCode(a, b);
@@ -61,4 +62,4 @@ export const flagEmoji = (code: string) =>
 
 /** The country's name in a language: "Serbia", "塞尔维亚". */
 export const countryName = (code: string, locale: string) =>
-  new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
+  displayNames([locale], { type: "region" }).of(code) ?? code;

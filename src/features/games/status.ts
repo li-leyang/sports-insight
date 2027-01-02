@@ -4,6 +4,7 @@
  */
 import type { Locale } from "@/i18n/config";
 import type { Game } from "@/lib/nba/types";
+import { dateTimeFormat } from "@/lib/intl";
 
 /**
  * A live game's quarter and clock: "第3节 5:21" or "Q3 5:21", "中场休息" or "Halftime" and "第1节结束" or
@@ -46,9 +47,7 @@ export function liveParts(
 
 /** The `YYYY-MM-DD` a moment falls on in a time zone. */
 const dayIn = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(
-    new Date(iso),
-  );
+  dateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(new Date(iso));
 
 /**
  * The US Eastern days (ESPN's scoreboard days, `YYYYMMDD`) that games on the reader's day can fall on: a

@@ -63,6 +63,7 @@ import type {
   rawTeamsResponse,
   rawTransactionsResponse,
 } from "./schemas";
+import { dateTimeFormat } from "@/lib/intl";
 
 function pickLogo(raw: RawTeamBase, dark = false): string | undefined {
   if (raw.logo) return raw.logo;
@@ -792,7 +793,7 @@ const PHASE_START: Record<string, SeasonMilestone> = {
 
 /** ESPN phase boundaries sit at midnight Pacific; take the Pacific calendar day. */
 function pacificDay(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(iso));
+  return dateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(iso));
 }
 
 export function mapSeasonDates(raw: z.infer<typeof rawSeasonResponse>): SeasonDate[] {

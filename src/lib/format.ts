@@ -1,16 +1,17 @@
 import { intlLocale, type Locale } from "@/i18n/config";
+import { dateTimeFormat, numberFormat, pluralRules } from "@/lib/intl";
 
 /** "$49.5M" in English; "4950万美元", or "1.78亿美元" from 100 million up, in Chinese. */
 export function formatMoney(usd: number, locale: Locale): string {
   if (locale === "zh") {
     if (Math.abs(usd) >= 100_000_000) {
-      const yi = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(usd / 100_000_000);
+      const yi = numberFormat("zh-CN", { maximumFractionDigits: 2 }).format(usd / 100_000_000);
       return `${yi}亿美元`;
     }
     const wan = usd / 10_000;
-    return `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: wan >= 100 ? 0 : 1 }).format(wan)}万美元`;
+    return `${numberFormat("zh-CN", { maximumFractionDigits: wan >= 100 ? 0 : 1 }).format(wan)}万美元`;
   }
-  return new Intl.NumberFormat("en-US", {
+  return numberFormat("en-US", {
     style: "currency",
     currency: "USD",
     notation: "compact",
@@ -35,7 +36,7 @@ export function formatWeight(display: string, locale: Locale): string {
 
 /** Full amount, e.g. "$49,500,000". */
 export function formatCompact(n: number, locale: Locale): string {
-  return new Intl.NumberFormat(intlLocale[locale], { notation: "compact", maximumFractionDigits: 1 }).format(n);
+  return numberFormat(intlLocale[locale], { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
 /** Season label from its end year: 2027 -> "2026-27". */
@@ -48,12 +49,12 @@ export function formatGameTime(iso: string, locale: Locale, timeZone?: string): 
   const d = new Date(iso);
   const tag = intlLocale[locale];
   return {
-    date: new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone }).format(d),
+    date: dateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone }).format(d),
     // English: "6:00 PM PT". Chinese: "当地 18:00", since arena time zone names are long in Chinese.
     time:
       locale === "zh"
-        ? `当地 ${new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone }).format(d)}`
-        : new Intl.DateTimeFormat(tag, {
+        ? `当地 ${dateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone }).format(d)}`
+        : dateTimeFormat(tag, {
             hour: "numeric",
             minute: "2-digit",
             timeZoneName: "shortGeneric",
@@ -70,13 +71,13 @@ export function formatBeijingTime(iso: string, locale: Locale, short = false): s
   const d = new Date(iso);
   const timeZone = "Asia/Shanghai";
   if (locale === "zh") {
-    const date = new Intl.DateTimeFormat("zh-CN", {
+    const date = dateTimeFormat("zh-CN", {
       month: short ? "numeric" : "long",
       day: "numeric",
       weekday: short ? undefined : "short",
       timeZone,
     }).format(d);
-    const time = new Intl.DateTimeFormat("zh-CN", {
+    const time = dateTimeFormat("zh-CN", {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
@@ -84,20 +85,20 @@ export function formatBeijingTime(iso: string, locale: Locale, short = false): s
     }).format(d);
     return `${short ? "北京" : "北京时间"} ${date} ${time}`;
   }
-  const date = new Intl.DateTimeFormat("en-US", {
+  const date = dateTimeFormat("en-US", {
     weekday: short ? undefined : "short",
     month: short ? "numeric" : "short",
     day: "numeric",
     timeZone,
   }).format(d);
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(d);
+  const time = dateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(d);
   return short ? `BJ ${date} ${time}` : `Beijing ${date}, ${time}`;
 }
 
 /** Formats a `YYYY-MM-DD` calendar date without shifting it across time zones. */
 export function formatDay(day: string, locale: Locale, opts: Intl.DateTimeFormatOptions = {}): string {
   const [y, m, d] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -114,16 +115,14 @@ export function formatLocalDateTime(value: string, locale: Locale): { date: stri
   const date = new Date(Date.UTC(y, m - 1, d, hh, mm));
   const tag = intlLocale[locale];
   return {
-    date: new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(
-      date,
-    ),
-    time: new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(date),
+    date: dateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(date),
+    time: dateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(date),
   };
 }
 
 /** `YYYY-MM-DD` for an instant in a given time zone. */
 export function dayInZone(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  return dateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
 const ordinalSuffix: Record<Intl.LDMLPluralRule, string> = {
@@ -138,5 +137,5 @@ const ordinalSuffix: Record<Intl.LDMLPluralRule, string> = {
 /** "1st", "2nd", "3rd", "11th" in English; the plain number otherwise (Chinese uses 第N). */
 export function ordinal(n: number, locale: Locale): string {
   if (locale !== "en") return String(n);
-  return `${n}${ordinalSuffix[new Intl.PluralRules("en-US", { type: "ordinal" }).select(n)]}`;
+  return `${n}${ordinalSuffix[pluralRules("en-US", { type: "ordinal" }).select(n)]}`;
 }

@@ -1,4 +1,5 @@
 /** Dates and times as booking emails print them, read into `YYYY-MM-DD` and `HH:mm`. */
+import { dateTimeFormat } from "@/lib/intl";
 
 const MONTHS: Record<string, number> = {
   jan: 1,
@@ -110,7 +111,7 @@ export function wallClock(value: string, timeZone?: string): string | undefined 
   if (!m) return undefined;
   const [, date, h = "00", min = "00", zone] = m;
   if (zone?.toUpperCase() === "Z" && timeZone) {
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const parts = dateTimeFormat("en-CA", {
       timeZone,
       year: "numeric",
       month: "2-digit",

@@ -6,10 +6,11 @@ import { cn } from "@/lib/cn";
 import type { PlayerGame } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { type StatColumn, StatTable } from "./stat-table";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** This season's box score lines, newest first; the latest ten show until she asks for all. */
 export function RecentGames({ games, locale, t }: { games: PlayerGame[]; locale: Locale; t: Translate }) {
-  const fmt = new Intl.DateTimeFormat(intlLocale[locale], {
+  const fmt = dateTimeFormat(intlLocale[locale], {
     month: "numeric",
     day: "numeric",
     timeZone: "America/New_York",

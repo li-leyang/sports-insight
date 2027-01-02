@@ -10,6 +10,7 @@ import type { Translate } from "@/i18n/translator";
 import { formatDay, seasonLabel } from "@/lib/format";
 import type { Alert, Baseline, CareerStat, High, Item, Stat, Streak } from "./model";
 import { STREAK_STAT } from "./model";
+import { dateTimeFormat, numberFormat } from "@/lib/intl";
 
 export interface Described {
   text: string;
@@ -36,7 +37,7 @@ export interface DescribeContext {
 }
 
 const count = (n: number, locale: Locale, digits = 0) =>
-  new Intl.NumberFormat(intlLocale[locale], { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
+  numberFormat(intlLocale[locale], { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
 
 /**
  * A number of something: "12 points", "1 rebound"; in Chinese "12 分", and round ten thousands the way the press
@@ -51,7 +52,7 @@ export function amount(stat: CareerStat, n: number, { t, locale }: Pick<Describe
 
 /** A game's day in US Eastern time, where the league dates its games: "Dec 25" / "12月25日". */
 function gameDay(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     month: "short",
     day: "numeric",
     year: new Date(iso).getUTCFullYear() === new Date().getUTCFullYear() ? undefined : "numeric",
@@ -64,7 +65,7 @@ function gameDay(iso: string, locale: Locale): string {
  * so a wrapping line never leaves "AM" on its own.
  */
 function readAt(iso: string, locale: Locale, timeZone?: string): string {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     month: "short",
     day: "numeric",
     hour: "numeric",

@@ -14,6 +14,7 @@ import { Headshot } from "./headshot";
 import { KIND_STYLES } from "./kind-styles";
 import type { Kind, Person } from "../parse";
 import { type AssetView, type Piece, positionLabel } from "../render";
+import { dateTimeFormat } from "@/lib/intl";
 
 function KindBadge({ kind, t, className }: { kind: Kind; t: Translate; className?: string }) {
   return (
@@ -214,7 +215,7 @@ function Sources({ item, teams, t }: { item: TransactionItem; teams: Map<string,
 
 /** "Sun, Dec 20" or "12月20日 周日"; with the year when asked. */
 function dayLabel(date: string, locale: Locale, withYear: boolean): string {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     weekday: "short",
     month: "short",
     day: "numeric",

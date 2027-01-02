@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
 import { formatMoney } from "@/lib/format";
 import type { CapLevels, CapLine, CapPosition } from "../model";
+import { numberFormat } from "@/lib/intl";
 
 /** The lines marked on the payroll bars (the minimum sits under every payroll, so it isn't). */
 export const TICKED_LINES = ["cap", "tax", "firstApron", "secondApron"] as const satisfies CapLine[];
@@ -60,8 +61,8 @@ export function capDistance(
 
 /** A line to the $10,000, since they sit a few million apart: "$200.43M", "2.0043亿美元". */
 function lineAmount(usd: number, locale: Locale): string {
-  if (locale === "zh") return `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 }).format(usd / 1e8)}亿美元`;
-  return `$${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(usd / 1e6)}M`;
+  if (locale === "zh") return `${numberFormat("zh-CN", { maximumFractionDigits: 4 }).format(usd / 1e8)}亿美元`;
+  return `$${numberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(usd / 1e6)}M`;
 }
 
 /** The season's lines, lowest first, each with its mark: the key to the bars. */

@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { intlLocale } from "@/i18n/config";
 import { getLocale, getT } from "@/i18n/server";
 import { LEGAL_UPDATED, type LegalBlock, type LegalDocument } from "../types";
+import { dateTimeFormat } from "@/lib/intl";
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 const linkStyle =
@@ -55,7 +56,7 @@ function Block({ block }: { block: LegalBlock }) {
 /** A privacy policy or terms page: title, date, intro, then numbered sections with anchors. */
 export async function LegalDocumentView({ title, doc }: { title: string; doc: LegalDocument }) {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const updated = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: "long", timeZone: "UTC" }).format(
+  const updated = dateTimeFormat(intlLocale[locale], { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${LEGAL_UPDATED}T00:00:00Z`),
   );
   return (
