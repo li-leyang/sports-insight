@@ -1,5 +1,6 @@
 import { type ReactNode, Suspense } from "react";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { OfflineBanner } from "@/features/pwa/components/offline-banner";
 import { TrendingToast } from "@/features/trending/components/trending-alert";
 import { Brand } from "./brand";
 import { LocaleToggle } from "./locale-toggle";
@@ -36,7 +37,10 @@ export function AppShell({ children, account }: { children: ReactNode; account?:
           {account}
           <LocaleToggle />
         </div>
-        <main className="flex-1 px-4 pt-4 pb-32 sm:px-6 lg:px-10 lg:pt-4 lg:pb-16">{children}</main>
+        <main className="flex-1 px-4 pt-4 pb-32 sm:px-6 lg:px-10 lg:pt-4 lg:pb-16">
+          <OfflineBanner />
+          {children}
+        </main>
       </div>
 
       <TabBar />

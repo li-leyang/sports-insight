@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { isOffline } from "@/features/pwa/offline-status";
 
 const COOKIE = "si-tz";
 
@@ -17,7 +18,8 @@ export function TimeZoneSync() {
     const saved = document.cookie.match(/(?:^|; )si-tz=([^;]*)/)?.[1];
     if (tz && decodeURIComponent(saved ?? "") !== tz) {
       saveTimeZone(tz);
-      router.refresh();
+      // Offline the next page load has it: a refresh that can't reach the server would reload this one.
+      if (!isOffline()) router.refresh();
     }
   }, [router]);
   return null;

@@ -40,6 +40,8 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         // Her player notes: an account of their own per worker (own-account.ts), and a second one for the checks
         // that nobody else can read them.
         { name: `${name} notes`, use, testMatch: /player-notes\.spec\.ts/ },
+        // Offline mode: its own accounts per device, since signing out and in is part of it.
+        { name: `${name} offline`, use, testMatch: /offline\.spec\.ts/ },
       ]
     : []),
 ]);

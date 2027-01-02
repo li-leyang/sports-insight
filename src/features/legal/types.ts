@@ -18,6 +18,6 @@ export interface LegalDocument {
 }
 
 /** When either page last changed in substance (shown under the title). */
-export const LEGAL_UPDATED = "2026-12-28";
+export const LEGAL_UPDATED = "2027-01-02";
 
 export const GOOGLE_USER_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";

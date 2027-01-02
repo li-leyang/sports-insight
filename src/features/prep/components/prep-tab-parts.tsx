@@ -144,7 +144,8 @@ export function FocusCard({
               className={cn(chip, "ml-auto shrink-0 font-medium text-court-300 transition hover:bg-black/30")}
             >
               <MicVocal className="size-3.5" />
-              <span>{t("postgame.short")}</span>
+              {/* Icons only on phones, like the game page's link, so the arena's name has room. */}
+              <span className="max-sm:sr-only">{t("postgame.short")}</span>
             </Link>
             <Link
               href={localePath(locale, `/games/${game.id}`)}

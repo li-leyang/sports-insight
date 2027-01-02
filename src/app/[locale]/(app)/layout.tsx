@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { AccountMenu } from "@/features/auth/components/account-menu";
+import { OfflineSession } from "@/features/pwa/components/offline-session";
+import { offlineUserKey } from "@/features/pwa/offline-bundle";
 import { localePath } from "@/i18n/paths";
 import { getLocale } from "@/i18n/server";
 import { getAllowedUser, getCurrentUser } from "@/lib/auth";
@@ -29,6 +31,9 @@ export default function AppLayout({ children }: LayoutProps<"/[locale]">) {
       <Suspense>
         <SignedIn />
       </Suspense>
+      <Suspense>
+        <Offline />
+      </Suspense>
     </AppShell>
   );
 }
@@ -39,4 +44,10 @@ async function SignedIn() {
   // Signed in, but the email was taken off the list: sign out first so the sign-in page doesn't bounce back.
   if (!allowed) redirect(localePath(locale, "/auth/signout?reason=notAllowed"));
   return null;
+}
+
+/** Tells the service worker whose pages it keeps for offline (src/features/pwa/service-worker.js). */
+async function Offline() {
+  const user = await getCurrentUser();
+  return user ? <OfflineSession userKey={offlineUserKey(user.id)} /> : null;
 }

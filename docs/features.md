@@ -135,4 +135,19 @@ On Android:
 3. Long-press the icon for shortcuts to Today, Calendar and Salaries.
 
 The app always loads the live site, so updates arrive by themselves; an app left open offers **Reload** when a new version is out.
-Offline, it shows a short "You're offline" page and reloads once back online.
+
+## Offline mode
+
+Arenas often have no signal, so the app keeps what she needs for a game on the phone.
+
+- On the Prep tab, the **Offline** card's **Save for offline** keeps the game's prep, the post-game tab and the game's post-game page with the questions and picks already written, the game page, both teams, every player on both rosters, and Today.
+- Her next covered game saves by itself from 36 hours before tip-off, and again every few hours until it starts, so the copy stays fresh; **Update** saves it again now.
+- The card lists what opens offline, and when it was saved.
+- With no connection, the saved pages open as usual, under a banner "Offline mode - showing what was saved at 5:05 PM".
+- Pages she opened recently open offline too.
+- A page that was never saved shows the "You're offline" page, which links to the saved games and reloads once back online.
+- Writing needs a connection: generating preps and questions, picking, notes and translations are turned off offline, with a note saying why.
+- At most 3 games are kept, each until 2 days after tip-off, and recent pages for 7 days.
+- Only the language she saved in is kept; switching language offline shows the offline page.
+- Signing out, or another account signing in on the phone, deletes everything kept.
+- A new version of the app saves the game again once online, so an old copy never stays.

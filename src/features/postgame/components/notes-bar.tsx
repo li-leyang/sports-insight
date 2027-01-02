@@ -2,6 +2,7 @@
 
 import { ChevronDown, NotebookPen, SendHorizontal } from "lucide-react";
 import { useState, useTransition } from "react";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { addNoteAction } from "../actions";
@@ -31,10 +32,12 @@ export function NotesBar({
   const [open, setOpen] = useState(false);
   const [saving, startSaving] = useTransition();
   const latest = notes.at(-1);
+  // Each note saves at once: offline, the box stays for the note until the connection is back.
+  const { offline } = useOffline();
 
   const save = () => {
     const text = body.trim();
-    if (!text || saving) return;
+    if (!text || saving || offline) return;
     setError(false);
     startSaving(async () => {
       const result = await addNoteAction({ gameId, body: text });
@@ -69,7 +72,7 @@ export function NotesBar({
         </label>
         <button
           type="submit"
-          disabled={!body.trim() || saving}
+          disabled={!body.trim() || saving || offline}
           aria-label={t("postgame.notes.save")}
           className="grid size-12 shrink-0 place-items-center rounded-2xl bg-court-500 text-ink-950 transition active:scale-95 disabled:opacity-40"
         >

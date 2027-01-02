@@ -8,6 +8,7 @@ import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { signOut } from "../actions";
+import { SignOutForm } from "./sign-out-form";
 
 /** Avatar with a sign-out menu. Shows nothing when signed out. */
 export async function AccountMenu() {
@@ -38,14 +39,14 @@ export async function AccountMenu() {
         {/* The top bar has the switch from tablets up; on phones it is here. */}
         <ThemeToggle row className="sm:hidden" />
         <InstallMenuItem />
-        <form action={signOut.bind(null, locale)}>
+        <SignOutForm signOut={signOut.bind(null, locale)}>
           <button
             type="submit"
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left font-medium hover:bg-white/10"
           >
             <LogOut className="size-4" /> {t("common.signOut")}
           </button>
-        </form>
+        </SignOutForm>
         <LegalLinks className="mt-1 border-t border-white/10 px-2 pt-2" />
       </div>
     </details>

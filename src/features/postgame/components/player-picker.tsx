@@ -3,6 +3,7 @@
 import { ArrowUp, Check, Pencil } from "lucide-react";
 import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { positionName } from "@/i18n/names";
 import { cn } from "@/lib/cn";
@@ -44,6 +45,7 @@ export function PlayerPicker({
   onExpand: () => void;
 }) {
   const { t, locale } = useI18n();
+  const { offline } = useOffline();
   const byId = new Map(Object.values(rosters).flatMap((list) => list.map((p) => [p.id, p] as const)));
   if (collapsed) {
     return (
@@ -126,7 +128,7 @@ export function PlayerPicker({
                       <button
                         type="button"
                         aria-pressed={on}
-                        disabled={(!on && full) || pending.has(p.id)}
+                        disabled={(!on && full) || pending.has(p.id) || offline}
                         onClick={() => onTick(team.id, p.id, !on)}
                         className={cn(
                           "relative grid h-full min-h-28 w-full justify-items-center gap-1 rounded-2xl px-1.5 py-2.5 text-center transition disabled:opacity-35",
