@@ -313,7 +313,7 @@ export function mapSeasons(raw: RawAthleteStats): SeasonRow[] {
 }
 
 /** One season's regular-season totals (season end year), e.g. to see where a career stood before it. */
-export function seasonTotals(raw: RawAthleteStats, year: number): StatLine | undefined {
+function seasonTotals(raw: RawAthleteStats, year: number): StatLine | undefined {
   const line = (name: string) => {
     const category = raw.categories.find((c) => c.name === name);
     const row = category && wholeSeason(category.statistics, year);
