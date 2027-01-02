@@ -49,4 +49,36 @@ export function chooseModel(env: Env): ModelChoice | undefined {
   return { provider, models: [primary, ...(fallback && fallback !== primary ? [fallback] : [])] };
 }
 
+/**
+ * The web check's models (src/features/prep/verify), on the Gemini API whichever provider wrote the prep:
+ * - `check`: lists the prep's claims and holds them against the site's data, without the web. The fastest free
+ *   models, in order (`PREP_CHECK_MODELS`, comma-separated).
+ * - `search`: checks the rest with Grounding with Google Search. On the free tier only the Live models may
+ *   search (Gemini Live 1: 20 grounded requests a day); on a paid project any model can (`PREP_SEARCH_MODEL`,
+ *   "none" to check against the site's data only).
+ */
+export const CHECK_DEFAULTS = {
+  check: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  search: "gemini-live-1",
+} as const;
+
+export interface CheckModels {
+  check: string[];
+  /** Undefined when the Google Search step is off. */
+  search?: string;
+}
+
+/** The web check's models, or undefined without a Gemini key. */
+export function checkModels(env: Env): CheckModels | undefined {
+  if (!env.GEMINI_API_KEY) return undefined;
+  const list = env.PREP_CHECK_MODELS?.split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const search = model(env.PREP_SEARCH_MODEL, CHECK_DEFAULTS.search);
+  return {
+    check: [...new Set(list?.length ? list : CHECK_DEFAULTS.check)],
+    search: search === "none" ? undefined : search,
+  };
+}
+
 export { modelName } from "@/lib/ai/model-name";

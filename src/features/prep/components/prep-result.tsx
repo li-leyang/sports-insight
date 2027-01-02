@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/i18n/client";
-import { intlLocale, type Locale } from "@/i18n/config";
-import { timeZoneName } from "@/lib/time-zone-name";
 import { cn } from "@/lib/cn";
 import type { PartialReason, Source } from "../events";
+import type { Section as PrepSection } from "../verify/types";
 import { modelName } from "../provider";
 import { chineseCharacters, normalizeUrl, splitPrep } from "../sections";
 import { CopyButton } from "./copy-button";
+import { CheckBar, FactCheckPanel, SectionTally, type CheckView } from "./fact-check";
+import { clockTime, hostOf } from "./format";
 
 /**
  * The Markdown renderer (react-markdown and GFM, about 55 KB compressed) loads only with a prep to show: a
@@ -86,16 +87,33 @@ function VersionTitle({ title, body, className }: { title: string; body: string;
 /** "2:30 版本" -> "2:30". */
 const versionLabel = (title: string) => title.match(/\d:\d\d/)?.[0] ?? title;
 
-/** A prep as it is written or as saved: the brief, each monologue version and the questions, with sources. */
-export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: string }) {
+/**
+ * A prep as it is written or as saved: the brief, each monologue version and the questions, with sources, and
+ * its fact check (`check`) once the writing is done: each section's claims marked in the text, and the check in
+ * full below.
+ */
+export function PrepResult({ view, timeZone, check }: { view: ResultView; timeZone: string; check?: CheckView }) {
   const { t, locale } = useI18n();
   const sections = useMemo(() => splitPrep(view.content), [view.content]);
+  const finished = view.phase === "done" || view.phase === "partial";
+  const verification = finished ? check?.verification : undefined;
+  const claims = verification && verification.state !== "failed" ? verification.claims : undefined;
+  const of = (section: PrepSection) => claims?.filter((c) => c.section === section);
+  const actions = (section: PrepSection, copy: ReactNode) =>
+    claims ? (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <SectionTally claims={claims} section={section} />
+        {copy}
+      </div>
+    ) : (
+      copy
+    );
   const known = useMemo(
     () => (view.phase === "done" || view.phase === "partial" ? new Set(view.knownUrls.map(normalizeUrl)) : undefined),
     [view.knownUrls, view.phase],
   );
   const busy = view.phase === "grounding" || view.phase === "researching" || view.phase === "writing";
-  const cutoff = view.createdAt && cutoffTime(view.createdAt, timeZone, locale);
+  const cutoff = view.createdAt && clockTime(view.createdAt, timeZone, locale);
   const nothingYet = !sections.brief && !sections.monologue && !sections.questions;
 
   return (
@@ -124,6 +142,8 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
           </span>
         )}
       </div>
+
+      {check && finished && <CheckBar check={check} timeZone={timeZone} />}
 
       {view.webSearch === false && (
         <p role="note" className="flex gap-2.5 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-white/65">
@@ -167,9 +187,9 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
         <Section
           icon={<BookOpenText className="size-4" />}
           title={t("prep.brief")}
-          action={<CopyButton markdown={sections.brief} label={t("prep.brief")} />}
+          action={actions("brief", <CopyButton markdown={sections.brief} label={t("prep.brief")} />)}
         >
-          <PrepMarkdown markdown={sections.brief} known={known} />
+          <PrepMarkdown markdown={sections.brief} known={known} claims={of("brief")} />
         </Section>
       )}
 
@@ -177,19 +197,22 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
         <Section
           icon={<Mic className="size-4" />}
           title={t("prep.monologue")}
-          action={
+          action={actions(
+            "monologue",
             sections.monologue.versions.length === 1 ? (
               <CopyButton markdown={sections.monologue.versions[0].body} label={t("prep.monologue")} />
-            ) : undefined
-          }
+            ) : undefined,
+          )}
         >
-          {sections.monologue.intro && <PrepMarkdown markdown={sections.monologue.intro} className="mb-4" />}
+          {sections.monologue.intro && (
+            <PrepMarkdown markdown={sections.monologue.intro} className="mb-4" claims={of("monologue")} />
+          )}
           <div className="grid grid-cols-1 gap-4">
             {sections.monologue.versions.map((v, i) =>
               sections.monologue!.versions.length === 1 ? (
                 <div key={i}>
                   <VersionTitle title={v.title} body={v.body} />
-                  <PrepMarkdown markdown={v.body} />
+                  <PrepMarkdown markdown={v.body} claims={of("monologue")} />
                 </div>
               ) : (
                 <div key={i} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-5">
@@ -200,7 +223,7 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
                       label={t("prep.monologueVersion", { length: versionLabel(v.title) })}
                     />
                   </div>
-                  <PrepMarkdown markdown={v.body} />
+                  <PrepMarkdown markdown={v.body} claims={of("monologue")} />
                 </div>
               ),
             )}
@@ -212,9 +235,9 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
         <Section
           icon={<MessageCircleQuestion className="size-4" />}
           title={t("prep.questions")}
-          action={<CopyButton markdown={sections.questions} label={t("prep.questions")} />}
+          action={actions("questions", <CopyButton markdown={sections.questions} label={t("prep.questions")} />)}
         >
-          <PrepMarkdown markdown={sections.questions} known={known} />
+          <PrepMarkdown markdown={sections.questions} known={known} claims={of("questions")} />
         </Section>
       )}
 
@@ -223,6 +246,8 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
           <PrepMarkdown markdown={sections.extra} known={known} />
         </Card>
       )}
+
+      {verification && <FactCheckPanel verification={verification} timeZone={timeZone} />}
 
       {view.sources.length > 0 && (
         <Section icon={<Link2 className="size-4" />} title={t("prep.sources", { n: view.sources.length })}>
@@ -245,27 +270,6 @@ export function PrepResult({ view, timeZone }: { view: ResultView; timeZone: str
       )}
     </div>
   );
-}
-
-/** "Dec 28, 9:02 PM PST" / "12月28日 21:02 美西时间": the zone named as elsewhere on the site. */
-function cutoffTime(iso: string, timeZone: string, locale: Locale): string {
-  const at = new Date(iso);
-  const when = new Intl.DateTimeFormat(intlLocale[locale], {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone,
-  }).format(at);
-  return `${when} ${timeZoneName(at, timeZone, locale)}`;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }
 
 const REASONS = [

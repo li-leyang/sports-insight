@@ -159,7 +159,7 @@ async function addSources(pages: Map<string, string | undefined>, cited: string[
   });
 }
 
-async function resolveRedirect(uri: string): Promise<string> {
+export async function resolveRedirect(uri: string): Promise<string> {
   if (!uri.includes("/grounding-api-redirect/")) return uri;
   try {
     const response = await fetch(uri, { redirect: "manual", signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS) });

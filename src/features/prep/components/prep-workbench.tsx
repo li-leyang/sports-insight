@@ -3,7 +3,7 @@
 import { History, PlugZap, ShieldAlert, Sparkles, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -23,8 +23,10 @@ import {
   type PrepInput,
 } from "../inputs";
 import { modelName, type Provider } from "../provider";
-import { PREPS_PER_HOUR, type Quota } from "../quota";
+import { PREPS_PER_HOUR, WEB_CHECKS_PER_DAY, type Quota, type WebCheckQuota } from "../quota";
 import type { PrepSummary, SavedPrep } from "../store";
+import type { Verification } from "../verify/types";
+import type { CheckView } from "./fact-check";
 import { loadPrepMarkdown, PrepResult, type ResultView } from "./prep-result";
 
 export interface WorkbenchProps {
@@ -37,6 +39,8 @@ export interface WorkbenchProps {
   list: PrepSummary[];
   open?: SavedPrep;
   quota: Quota;
+  /** The site's web checks left today (shared by everyone); undefined when they can't be read. */
+  webChecks?: WebCheckQuota;
   timeZone: string;
   /**
    * A stand-in while her preps load: the same form, inert, and an empty result, so the page doesn't move when
@@ -59,6 +63,12 @@ const savedView = (prep: SavedPrep): ResultView => ({
 
 /** Google's terms for the Gemini API's free ("unpaid") tier: how it uses what is sent. */
 const GEMINI_TERMS_URL = "https://aistudio.google.com/docs/terms#data-use-unpaid";
+
+/**
+ * The prep this tab just wrote, whose fact check starts once the page shows its saved copy (the page opens a new
+ * copy of this component for it, so the check can't start from the run that wrote it).
+ */
+const CHECK_NEXT = "prep-check-next";
 
 /** Failures where the provider turned the run away before writing: nothing is saved and the run is given back. */
 const TURNED_AWAY: FailureCode[] = ["provider_quota", "provider_busy"];
@@ -111,11 +121,63 @@ export function PrepWorkbench(props: WorkbenchProps) {
     dayLeft: Math.max(0, props.quota.dayLeft - started),
   };
   const running = live !== undefined && ["grounding", "researching", "writing"].includes(live.phase);
+  // The fact check of the open prep: run here, or as saved.
+  const [checked, setChecked] = useState<{ verification: Verification; content: string } | undefined>();
+  const [checkPhase, setCheckPhase] = useState<"data" | "search" | undefined>();
+  const [checkError, setCheckError] = useState<string | undefined>();
+  const checking = useRef(false);
   const pending = useRef("");
   const resultRef = useRef<HTMLDivElement>(null);
 
   const valid = prepInputSchema.safeParse(input).success;
   const outOfRuns = quota.hourLeft === 0 || quota.dayLeft === 0;
+
+  const runCheck = useCallback(
+    async (prepId: string) => {
+      if (checking.current) return;
+      checking.current = true;
+      setCheckError(undefined);
+      setCheckPhase("data");
+      try {
+        const response = await fetch(`/api/games/${gameId}/prep/${prepId}/verify`, { method: "POST" });
+        if (!response.ok || !response.body) {
+          const body = (await response.json().catch(() => ({}))) as { error?: string };
+          setCheckError(body.error === "not_configured" ? "not_configured" : "error");
+          return;
+        }
+        let answered = false;
+        await readEvents(response.body, (event) => {
+          if (event.type === "check") setCheckPhase(event.phase);
+          if (event.type === "checked") {
+            answered = true;
+            setChecked({ verification: event.verification, content: event.content });
+            setCheckError(event.error);
+          }
+        });
+        if (!answered) setCheckError("error");
+      } catch {
+        setCheckError("error");
+      } finally {
+        checking.current = false;
+        setCheckPhase(undefined);
+        // The saved copy, the history and the day's web checks, as the server has them now.
+        startTransition(() => router.refresh());
+      }
+    },
+    [gameId, router],
+  );
+
+  // A prep this tab just wrote is checked as soon as it opens.
+  useEffect(() => {
+    if (!open || (open.status !== "done" && open.status !== "partial") || open.verification) return;
+    if (sessionStorage.getItem(CHECK_NEXT) !== open.id) return;
+    const id = open.id;
+    const timer = setTimeout(() => {
+      sessionStorage.removeItem(CHECK_NEXT);
+      void runCheck(id);
+    });
+    return () => clearTimeout(timer);
+  }, [open, runCheck]);
 
   async function generate() {
     loadPrepMarkdown();
@@ -166,6 +228,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
         setStarted((n) => n + 1);
       }
       if (event.type === "done" || event.type === "error") ended = true;
+      if (event.type === "done" && id) sessionStorage.setItem(CHECK_NEXT, id);
       if (event.type === "error" && TURNED_AWAY.includes(event.code)) {
         // Nothing was written and the server gave the run back: say why, and leave the page as it was.
         id = undefined;
@@ -224,7 +287,19 @@ export function PrepWorkbench(props: WorkbenchProps) {
     }
   }
 
-  const view = live ?? (open ? savedView(open) : undefined);
+  const saved = open && savedView(open);
+  const view = live ?? (saved && checked ? { ...saved, content: checked.content } : saved);
+  const check: CheckView | undefined =
+    !live && open
+      ? {
+          verification: checked?.verification ?? open.verification,
+          phase: checkPhase,
+          error: checkError,
+          onCheck: configured && !offline ? () => void runCheck(open.id) : undefined,
+          webChecks: props.webChecks,
+        }
+      : undefined;
+  const webChecks = props.webChecks;
   const set = <K extends keyof PrepInput>(key: K, value: PrepInput[K]) => setInput((i) => ({ ...i, [key]: value }));
   const retryTime =
     problem?.retryAt &&
@@ -376,6 +451,19 @@ export function PrepWorkbench(props: WorkbenchProps) {
                   : t("prep.quota", { n: quota.hourLeft, max: PREPS_PER_HOUR, day: quota.dayLeft })}
             </p>
           )}
+          {configured && webChecks && !offline && (
+            <p
+              className={cn(
+                "-mt-1 text-center text-xs text-white/50",
+                loading && "invisible",
+                webChecks.dayLeft === 0 && "text-gold-400",
+              )}
+            >
+              {webChecks.dayLeft === 0
+                ? t("prep.check.quotaOut")
+                : t("prep.check.quota", { n: webChecks.dayLeft, max: WEB_CHECKS_PER_DAY })}
+            </p>
+          )}
           {problem && (
             <p role="alert" className="rounded-2xl bg-rose-400/10 px-4 py-3 text-sm text-rose-400">
               {t(`prep.errors.${problem.code}`, { time: retryTime ?? "" })}
@@ -474,7 +562,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
       </div>
       <div ref={resultRef} className="grid min-w-0 scroll-mt-24 grid-cols-1 gap-6">
         {view ? (
-          <PrepResult view={view} timeZone={timeZone} />
+          <PrepResult view={view} timeZone={timeZone} check={check} />
         ) : (
           <Card className="grid place-items-center gap-3 px-6 py-16 text-center">
             <span className="grid size-16 place-items-center rounded-full bg-white/5 text-court-400">
