@@ -1692,8 +1692,8 @@ test.describe("home city and holidays", () => {
       const tile = final!.locator('[data-tile="game"]');
       const [away, home] = await tile.locator("img").all();
       const [a, h, box] = await Promise.all([away.boundingBox(), home.boundingBox(), tile.boundingBox()]);
-      // Big, in opposite corners, inside the tile. A month that spans six weeks (January 2027) has shorter tiles,
-      // so a phone's logos are a little smaller then.
+      // Big, in opposite corners, inside the tile. A phone's tile is about 42px wide, and a logo shares its row
+      // with the score: beside a three-digit score it is a little under 18px (the score is kept small for it).
       expect(a!.width).toBeGreaterThanOrEqual(phone ? 16 : 36);
       expect(a!.x - box!.x).toBeLessThan(10);
       expect(a!.y - box!.y).toBeLessThan(10);

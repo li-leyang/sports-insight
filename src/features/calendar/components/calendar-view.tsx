@@ -1323,8 +1323,10 @@ function TileBody({
       </>
     );
   }
+  // A phone's tile (about 42px wide) beside a three-digit score ("121") keeps the score small and tight, so the
+  // logo beside it stays big enough to tell apart.
   const scoreText =
-    "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px] @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
+    "text-[10px] tracking-tighter @[3rem]/tile:text-[11px] @[3rem]/tile:tracking-tight @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
   // A tile too narrow for a logo and a score side by side (a small phone's) puts the score under the logo.
   const row =
     "flex min-h-0 flex-1 items-center gap-0.5 @[4.5rem]/tile:gap-1 @max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px";
