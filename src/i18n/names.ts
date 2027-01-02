@@ -58,6 +58,20 @@ export function teamName(
   return short ? (team.shortName ?? team.name) : team.name;
 }
 
+/**
+ * The team a game was against, by its short name: "Pistons" / "活塞". By its abbreviation first, as an old game's
+ * may be a former franchise's under today's id; then a former franchise by its full name ("Seattle SuperSonics",
+ * 超音速); then the id. One the site doesn't know keeps ESPN's abbreviation.
+ */
+export function opponentName(team: { id?: string; abbreviation: string; name?: string }, locale: Locale): string {
+  const extra = Object.values(teams).find((t) => t.abbreviation === team.abbreviation);
+  if (extra) return locale === "zh" ? extra.zhShort : extra.enShort;
+  if (team.name && historicalTeams[team.name]) return locale === "zh" ? historicalTeams[team.name] : team.name;
+  const byId = team.id ? teams[team.id] : undefined;
+  if (byId) return locale === "zh" ? byId.zhShort : byId.enShort;
+  return team.abbreviation;
+}
+
 const divisionsZh: Record<string, string> = {
   Atlantic: "大西洋",
   Central: "中部",

@@ -168,6 +168,7 @@ async function rankBoards(today: string): Promise<{ boards: RankBoard[]; sources
             stat,
             source: board.source,
             asOf: board.asOf,
+            since: board.since,
             leaders: board.leaders.map((l) => ({
               espnId: l.espnId,
               name: l.name,

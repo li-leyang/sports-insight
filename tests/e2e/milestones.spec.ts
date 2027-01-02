@@ -288,12 +288,26 @@ test("the Prep tab and Today list what is within reach in her next game, with it
   const rows = card.getByRole("listitem");
   const count = await rows.count();
   if (count === 0) await expect(card.getByText("Nothing is within reach for either team's players")).toBeVisible();
-  // Every line says how likely it is, what it is measured from and when ESPN was read.
+  // Every line says how likely it is, with one short line; what it is measured from and when ESPN was read open
+  // under its Basis button.
   for (let i = 0; i < Math.min(count, 4); i++) {
-    const text = (await rows.nth(i).innerText()).replace(/\s+/g, " ");
-    expect(text).toMatch(/Likely|Possible|Active/);
-    expect(text).toMatch(/ESPN, read /);
+    const row = rows.nth(i);
+    expect((await row.innerText()).replace(/\s+/g, " ")).toMatch(/Likely|Possible|Active/);
+    const basis = row.getByRole("button", { name: "Basis" });
+    await expect(basis).toHaveAttribute("aria-expanded", "false");
+    expect(await row.innerText()).not.toMatch(/ESPN, read /);
+    await basis.click();
+    await expect(row.getByRole("button", { name: "Hide basis" })).toHaveAttribute("aria-expanded", "true");
+    expect((await row.innerText()).replace(/\s+/g, " ")).toMatch(/ESPN, read /);
   }
+
+  // In Chinese: teams by their Chinese names, and no English list titles, in the basis too.
+  await page.goto("/zh/prep");
+  const zhCard = page.getByRole("region", { name: "里程碑与纪录" });
+  await expect(zhCard.getByText(/^「有机会」/)).toBeVisible({ timeout: 90_000 });
+  for (const button of await zhCard.getByRole("button", { name: "依据" }).all()) await button.click();
+  const zhText = await zhCard.innerText();
+  expect(zhText).not.toMatch(/对阵[A-Za-z]|Wikipedia|List of|\d{4}-\d{2}-\d{2}/);
 
   await page.goto("/zh");
   const today = page.getByRole("group", { name: "里程碑在望" });
@@ -318,11 +332,15 @@ test("the post-game page flags milestones as the live box score reaches them", a
   await expect(box).toContainText(`${NAME} is playing career game No. 900`);
   // What is close comes after what happened, behind "Show all".
   await box.getByRole("button", { name: /^Show all/ }).click();
-  await expect(box.getByRole("listitem").filter({ hasText: "4 points from 20,000 points" })).toBeVisible();
+  const near = box.getByRole("listitem").filter({ hasText: "4 points from 20,000 points" });
+  await expect(near).toBeVisible();
+  // The key line is in view: where he is now; how the total is made up opens under Basis.
+  await expect(near).toContainText("Now 19,996 points with tonight's 8 points");
+  const made = "Career 19,988 points: 19,741 points through last season (ESPN) + 247 points in 10 games this season";
+  await expect(near).not.toContainText(made, { useInnerText: true });
+  await near.getByRole("button", { name: "Basis" }).click();
+  await expect(near).toContainText(made, { useInnerText: true });
   await expect(box).toContainText(`${NAME} needs 12 points more tonight for 20+ points in 81 straight games`);
-  await expect(box).toContainText(
-    "Career 19,988 points: 19,741 points through last season (ESPN) + 247 points in 10 games this season",
-  );
 
   await playTo(
     page,
@@ -337,12 +355,18 @@ test("the post-game page flags milestones as the live box score reaches them", a
   await playTo(page, { state: "post", period: 4, clock: "0.0", detail: "Final", pts: 30, tpm: 9 }, '"status":"broken"');
   await expect(box).toContainText(`${NAME} has 9 3-pointers, a new career high (was 8 3-pointers)`);
   // A new high comes first, and says where the old one is from.
-  await expect(box.getByRole("listitem").first()).toContainText("New high");
-  await expect(box.getByRole("listitem").first()).toContainText("Regular season, from ESPN's game logs");
+  const high = box.getByRole("listitem").first();
+  await expect(high).toContainText("New high");
+  // The key line says where the old one is from, against the team by its name; the rest is under Basis.
+  await expect(high).toContainText("Old high: Nov 9, 2026 vs Celtics");
+  await high.getByRole("button", { name: "Basis" }).click();
+  await expect(high).toContainText("Regular season, from ESPN's game logs", { useInnerText: true });
   await expect(box).toContainText("From ESPN's live box score, which can still be corrected after the game.");
 
   await page.goto(`/zh/games/${gameId}/postgame`);
   const zh = page.getByRole("region", { name: "里程碑提醒" });
   await expect(zh).toContainText(`${NAME}本场已投进 9 记三分，刷新生涯最高（原 8 记三分）`, { timeout: 30_000 });
   await expect(zh).toContainText(`${NAME}生涯 2 万分达成（本场 30 分）`);
+  await expect(zh).toContainText("原纪录：2026年11月9日对阵凯尔特人");
+  await expect(zh).not.toContainText("对阵BOS");
 });

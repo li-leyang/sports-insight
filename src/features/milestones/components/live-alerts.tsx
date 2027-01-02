@@ -34,6 +34,22 @@ const ORDER: Record<AlertStatus, number> = {
 };
 
 /**
+ * What an alert is about, whatever it says now: a row keeps its open basis as the checks come in and the order
+ * moves.
+ */
+function alertKey(playerId: string, alert: Alert): string {
+  const about =
+    alert.kind === "threshold"
+      ? alert.stat
+      : alert.kind === "rank"
+        ? `${alert.stat}:${alert.other.espnId ?? alert.other.name}`
+        : alert.kind === "high"
+          ? `${alert.stat}:${alert.scope}`
+          : alert.streak.key;
+  return `${playerId}:${alert.kind}:${about}`;
+}
+
+/**
  * The milestones and records of the game so far, on the post-game page, kept current by its checks of the live
  * game (every 25 seconds): what was reached, tied or broken first, then what is close. Each line says what it is
  * measured from; the box score is ESPN's live one and can be corrected after the game.
@@ -78,9 +94,9 @@ export function LiveAlerts({ milestones, liveAt }: { milestones?: LiveMilestones
         ORDER[a.alert.status] - ORDER[b.alert.status] ||
         b.player.basis.baseline.career.pts - a.player.basis.baseline.career.pts,
     );
-  const row = ({ alert, player }: { alert: Alert; player: (typeof milestones.players)[number] }, i: number) => (
+  const row = ({ alert, player }: { alert: Alert; player: (typeof milestones.players)[number] }) => (
     <MilestoneRow
-      key={`${player.id}-${i}`}
+      key={alertKey(player.id, alert)}
       described={describeAlert(alert, player.basis.baseline, player.basis.fetchedAt, ctx)}
       headshot={player.headshot}
       chip={t(`milestones.chip.${alert.status}`)}
@@ -99,9 +115,7 @@ export function LiveAlerts({ milestones, liveAt }: { milestones?: LiveMilestones
           less={t("common.showLess")}
           rest={
             rows.length > SHOWN && (
-              <ul className="divide-y divide-white/5 border-t border-white/5 pt-3">
-                {rows.slice(SHOWN).map((r, i) => row(r, i + SHOWN))}
-              </ul>
+              <ul className="divide-y divide-white/5 border-t border-white/5 pt-3">{rows.slice(SHOWN).map(row)}</ul>
             )
           }
         >
