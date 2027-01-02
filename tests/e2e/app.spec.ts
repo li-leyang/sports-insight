@@ -52,7 +52,8 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Luka Doncic" })).toBeVisible();
     await expect(page.getByText("卢卡·东契奇").filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Salary this season").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Points", { exact: true }).filter({ visible: true })).toBeVisible();
+    // The season tile (the career highs below have a "Points" tile too).
+    await expect(page.getByText("Points", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
     await page.goto("/zh/explore");
     await page.getByRole("searchbox").fill("勇士");
@@ -135,7 +136,7 @@ test.describe("signed-in app", () => {
   test("player page has shooting, this season's games, splits and every season", async ({ page }) => {
     await page.goto("/en/players/1966");
     await expect(page.getByRole("heading", { level: 1, name: "LeBron James" })).toBeVisible();
-    await expect(page.getByText("3-pointers").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("3-pointers", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "This season's games" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Home and road" })).toBeVisible();
     await expect(page.getByRole("rowheader", { name: "Home" })).toBeVisible();
@@ -143,6 +144,38 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeHidden();
     await page.getByText(/Show all \d+ seasons/).click();
     await expect(page.getByRole("rowheader", { name: /2003-04/ })).toBeVisible();
+  });
+
+  test("player page has his teams, how he joined each, and his career with highs", async ({ page }) => {
+    await page.goto("/en/players/1966");
+    // When and how he joined his team now, in the bio.
+    const bio = page.locator(".glass").filter({ has: page.getByRole("heading", { name: "Bio" }) });
+    await expect(bio.getByText("Joined", { exact: true })).toBeVisible();
+    // Every team, newest first, with how he arrived and left (ESPN's notes since 2001).
+    const teams = page.locator(".glass").filter({ has: page.getByRole("heading", { name: "Teams", exact: true }) });
+    await expect(teams.getByText("Now", { exact: true })).toBeVisible();
+    await expect(teams.getByText(/^Drafted, round 1, pick 1, 2003$/)).toBeVisible();
+    await expect(teams.getByText(/^Sign-and-trade from the Cavaliers, Jul 2010$/)).toBeVisible();
+    await expect(teams.getByText(/^Traded to the Heat, Jul 2010$/)).toBeVisible();
+    // Two stints with Cleveland, each its own row.
+    await expect(teams.getByRole("link", { name: "Cavaliers", exact: true })).toHaveCount(2);
+    // Career lines, regular season and playoffs, team by team, and his best games.
+    const career = page
+      .locator(".glass")
+      .filter({ has: page.getByRole("heading", { name: "Career stats", exact: true }) });
+    await expect(career.getByRole("rowheader", { name: "Playoffs" }).first()).toBeVisible();
+    await expect(career.getByRole("heading", { name: "By team, regular season" })).toBeVisible();
+    await expect(career.getByRole("heading", { name: "Career highs" })).toBeVisible();
+    const points = career.getByRole("link", { name: /^Points/ }).first();
+    await expect(points).toHaveAttribute("href", /^\/en\/games\/\d+$/);
+    await expect(points).toContainText(/Points\s*\d{2}/);
+
+    // A draft-night trade the notes don't record, worked out from where he first played.
+    await page.goto("/zh/players/3945274");
+    const path = page.locator(".glass").filter({ has: page.getByRole("heading", { name: "过往球队" }) });
+    await expect(path.getByText("选秀权交易加盟（来自老鹰）")).toBeVisible();
+    await expect(path.getByText(/^2025年2月 交易加盟（来自独行侠）$/)).toBeVisible();
+    await expect(page.getByText(/^2025年2月 交易加盟（来自独行侠）$/)).toHaveCount(2);
   });
 
   test("player page shows the six-axis profile and the role", async ({ page }, testInfo) => {

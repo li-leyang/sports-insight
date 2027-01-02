@@ -3,6 +3,11 @@
  * Kept free of I/O so they can be unit tested against saved fixtures.
  */
 import type {
+  CareerHigh,
+  CareerHighs,
+  CareerStats,
+  HighStat,
+  TeamCareer,
   BoxLine,
   BoxPlayer,
   BoxScore,
@@ -288,7 +293,9 @@ export function mapSeasons(raw: RawAthleteStats): SeasonRow[] {
       // ESPN names some old seasons by end year only ("1993"); always say "1992-93".
       season: seasonLabel(r.season.year),
       seasonYear: r.season.year,
-      team: r.teamId ? { id: r.teamId, abbreviation: team?.abbreviation ?? "" } : undefined,
+      team: r.teamId
+        ? { id: r.teamId, abbreviation: team?.abbreviation ?? "", ...(team?.displayName && { name: team.displayName }) }
+        : undefined,
       stats: toStatLine(averages.names, r.stats),
     };
   });
@@ -318,6 +325,161 @@ export function mapCareer(raw: RawAthleteStats): { averages?: StatLine; totals?:
     averages,
     totals: totals && { gamesPlayed: averages?.gamesPlayed, ...totals, ...misc, assistTurnoverRatio: undefined },
   };
+}
+
+/** Career regular-season and playoff lines, and the regular seasons franchise by franchise. */
+export function mapCareerStats(regular?: RawAthleteStats, playoffs?: RawAthleteStats): CareerStats {
+  const line = (raw?: RawAthleteStats) => {
+    const { averages, totals } = raw ? mapCareer(raw) : {};
+    return averages && totals && Number(averages.gamesPlayed) > 0 ? { averages, totals } : undefined;
+  };
+  // With no playoff games, ESPN answers the playoff request with his regular season.
+  const inPlayoffs = playoffs?.categories.some((c) => /postseason/i.test(c.displayName ?? ""));
+  return {
+    regular: line(regular),
+    playoffs: inPlayoffs ? line(playoffs) : undefined,
+    byTeam: regular ? careerByTeam(regular) : [],
+  };
+}
+
+const one = (n: number) => n.toFixed(1);
+const pct = (made: number, attempted: number) => (attempted > 0 ? one((100 * made) / attempted) : undefined);
+
+/**
+ * Regular seasons summed by franchise from ESPN's season rows (a traded season has a row per team): totals, and
+ * averages worked out from them, with shooting percentages from makes and attempts. ESPN's totals have no minutes,
+ * so minutes are each season's average times its games.
+ */
+function careerByTeam(raw: RawAthleteStats): TeamCareer[] {
+  const averages = raw.categories.find((c) => c.name === "averages");
+  const totals = raw.categories.find((c) => c.name === "totals");
+  if (!averages || !totals) return [];
+  const at = (names: string[], stats: string[], name: string) => {
+    const i = names.indexOf(name);
+    return i < 0 ? 0 : Number((stats[i] ?? "").replaceAll(",", "")) || 0;
+  };
+  const pair = (names: string[], stats: string[], name: string): [number, number] => {
+    const [made, attempted] = (stats[names.indexOf(name)] ?? "")
+      .split("-")
+      .map((x) => Number(x.replaceAll(",", "")) || 0);
+    return [made ?? 0, attempted ?? 0];
+  };
+  const teams = new Map<string, { names: string[]; seasons: Set<number>; sum: Record<string, number> }>();
+  for (const row of averages.statistics) {
+    if (!row.teamId) continue;
+    const total = totals.statistics.find((t) => t.teamId === row.teamId && t.season.year === row.season.year);
+    if (!total) continue;
+    const team = teams.get(row.teamId) ?? { names: [], seasons: new Set<number>(), sum: {} };
+    teams.set(row.teamId, team);
+    const name = raw.teams[row.teamSlug ?? ""]?.displayName;
+    if (name && !team.names.includes(name)) team.names.push(name);
+    team.seasons.add(row.season.year);
+    const gp = at(averages.names, row.stats, "gamesPlayed");
+    const add = (key: string, n: number) => (team.sum[key] = (team.sum[key] ?? 0) + n);
+    add("gp", gp);
+    add("gs", at(averages.names, row.stats, "gamesStarted"));
+    add("min", at(averages.names, row.stats, "avgMinutes") * gp);
+    const [fgm, fga] = pair(totals.names, total.stats, "fieldGoalsMade-fieldGoalsAttempted");
+    const [tpm, tpa] = pair(totals.names, total.stats, "threePointFieldGoalsMade-threePointFieldGoalsAttempted");
+    const [ftm, fta] = pair(totals.names, total.stats, "freeThrowsMade-freeThrowsAttempted");
+    Object.entries({ fgm, fga, tpm, tpa, ftm, fta }).forEach(([k, n]) => add(k, n));
+    for (const [key, name] of [
+      ["pts", "points"],
+      ["reb", "totalRebounds"],
+      ["ast", "assists"],
+      ["stl", "steals"],
+      ["blk", "blocks"],
+      ["tov", "turnovers"],
+    ])
+      add(key, at(totals.names, total.stats, name));
+  }
+  return [...teams.entries()]
+    .filter(([, t]) => (t.sum.gp ?? 0) > 0)
+    .map(([teamId, t]) => {
+      const n = t.sum;
+      const per = (key: string) => one(n[key] / n.gp);
+      const years = [...t.seasons].sort((a, b) => a - b);
+      return {
+        teamId,
+        names: t.names,
+        firstSeason: years[0],
+        lastSeason: years.at(-1)!,
+        seasons: years.length,
+        averages: {
+          gamesPlayed: String(n.gp),
+          gamesStarted: String(n.gs),
+          minutes: per("min"),
+          points: per("pts"),
+          rebounds: per("reb"),
+          assists: per("ast"),
+          steals: per("stl"),
+          blocks: per("blk"),
+          turnovers: per("tov"),
+          fieldGoalPct: pct(n.fgm, n.fga),
+          threePointPct: pct(n.tpm, n.tpa),
+          freeThrowPct: pct(n.ftm, n.fta),
+        },
+        totals: {
+          gamesPlayed: String(n.gp),
+          points: String(n.pts),
+          rebounds: String(n.reb),
+          assists: String(n.ast),
+          steals: String(n.stl),
+          blocks: String(n.blk),
+          fieldGoals: `${n.fgm}-${n.fga}`,
+          threePointers: `${n.tpm}-${n.tpa}`,
+          freeThrows: `${n.ftm}-${n.fta}`,
+        },
+      } satisfies TeamCareer;
+    })
+    .sort((a, b) => a.firstSeason - b.firstSeason);
+}
+
+const HIGH_STATS: HighStat[] = ["points", "rebounds", "assists", "steals", "blocks", "threesMade"];
+
+/** A game's number for a career high: "threesMade" from the made-attempted threes. */
+function highValue(stats: StatLine, stat: HighStat): number | undefined {
+  const text = stat === "threesMade" ? stats.threePointers?.split("-")[0] : stats[stat];
+  const n = Number(text);
+  return text !== undefined && text !== "" && Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * Career highs from his game logs, season by season: regular season and playoffs apart (play-in and preseason
+ * games don't count). Ties keep the most recent game, with how many games reached the value.
+ */
+export function mapCareerHighs(logs: { seasonYear: number; raw: RawAthleteGameLog }[]): CareerHighs {
+  const games = (only: RegExp) =>
+    logs.flatMap(({ seasonYear, raw }) => mapGameLog(raw, only).map((g) => ({ ...g, seasonYear })));
+  const highs = (list: ReturnType<typeof games>): CareerHigh[] =>
+    HIGH_STATS.flatMap((stat) => {
+      let best: CareerHigh | undefined;
+      for (const game of list) {
+        const value = highValue(game.stats, stat);
+        if (value === undefined) continue;
+        if (!best || value > best.value) best = { stat, value, times: 1, game };
+        else if (value === best.value) {
+          best.times++;
+          if (game.date > best.game.date) best.game = game;
+        }
+      }
+      return best && best.value > 0 ? [best] : [];
+    });
+  return { regular: highs(games(/regular season/i)), playoffs: highs(games(/postseason/i)) };
+}
+
+/** Career highs of several stretches (one per season) as one: the best value, its games counted together. */
+export function combineHighs(parts: CareerHighs[]): CareerHighs {
+  const merge = (lists: CareerHigh[][]): CareerHigh[] =>
+    HIGH_STATS.flatMap((stat) => {
+      const all = lists.flatMap((l) => l.filter((h) => h.stat === stat));
+      const value = Math.max(...all.map((h) => h.value));
+      const best = all.filter((h) => h.value === value);
+      if (!best.length) return [];
+      const latest = best.reduce((a, b) => (b.game.date > a.game.date ? b : a));
+      return [{ ...latest, times: best.reduce((n, h) => n + h.times, 0) }];
+    });
+  return { regular: merge(parts.map((p) => p.regular)), playoffs: merge(parts.map((p) => p.playoffs)) };
 }
 
 /** Extra numbers for one season (shooting made-attempted, starts, double-doubles) to merge into the summary. */

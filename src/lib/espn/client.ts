@@ -19,6 +19,8 @@ import { type Fetched, fetchedNow, oldest } from "@/lib/freshness";
 import { findPlace } from "@/lib/open-meteo/client";
 import type {
   BoxScore,
+  CareerHighs,
+  CareerStats,
   Game,
   HeadCoach,
   PlayerDetail,
@@ -39,7 +41,10 @@ import type {
 } from "@/lib/nba/types";
 import {
   mapBoxScore,
+  combineHighs,
   mapCareer,
+  mapCareerHighs,
+  mapCareerStats,
   mapGameClock,
   mapGameFromSummary,
   mapHeadCoach,
@@ -424,6 +429,70 @@ export const getPlayerFetched = cachedPlayer;
 export async function getPlayer(playerId: string): Promise<PlayerDetail | null> {
   return (await cachedPlayer(playerId)).data;
 }
+
+/**
+ * A player's career: regular season and playoffs (per game and totals), and his regular seasons franchise by
+ * franchise. Undefined when ESPN has no stats for him.
+ */
+async function cachedPlayerCareer(playerId: string): Promise<Fetched<CareerStats | undefined>> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return fetchedNow(undefined);
+  const url = `${ATHLETES}/${playerId}/stats`;
+  const [regular, playoffs] = await Promise.all([
+    optional(getJson(url, rawAthleteStats)),
+    optional(getJson(`${url}?seasontype=3`, rawAthleteStats)),
+  ]);
+  const career = mapCareerStats(regular, playoffs);
+  return fetchedNow(career.regular || career.playoffs ? career : undefined);
+}
+
+export const getPlayerCareerFetched = cachedPlayerCareer;
+
+/** One season's career highs from his game log; a finished season's are kept for weeks. */
+async function cachedSeasonHighs(playerId: string, seasonYear: number, finished: boolean): Promise<CareerHighs> {
+  "use cache: remote";
+  if (finished) cacheLife("weeks");
+  else cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  const raw = await getJson(`${ATHLETES}/${playerId}/gamelog?season=${seasonYear}`, rawAthleteGameLog);
+  return mapCareerHighs([{ seasonYear, raw }]);
+}
+
+/**
+ * His career highs (regular season and playoffs) from every season's game log, `seasons` by end year;
+ * `current` is the season under way, whose highs can still change. A season that can't be read is left out and
+ * marks the result `failed`.
+ */
+async function cachedCareerHighs(
+  playerId: string,
+  seasons: number[],
+  current: number,
+): Promise<Fetched<CareerHighs & { failed: boolean }>> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return fetchedNow({ regular: [], playoffs: [], failed: false });
+  const parts: CareerHighs[] = [];
+  let failed = false;
+  // A few at a time: a long career is twenty-odd game logs.
+  for (let i = 0; i < seasons.length; i += 4) {
+    const batch = await Promise.all(
+      seasons.slice(i, i + 4).map((year) =>
+        cachedSeasonHighs(playerId, year, year < current).catch((error: unknown) => {
+          console.error(error);
+          failed = true;
+          return undefined;
+        }),
+      ),
+    );
+    parts.push(...batch.filter((p): p is CareerHighs => Boolean(p)));
+  }
+  return fetchedNow({ ...combineHighs(parts), failed });
+}
+
+export const getCareerHighsFetched = cachedCareerHighs;
 
 /**
  * A player's career regular-season totals from ESPN, and the given season's (by end year), for live record
