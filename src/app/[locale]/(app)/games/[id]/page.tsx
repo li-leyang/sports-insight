@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameHero, readerTipOff } from "@/features/games/components/game-hero";
+import { GameNotes } from "@/features/player-notes/components/game-notes";
 import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
 import { chooseModel } from "@/features/prep/provider";
 import { loadGamePreps } from "@/features/prep/store";
@@ -63,6 +64,9 @@ async function GameContent({
       />
       <Suspense fallback={<PrepSkeleton />}>
         <Prep game={game} timeZone={timeZone} searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <GameNotes teams={[game.away.team, game.home.team]} />
       </Suspense>
     </div>
   );

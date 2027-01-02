@@ -5,7 +5,6 @@ import {
   Shirt,
   Smartphone,
   MessageSquareText,
-  NotebookPen,
   TrendingUp,
   UserRound,
   WandSparkles,
@@ -19,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const ITEMS: {
-  key: "interview" | "live" | "travel" | "trends" | "voice" | "app" | "feedback" | "players" | "style";
+  key: "interview" | "live" | "travel" | "trends" | "voice" | "app" | "feedback" | "style";
   icon: LucideIcon;
 }[] = [
   { key: "interview", icon: UserRound },
@@ -29,7 +28,6 @@ const ITEMS: {
   { key: "voice", icon: WandSparkles },
   { key: "app", icon: Smartphone },
   { key: "feedback", icon: MessageSquareText },
-  { key: "players", icon: NotebookPen },
   { key: "style", icon: Shirt },
 ];
 

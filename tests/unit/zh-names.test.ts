@@ -47,6 +47,11 @@ describe("withZhNames", () => {
     expect(zh("当年的 Seattle SuperSonics 夺冠")).toBe("当年的西雅图超音速夺冠");
   });
 
+  it("finds a name written right against Chinese, without spaces", () => {
+    expect(zh("LeBron James与纳帕酒庄达成新合作")).toBe("勒布朗·詹姆斯与纳帕酒庄达成新合作");
+    expect(zh("媒体称LeBron James为历史最佳")).toBe("媒体称勒布朗·詹姆斯为历史最佳");
+  });
+
   it("keeps a space next to a word that isn't Chinese", () => {
     expect(zh("据 ESPN 报道 Knicks 官宣")).toBe("据 ESPN 报道尼克斯官宣");
     expect(zh("Knicks vs Sixers：谁更强")).toBe("尼克斯 vs 76人：谁更强");

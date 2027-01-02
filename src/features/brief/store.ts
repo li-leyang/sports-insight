@@ -691,3 +691,32 @@ export async function readTakes(filter: {
     publishedAt: new Date(r.published_at).toISOString(),
   }));
 }
+
+/**
+ * Outlets whose off-court reports the player page shows: newsrooms that report, not aggregators of rumors (Hoops
+ * Rumors and RealGM relay others' scoops, so they are left out).
+ */
+const REPORTING_OUTLETS = ["espn", "athletic", "cbs", "yahoo"] as const;
+
+/**
+ * The brief's off-court news items that name a player, newest first: what reputable outlets published about him
+ * (the last 60 days the brief keeps), each with its link. The signed-in reader's read; empty without Supabase.
+ */
+export async function readPlayerReports(playerId: string, limit = 6): Promise<NewsItem[]> {
+  const db = await createClient();
+  if (!db) return [];
+  const rows = await call(
+    "news_items",
+    db
+      .from("news_items")
+      .select("*")
+      .contains("players", [playerId])
+      .eq("topic", "offcourt")
+      .eq("kind", "news")
+      .in("source", [...REPORTING_OUTLETS])
+      .not("url", "is", null)
+      .order("published_at", { ascending: false })
+      .limit(limit),
+  );
+  return rows.map((r) => toItem(itemRow.parse(r)));
+}

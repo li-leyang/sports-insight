@@ -54,6 +54,16 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - **Transactions** has the league's moves by day, filtered by year, month, team and tag; a trade is one item showing what each team gets, and the Chinese site writes the usual moves in Chinese.
 - **Glossary** explains about 170 terms and tactics in both languages (`src/features/glossary/terms.ts`).
 
+## Player notes
+
+- Each player page has **My notes** (我的笔记), private to you: 喜好 (likes), 忌讳话题 (topics to avoid), 家庭背景 (family and background), 八卦备注 (gossip and notes) and 采访技巧 (interview tips).
+- Each note has a date and an optional source link, and can be changed or deleted.
+- **Player notes** (球员笔记, under More) lists every note by player, searchable by player name in English or Chinese, word or link, and filtered by kind.
+- The game page, the Prep tab and the post-game workspace show your notes on both teams' players, with a link to all of them.
+- Notes are stored in `player_notes` (migration `0033_player_notes.sql`), readable only by you while your email is allowlisted, and never sent to an AI model.
+- Beside them, **Public reports** (公开报道) lists the player's off-court news from the last 60 days that the brief collected from ESPN, The Athletic, CBS Sports and Yahoo Sports, with outlet, date and link; Hoops Rumors and RealGM, which relay rumors, are left out.
+  Chinese headlines are the brief's marked AI translations, with the English original a tap away.
+
 ## Trending
 
 - NBA entries on the hot lists of Hupu, Douyin, Baidu, Toutiao, Bilibili, X (US), Google Trends (US) and Bluesky, plus r/nba when a Reddit app is set.

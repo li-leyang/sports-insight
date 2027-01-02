@@ -2375,7 +2375,7 @@ test.describe("coming next", () => {
     await expect(page.getByRole("heading", { level: 1, name: "后续计划" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "球员和主教练一对一专访" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "穿搭推荐" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(9);
+    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(8);
     await page.goto("/en/roadmap");
     await expect(page.getByRole("heading", { level: 1, name: "Coming next" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Interview feedback" })).toBeVisible();

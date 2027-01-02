@@ -15,7 +15,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PlayerReports } from "@/features/brief/components/player-reports";
 import { TakesAbout } from "@/features/brief/components/takes-about";
+import { PlayerNotesCard } from "@/features/player-notes/components/player-notes-card";
 import { allTimePlayer, careerYears, formerPlayerWiki } from "@/features/players/all-time";
 import { BioList } from "@/features/players/components/bio-list";
 import { CareerTiles } from "@/features/players/components/career-tiles";
@@ -240,6 +242,10 @@ async function PlayerContent({
         </Suspense>
       )}
 
+      <Suspense fallback={null}>
+        <NotesAndReports player={player.id} active={player.active} />
+      </Suspense>
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {honors.length > 0 && (
           <Card>
@@ -301,6 +307,21 @@ function PlayerSkeleton() {
         <Skeleton className="h-72" />
         <Skeleton className="h-72" />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Her private notes on him beside the public off-court reports (for a current player), clearly apart: "My notes"
+ * are hers alone, "Public reports" are what outlets published.
+ */
+async function NotesAndReports({ player, active }: { player: string; active: boolean }) {
+  const tz = await getTimeZone(); // request time, so the clock can be read
+  const today = dayIn(new Date().toISOString(), tz);
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PlayerNotesCard playerId={player} today={today} />
+      {active && <PlayerReports player={player} timeZone={tz} />}
     </div>
   );
 }

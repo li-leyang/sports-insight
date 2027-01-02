@@ -12,6 +12,7 @@ type Row<T> = { Row: T; Insert: Partial<T>; Update: Partial<T>; Relationships: [
 export type EventType = "travel" | "interview" | "practice" | "other_game" | "key" | "personal" | "other";
 export type SocialPlatform = "rednote" | "instagram" | "weibo" | "tiktok";
 export type TemperatureUnit = "C" | "F";
+export type PlayerNoteKind = "likes" | "avoid" | "background" | "gossip" | "interview_tips";
 type TripItemSource = "manual" | "email";
 type TripItemStatus = "confirmed" | "cancelled";
 type TravelCollector = "gmail" | "upload" | "paste";
@@ -343,6 +344,17 @@ export interface Database {
         user_id: string;
         conflict_key: string;
         created_at: string;
+      }>;
+      player_notes: Row<{
+        id: string;
+        user_id: string;
+        player_id: string;
+        kind: PlayerNoteKind;
+        body: string;
+        noted_on: string;
+        source_url: string | null;
+        created_at: string;
+        updated_at: string;
       }>;
       trips: Row<{
         id: string;

@@ -269,7 +269,8 @@ function replaceLine(line: string, names: ZhNames, own: Map<string, string>): st
     const t = tokens[i];
     const before = line[t.start - 1];
     // Hashtags, handles and words glued to others ("@Knicks", "#Knicks", "x76ers") are left alone.
-    if (inGuard(t.start) || (before && /[#@\p{L}\p{N}_/]/u.test(before))) continue;
+    // Chinese right before it is no glue: models often write "称LeBron James为" without spaces.
+    if (inGuard(t.start) || (before && !HAN.test(before) && /[#@\p{L}\p{N}_/]/u.test(before))) continue;
     const found = nameAt(line, tokens, i, names, own);
     if (!found) continue;
     let { end, possessive } = found;
@@ -283,7 +284,8 @@ function replaceLine(line: string, names: ZhNames, own: Map<string, string>): st
       end++;
       possessive = true;
     }
-    if (/[\p{L}\p{N}]/u.test(line[end] ?? "")) continue;
+    const after = line[end] ?? "";
+    if (!HAN.test(after) && /[\p{L}\p{N}]/u.test(after)) continue;
     // No space between the Chinese name and Chinese around it: "称 LeBron James 为" -> "称勒布朗·詹姆斯为".
     let head = out + line.slice(at, t.start);
     const trimmed = head.replace(/[ \u00a0]+$/, "");
