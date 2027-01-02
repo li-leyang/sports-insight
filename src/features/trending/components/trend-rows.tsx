@@ -7,6 +7,7 @@ import { createContext, Fragment, type ReactNode, useContext, useEffect, useStat
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { useI18n } from "@/i18n/client";
 import { hasStore, remember, unseen } from "../seen";
+import { isOffline } from "@/features/pwa/offline-status";
 
 /** A hot-list entry, written on the server in the reader's language. */
 export interface TrendRow {
@@ -48,7 +49,11 @@ export function TrendingSeen({ keys, children }: { keys: string[]; children: Rea
   }, [joined]);
 
   useEffect(() => {
-    const timer = setInterval(() => document.visibilityState === "visible" && router.refresh(), REFRESH_MS);
+    // Not offline: a refresh that can't reach the server reloads the page (src/features/pwa/offline-status.ts).
+    const timer = setInterval(
+      () => document.visibilityState === "visible" && !isOffline() && router.refresh(),
+      REFRESH_MS,
+    );
     return () => clearInterval(timer);
   }, [router]);
 

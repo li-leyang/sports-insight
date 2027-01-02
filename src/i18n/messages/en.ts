@@ -2143,6 +2143,32 @@ export const en = {
     iosSteps: "Tap {share} Share, then “Add to Home Screen”.",
     share: "the Share button",
   },
+  offline: {
+    bannerSaved: "Offline mode - showing what was saved at {time}",
+    bannerLive: "Offline mode - writing and saving need a connection",
+    title: "Offline",
+    body: "Keep these for the arena, in case its Wi-Fi fails:",
+    save: "Save for offline",
+    update: "Update",
+    saving: "Saving {done} of {total}…",
+    savedAt: "Saved for offline at {time}",
+    partial: "Not every page saved ({n} missing). Update once you're online.",
+    unsupported: "This browser can't keep pages for offline use. Add the app to your home screen, then save again.",
+    offlineHint: "Saving needs a connection.",
+    available: "Available offline",
+    kinds: {
+      prep: "Prep",
+      postgame: "Post-game",
+      game: "Game page",
+      teams: "Both teams",
+      players: "Players {n}/{total}",
+      playersAll: "{total} players",
+      today: "Today",
+    },
+    savedList: "Saved for offline",
+    prepNote: "Writing a prep needs a connection.",
+    postgameNote: "Offline: your questions and picks as saved. Picking, writing and saving need a connection.",
+  },
 };
 
 type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };

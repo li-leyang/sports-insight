@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RetryWhenOnline } from "@/features/pwa/components/retry-when-online";
+import { SavedOfflineList } from "@/features/pwa/components/saved-offline-list";
 import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,13 +17,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function OfflinePage() {
   const t = await getT();
   return (
-    <Card className="mx-auto w-full max-w-md">
-      <EmptyState
-        icon={<WifiOff />}
-        title={t("pwa.offlineTitle")}
-        body={t("pwa.offlineBody")}
-        action={<RetryWhenOnline label={t("common.tryAgain")} />}
-      />
-    </Card>
+    <div>
+      <Card className="mx-auto w-full max-w-md">
+        <EmptyState
+          icon={<WifiOff />}
+          title={t("pwa.offlineTitle")}
+          body={t("pwa.offlineBody")}
+          action={<RetryWhenOnline label={t("common.tryAgain")} />}
+        />
+      </Card>
+      {/* What she saved for offline, a tap away. */}
+      <SavedOfflineList />
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, TriangleAlert } from "lucide-react";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import type { QuestionSetView } from "../types";
@@ -23,6 +24,8 @@ export function QuestionSet({
   onToggle: (key: string) => void;
 }) {
   const { t } = useI18n();
+  // Picking saves at once: offline, the picks stay as saved.
+  const { offline } = useOffline();
   return (
     <ol className="grid grid-cols-1 gap-1.5">
       {set.questions.map((q, i) => {
@@ -32,11 +35,18 @@ export function QuestionSet({
           <li key={key}>
             <label
               className={cn(
-                "flex min-h-14 cursor-pointer gap-3 rounded-2xl px-3 py-3 transition select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-court-400",
-                on ? "bg-court-500/15 ring-1 ring-court-400/50" : "bg-white/[0.04] hover:bg-white/[0.07]",
+                "flex min-h-14 gap-3 rounded-2xl px-3 py-3 transition select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-court-400",
+                on ? "bg-court-500/15 ring-1 ring-court-400/50" : "bg-white/[0.04]",
+                offline ? "cursor-default" : cn("cursor-pointer", !on && "hover:bg-white/[0.07]"),
               )}
             >
-              <input type="checkbox" checked={on} onChange={() => onToggle(key)} className="sr-only" />
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={offline}
+                onChange={() => onToggle(key)}
+                className="sr-only"
+              />
               <span
                 aria-hidden
                 className={cn(

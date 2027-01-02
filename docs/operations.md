@@ -130,7 +130,13 @@ Writing one:
 ## Icons and the service worker
 
 - Icons and iPhone launch screens are drawn from `src/app/icon.svg` by `npm run icons`; rerun it after changing the logo or adding a size in `src/features/pwa/splash-screens.ts`.
-- The service worker (`src/features/pwa/service-worker.js`, served at `/sw.js`) never stores pages, data or sign-in; it caches only hashed `/_next/static` files and the offline page.
+- The service worker (`src/features/pwa/service-worker.js`, served at `/sw.js`) is built into the route at build time, so a change to it needs a rebuild.
+- It caches hashed `/_next/static` files (one cache per deploy), the offline page, ESPN images, and, for offline mode, pages kept per account in `pages-<hash of the account id>`.
+- It never stores sign-in (`/auth/*`, `/login`, Supabase), API routes, server actions or `/_next/image`.
+- Pages and RSC requests go to the network first (4 seconds at most), and the kept copy answers only when the network fails; the copy is marked with `data-offline-saved` on `<html>`, which shows the offline banner.
+- Kept pages carry the build that saved them; once online, a saved game from another build is saved again, so an old app shell never outlives a deploy.
+- What is kept is bounded: 3 saved games (each until 2 days after tip-off), 40 recently opened pages (7 days each) and 60 MB in all, oldest first.
+- Signing out, the sign-in page, or another account's pages wipe the kept pages; the pure rules (routing, keys, eviction, refresh) are unit tested in `tests/unit/service-worker.test.ts`.
 
 ## Text and legal pages
 

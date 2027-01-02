@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { intlLocale } from "@/i18n/config";
+import { isOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { BUSY_WAIT_MS, canRefreshManually, isStale } from "../freshness";
@@ -66,8 +67,9 @@ export function BriefFreshness({
   };
 
   useEffect(() => {
-    // Once per page view, after the first paint; the button is for more.
-    if (!isStale(updatedAt, Date.now())) return;
+    // Once per page view, after the first paint; the button is for more. Not offline, or on a copy kept for
+    // offline: that page stays as it was saved.
+    if (!isStale(updatedAt, Date.now()) || isOffline()) return;
     const timer = setTimeout(() => void run(false), 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps

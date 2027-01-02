@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { readerTipOff } from "@/features/games/components/game-hero";
 import { GameNotes } from "@/features/player-notes/components/game-notes";
 import { ComingUp, FocusCard } from "@/features/prep/components/prep-tab-parts";
@@ -14,10 +15,13 @@ import { getFocus } from "@/features/prep/library";
 import { chooseModel } from "@/features/prep/provider";
 import { PREPS_PER_DAY, PREPS_PER_HOUR } from "@/features/prep/quota";
 import { loadGamePreps } from "@/features/prep/store";
+import { SaveOffline } from "@/features/pwa/components/save-offline";
+import { offlineBundle, offlineUserKey } from "@/features/pwa/offline-bundle";
 import type { Locale } from "@/i18n/config";
 import { teamName } from "@/i18n/names";
 import { localePath } from "@/i18n/paths";
 import { getLocale, getT } from "@/i18n/server";
+import { getCurrentUser } from "@/lib/auth";
 import type { Translate } from "@/i18n/translator";
 import type { Game } from "@/lib/nba/types";
 import { getTimeZone } from "@/lib/time-zone";
@@ -79,6 +83,7 @@ function FocusFallback({ locale, t }: { locale: Locale; t: Translate }) {
   return (
     <div className="grid grid-cols-1 gap-6">
       <FocusCard locale={locale} t={t} />
+      <OfflineSkeleton />
       <ComingUp locale={locale} t={t} />
       <WorkbenchStandIn timeZone="UTC" locale={locale} t={t} />
     </div>
@@ -127,6 +132,9 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
   return (
     <div className="grid grid-cols-1 gap-6">
       <FocusCard focus={focus} state={focus.state} locale={locale} t={t} />
+      <Suspense fallback={<OfflineSkeleton />}>
+        <OfflineCard game={focus.game} covered={focus.covered} />
+      </Suspense>
       <ComingUp items={data.comingUp} coversAny={data.coversAny} locale={locale} t={t} />
       <Suspense
         key={focus.game.id}
@@ -158,4 +166,22 @@ async function FocusPrep({ game, prep, timeZone }: { game: Game; prep?: string; 
       timeZone={timeZone}
     />
   );
+}
+
+/** The offline card's place while her preps load, as tall as the card. */
+function OfflineSkeleton() {
+  return <Skeleton className="h-[9.5rem] rounded-[var(--radius-card)]" />;
+}
+
+/**
+ * "Save for offline" for the game: her prep, the post-game pages, both teams and their players, and Today, kept
+ * on the phone for an arena with no connection (src/features/pwa/service-worker.js).
+ */
+async function OfflineCard({ game, covered }: { game: Game; covered: boolean }) {
+  const [user, preps, locale] = await Promise.all([getCurrentUser(), loadGamePreps(game.id), getLocale()]);
+  if (!user) return null;
+  const label = `${teamName(game.away.team, locale, true)} @ ${teamName(game.home.team, locale, true)}`;
+  const prepIds = (preps?.list ?? []).slice(0, 5).map((p) => p.id);
+  const bundle = await offlineBundle(game, label, locale, prepIds);
+  return <SaveOffline bundle={bundle} userKey={offlineUserKey(user.id)} covered={covered} />;
 }

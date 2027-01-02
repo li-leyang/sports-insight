@@ -16,7 +16,7 @@ It runs at [sports-insight-delta.vercel.app](https://sports-insight-delta.vercel
 - **Transactions**: the league's moves grouped by day, with trades shown team by team.
 - **Trending**: NBA stories on Chinese and US hot lists.
 - **Notifications**: a morning brief and breaking news by Web Push, per device.
-- **PWA**: installs to the home screen, with an offline page and an update prompt.
+- **PWA**: installs to the home screen, with an update prompt and an offline mode that keeps her next game (prep, post-game, rosters, players, Today) on the phone.
 
 The full user guide is in [docs/features.md](docs/features.md).
 

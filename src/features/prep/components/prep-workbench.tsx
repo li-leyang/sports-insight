@@ -7,6 +7,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { deletePrepAction } from "../actions";
@@ -95,6 +96,8 @@ export function PrepWorkbench(props: WorkbenchProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
+  // Offline (or a copy kept for offline): her preps open, but writing one waits for the connection.
+  const { offline } = useOffline();
   // A prep opened from the history fills the form with its choices, ready to write again (the page keys this
   // component by the open prep, so opening another starts it afresh).
   const [input, setInput] = useState<PrepInput>(open?.input ?? DEFAULT_INPUT);
@@ -247,7 +250,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
         className="grid grid-cols-1 gap-5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid && configured && !running) void generate();
+          if (valid && configured && !running && !offline) void generate();
         }}
       >
         <dl className="grid grid-cols-1 gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm">
@@ -356,15 +359,21 @@ export function PrepWorkbench(props: WorkbenchProps) {
         )}
 
         <div className="grid gap-2">
-          <Button type="submit" size="lg" disabled={loading || !configured || !valid || running || outOfRuns}>
+          <Button
+            type="submit"
+            size="lg"
+            disabled={loading || !configured || !valid || running || outOfRuns || offline}
+          >
             <Wand2 className="size-5" />
             {running ? t("prep.generating") : open || live ? t("prep.regenerate") : t("prep.generate")}
           </Button>
           {configured && (
-            <p className={cn("text-center text-xs text-white/50", loading && "invisible")}>
-              {outOfRuns
-                ? t("prep.quotaOut")
-                : t("prep.quota", { n: quota.hourLeft, max: PREPS_PER_HOUR, day: quota.dayLeft })}
+            <p className={cn("text-center text-xs text-white/50", loading && "invisible", offline && "text-gold-400")}>
+              {offline
+                ? t("offline.prepNote")
+                : outOfRuns
+                  ? t("prep.quotaOut")
+                  : t("prep.quota", { n: quota.hourLeft, max: PREPS_PER_HOUR, day: quota.dayLeft })}
             </p>
           )}
           {problem && (
@@ -436,6 +445,7 @@ export function PrepWorkbench(props: WorkbenchProps) {
                   type="submit"
                   variant="ghost"
                   size="icon"
+                  disabled={offline}
                   className="size-9 text-white/40"
                   aria-label={t("prep.delete", { time: when })}
                 >

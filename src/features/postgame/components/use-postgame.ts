@@ -36,7 +36,8 @@ export function usePostgame(gameId: string, initial: PostgameData) {
   const writing = runs.some((r) => r.status === "running");
 
   const check = useCallback(async () => {
-    if (busy.current) return;
+    // No connection: nothing to check (the page shows what it has, and checks again once it is back).
+    if (busy.current || !navigator.onLine) return;
     busy.current = true;
     try {
       const query = since.current ? `?since=${encodeURIComponent(since.current)}` : "";

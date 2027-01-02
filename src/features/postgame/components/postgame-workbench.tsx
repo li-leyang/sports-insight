@@ -4,6 +4,7 @@ import { CalendarClock, Check, CircleCheckBig, ClipboardList, Lock, RotateCcw, S
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { doneAction, interviewTeamAction, pickAction, prPickAction, prSentAction, shortlistAction } from "../actions";
@@ -71,6 +72,8 @@ export function PostgameWorkbench({
   const [pickRun, setPickRun] = useState<{ runId: string; playerIds: string[] }>();
   const [, startTransition] = useTransition();
   const router = useRouter();
+  // Offline (or a copy kept for offline): her questions and picks show as saved; anything that writes waits.
+  const { offline } = useOffline();
   const [away, home] = teams;
   const abbr = {
     away: live?.away.abbreviation ?? away.abbreviation,
@@ -139,6 +142,7 @@ export function PostgameWorkbench({
   const pickedSet = useMemo(() => new Set(picked.map((q) => `${q.setId}:${q.index}`)), [picked]);
   const setById = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
   function onPick(setId: string, index: number, on: boolean) {
+    if (offline) return;
     setProblem(undefined);
     const before = picked;
     const set = setById.get(setId);
@@ -188,6 +192,7 @@ export function PostgameWorkbench({
   }
 
   function onTick(teamId: string, playerId: string, on: boolean) {
+    if (offline) return;
     setProblem(undefined);
     setNotice(undefined);
     setPending((old) => new Set(old).add(playerId));
@@ -217,6 +222,7 @@ export function PostgameWorkbench({
     save: () => Promise<{ ok: true; value: SessionView } | { ok: false; error: string }>,
     then?: () => void,
   ) {
+    if (offline) return;
     setProblem(undefined);
     const before = session;
     setSession({ ...session, ...next });
@@ -281,6 +287,7 @@ export function PostgameWorkbench({
 
   /** Her "Generate", or PR's new pick's questions only (`players`). */
   async function generate(force: boolean, players?: string[]) {
+    if (offline) return;
     setProblem(undefined);
     setNotice(undefined);
     setSending(true);
@@ -423,6 +430,11 @@ export function PostgameWorkbench({
           {t("postgame.notConfigured")}
         </p>
       )}
+      {offline && (
+        <p role="note" className="rounded-2xl bg-gold-400/10 px-4 py-3 text-sm text-gold-400">
+          {t("offline.postgameNote")}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="rounded-2xl bg-rose-400/10 px-4 py-3 text-sm text-rose-400">
           {problem === "full" ? t("postgame.picker.full", { max: 3 }) : t(`postgame.errors.${problem}`, { time: "" })}
@@ -513,7 +525,7 @@ export function PostgameWorkbench({
                     key={team.id}
                     type="button"
                     aria-pressed={on}
-                    disabled={final}
+                    disabled={final || offline}
                     onClick={() => !on && onInterviewTeam(team.id)}
                     className={cn(
                       "flex min-h-14 min-w-0 items-center gap-2.5 rounded-2xl px-3 text-left text-base font-semibold transition",
@@ -544,7 +556,7 @@ export function PostgameWorkbench({
             lastRun={runs[0]}
             notice={notice}
             quota={usage.questions}
-            disabled={!configured}
+            disabled={!configured || offline}
             quiet={step === "pick" || step === "send"}
             now={now}
             onGenerate={(force) => void generate(force)}
@@ -591,7 +603,14 @@ export function PostgameWorkbench({
             </h2>
             <p className="text-sm text-white/60">{t("postgame.finish.body")}</p>
           </div>
-          <Button type="button" variant="secondary" size="lg" onClick={() => onDone(true)} className="w-full sm:w-fit">
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={offline}
+            onClick={() => onDone(true)}
+            className="w-full sm:w-fit"
+          >
             <CircleCheckBig className="size-5" />
             {t("postgame.finish.go")}
           </Button>

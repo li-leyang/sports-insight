@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
+import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { modelName } from "@/lib/ai/model-name";
@@ -71,6 +72,8 @@ export function TranslationPanel({
   onRun?: () => void;
 }) {
   const { t, locale } = useI18n();
+  // Recording and translating go to the server: offline, the earlier translations still show.
+  const { offline } = useOffline();
   const [pending, setPending] = useState(() => earlier.filter((e) => e.status === "pending"));
   const [pendingId, setPendingId] = useState<string>();
   const [source, setSource] = useState("");
@@ -288,7 +291,7 @@ export function TranslationPanel({
                     type="button"
                     size="sm"
                     variant="secondary"
-                    disabled={busy}
+                    disabled={busy || offline}
                     onClick={() => void translate(p)}
                     className="h-11 shrink-0"
                   >
@@ -331,7 +334,7 @@ export function TranslationPanel({
                 {t("postgame.translate.stop", { time: mmss(seconds), max: mmss(RECORDING_MAX_SECONDS) })}
               </Button>
             ) : (
-              <Button type="button" variant="secondary" disabled={busy} onClick={record}>
+              <Button type="button" variant="secondary" disabled={busy || offline} onClick={record}>
                 {phase === "transcribing" ? (
                   <LoaderCircle className="size-4 animate-spin" />
                 ) : (
@@ -365,7 +368,7 @@ export function TranslationPanel({
           <Button
             type="button"
             size="lg"
-            disabled={busy || !source.trim()}
+            disabled={busy || offline || !source.trim()}
             onClick={() => void translate()}
             className="w-full sm:w-fit"
           >

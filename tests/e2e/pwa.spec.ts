@@ -119,7 +119,7 @@ test.describe("service worker", () => {
     await expect(page).toHaveURL(/\/zh\/login\?next=%2Fzh%2Fteams%2F9$/);
   });
 
-  test("stores only build files and the offline pages, never sign-in pages or data", async ({ page }) => {
+  test("signed out, stores only build files and the offline pages, never sign-in pages or data", async ({ page }) => {
     await page.goto("/en/login");
     await controlledBySw(page);
     // Pages and sign-in requests while the worker is in charge.
@@ -132,10 +132,11 @@ test.describe("service worker", () => {
     const names = Object.keys(caches).sort();
     expect(names).toHaveLength(2);
     expect(names[0]).toMatch(/^offline-/);
-    expect(names[1]).toBe("static");
+    // This deploy's build files (each deploy has its own; tests/e2e/offline.spec.ts keeps signed-in pages).
+    expect(names[1]).toBe(names[0].replace(/^offline-/, "static-"));
     expect(caches[names[0]].sort()).toEqual(["/en/offline", "/zh/offline"]);
-    expect(caches.static.length).toBeGreaterThan(0);
-    for (const url of caches.static) expect(url).toMatch(/^\/_next\/static\//);
+    expect(caches[names[1]].length).toBeGreaterThan(0);
+    for (const url of caches[names[1]]) expect(url).toMatch(/^\/_next\/static\//);
 
     // The sign-in pages always come from the server.
     const login = await page.goto("/en/login");
