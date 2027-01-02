@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { teamName } from "@/i18n/names";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { claudeClient } from "@/lib/anthropic/client";
 import { geminiClient } from "@/lib/gemini/client";
 import type { Game } from "@/lib/nba/types";
@@ -149,6 +150,12 @@ export async function runPrep(options: RunOptions): Promise<void> {
     return;
   }
   const reason = outcome.status === "partial" ? outcome.reason : undefined;
+  // The site's Chinese names for any the model left in English, saved and shown in place of the streamed text.
+  const named = siteZhNames(progress.content);
+  if (named !== progress.content) {
+    progress.content = named;
+    emit({ type: "content", text: named });
+  }
   await finishPrep(supabase, prepId, progress, { status: outcome.status, error: reason, ...saved });
   emit({ type: "sources", sources: progress.sources, knownUrls: progress.knownUrls });
   emit({ type: "done", status: outcome.status, reason });

@@ -9,6 +9,7 @@ import { failureCode, tryModels, type Failure } from "./models";
 import { buildUserMessage, systemPrompt } from "./prompt";
 import { ANSWER_JSON_SCHEMA, checkAnswer, type DraftSet } from "./schema";
 import { finishRun, refundRun, saveSets, type Client } from "./store";
+import { namesOf } from "./translate";
 import { settleTeamVoice } from "./voice";
 
 /**
@@ -64,7 +65,9 @@ export async function runQuestions(options: QuestionRun): Promise<QuestionOutcom
     return { ok: false, failure: { code: "not_configured" } };
   }
   try {
-    const grounding = buildGrounding({ game, teamIds, playerIds, notes });
+    const zh = namesOf(game);
+    const chineseNames = [...zh.teams, ...zh.players];
+    const grounding = buildGrounding({ game, teamIds, playerIds, notes, chineseNames });
     const askedIds = grounding.players.map((p) => p.id);
     const name = (id: string) => [game.home, game.away].flatMap((s) => s.players).find((p) => p.id === id)?.name ?? id;
     const user = buildUserMessage({

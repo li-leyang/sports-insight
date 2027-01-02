@@ -262,6 +262,25 @@ describe("a summary's checks", () => {
     expect(read.bad).toEqual(["story:third", "story:fourth"]);
     expect(readSummaries("not json", [trade]).bad).toEqual(["story:trade"]);
   });
+
+  it("puts in the site's names for those left in English before checking", () => {
+    const answer = {
+      trends: [
+        {
+          key: "1",
+          unclear: false,
+          zh: "据报道，奇才将 Anthony Davis 交易至勇士。",
+          en: "The Wizards reportedly traded Davis.",
+        },
+      ],
+    };
+    expect(readSummaries(answer, [trade]).bad).toEqual(["story:trade"]);
+    const read = readSummaries(answer, [trade], (zh) => zh.replace(" Anthony Davis ", "安东尼·戴维斯"));
+    expect(read.ok.get("story:trade")).toEqual({
+      zh: "据报道，奇才将安东尼·戴维斯交易至勇士。",
+      en: "The Wizards reportedly traded Davis.",
+    });
+  });
 });
 
 describe("when to write", () => {

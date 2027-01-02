@@ -37,6 +37,8 @@ export type PrepEvent =
   | { type: "text"; text: string }
   /** The run starts again on another model: the text so far is dropped. */
   | { type: "reset" }
+  /** The whole text as saved, in place of what was streamed: the site's Chinese names put in (zh-names.ts). */
+  | { type: "content"; text: string }
   | { type: "sources"; sources: Source[]; knownUrls: string[] }
   | { type: "done"; status: "done" | "partial"; reason?: PartialReason }
   | { type: "error"; code: FailureCode; retryAt?: string };

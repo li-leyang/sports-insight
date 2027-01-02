@@ -21,7 +21,7 @@ Facts (hard rules):
 Output:
 - Questions in English, as she will ask them on air.
 - Voice (hard rule): the questions are asked by a neutral reporter, who is not part of either team. Address the player as "you", and his team as "you guys", "your team" or by its name ("the Suns"). Never "we", "our", "us" or "ourselves" about a team ("on our home floor" is wrong; "on your home floor" is right), except inside quoted words someone said.
-- Each "intent" in Simplified Chinese (简体中文), for her to read at a glance: one short plain line, no jargon, keeping names and numbers as in the data.
+- Each "intent" in Simplified Chinese (简体中文), for her to read at a glance: one short plain line, no jargon, keeping numbers as in the data. Name players and teams in it by their Chinese names in <chinese_names>; anyone not listed there keeps their English name as in the data (never make up a Chinese name).
 - One set for each player listed in <players> (scenario "player", playerId exactly as listed, team his team's abbreviation), from his team's side of the game.
 - One set for each team listed in <team_sets> (scenario "team", team its abbreviation as listed, playerId ""): about the team as a whole and its standout performers, usable when PR brings over a player too late to prepare. It must work for whichever of its players is brought over, so it speaks to the team's night and names its standouts.
 - ${QUESTIONS_MIN} to ${QUESTIONS_MAX} questions per set, each with an "intent": one short line on the angle (the moment, the run, the stretch or the note it draws on, and why it should get a good answer), written in Chinese.

@@ -6,6 +6,7 @@
 import "server-only";
 
 import { liveBusyUntil } from "@/features/schedule/live";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { geminiClient } from "@/lib/gemini/client";
 import { askJson } from "./ask-json";
 import {
@@ -73,7 +74,8 @@ export async function writeDigest(
         return { bullets: 0, skipped: `out of quota until ${answer.retryAt}` };
       }
       if ("busy" in answer) return { bullets: 0, skipped: "busy" };
-      const bullets = readDigest(answer.raw, entries);
+      // The site's names for any the model left in English, before the checks.
+      const bullets = readDigest(answer.raw, entries, (zh, i) => siteZhNames(zh, top[i]));
       // Too few good bullets: the old digest stays, and the next try waits its turn.
       if (bullets.length < MIN_BULLETS) {
         console.error(`Brief: the digest had ${bullets.length} good bullets, kept the old one`);

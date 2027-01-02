@@ -104,7 +104,7 @@ Pick the 3 to 5 that matter most, in the order given, one bullet each:
 - zh: one sentence in Simplified Chinese, at most 60 characters, in the concise style of mainland sports media: who, what happened, then why it matters or what comes next, from the text (a rotation hole, a matchup, a trade market, a status still to be decided). A report is a report: "据报道" when the headline says "Sources" or "Report".
 - en: the same sentence in English, at most 30 words.
 Use only facts in that story's text. Every number you write must be in its text; leave a number out rather than work one out. No quotes, no opinions.
-Name every player and team exactly as the glossary gives them (the short form alone is fine). Names not in the glossary stay in English.
+Name every player and team exactly as the glossary gives them (the short form alone is fine). Anyone not in the glossary keeps their full English name (never make up a Chinese one).
 Answer with each bullet's story key.`;
 
 /** The request: the glossary, then the stories with their keys. */
@@ -159,9 +159,14 @@ export function numbersIn(text: string): string[] {
 /**
  * The bullets that pass, in the answer's order, one per story at most: each about a story it was given, in
  * Chinese and short enough, every number in it found in that story's texts, and a player or team the English
- * names called what the site calls them in the Chinese.
+ * names called what the site calls them in the Chinese. `fixNames` puts the site's Chinese names in for those the model
+ * left in English (src/i18n/zh-names.ts), before the checks.
  */
-export function readDigest(raw: unknown, entries: DigestEntry[]): DigestBullet[] {
+export function readDigest(
+  raw: unknown,
+  entries: DigestEntry[],
+  fixNames: (zh: string, index: number) => string = (zh) => zh,
+): DigestBullet[] {
   const list = (raw as { bullets?: unknown })?.bullets;
   if (!Array.isArray(list)) return [];
   const seen = new Set<string>();
@@ -170,7 +175,7 @@ export function readDigest(raw: unknown, entries: DigestEntry[]): DigestBullet[]
     if (!a || typeof a !== "object") continue;
     const { story, zh: rawZh, en: rawEn } = a as Record<string, unknown>;
     const entry = entries[Number(story) - 1];
-    const zh = typeof rawZh === "string" ? rawZh.trim() : "";
+    const zh = typeof rawZh === "string" && entry ? fixNames(rawZh.trim(), Number(story) - 1) : "";
     const en = typeof rawEn === "string" ? rawEn.trim() : "";
     if (!entry || seen.has(entry.storyId)) continue;
     if (!zh || !CHINESE.test(zh) || zh.length > MAX_ZH || !en || en.length > MAX_EN) continue;

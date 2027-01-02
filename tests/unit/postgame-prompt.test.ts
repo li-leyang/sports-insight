@@ -118,6 +118,19 @@ describe("post-game prompt", () => {
     expect(g.snapshot).toMatchObject({ state: "in", period: 4, clock: "3:58", home: { score: 5 }, away: { score: 2 } });
   });
 
+  it("lists the site's Chinese names for the intents, only when there are some", () => {
+    const chineseNames = [
+      { en: "Phoenix Suns", zh: "菲尼克斯太阳" },
+      { en: "Devin Booker", zh: "德文·布克" },
+    ];
+    const g = buildGrounding({ game, teamIds: ["21"], playerIds: ["b"], notes: [], chineseNames });
+    expect(g.text).toMatch(
+      /<chinese_names>\nPhoenix Suns = 菲尼克斯太阳\nDevin Booker = 德文·布克\n<\/chinese_names>$/,
+    );
+    expect(buildGrounding({ game, teamIds: ["21"], playerIds: ["b"], notes: [] }).text).not.toContain("chinese_names");
+    expect(systemPrompt()).toContain("by their Chinese names in <chinese_names>");
+  });
+
   it("prepares both teams in one prompt: players from either side, a team set each", () => {
     const g = buildGrounding({ game, teamIds: ["21", "9"], playerIds: ["w", "b"], notes: [] });
     expect(g.text).toContain(

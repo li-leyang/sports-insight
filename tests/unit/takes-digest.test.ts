@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { digestEpisode, type Gemini, QuotaError } from "@/features/brief/takes/digest";
-import { lex } from "../support/nba-lexicon";
+import { lex, zhNames } from "../support/nba-lexicon";
 import { mp3 } from "../support/mp3";
 
 const EPISODE = {
@@ -52,6 +52,7 @@ class ApiError extends Error {
 
 function fake({ busy = [] as string[], checkerDown = false } = {}) {
   const calls: string[] = [];
+  const prompts: string[] = [];
   const ai: Gemini = {
     files: {
       upload: vi.fn(async () => ({ name: "files/abc", state: "PROCESSING", uri: undefined })),
@@ -74,11 +75,12 @@ function fake({ busy = [] as string[], checkerDown = false } = {}) {
           const at = [198, 280, 400][calls.filter((m) => m === "check").length - 1];
           return { candidates: [{ content: { parts: [{ text: TRANSCRIPTS[at] }, { audioTranscription: {} }] } }] };
         }
+        prompts.push(JSON.stringify(p.contents));
         return { text: JSON.stringify(ANSWER), modelVersion: p.model };
       }),
     } as unknown as Gemini["models"],
   };
-  return { ai, calls };
+  return { ai, calls, prompts };
 }
 
 const options = (models: string[]) => ({
@@ -109,6 +111,28 @@ describe("digesting an episode", () => {
     expect(digest.takes[1]).not.toHaveProperty("quote");
     expect(ai.files.get).toHaveBeenCalled();
     expect(ai.files.delete).toHaveBeenCalledWith({ name: "files/abc" });
+  });
+
+  it("writes the Chinese summaries with the site's names: a glossary in the prompt, then any left in English", async () => {
+    const { ai, prompts } = fake();
+    const digest = await digestEpisode(ai, EPISODE, AUDIO, { ...options(["gemini-helium"]), names: zhNames });
+    // The title names Towns ("KAT") and the Knicks; every team is in the glossary.
+    expect(prompts[0]).toContain("Karl-Anthony Towns = 科尔-安东尼·唐斯");
+    expect(prompts[0]).toContain("New York Knicks = 纽约尼克斯 (alone: Knicks = 尼克斯)");
+    expect(prompts[0]).toContain("Philadelphia 76ers = 费城76人 (alone: 76ers = 76人)");
+    // The model still left them in English: the site's names go in; the commentator and the quote stay English.
+    expect(digest.takes[0]).toMatchObject({
+      zh: "Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约。",
+      en: "Brian Windhorst says the Knicks had to accept Karl-Anthony Towns' extension.",
+      quote: "With all due respect, the Knicks had to accept this deal.",
+    });
+  });
+
+  it("leaves the summaries as written without the names", async () => {
+    const { ai, prompts } = fake();
+    const digest = await digestEpisode(ai, EPISODE, AUDIO, options(["gemini-helium"]));
+    expect(prompts[0]).not.toContain("Glossary");
+    expect(digest.takes[0].zh).toBe("Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约。");
   });
 
   it("asks the next model when the first is out of quota", async () => {

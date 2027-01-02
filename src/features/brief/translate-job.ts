@@ -9,6 +9,7 @@ import "server-only";
 
 import { teamExtra } from "@/i18n/names";
 import { playerEnName, playerZhName } from "@/i18n/player-names";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { liveBusyUntil } from "@/features/schedule/live";
 import { geminiClient } from "@/lib/gemini/client";
 import { askJson } from "./ask-json";
@@ -90,7 +91,8 @@ export async function translateNews(
         }
         if ("busy" in answer) break;
         // An answer that isn't JSON counts against every item in it.
-        const read = readTranslations(answer.raw, batch);
+        // The site's names for any the model left in English, before the checks.
+        const read = readTranslations(answer.raw, batch, (zh, i) => siteZhNames(zh, items[i]));
         bad.push(...read.bad);
         const rows = items.flatMap((item) => {
           const zh = read.ok.get(item.id);

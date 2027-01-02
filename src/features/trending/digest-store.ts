@@ -5,6 +5,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { createClient } from "@/lib/supabase/server";
 import type { StoredDigest } from "./digest";
 import { PLATFORMS, type PlatformId } from "./platforms";
@@ -59,5 +60,11 @@ export async function storedDigest(): Promise<StoredDigest | undefined> {
     console.error("Trending: the stored digest changed shape", parsed.error.message);
     return undefined;
   }
-  return parsed.data;
+  // Summaries written before the safety net (or a name the model left in English) get the site's names here.
+  return {
+    ...parsed.data,
+    trends: parsed.data.trends.map((t) =>
+      t.summary ? { ...t, summary: { ...t.summary, zh: siteZhNames(t.summary.zh, t) } } : t,
+    ),
+  };
 }

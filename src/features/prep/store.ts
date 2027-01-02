@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { getAllowedUser } from "@/lib/auth";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -115,7 +116,8 @@ async function readPrep(supabase: Client, id: string): Promise<SavedPrep | undef
     status,
     input: readSavedInput(data.inputs),
     ...modelOf(data),
-    content: data.content,
+    // Preps written before the safety net (or a name the model left in English) get the site's names here.
+    content: siteZhNames(data.content),
     sources: sources(data.sources),
     knownUrls: strings(data.known_urls),
     searches: strings(data.searches),

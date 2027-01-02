@@ -103,7 +103,7 @@ For each item you get its English headline and, when there is one, its dek (the 
 Write, in Simplified Chinese, in the concise style of mainland sports media:
 - title: the headline, translated faithfully. Keep its meaning, its hedges ("reportedly", "could") and its numbers; add nothing. A headline ending in "Sources" or "Report" is a report, not an announcement: start the Chinese with "据报道，" or "消息人士：".
 - summary: one or two short sentences (at most 80 Chinese characters) on what the item says beyond the headline, from the dek only. Use "" when there is no dek or it adds nothing.
-Name every player and team exactly as the glossary gives them; a headline may use the short form. Names not in the glossary stay in English.
+Name every player and team exactly as the glossary gives them; a headline may use the short form. Anyone not in the glossary keeps their full English name (never make up a Chinese one).
 Never invent facts, quotes or numbers that the headline and dek don't have.
 Answer with every item's key.`;
 
@@ -160,11 +160,13 @@ export const hasWord = (text: string, word: string) => {
 /**
  * The batch's translations that pass the checks, by item id, and the ids of those that don't. A translation
  * fails without Chinese, too long, or when the English headline names someone in the glossary and the Chinese
- * one uses neither the site's name nor its short form (another transliteration: "柯瑞" for 库里).
+ * one uses neither the site's name nor its short form (another transliteration: "柯瑞" for 库里). `fixNames`
+ * puts the site's Chinese names in for those the model left in English (src/i18n/zh-names.ts), before the checks.
  */
 export function readTranslations(
   raw: unknown,
   batch: BatchEntry[],
+  fixNames: (zh: string, index: number) => string = (zh) => zh,
 ): { ok: Map<string, Omit<ItemTranslation, "model">>; bad: string[] } {
   const answers = new Map<string, { title?: unknown; summary?: unknown }>();
   const list = (raw as { items?: unknown })?.items;
@@ -174,8 +176,8 @@ export function readTranslations(
   const bad: string[] = [];
   batch.forEach(({ item, names }, i) => {
     const a = answers.get(String(i + 1));
-    const title = typeof a?.title === "string" ? a.title.trim() : "";
-    const summary = typeof a?.summary === "string" ? a.summary.trim() : "";
+    const title = typeof a?.title === "string" ? fixNames(a.title.trim(), i) : "";
+    const summary = typeof a?.summary === "string" ? fixNames(a.summary.trim(), i) : "";
     const named = names.every(
       (n) => !hasWord(item.title, n.enShort) || title.includes(n.zhShort) || title.includes(n.zh),
     );

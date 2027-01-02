@@ -30,7 +30,7 @@ function Take({ take, locale, t }: { take: TakeView; locale: Locale; t: Translat
   ];
   return (
     <li className="grid grid-cols-1 gap-2 rounded-2xl bg-white/[0.04] p-3">
-      <p className="text-sm leading-relaxed text-white/85" lang={locale === "zh" ? "zh-CN" : "en"}>
+      <p className="text-sm leading-relaxed text-pretty text-white/85" lang={locale === "zh" ? "zh-CN" : "en"}>
         {take.summary}
       </p>
       {take.quote && (
@@ -169,7 +169,7 @@ export function CommentatorsCard({
               </section>
             ))}
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-white/40">
+          <p className="mt-4 text-xs leading-relaxed text-pretty text-white/40">
             {view.model && time
               ? t("brief.takesAi", { model: modelName(view.model), time })
               : t("brief.takesAiNoModel")}

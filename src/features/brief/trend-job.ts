@@ -12,6 +12,7 @@
 import "server-only";
 
 import { playerCountry } from "@/features/players/country";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import type { PlatformTrends } from "@/features/trending/api";
 import {
   type DigestInput,
@@ -159,7 +160,8 @@ export async function updateTrends(
         const written: { trend: TrendFacts; answer: SummaryAnswer; model: string }[] = [];
         let bad: TrendFacts[] = [];
         if ("raw" in answer) {
-          const read = readSummaries(answer.raw, batch);
+          const about = new Map(ordered.map((c) => [c.id, c]));
+          const read = readSummaries(answer.raw, batch, (zh, i) => siteZhNames(zh, about.get(batch[i].id)));
           for (const trend of batch) {
             const a = read.ok.get(trend.id);
             if (a) written.push({ trend, answer: a, model: answer.model });

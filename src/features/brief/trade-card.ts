@@ -70,7 +70,8 @@ export const TRADE_CARD_SYSTEM = `你是资深 NBA 交易分析师。根据用�
 - summary：一句话说清各方送出和得到什么（事实）。还没官方完成时，写明是谁报道的（例如"据 Shams Charania 报道"）。
 - grades：每支球队一项，team 用给出的球队 ESPN 编号；grade 是 A+ 到 F 的字母等级；reason 一句话，说这支球队的动机和得失（观点），可以引用给出的合同、薪资和工资帽线。
 - risk：一句话，这笔交易最大的风险（观点）。
-- 中文自然口语，不用套话；不用破折号。英文简洁。每句不超过 60 个汉字或 30 个英文单词。`;
+- 中文自然口语，不用套话；不用破折号。英文简洁。每句不超过 60 个汉字或 30 个英文单词。
+- 中文稿里的球员和球队一律用给出的中文名；没有中文名的保留英文全名，不要自己音译。记者名保留英文。`;
 
 const text = {
   type: "object",
@@ -104,6 +105,8 @@ export interface CardTeam {
 
 export interface CardPlayer {
   name: string;
+  /** The site's Chinese name, when it has one. */
+  zh?: string;
   /** "$54,126,450 this season; 2027-28 $58,456,566 (player option)". */
   contract?: string;
   /** "27 games, 25.2 pts, 11.4 reb". */
@@ -137,8 +140,11 @@ export function tradeCardPrompt(
     `# 球队（ESPN 编号：英文名 / 中文名；本赛季薪资，本站数据）`,
     ...teams.map((t) => `- ${t.id}：${t.en} / ${t.zh}${t.payroll ? `；${t.payroll}` : ""}`),
     capLines ? `# 本赛季工资帽线（本站数据）\n${capLines}` : "",
-    `# 涉及球员（本站合同和本赛季数据）`,
-    ...players.map((p) => `- ${p.name}${p.contract ? `；合同：${p.contract}` : ""}${p.season ? `；${p.season}` : ""}`),
+    `# 涉及球员（英文名 / 中文名；本站合同和本赛季数据）`,
+    ...players.map(
+      (p) =>
+        `- ${p.name}${p.zh ? ` / ${p.zh}` : ""}${p.contract ? `；合同：${p.contract}` : ""}${p.season ? `；${p.season}` : ""}`,
+    ),
     `# 报道原文（按时间）`,
     ...items.map(
       (i) =>
@@ -183,6 +189,11 @@ export function parseTradeCard(json: unknown, teams: string[]): Pick<TradeCard, 
     risk: t.risk.replaceAll("\u2014", ", "),
   });
   return { zh: dash(parsed.data.zh), en: dash(parsed.data.en) };
+}
+
+/** The card's text with `f` applied to each sentence: the site's Chinese names, for one. */
+export function mapCardText(t: TradeCardText, f: (s: string) => string): TradeCardText {
+  return { summary: f(t.summary), grades: t.grades.map((g) => ({ ...g, reason: f(g.reason) })), risk: f(t.risk) };
 }
 
 /** The stored cards with a new one (or a failed try) recorded. */

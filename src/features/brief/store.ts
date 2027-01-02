@@ -10,6 +10,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { InjuryChange, InjuryRow, MediaEpisode, NewsItem, Performance, Story } from "./model";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { storedTakes, type StoredTake } from "./takes/schema";
 import { EMPTY_CARDS, readTradeCards, type TradeCards } from "./trade-card";
 
@@ -78,7 +79,14 @@ const toItem = (r: z.infer<typeof itemRow>): NewsItem => ({
   teams: r.teams,
   gameId: r.game_id,
   body: r.body,
-  zh: r.title_zh ? { title: r.title_zh, summary: r.summary_zh, model: r.zh_model ?? "" } : undefined,
+  // Translations stored before the safety net (or a name the model left in English) get the site's names here.
+  zh: r.title_zh
+    ? {
+        title: siteZhNames(r.title_zh, r),
+        summary: r.summary_zh ? siteZhNames(r.summary_zh, r) : r.summary_zh,
+        model: r.zh_model ?? "",
+      }
+    : undefined,
 });
 
 const injuryRowSchema = z.object({
