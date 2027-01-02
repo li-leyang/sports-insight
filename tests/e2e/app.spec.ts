@@ -1659,8 +1659,9 @@ test.describe("home city and holidays", () => {
       const tile = final!.locator('[data-tile="game"]');
       const [away, home] = await tile.locator("img").all();
       const [a, h, box] = await Promise.all([away.boundingBox(), home.boundingBox(), tile.boundingBox()]);
-      // Big, in opposite corners, inside the tile.
-      expect(a!.width).toBeGreaterThanOrEqual(phone ? 18 : 36);
+      // Big, in opposite corners, inside the tile. A month that spans six weeks (January 2027) has shorter tiles,
+      // so a phone's logos are a little smaller then.
+      expect(a!.width).toBeGreaterThanOrEqual(phone ? 16 : 36);
       expect(a!.x - box!.x).toBeLessThan(10);
       expect(a!.y - box!.y).toBeLessThan(10);
       expect(box!.x + box!.width - (h!.x + h!.width)).toBeLessThan(10);
