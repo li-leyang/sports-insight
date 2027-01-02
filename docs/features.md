@@ -22,6 +22,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - The AI writes a Chinese research brief with sources, a timed monologue, and five English questions per interviewee.
 - When either team traded or signed someone in the last two weeks, the brief analyzes the move.
 - Each part has a **Copy** button, and links the research didn't find are marked **unverified**.
+- **Milestones and records** lists, for both teams' players, what is within reach in the game: the next round number of career points, rebounds, assists, threes, steals, blocks and games; all-time ranks they could pass; active streaks; career highs they could match ([data.md](data.md#milestones)).
+  Each line says how likely it is, what it is measured from (the totals, the last 10 games, the list it ranks on) and when ESPN was read; Today's next game shows the first two.
 - Each person can write 5 preps an hour and 20 a day.
 - Finished games' preps are in the archive, searchable by team and read only.
 - Details in [prep.md](prep.md).
@@ -32,6 +34,7 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Each game's workspace (from the tab, the game page or the Prep tab's next-game card) works from tip-off to after the interview, phone first.
 - Pick the team you interview, and change it until the final; tick up to 3 players a team, on either team, from those who have played (one who then sits is marked 未上场).
 - Jot sideline notes, stamped with the game clock, from the box that stays on top.
+- **Milestone alerts** follow the live box score with every check of the game: round numbers reached, all-time names passed or tied, season and career highs tied or broken, streaks kept going or ended, and what is close.
 - One press of **Write questions** writes 5 or 6 tailored English questions, each with its angle in Chinese, for every ticked player and each team, in one model call; nothing is written until you press.
 - Clear steps at the top: pick players (3 a team), send them to PR in one tap (the list is copied for your message), PR confirms, the interview; each step can be opened again at any time.
 - When PR confirms a player, his questions are written at once, put first and marked 本场采访, and he is shown at the top with his team, the score and the moment; in a close game PR can confirm one on each team.

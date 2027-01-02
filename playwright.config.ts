@@ -34,7 +34,7 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         // The Prep tab has its own accounts too, so it runs beside the prep tests.
         { name: `${name} prep`, use, testMatch: /prep(-tab)?\.spec\.ts/ },
         // Post-game interviews: their own account per device, and a scripted live game per device.
-        { name: `${name} postgame`, use, testMatch: /postgame\.spec\.ts/ },
+        { name: `${name} postgame`, use, testMatch: /(postgame|milestones)\.spec\.ts/ },
         // Its own account per device, like prep: its devices and settings are its own.
         { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
         // Her player notes: an account of their own per worker (own-account.ts), and a second one for the checks
@@ -113,6 +113,9 @@ export default defineConfig({
               POSTGAME_TRANSCRIBE_MODEL: "",
               POSTGAME_TRANSCRIBE_FALLBACK_MODEL: "",
               ESPN_LIVE_BASE_URL: `http://127.0.0.1:${mockAiPort}/espn`,
+              // Players' numbers through the stand-in too: it plays the made-up players the milestone tests
+              // script, and passes every real one on to ESPN.
+              ESPN_ATHLETES_BASE_URL: `http://127.0.0.1:${mockAiPort}/espn/athletes`,
               // Weather from the stand-in too: a made-up town with a storm on the way; everywhere else it sends
               // the app on to the real services.
               OPEN_METEO_FORECAST_URL: `http://127.0.0.1:${mockAiPort}/open-meteo/forecast`,

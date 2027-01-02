@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { LiveMilestones } from "@/features/milestones/api";
 import type { PostgameData } from "../page-data";
 import { keepNewest } from "../status";
 import type { LiveView, Mode, PollResult, QuestionSetView, RunView, SessionView, Usage } from "../types";
@@ -31,6 +32,7 @@ export function usePostgame(gameId: string, initial: PostgameData) {
   const [rateLimitedUntil, setRateLimitedUntil] = useState<string>();
   const [session, setSession] = useState<SessionView>(initial.session);
   const [usage, setUsage] = useState<Usage>(initial.usage);
+  const [milestones, setMilestones] = useState<LiveMilestones>();
   const since = useRef(initial.sets[0]?.createdAt);
   const busy = useRef(false);
   const writing = runs.some((r) => r.status === "running");
@@ -54,6 +56,7 @@ export function usePostgame(gameId: string, initial: PostgameData) {
       setRateLimitedUntil(body.rateLimitedUntil);
       if (body.session) setSession(body.session);
       if (body.usage) setUsage(body.usage);
+      if (body.milestones) setMilestones(body.milestones);
       if (body.sets.length) {
         since.current = body.sets[0].createdAt > (since.current ?? "") ? body.sets[0].createdAt : since.current;
         setSets((old) => merge(old, body.sets));
@@ -96,6 +99,7 @@ export function usePostgame(gameId: string, initial: PostgameData) {
     setSession,
     usage,
     setUsage,
+    milestones,
     check,
     started,
   };

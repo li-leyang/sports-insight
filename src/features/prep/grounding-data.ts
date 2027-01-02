@@ -2,13 +2,18 @@ import "server-only";
 
 import { dayIn } from "@/features/calendar/model";
 import { recentForm } from "@/features/games/form";
+import { gameMilestones } from "@/features/milestones/api";
+import { describeContext, orderedItems } from "@/features/milestones/view";
+import { describeItem } from "@/features/milestones/describe";
 import { getRecords } from "@/features/records/api";
 import type { Milestone } from "@/features/records/model";
 import { leagueStats, type PlayerRow, type TeamRow } from "@/features/stats/api";
 import { coachingStaff } from "@/features/teams/coaches";
 import { recentTransactions } from "@/features/transactions/api";
+import { zh as zhMessages } from "@/i18n/messages/zh";
 import { teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
+import { createTranslator } from "@/i18n/translator";
 import {
   getBoxScore,
   getHeadCoach,
@@ -74,6 +79,17 @@ function milestoneLine(m: Milestone, passed: boolean): string {
   return passed
     ? `${zhName(m.player)} 本赛季生涯${stat}已超越 ${zhName(m.other)}，升至历史第 ${m.rank}（现 ${total}）`
     : `${zhName(m.player)} 生涯${stat} ${total}，再有 ${m.needed} 就超越 ${zhName(m.other)}，升至历史第 ${m.rank}`;
+}
+
+/** The game's milestones within reach, in the card's Chinese words with what each is measured from. */
+function withinReach(data: Awaited<ReturnType<typeof gameMilestones>>): string[] {
+  if (data.notCounted) return [];
+  const ctx = describeContext(data, "zh", createTranslator(zhMessages));
+  return orderedItems(data).map(({ item, player, basis }) => {
+    const d = describeItem(item, basis.baseline, basis.fetchedAt, ctx, player.injury);
+    const reach = item.kind === "streak" && !item.reach ? "" : item.reach === "likely" ? "（很可能）" : "（有机会）";
+    return `${d.text}${reach}：${[...d.basis, ...d.warnings].join("；")}`.replaceAll("\u00a0", " ");
+  });
 }
 
 function teamStatFacts(row: TeamRow | undefined): TeamStatFacts | undefined {
@@ -227,13 +243,14 @@ async function teamFacts(
 export async function gameFacts(game: Game, timeZone: string): Promise<GameFacts> {
   const missing: string[] = [];
   const today = dayIn(new Date().toISOString(), timeZone);
-  const [standings, ranks, season, last5, last10, records] = await Promise.all([
+  const [standings, ranks, season, last5, last10, records, inReach] = await Promise.all([
     attempt("联盟排名", missing, () => getStandings()),
     attempt("分区排名", missing, () => getTeamRanks()),
     attempt("本赛季数据", missing, () => leagueStats("regular", "season", today)),
     attempt("近5场数据", missing, () => leagueStats("regular", "5", today)),
     attempt("近10场数据", missing, () => leagueStats("regular", "10", today)),
     attempt("历史纪录榜", missing, () => getRecords(today)),
+    attempt("里程碑", missing, () => gameMilestones(game, today)),
   ]);
   const ctx = { standings, ranks, season, last5, last10, today, missing };
   const [home, away, moves] = await Promise.all([
@@ -252,7 +269,8 @@ export async function gameFacts(game: Game, timeZone: string): Promise<GameFacts
   const inGame = new Set([...home.facts.players, ...away.facts.players].map((p) => p.id));
   const involved = (m: Milestone) => Boolean(m.player.espnId && inGame.has(m.player.espnId));
   const milestones = [
-    ...(records?.next ?? []).filter(involved).map((m) => milestoneLine(m, false)),
+    // What is within reach tonight, worked out as the Prep tab's card shows it, numbers and basis included.
+    ...(inReach ? withinReach(inReach) : (records?.next ?? []).filter(involved).map((m) => milestoneLine(m, false))),
     ...(records?.passes ?? [])
       .filter(involved)
       .slice(0, 8)

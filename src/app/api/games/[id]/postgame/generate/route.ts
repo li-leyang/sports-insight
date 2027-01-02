@@ -22,7 +22,9 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export async function POST(request: Request, { params }: RouteContext<"/api/games/[id]/postgame/generate">) {
   const [{ id }, user, supabase] = await Promise.all([params, getAllowedUser(), createClient()]);
   if (!user || !supabase) return json({ error: "not_signed_in" }, 401);
-  const input = generateSchema.safeParse(await request.json().catch(() => ({})));
+  // A body that can't be read is refused, never taken for "write everything": a request cut off on the way (the page
+  // reloaded as PR's pick went out) would otherwise start a run for every player and team, on her quota.
+  const input = generateSchema.safeParse(await request.json().catch(() => undefined));
   if (!input.success || !/^\d{1,20}$/.test(id)) return json({ error: "invalid" }, 400);
   try {
     const [session, live] = await Promise.all([ensureSession(supabase, id), getLiveGameFetched(id)]);

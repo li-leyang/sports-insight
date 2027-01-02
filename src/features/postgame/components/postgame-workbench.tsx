@@ -4,6 +4,7 @@ import { CalendarClock, Check, CircleCheckBig, ClipboardList, Lock, RotateCcw, S
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { LiveAlerts } from "@/features/milestones/components/live-alerts";
 import { useOffline } from "@/features/pwa/offline-status";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -56,10 +57,8 @@ export function PostgameWorkbench({
   configured: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { live, mode, sets, runs, failed, session, setSession, usage, setUsage, check, started } = usePostgame(
-    gameId,
-    initial,
-  );
+  const { live, mode, sets, runs, failed, session, setSession, usage, setUsage, milestones, check, started } =
+    usePostgame(gameId, initial);
   const [ticked, setTicked] = useState(initial.shortlist);
   const [notes, setNotes] = useState<NoteView[]>(initial.notes);
   const [picked, setPicked] = useState<PickedQuestionView[]>(initial.picked);
@@ -424,6 +423,8 @@ export function PostgameWorkbench({
       ) : (
         header
       )}
+      {/* Offline, nothing can be read: no alerts, rather than one loading for good (those read before stay). */}
+      {(milestones || !offline) && <LiveAlerts milestones={milestones} liveAt={live?.fetchedAt} />}
 
       {!configured && (
         <p role="alert" className="rounded-2xl bg-amber-300/10 px-4 py-3 text-sm text-amber-300">

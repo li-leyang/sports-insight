@@ -165,15 +165,21 @@ const rawGameLogEvent = z.object({
   gameDate: z.string(),
   score: z.string().optional(),
   gameResult: z.string().optional(),
+  /** ESPN's note on special games: "NBA Cup Championship", "NBA All-Star - Semifinals ...", "Rescheduled from Jan 11". */
+  eventNote: z.string().optional().catch(undefined),
   opponent: z.object({
     id: z.string(),
-    abbreviation: z.string(),
+    /** Missing for a preseason opponent from outside the league (Melbourne United in October 2025). */
+    abbreviation: z.string().optional(),
     displayName: z.string(),
     logo: z.string().optional(),
   }),
 });
 
-/** `athletes/{id}/gamelog`: this season's games with full box score lines, grouped by season type and month. */
+/**
+ * `athletes/{id}/gamelog` (`?season=<end year>` for an earlier one): a season's games with full box score lines, grouped
+ * by season type and month.
+ */
 export const rawAthleteGameLog = z.object({
   names: z.array(z.string()).default([]),
   events: z.record(z.string(), rawGameLogEvent).default({}),

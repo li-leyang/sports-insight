@@ -1,6 +1,7 @@
 /**
  * The post-game page's data as the server hands it to the browser. Plain types, shared by both.
  */
+import type { LiveMilestones } from "@/features/milestones/api";
 import type { SetCheckpoint } from "./checkpoints";
 import type { PrPick } from "./picks";
 import type { Snapshot } from "./grounding";
@@ -126,6 +127,11 @@ export interface PollResult {
   runs: RunView[];
   /** She has no question runs left: when the next frees up. */
   rateLimitedUntil?: string;
+  /**
+   * Milestones and records the game so far has reached, tied or broken, and what is close
+   * (src/features/milestones). Left out when they took too long this time: the page keeps the last ones.
+   */
+  milestones?: LiveMilestones;
 }
 
 /** Why a request failed, for the page's words. */

@@ -237,6 +237,30 @@ async function sessionId(): Promise<string> {
   return data!.id;
 }
 
+/**
+ * Her session as saved: the team she interviews and PR's picks ("player:team", sorted). The page shows a change at
+ * once; a test reloads only once it is saved, or the reload can drop the save.
+ */
+async function saved() {
+  const { data } = await adminClient()
+    .from("postgame_sessions")
+    .select(
+      "interview_team_id, confirmed_player_id, confirmed_team_id, confirmed_other_player_id, confirmed_other_team_id",
+    )
+    .eq("user_id", userId)
+    .eq("game_id", gameId)
+    .maybeSingle();
+  const picks = [
+    data?.confirmed_player_id && `${data.confirmed_player_id}:${data.confirmed_team_id}`,
+    data?.confirmed_other_player_id && `${data.confirmed_other_player_id}:${data.confirmed_other_team_id}`,
+  ];
+  return { team: data?.interview_team_id, picks: picks.filter(Boolean).sort().join(",") };
+}
+
+/** The answer to the page's next request to write questions (PR's pick's, once saved). */
+const generated = (page: Page) =>
+  page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/postgame/generate"));
+
 /** Her question runs for the game, oldest first. */
 async function runs() {
   const { data } = await adminClient()
@@ -576,6 +600,7 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await which.getByRole("button", { name: away.short }).click();
   await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
   await expect(group(page, away).getByText("Interviewing")).toBeVisible();
+  await expect.poll(async () => (await saved()).team).toBe(away.id);
   await page.reload();
   await expect(which.getByRole("button", { name: away.short })).toHaveAttribute("aria-pressed", "true");
 
@@ -623,7 +648,9 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   // team, unmarked, and the highlight moves. The new pick's questions are this moment's already (the end of Q3):
   // the same moment twice never calls the model.
   await steps.getByRole("button", { name: "Step 3: PR confirms" }).click();
+  let answer = generated(page);
   await steps.getByRole("group", { name: home.short }).getByRole("button", { name: home.players[0].name }).click();
+  expect(await (await answer).json()).toEqual({ current: true });
   await expect(interview.getByRole("article")).toHaveCount(1);
   await expect(interview.getByRole("article").first()).toHaveAccessibleName(home.players[0].name);
   await expect(which.getByRole("button", { name: home.short })).toHaveAttribute("aria-pressed", "true");
@@ -631,6 +658,7 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await expect(group(page, away).getByRole("article", { name: first.name })).toBeVisible();
   await expect(group(page, away).getByRole("article", { name: first.name }).getByText("This interview")).toHaveCount(0);
   await expect(group(page, away).getByRole("article", { name: first.name }).getByRole("listitem")).toHaveCount(6);
+  await expect.poll(saved).toEqual({ team: home.id, picks: `${home.players[0].id}:${home.id}` });
   await page.reload();
   await expect(interview.getByRole("article")).toHaveCount(1);
   expect(await runs()).toHaveLength(before + 1);
@@ -662,7 +690,9 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await expect(interview.getByRole("article")).toHaveCount(2);
   // PR changes its mind on the home team: his place goes to the new pick, and the highlight moves.
   await interview.getByRole("button", { name: `Change the ${home.short} player` }).click();
+  answer = generated(page);
   await steps.getByRole("group", { name: home.short }).getByRole("button", { name: pick.name }).click();
+  expect(await (await answer).json()).toEqual({ current: true });
   await expect(interview.getByRole("article")).toHaveCount(2);
   await expect(interview.getByRole("article").first()).toHaveAccessibleName(pick.name);
   const top = page.getByRole("region", { name: "This interview" });
@@ -671,6 +701,9 @@ test("changes the team and PR's pick at any time, prepares both in a close game,
   await expect(
     group(page, home).getByRole("article", { name: home.players[0].name }).getByText("This interview"),
   ).toHaveCount(0);
+  await expect
+    .poll(async () => (await saved()).picks)
+    .toBe([`${pick.id}:${home.id}`, `${first.id}:${away.id}`].sort().join(","));
   await page.reload();
   await expect(interview.getByRole("article")).toHaveCount(2);
   await expect(playerCard(page, pick.name).getByText("This interview")).toBeVisible();

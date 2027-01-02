@@ -6,7 +6,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { dayIn } from "@/features/calendar/model";
 import { readerTipOff } from "@/features/games/components/game-hero";
+import { gameMilestones } from "@/features/milestones/api";
+import { MilestonesCard, MilestonesCardSkeleton } from "@/features/milestones/components/milestones-card";
 import { GameNotes } from "@/features/player-notes/components/game-notes";
 import { ComingUp, FocusCard } from "@/features/prep/components/prep-tab-parts";
 import { PrepTabHeader } from "@/features/prep/components/prep-tab-header";
@@ -136,6 +139,9 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
         <OfflineCard game={focus.game} covered={focus.covered} />
       </Suspense>
       <ComingUp items={data.comingUp} coversAny={data.coversAny} locale={locale} t={t} />
+      <Suspense key={`milestones-${focus.game.id}`} fallback={<MilestonesCardSkeleton t={t} />}>
+        <FocusMilestones game={focus.game} timeZone={timeZone} />
+      </Suspense>
       <Suspense
         key={focus.game.id}
         fallback={<WorkbenchStandIn game={focus.game} timeZone={timeZone} locale={locale} t={t} />}
@@ -147,6 +153,16 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
       </Suspense>
     </div>
   );
+}
+
+/** Milestones and records within reach in the game for both teams' players, read from ESPN as the page loads. */
+async function FocusMilestones({ game, timeZone }: { game: Game; timeZone: string }) {
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const data = await gameMilestones(game, dayIn(new Date().toISOString(), timeZone)).catch((error: unknown) => {
+    console.error(`Milestones for ${game.id} failed`, error);
+    return undefined;
+  });
+  return <MilestonesCard game={game} data={data} locale={locale} t={t} timeZone={timeZone} />;
 }
 
 /** Her preps for the game: the one asked for open (else the newest), ready to write again. */

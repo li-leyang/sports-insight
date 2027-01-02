@@ -14,6 +14,9 @@
 // (E2E_COUNT_MISMATCH drops one, E2E_FREE_QUOTA is refused for the daily free quota).
 // GET /espn/summary?event=<id> stands in for ESPN's live game (ESPN_LIVE_BASE_URL): a game a test scripted with
 // PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
+// GET /espn/athletes/<id>/<stats|gamelog>[?season=<end year>] stands in for ESPN's player numbers
+// (ESPN_ATHLETES_BASE_URL): a made-up player a test scripted with PUT /_test/athlete/<id> (body:
+// { stats, gamelog: { current, "<end year>": ... } }), else ESPN's own for everyone else.
 // Weather (OPEN_METEO_FORECAST_URL, OPEN_METEO_GEOCODE_URL, NWS_ALERTS_URL): GET /open-meteo/forecast,
 // /open-meteo/geocode and /nws/alerts stand in for Open-Meteo and the National Weather Service. "E2E Snowfield",
 // a made-up town, has heavy snow the day after tomorrow, a big swing in temperature the day after, and a Winter
@@ -391,6 +394,7 @@ async function streamTranslation(res, body, model) {
 }
 
 const ESPN_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary";
+const ESPN_ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
 
 const REDIRECTS = { preview: SEARCH_URL, injuries: FETCH_URL };
 
@@ -614,6 +618,16 @@ export function startMock(port) {
   const requests = [];
   /** Live games the tests scripted, by ESPN event id. */
   const live = new Map();
+  /** Made-up players the tests scripted, by ESPN-style id. */
+  const athletes = new Map();
+  /** Passes a read on to ESPN, as it answered. */
+  const passOn = (res, target) =>
+    fetch(target, { headers: { accept: "application/json" } })
+      .then(async (r) => {
+        res.writeHead(r.status, { "content-type": "application/json" });
+        res.end(await r.text());
+      })
+      .catch(() => res.writeHead(502).end());
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -642,6 +656,31 @@ export function startMock(port) {
     if (scripted && req.method === "DELETE") {
       live.delete(scripted[1]);
       res.end("ok");
+      return;
+    }
+    const athlete = url.pathname.match(/^\/_test\/athlete\/(\d+)$/);
+    if (athlete && req.method === "PUT") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        athletes.set(athlete[1], JSON.parse(raw));
+        res.end("ok");
+      });
+      return;
+    }
+    const read = url.pathname.match(/^\/espn\/athletes\/(\d+)(\/\w+)?$/);
+    if (req.method === "GET" && read) {
+      const scripted = athletes.get(read[1]);
+      if (!scripted) return passOn(res, `${ESPN_ATHLETES}/${read[1]}${read[2] ?? ""}${url.search}`);
+      const part = read[2]?.slice(1);
+      const body =
+        part === "stats"
+          ? scripted.stats
+          : part === "gamelog"
+            ? scripted.gamelog?.[url.searchParams.get("season") ?? "current"]
+            : undefined;
+      res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
+      res.end(JSON.stringify(body ?? { code: 404 }));
       return;
     }
     if (req.method === "GET" && url.pathname === "/espn/summary") {

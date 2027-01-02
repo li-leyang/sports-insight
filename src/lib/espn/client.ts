@@ -51,6 +51,7 @@ import {
   mapLiveGame,
   seasonTotals,
   mapGameLog,
+  mapSeasonTotals,
   mapPlayerDetail,
   mapRoster,
   mapSchedule,
@@ -91,7 +92,9 @@ const SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const STANDINGS = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
 const CORE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba";
 const SEASONS = `${CORE}/seasons`;
-const ATHLETES = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
+/** Players' bio, stats and game logs. `ESPN_ATHLETES_BASE_URL` lets the end-to-end tests stand in for made-up players. */
+const ATHLETES =
+  process.env.ESPN_ATHLETES_BASE_URL || "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes";
 const STORIES = "https://content.core.api.espn.com/v1/sports/news";
 
 class NotFound extends Error {}
@@ -512,6 +515,9 @@ async function cachedCareerTotals(
 
 export const getCareerTotalsFetched = cachedCareerTotals;
 
+/** The regular season's games in a game log; not the play-in, which ESPN calls "2024-25 Play In Regular Season". */
+const REGULAR_SEASON = /^(?!.*play.?in).*regular season/i;
+
 /**
  * A player's regular-season games this season, newest first, for dating record passes (career totals are
  * regular season only). Empty when ESPN has none.
@@ -522,12 +528,45 @@ async function cachedSeasonGameLog(playerId: string): Promise<Fetched<PlayerGame
   cacheTag(`espn:player:${playerId}`);
   if (!/^\d+$/.test(playerId)) return fetchedNow([]);
   const raw = await optional(getJson(`${ATHLETES}/${playerId}/gamelog`, rawAthleteGameLog));
-  return fetchedNow(raw ? mapGameLog(raw, /regular season/i) : []);
+  return fetchedNow(raw ? mapGameLog(raw, REGULAR_SEASON) : []);
 }
 
 export async function getSeasonGameLog(playerId: string): Promise<PlayerGame[]> {
   return (await cachedSeasonGameLog(playerId)).data;
 }
+
+export const getSeasonGameLogFetched = cachedSeasonGameLog;
+
+/**
+ * A player's regular-season games in an earlier season (by end year), newest first, for career highs and streaks
+ * (src/features/milestones). A finished season doesn't change, so it is kept for weeks in the shared cache: a
+ * veteran's twenty seasons are read from ESPN once, not on every new server instance.
+ */
+export async function getPastSeasonGameLog(playerId: string, seasonYear: number): Promise<PlayerGame[]> {
+  "use cache: remote";
+  cacheLife("weeks");
+  cacheTag(`espn:player:${playerId}:log:${seasonYear}`);
+  if (!/^\d+$/.test(playerId)) return [];
+  const raw = await getJson(`${ATHLETES}/${playerId}/gamelog?season=${seasonYear}`, rawAthleteGameLog);
+  return mapGameLog(raw, REGULAR_SEASON);
+}
+
+/**
+ * A player's career regular-season totals from ESPN and each season's (oldest first, with games played), for
+ * milestones: where the career stood before this season, and which seasons to read game logs for.
+ */
+async function cachedCareerSeasons(
+  playerId: string,
+): Promise<Fetched<{ career?: StatLine; seasons: { seasonYear: number; stats: StatLine }[] } | undefined>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`espn:player:${playerId}`);
+  if (!/^\d+$/.test(playerId)) return fetchedNow(undefined);
+  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
+  return fetchedNow(stats && { career: mapCareer(stats).totals, seasons: mapSeasonTotals(stats) });
+}
+
+export const getCareerSeasonsFetched = cachedCareerSeasons;
 
 /** Every rostered player in the league, for search. Built from the 30 team rosters. */
 async function cachedAllPlayers(): Promise<Fetched<PlayerSummary[]>> {

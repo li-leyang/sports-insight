@@ -63,6 +63,20 @@ Scripts share helpers in `scripts/lib/`, cache Wikipedia pages in `.cache/`, and
 - Each box score carries what `src/lib/espn/plays.ts` reads from the play-by-play: lineups, garbage time (as [Cleaning the Glass](https://cleaningtheglass.com/stats/guide/garbage_time) defines it) and stints; a game whose plays don't add up is kept without them.
 - The player profile leaves garbage time out and rates defense half by the box score and half by RAPM (`src/features/stats/rapm.ts`).
 
+## Milestones
+
+`src/features/milestones` works out milestones and records for the players in a game: `model.ts` is the math (unit tested in `tests/unit/milestones-model.test.ts`), `api.ts` the reads, `describe.ts` the words.
+
+- Regular season only, as ESPN's career numbers and the all-time lists count it: playoff, play-in and preseason games, the NBA Cup final and All-Star games are never added, and those games show no milestones.
+- A player's total before a game is ESPN's career total through last season plus this season's games before it from his game log: ESPN's season totals lag the log by a game or two after a game, and this game is never counted twice.
+  When the season's totals and the log don't add up, each line says to check before quoting.
+- Career highs and streaks come from every season's game log (ESPN's `gamelog?season=`, kept for weeks in the shared cache); ESPN's logs for some older seasons miss a few games, so a career high then says it may be higher, and a streak stops at such a season as "at least".
+- Streaks count only games he played, across seasons: 20+, 30+ or 10+ points, 10+ rebounds or assists, double- and triple-doubles, 3+ threes, a made three.
+- Within reach: he has had at least the number needed in one of his last 10 games ("possible"), or his average over them is at least that ("likely"); under 3 recent games, his career average.
+- All-time ranks use the Records page's lists (Wikipedia, with active players live from ESPN); a name ahead who is still active is flagged, since his total can move.
+- During a game the post-game page's checks add the live box score to each player's cached baseline; nothing new is scheduled.
+- No model writes any of it; the prep's grounding gets the same lines.
+
 ## Trending
 
 - Hot lists are read from each platform's public page or feed (`src/features/trending/sources.ts`) with a plain `sports-insight-trending/1.0` User-Agent, at most once a minute.
