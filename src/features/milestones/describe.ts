@@ -5,13 +5,20 @@
  * adds one.
  */
 import { intlLocale, type Locale } from "@/i18n/config";
+import { injuryStatusName, opponentName } from "@/i18n/names";
 import type { Translate } from "@/i18n/translator";
+import { formatDay, seasonLabel } from "@/lib/format";
 import type { Alert, Baseline, CareerStat, High, Item, Stat, Streak } from "./model";
 import { STREAK_STAT } from "./model";
 
 export interface Described {
   text: string;
-  /** What it is measured from, a line each. */
+  /**
+   * The one short line always shown under it, in parts ("生涯 2,208 记三分", "近 10 场场均 1.6 记三分"): the total and
+   * his form, or what tonight needs. The page keeps each part whole and puts a dot between them.
+   */
+  key: string[];
+  /** What it is measured from beyond the key line, a line each: shown on request. */
   basis: string[];
   /** When the numbers may be off: a line each, shown in amber. */
   warnings: string[];
@@ -80,6 +87,27 @@ function totalBasis(stat: CareerStat, b: Baseline, ctx: DescribeContext): string
   return ctx.t(stat === "gp" ? "milestones.basis.totalGames" : "milestones.basis.total", vars);
 }
 
+/** His recent form in a few words: "近 10 场场均 1.6 记三分" / "Last 10: 1.6 3-pointers a game". */
+/** His career total in a few words: "生涯 2,208 记三分" / "Career 2,208 3-pointers". */
+const careerShort = (stat: CareerStat, b: Baseline, ctx: DescribeContext) =>
+  stat === "gp"
+    ? ctx.t("milestones.key.games", { n: count(b.career.gp, ctx.locale) })
+    : ctx.t("milestones.key.career", { total: amount(stat, b.career[stat], ctx) });
+
+function formShort(stat: Stat, b: Baseline, ctx: DescribeContext): string | undefined {
+  const { form } = b;
+  if (!form) return undefined;
+  const avg = ctx.t("milestones.basis.average", {
+    n: count(form.avg[stat], ctx.locale, 1),
+    unit: ctx.t(`milestones.units.${stat}.other`),
+  });
+  if (form.basis === "career" || !form.max) return ctx.t("milestones.basis.formCareer", { avg });
+  return ctx.t("milestones.key.form", { n: form.games, avg });
+}
+
+/** The key line's parts, those there are. */
+const keyLine = (...parts: (string | undefined)[]) => parts.filter((p): p is string => Boolean(p));
+
 function formBasis(stat: Stat, b: Baseline, ctx: DescribeContext): string | undefined {
   const { form } = b;
   if (!form) return undefined;
@@ -96,15 +124,40 @@ function formBasis(stat: Stat, b: Baseline, ctx: DescribeContext): string | unde
 }
 
 function highBasis(high: High, ctx: DescribeContext): string {
-  const vars = { date: gameDay(high.date, ctx.locale), opponent: high.opponent ?? "-", times: high.times };
+  const vars = { date: gameDay(high.date, ctx.locale), opponent: highOpponent(high, ctx), times: high.times };
   const when = high.times > 1 ? ctx.t("milestones.basis.highTimes", vars) : ctx.t("milestones.basis.highWhen", vars);
   return ctx.t("milestones.basis.high", { when });
 }
 
-function boardBasis(board: { source: string; asOf?: string }, ctx: DescribeContext): string {
+/** The team a high came against, in the page's language: "活塞" / "Pistons". */
+function highOpponent(high: High, ctx: DescribeContext): string {
+  if (!high.opponent) return "-";
+  return opponentName({ id: high.opponentId, abbreviation: high.opponent, name: high.opponentName }, ctx.locale);
+}
+
+/** When a high came, for the key line: "2026年12月12日对阵开拓者". */
+const highWhen = (high: High, ctx: DescribeContext) =>
+  ctx.t("milestones.basis.highWhen", { date: gameDay(high.date, ctx.locale), opponent: highOpponent(high, ctx) });
+
+/**
+ * Where an all-time list is from: Wikipedia's (English) page by its title on the English page, by the list it is
+ * on the Chinese one, as of its date; or added up from ESPN since a season.
+ */
+function boardBasis(
+  stat: Stat,
+  board: { source: string; asOf?: string; since?: number },
+  ctx: DescribeContext,
+): string {
+  const list = ctx.t(`milestones.board.${stat}`);
+  if (board.source === "ESPN")
+    return ctx.t("milestones.basis.boardEspn", { board: list, season: seasonLabel(board.since ?? 2001) });
   return board.asOf
-    ? ctx.t("milestones.basis.board", { title: board.source, date: board.asOf })
-    : ctx.t("milestones.basis.boardNoDate", { title: board.source });
+    ? ctx.t("milestones.basis.board", {
+        title: board.source,
+        board: list,
+        date: formatDay(board.asOf, ctx.locale, { weekday: undefined, year: "numeric" }),
+      })
+    : ctx.t("milestones.basis.boardNoDate", { title: board.source, board: list });
 }
 
 /** The warnings every line of a player's shares: ESPN's totals and game log disagreeing, or still catching up. */
@@ -136,6 +189,7 @@ export function describeItem(
   const basis: string[] = [];
   const warnings: string[] = [];
   let text: string;
+  let key: string[] = [];
   switch (item.kind) {
     case "threshold": {
       text =
@@ -148,6 +202,7 @@ export function describeItem(
             });
       basis.push(totalBasis(item.stat, b, ctx));
       if (item.stat !== "gp") basis.push(formBasis(item.stat, b, ctx) ?? "");
+      key = keyLine(careerShort(item.stat, b, ctx), item.stat === "gp" ? undefined : formShort(item.stat, b, ctx));
       break;
     }
     case "rank": {
@@ -165,7 +220,8 @@ export function describeItem(
           : t("milestones.basis.tie", { tie: amount(item.stat, item.needed - 1, ctx), other });
       basis.push(`${totalBasis(item.stat, b, ctx)}; ${tie}`);
       basis.push(formBasis(item.stat, b, ctx) ?? "");
-      basis.push(boardBasis(item.board, ctx));
+      basis.push(boardBasis(item.stat, item.board, ctx));
+      key = keyLine(careerShort(item.stat, b, ctx), formShort(item.stat, b, ctx));
       if (item.other.active) warnings.push(t("milestones.basis.otherActive", { other }));
       break;
     }
@@ -177,13 +233,12 @@ export function describeItem(
         n: item.streak.length,
       });
       const need = STREAK_STAT[item.streak.key];
-      basis.push(
-        need
-          ? t("milestones.basis.streakNext", { needed: amount(need.stat, need.needs, ctx) })
-          : t("milestones.basis.streakNextAny", { cond, n: item.streak.length + 1 }),
-      );
+      const next = need
+        ? t("milestones.basis.streakNext", { needed: amount(need.stat, need.needs, ctx) })
+        : t("milestones.basis.streakNextAny", { cond, n: item.streak.length + 1 });
       basis.push(t("milestones.basis.streak"));
       if (need) basis.push(formBasis(need.stat, b, ctx) ?? "");
+      key = keyLine(next, need && formShort(need.stat, b, ctx));
       break;
     }
     case "high": {
@@ -194,13 +249,14 @@ export function describeItem(
       basis.push(highBasis(item.high, ctx));
       basis.push(formBasis(item.stat, b, ctx) ?? "");
       if (item.scope === "career" && !b.complete) warnings.push(t("milestones.basis.incomplete"));
+      key = keyLine(highWhen(item.high, ctx), formShort(item.stat, b, ctx));
       break;
     }
   }
   const checked = checkLines(b, ctx);
-  if (injury) warnings.push(t("milestones.basis.injury", { status: injury }));
+  if (injury) warnings.push(t("milestones.basis.injury", { status: injuryStatusName(injury, ctx.locale) }));
   basis.push(...checked.basis, t("milestones.basis.asOf", { time: readAt(fetchedAt, ctx.locale, ctx.timeZone) }));
-  return { text, basis: basis.filter(Boolean), warnings: [...warnings, ...checked.warnings] };
+  return { text, key, basis: basis.filter(Boolean), warnings: [...warnings, ...checked.warnings] };
 }
 
 /** One alert during the game, with its basis. */
@@ -210,6 +266,7 @@ export function describeAlert(alert: Alert, b: Baseline, fetchedAt: string, ctx:
   const basis: string[] = [];
   const warnings: string[] = [];
   let text: string;
+  let key: string[] = [];
   switch (alert.kind) {
     case "threshold": {
       const vars = {
@@ -223,8 +280,9 @@ export function describeAlert(alert: Alert, b: Baseline, fetchedAt: string, ctx:
           ? t("milestones.alert.gamesReached", vars)
           : t(alert.status === "reached" ? "milestones.alert.reached" : "milestones.alert.thresholdNear", vars);
       basis.push(totalBasis(alert.stat, b, ctx));
-      if (alert.stat !== "gp")
-        basis.push(t("milestones.basis.now", { total: amount(alert.stat, alert.total, ctx), tonight: vars.tonight }));
+      if (alert.stat !== "gp") {
+        key = [t("milestones.basis.now", { total: amount(alert.stat, alert.total, ctx), tonight: vars.tonight })];
+      } else key = [careerShort("gp", b, ctx)];
       break;
     }
     case "rank": {
@@ -244,14 +302,17 @@ export function describeAlert(alert: Alert, b: Baseline, fetchedAt: string, ctx:
             : "milestones.alert.rankNear",
         vars,
       );
-      basis.push(totalBasis(alert.stat, b, ctx));
-      basis.push(
+      key = [
         t("milestones.basis.now", {
           total: amount(alert.stat, alert.total, ctx),
           tonight: amount(alert.stat, alert.tonight, ctx),
         }),
+      ];
+      basis.push(totalBasis(alert.stat, b, ctx));
+      basis.push(
+        t("milestones.basis.otherTotal", { other, total: amount(alert.stat, alert.other.total, ctx) }),
+        boardBasis(alert.stat, alert.board, ctx),
       );
-      basis.push(`${other}: ${amount(alert.stat, alert.other.total, ctx)}. ${boardBasis(alert.board, ctx)}`);
       if (alert.other.active) warnings.push(t("milestones.basis.otherActive", { other }));
       break;
     }
@@ -273,6 +334,11 @@ export function describeAlert(alert: Alert, b: Baseline, fetchedAt: string, ctx:
       );
       basis.push(highBasis(alert.high, ctx));
       if (alert.alsoSeason) basis.push(t("milestones.basis.alsoSeason"));
+      key = [
+        t(alert.status === "broken" ? "milestones.key.oldHigh" : "milestones.key.high", {
+          when: highWhen(alert.high, ctx),
+        }),
+      ];
       if (!alert.complete) warnings.push(t("milestones.basis.incomplete"));
       break;
     }
@@ -293,10 +359,11 @@ export function describeAlert(alert: Alert, b: Baseline, fetchedAt: string, ctx:
                 })
               : t("milestones.alert.streakPending", vars);
       basis.push(t("milestones.basis.streak"));
+      key = [t("milestones.key.streak")];
       break;
     }
   }
   const checked = checkLines(b, ctx);
   basis.push(...checked.basis, t("milestones.basis.asOf", { time: readAt(fetchedAt, ctx.locale, ctx.timeZone) }));
-  return { text, basis: basis.filter(Boolean), warnings: [...warnings, ...checked.warnings] };
+  return { text, key, basis: basis.filter(Boolean), warnings: [...warnings, ...checked.warnings] };
 }

@@ -23,8 +23,10 @@ interface CountedGame {
   gameId: string;
   /** ISO tip-off. */
   date: string;
-  /** The opponent's abbreviation. */
+  /** The opponent's abbreviation, and its ESPN id and full name when the log has them. */
   opponent?: string;
+  opponentId?: string;
+  opponentName?: string;
   line: Line;
 }
 
@@ -33,7 +35,7 @@ export interface LogEntry {
   gameId: string;
   date: string;
   note?: string;
-  opponent: { abbreviation: string };
+  opponent: { id?: string; abbreviation: string; name?: string };
   stats: StatLine;
 }
 
@@ -69,7 +71,18 @@ function countedGames(log: LogEntry[]): CountedGame[] {
     .filter(countsInStats)
     .flatMap((g) => {
       const line = lineOf(g.stats);
-      return line ? [{ gameId: g.gameId, date: g.date, opponent: g.opponent.abbreviation, line }] : [];
+      return line
+        ? [
+            {
+              gameId: g.gameId,
+              date: g.date,
+              opponent: g.opponent.abbreviation,
+              opponentId: g.opponent.id,
+              opponentName: g.opponent.name,
+              line,
+            },
+          ]
+        : [];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -104,7 +117,10 @@ export interface High {
   value: number;
   gameId: string;
   date: string;
+  /** The opponent's abbreviation, and its ESPN id and full name when known: the page names it in its language. */
   opponent?: string;
+  opponentId?: string;
+  opponentName?: string;
   /** Games with exactly this value. */
   times: number;
 }
@@ -116,7 +132,15 @@ function highs(games: CountedGame[]): Partial<Record<Stat, High>> {
     for (const s of STATS) {
       const now = best[s];
       if (!now || g.line[s] > now.value)
-        best[s] = { value: g.line[s], gameId: g.gameId, date: g.date, opponent: g.opponent, times: 1 };
+        best[s] = {
+          value: g.line[s],
+          gameId: g.gameId,
+          date: g.date,
+          opponent: g.opponent,
+          opponentId: g.opponentId,
+          opponentName: g.opponentName,
+          times: 1,
+        };
       else if (g.line[s] === now.value) now.times += 1;
     }
   }
@@ -388,10 +412,12 @@ interface BoardLeader {
 /** An all-time list for one of the six stats. */
 export interface RankBoard {
   stat: Stat;
-  /** Where the list comes from: a Wikipedia page title. */
+  /** Where the list comes from: a Wikipedia page title, or "ESPN" for one added up from ESPN. */
   source: string;
   /** `YYYY-MM-DD`. */
   asOf?: string;
+  /** For a list added up from ESPN: the season (end year) it counts from. */
+  since?: number;
   leaders: BoardLeader[];
 }
 

@@ -12,6 +12,7 @@ import {
 } from "@/features/milestones/model";
 import { en } from "@/i18n/messages/en";
 import { zh } from "@/i18n/messages/zh";
+import { opponentName } from "@/i18n/names";
 import { createTranslator } from "@/i18n/translator";
 
 /**
@@ -393,6 +394,56 @@ describe("describe", () => {
     expect(plain(enText.text)).toBe("LeBron James needs 12 points for 20,000 points in his career");
   });
 
+  it("keeps one short key line in view: the career total and his form", () => {
+    const b = veteran();
+    const item = pregameItems(b, [board]).find((i) => i.kind === "threshold" && i.stat === "pts")!;
+    expect(plain(describeItem(item, b, "2027-01-02T02:32:00.000Z", ctx("zh")).key.join(" · "))).toBe(
+      "生涯 19,988 分 · 近 10 场场均 24.7 分",
+    );
+    expect(plain(describeItem(item, b, "2027-01-02T02:32:00.000Z", ctx("en")).key.join(" · "))).toBe(
+      "Career 19,988 points · Last 10: 24.7 points a game",
+    );
+  });
+
+  it("names the opponent of a high in the page's language, never ESPN's code", () => {
+    const b = veteran();
+    const high = pregameItems(b, [board]).find((i) => i.kind === "high" && i.stat === "tpm")!;
+    const zhText = describeItem(high, b, "2027-01-02T02:32:00.000Z", ctx("zh"));
+    expect(zhText.key.join(" ")).toContain("对阵凯尔特人");
+    expect(zhText.basis.join(" ")).toContain("对阵凯尔特人");
+    const enText = describeItem(high, b, "2027-01-02T02:32:00.000Z", ctx("en"));
+    expect(enText.key.join(" ")).toContain("vs Celtics");
+    for (const line of [...zhText.key, ...zhText.basis, ...enText.key, ...enText.basis])
+      expect(line).not.toMatch(/\bBOS\b/);
+  });
+
+  it("says where an all-time list is from without an English title on the Chinese page, with the date written out", () => {
+    const b = veteran();
+    const rank = pregameItems(b, [board]).find((i) => i.kind === "rank")!;
+    const zhBasis = describeItem(rank, b, "2027-01-02T02:32:00.000Z", ctx("zh")).basis.map(plain);
+    expect(zhBasis).toContain("历史榜：英文维基百科 NBA 历史得分榜，截至 2026年12月27日；在役球员总数为 ESPN 实时数据");
+    expect(zhBasis.join(" ")).not.toMatch(/List of|Wikipedia|2026-12-27/);
+    const enBasis = describeItem(rank, b, "2027-01-02T02:32:00.000Z", ctx("en")).basis.map(plain);
+    expect(enBasis).toContain(
+      'All-time list: Wikipedia, "List of NBA career scoring leaders", as of Dec 27, 2026; active players\' totals live from ESPN',
+    );
+    const espn = describeItem(
+      { ...rank, board: { ...board, source: "ESPN", asOf: undefined, since: 2001 } } as typeof rank,
+      b,
+      "2027-01-02T02:32:00.000Z",
+      ctx("zh"),
+    );
+    expect(espn.basis.map(plain)).toContain("历史榜：2000-01 赛季起的 ESPN 数据累计；在役球员总数为 ESPN 实时数据");
+  });
+
+  it("writes the injury report's status in Chinese", () => {
+    const b = veteran();
+    const item = pregameItems(b, [board]).find((i) => i.kind === "threshold")!;
+    expect(describeItem(item, b, "2027-01-02T02:32:00.000Z", ctx("zh"), "Day-To-Day").warnings).toContain(
+      "伤病报告：每日观察",
+    );
+  });
+
   it("says when the other name on the list is still active, and tonight's line", () => {
     const b = veteran();
     const active: RankBoard = {
@@ -405,5 +456,18 @@ describe("describe", () => {
     const text = describeAlert(passed, b, "2027-01-02T02:32:00.000Z", ctx("zh"));
     expect(plain(text.text)).toBe("勒布朗·詹姆斯超越Kevin Durant，升至历史得分榜第 1 位");
     expect(text.warnings).toEqual(["Kevin Durant仍在役，其总数还会变化"]);
+  });
+});
+
+describe("opponentName", () => {
+  it("is the team's short name by its code, a former franchise's by its name, else the id's, else the code", () => {
+    expect(opponentName({ abbreviation: "UTAH" }, "zh")).toBe("爵士");
+    expect(opponentName({ abbreviation: "NO" }, "en")).toBe("Pelicans");
+    expect(opponentName({ id: "25", abbreviation: "SEA", name: "Seattle SuperSonics" }, "zh")).toBe("西雅图超音速");
+    expect(opponentName({ id: "25", abbreviation: "SEA", name: "Seattle SuperSonics" }, "en")).toBe(
+      "Seattle SuperSonics",
+    );
+    expect(opponentName({ id: "8", abbreviation: "XYZ" }, "zh")).toBe("活塞");
+    expect(opponentName({ abbreviation: "MEL" }, "zh")).toBe("MEL");
   });
 });
