@@ -30,7 +30,9 @@ This page has the one-time setup and the longer procedures.
 
 ## Vercel
 
-1. Create the project with `npx vercel link`, and keep its Git integration disconnected (**Project Settings → Git**), since the Release workflow deploys.
+1. Create the project with `npx vercel link`.
+   The Release workflow is the only thing that deploys production.
+   If the project's Git integration is connected (**Project Settings → Git**), it builds previews for pull requests, and `vercel.json` (`git.deploymentEnabled.main: false`) keeps it from deploying `main` to production behind the Release workflow's migration check.
 2. Add the environment variables from the [README](../README.md#environment-variables) for Production.
 3. Add the Vercel address to Supabase's **Site URL** and **Redirect URLs**.
 4. Create a token at [vercel.com/account/tokens](https://vercel.com/account/tokens), and add the repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (`orgId` and `projectId` from the gitignored `.vercel/project.json`).
