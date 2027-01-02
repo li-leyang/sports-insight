@@ -59,6 +59,22 @@ describe("readDigest", () => {
     });
   });
 
+  it("puts in the site's names for those left in English before checking", () => {
+    const seen: number[] = [];
+    const bullets = readDigest(
+      { bullets: [{ story: "3", zh: "76人对阵国王排除 Jaylen Brown。", en: "The 76ers ruled out Jaylen Brown." }] },
+      entries,
+      (zh, i) => {
+        seen.push(i);
+        return zh.replace(" Jaylen Brown", "杰伦·布朗");
+      },
+    );
+    expect(seen).toEqual([2]);
+    expect(bullets).toEqual([
+      { storyId: "s3", zh: "76人对阵国王排除杰伦·布朗。", en: "The 76ers ruled out Jaylen Brown." },
+    ]);
+  });
+
   it("drops a bullet with a number its story doesn't have, in either language", () => {
     const bullets = readDigest(
       {

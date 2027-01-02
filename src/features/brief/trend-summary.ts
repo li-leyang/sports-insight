@@ -265,7 +265,7 @@ Write what happened, from the facts only:
 - zh: one or two short sentences in Simplified Chinese (at most 70 characters), in the concise style of mainland sports media.
 - en: the same in English, one or two short sentences (at most 220 characters).
 Use only what the facts say. Every number you write must appear in the facts. Never take a number, a quote or a claim from the hot-list words alone. Keep the facts' hedges: a report is "据报道" / "reportedly", not an announcement.
-Name every player and team exactly as the glossary gives them; names not in the glossary stay in English.
+Name every player and team exactly as the glossary gives them; anyone not in the glossary keeps their full English name (never make up a Chinese one).
 If the facts don't say why this trend is hot (they are about something else), answer unclear: true with zh and en "".
 Answer with every trend's key.`;
 
@@ -356,8 +356,15 @@ export function problemOf(zh: string, en: string, trend: TrendFacts): string | u
 
 export type SummaryAnswer = { zh: string; en: string } | { unclear: true };
 
-/** The batch's answers that pass the checks, by trend id, and the ids of those that don't. */
-export function readSummaries(raw: unknown, batch: TrendFacts[]): { ok: Map<string, SummaryAnswer>; bad: string[] } {
+/**
+ * The batch's answers that pass the checks, by trend id, and the ids of those that don't. `fixNames` puts the site's
+ * Chinese names in for those the model left in English (src/i18n/zh-names.ts), before the checks.
+ */
+export function readSummaries(
+  raw: unknown,
+  batch: TrendFacts[],
+  fixNames: (zh: string, index: number) => string = (zh) => zh,
+): { ok: Map<string, SummaryAnswer>; bad: string[] } {
   const answers = new Map<string, { unclear?: unknown; zh?: unknown; en?: unknown }>();
   const list = (raw as { trends?: unknown })?.trends;
   if (Array.isArray(list))
@@ -368,7 +375,7 @@ export function readSummaries(raw: unknown, batch: TrendFacts[]): { ok: Map<stri
     const a = answers.get(String(i + 1));
     if (!a) return void bad.push(trend.id);
     if (a.unclear === true) return void ok.set(trend.id, { unclear: true });
-    const zh = typeof a.zh === "string" ? a.zh.trim() : "";
+    const zh = typeof a.zh === "string" ? fixNames(a.zh.trim(), i) : "";
     const en = typeof a.en === "string" ? a.en.trim() : "";
     if (problemOf(zh, en, trend)) return void bad.push(trend.id);
     ok.set(trend.id, { zh, en });

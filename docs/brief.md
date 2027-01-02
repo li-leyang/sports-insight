@@ -41,6 +41,14 @@ The page reads only the stored rows, so it never waits on a feed.
 - It needs `GEMINI_API_KEY`; without it, or out of free quota, the brief has none.
 - During a [live window](#live-windows) the card waits, the trade marked neither done nor failed, and the first run after the window writes it (a trade stays fresh for a day).
 
+### Chinese names in AI text
+
+- Every Chinese text a model writes uses the site's Chinese names: the headlines, the digest, the trend summaries, the trade cards, the commentators' takes, the prep and the post-game intents and translations.
+- Each request carries a glossary of the names in it (for the takes, every team and the players the episode's title names), and whatever the model still leaves in English is replaced after it answers (`src/i18n/zh-names.ts`, applied through `site-zh-names.ts`).
+- The replacement covers players' and head coaches' full names, teams' full names and nicknames ("Knicks", "Sixers"), and the item's own players' surnames alone when no one else in it shares them; it never touches URLs, English quotes or lines without Chinese (a prep's English questions).
+- It runs again when stored text is read, so what was stored before it shows the same names, without writing anything back.
+- Commentators and reporters have no Chinese names on the site and stay in English.
+
 ### Chinese headlines
 
 - On scheduled news runs, the headlines of the stories News and Today show get a Chinese title and a one- or two-sentence summary (`translate.ts`, `translate-job.ts`), stored with the item (`news_items.title_zh`, `summary_zh`, `zh_model`, migration `0022_news_translations.sql`), so each is translated once.

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { isMissingSchema } from "@/lib/supabase/optional";
 import { isSetCheckpoint, type SetCheckpoint } from "./checkpoints";
@@ -217,6 +218,12 @@ export async function addNote(supabase: Client, sessionId: string, note: Stamped
 
 const checkpointOf = (value: string | null): SetCheckpoint => (value && isSetCheckpoint(value) ? value : "manual");
 
+/** What a question is about, for the site's Chinese names in its intent. */
+const aboutOf = (r: { team_id: string; player_id: string | null }) => ({
+  players: r.player_id ? [r.player_id] : [],
+  teams: [r.team_id],
+});
+
 const setView = (r: Tables<"postgame_question_sets">): QuestionSetView => ({
   id: r.id,
   runId: r.run_id,
@@ -225,7 +232,8 @@ const setView = (r: Tables<"postgame_question_sets">): QuestionSetView => ({
   playerId: r.player_id ?? undefined,
   checkpoint: checkpointOf(r.checkpoint),
   snapshot: r.snapshot as unknown as Snapshot,
-  questions: readQuestions(r.questions),
+  // The intents with the site's Chinese names for any the model left in English (sets written before the glossary).
+  questions: readQuestions(r.questions).map((q) => ({ ...q, intent: siteZhNames(q.intent, aboutOf(r)) })),
   model: r.model ?? undefined,
   createdAt: r.created_at,
 });
@@ -275,7 +283,7 @@ const pickedView = (r: Tables<"postgame_picked_questions">): PickedQuestionView 
   teamId: r.team_id,
   ...(r.player_id && { playerId: r.player_id }),
   question: r.question,
-  intent: r.intent,
+  intent: siteZhNames(r.intent, aboutOf(r)),
   checkpoint: checkpointOf(r.checkpoint),
   snapshot: r.snapshot as unknown as Snapshot,
   pickedAt: r.picked_at,
@@ -452,7 +460,7 @@ const translationView = (r: Tables<"postgame_translations">): TranslationView =>
   paragraphs: Array.isArray(r.paragraphs)
     ? (r.paragraphs as { en?: unknown; zh?: unknown }[]).map((p) => ({
         en: typeof p?.en === "string" ? p.en : "",
-        zh: typeof p?.zh === "string" ? p.zh : "",
+        zh: typeof p?.zh === "string" ? siteZhNames(p.zh, { players: r.player_id ? [r.player_id] : [] }) : "",
       }))
     : [],
   model: r.model ?? undefined,

@@ -98,6 +98,8 @@ export interface GroundingInput {
   /** Players to write a set for (her ticked players, on either team), by id. */
   playerIds: string[];
   notes: StampedNote[];
+  /** The site's Chinese names of the game's players and teams, for the Chinese intents. */
+  chineseNames?: { en: string; zh: string }[];
 }
 
 export interface Grounding {
@@ -112,7 +114,7 @@ export interface Grounding {
 }
 
 /** The data block of the prompt at one moment, for the players and teams to write sets for. */
-export function buildGrounding({ game, teamIds, playerIds, notes }: GroundingInput): Grounding {
+export function buildGrounding({ game, teamIds, playerIds, notes, chineseNames = [] }: GroundingInput): Grounding {
   const moments = readMoments(game);
   const sides = [game.away, game.home];
   const abbr = (id: string) => (id === game.home.teamId ? game.home.abbreviation : game.away.abbreviation);
@@ -215,6 +217,13 @@ export function buildGrounding({ game, teamIds, playerIds, notes }: GroundingInp
   if (teams.length) for (const id of teams) lines.push(`- ${abbr(id)}: ${sideOf(id).name}`);
   else lines.push("(none)");
   lines.push("</team_sets>");
+
+  if (chineseNames.length) {
+    lines.push("");
+    lines.push("<chinese_names>");
+    for (const n of chineseNames) lines.push(`${n.en} = ${n.zh}`);
+    lines.push("</chinese_names>");
+  }
 
   const text = lines.join("\n");
   const latest = moments.runs.at(-1);

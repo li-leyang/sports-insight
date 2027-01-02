@@ -165,7 +165,15 @@ test.describe("today's brief", () => {
     const stephenA = section.getByRole("region", { name: "Stephen A. Smith" });
     await expect(stephenA.getByRole("listitem")).toHaveCount(2);
     const first = stephenA.getByRole("listitem").first();
-    await expect(first).toContainText("Stephen A. Smith 称 LeBron James 为“长青史上最佳”");
+    // Stored as the model wrote it, with English names; shown with the site's Chinese ones (the commentator's stays).
+    await expect(first).toContainText("Stephen A. Smith 称勒布朗·詹姆斯为“长青史上最佳”");
+    await expect(stephenA.getByRole("listitem").nth(1)).toContainText(
+      "Stephen A. Smith 担心76人的阵容深度，但预测只要乔尔·恩比德恢复七成状态，76人就能夺冠。",
+    );
+    await expect(section.getByRole("region", { name: "Brian Windhorst" })).toContainText(
+      "Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约，因为唐斯的身价只升不降。",
+    );
+    await expect(section).not.toContainText("LeBron James");
     await expect(first.locator("blockquote[lang=en]")).toHaveText(
       "“There is no one who has been this great for this long.”",
     );

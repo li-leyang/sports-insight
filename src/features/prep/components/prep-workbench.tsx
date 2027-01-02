@@ -190,6 +190,8 @@ export function PrepWorkbench(props: WorkbenchProps) {
             return { ...v, searches: [...v.searches, event.query] };
           case "reset":
             return { ...v, content: "" };
+          case "content":
+            return { ...v, content: event.text };
           case "sources":
             return { ...v, sources: event.sources, knownUrls: event.knownUrls };
           case "done":

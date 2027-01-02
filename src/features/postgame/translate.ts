@@ -2,6 +2,7 @@ import "server-only";
 
 import { teamName } from "@/i18n/names";
 import { playerZhName } from "@/i18n/player-names";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { geminiClient } from "@/lib/gemini/client";
 import type { LiveGame } from "@/lib/nba/types";
 import { failureCode, tryModels, type Failure, type FailureCode } from "./models";
@@ -93,7 +94,7 @@ export async function translateParagraphs(
           text += delta;
           wrote = true;
           for (const p of readNumbered(text)) {
-            if (p.n >= 1 && p.n <= chunk.length) emit({ type: "text", n: from + p.n - 1, zh: p.text });
+            if (p.n >= 1 && p.n <= chunk.length) emit({ type: "text", n: from + p.n - 1, zh: siteZhNames(p.text) });
           }
         }
         const zh = checkCount(text, chunk.length);
@@ -113,9 +114,11 @@ export async function translateParagraphs(
         ...(tried.failure.code === "provider_quota" && { retryAt: tried.failure.retryAt }),
       };
     }
-    // Each paragraph as checked, in case the stream's last read ran ahead of the final text.
-    tried.value.forEach((zh, i) => emit({ type: "text", n: from + i, zh }));
-    out.push(...tried.value);
+    // Each paragraph as checked, in case the stream's last read ran ahead of the final text, with the site's
+    // Chinese names for any the model left in English.
+    const zh = tried.value.map((p) => siteZhNames(p));
+    zh.forEach((p, i) => emit({ type: "text", n: from + i, zh: p }));
+    out.push(...zh);
     used = tried.model;
     offset += chunk.length;
   }

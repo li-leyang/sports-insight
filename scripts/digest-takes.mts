@@ -94,7 +94,7 @@ function digester() {
   // Gemini Transcribe is on v1beta only.
   const checker = geminiClient({ apiVersion: "v1beta" });
   if (!ai || !checker) throw new Error("Set GEMINI_API_KEY");
-  const { lex, teamOf } = offlineLexicon("data");
+  const { lex, teamOf, names } = offlineLexicon("data");
   const fallback = setting("TAKES_GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK);
   const primary = setting("TAKES_GEMINI_MODEL", DEFAULT_MODEL);
   const check = setting("TAKES_CHECK_MODEL", DEFAULT_CHECK_MODEL);
@@ -120,6 +120,7 @@ function digester() {
         models,
         checkModel: check === "none" ? undefined : check,
         lex,
+        names,
         retryAt: (message) => retryAt(message, Date.now()),
         log: (line) => console.log(`  ${line}`),
       },

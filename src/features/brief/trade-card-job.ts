@@ -9,7 +9,8 @@ import "server-only";
 
 import { capStanding, currentContract } from "@/features/salaries/api";
 import { teamExtra, teamName } from "@/i18n/names";
-import { playerEnName } from "@/i18n/player-names";
+import { playerEnName, playerZhName } from "@/i18n/player-names";
+import { siteZhNames } from "@/i18n/site-zh-names";
 import { liveBusyUntil } from "@/features/schedule/live";
 import { geminiClient } from "@/lib/gemini/client";
 import type { NewsItem, Story } from "./model";
@@ -18,6 +19,7 @@ import { type Writer, setState } from "./store";
 import {
   type CardPlayer,
   type CardTeam,
+  mapCardText,
   parseTradeCard,
   TRADE_CARD_SCHEMA,
   TRADE_CARD_SYSTEM,
@@ -88,6 +90,7 @@ export async function writeTradeCard(
       );
       return {
         name: playerEnName(id) ?? id,
+        zh: playerZhName(id),
         contract: c && [`${money(c.salary)} this season`, ...later].join("; "),
       };
     });
@@ -112,7 +115,9 @@ export async function writeTradeCard(
             abortSignal: AbortSignal.timeout(TIMEOUT_MS),
           },
         });
-        const card = res.text ? parseTradeCard(JSON.parse(res.text), story.teams) : undefined;
+        const parsed = res.text ? parseTradeCard(JSON.parse(res.text), story.teams) : undefined;
+        // The site's names for any the model left in English.
+        const card = parsed && { ...parsed, zh: mapCardText(parsed.zh, (s) => siteZhNames(s, story)) };
         if (!card) {
           await setState(w, "trade-cards", withFailure(cards, story.id));
           return false;

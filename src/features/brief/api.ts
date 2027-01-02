@@ -13,6 +13,8 @@ import type { Piece } from "@/features/transactions/render";
 import type { Locale } from "@/i18n/config";
 import { injuryPartName, injuryStatusName, teamExtra, teamName } from "@/i18n/names";
 import { playerEnName, playerName, playerZhName } from "@/i18n/player-names";
+import { siteZhNames } from "@/i18n/site-zh-names";
+import type { NameContext } from "@/i18n/zh-names";
 import type { Game, Transaction } from "@/lib/nba/types";
 import {
   type InjuryChange,
@@ -24,7 +26,7 @@ import {
 } from "./model";
 import { moveLabel, type MoveLabel } from "./insiders";
 import { moveReport, movesForPrep, type MoveReport } from "./moves";
-import { EMPTY_CARDS, type TradeCard, type TradeCardText } from "./trade-card";
+import { EMPTY_CARDS, mapCardText, type TradeCard, type TradeCardText } from "./trade-card";
 import { rankForReader } from "./rank";
 import { mediaSourceOf, sourceOf } from "./sources";
 import { type ChangeKind, coveredForToday, lastReported, netChanges, orderInjuryTeams, STATUS_ORDER } from "./injuries";
@@ -182,9 +184,10 @@ export async function topStories(locale: Locale, n: number): Promise<StoryView[]
   return Promise.all(ranked.map((s) => storyView(s, locale, mine, brief)));
 }
 
-function analysisOf(card: TradeCard | undefined, locale: Locale): StoryView["analysis"] {
+function analysisOf(card: TradeCard | undefined, locale: Locale, about: NameContext): StoryView["analysis"] {
   if (!card) return undefined;
-  const text = card[locale];
+  // The Chinese card with the site's names for any the model left in English (cards written before the safety net).
+  const text = locale === "zh" ? mapCardText(card.zh, (s) => siteZhNames(s, about)) : card.en;
   return {
     model: card.model,
     summary: text.summary,
@@ -227,6 +230,7 @@ export async function storyView(
     analysis: analysisOf(
       brief.tradeCards.cards.find((c) => c.storyId === s.id),
       locale,
+      s,
     ),
     headline: headline.title,
     zh: locale === "zh" ? headline.zh : undefined,
@@ -515,7 +519,8 @@ export async function commentators(
         url: linkAt(digest.url, take.at),
         time: formatTimestamp(take.at),
         publishedAt: digest.publishedAt,
-        summary: locale === "zh" ? take.zh : take.en,
+        // Digests written before the glossary (or a name the model left in English) get the site's names here.
+        summary: locale === "zh" ? siteZhNames(take.zh, take) : take.en,
         quote: take.quote,
         players: take.players.slice(0, 3).map((id) => person(id, locale, playerEnName(id))),
         teams: take.teams.slice(0, 2).map((id) => ({ id, name: shortTeam(id, locale) })),
@@ -542,10 +547,12 @@ export async function newsDigest(locale: Locale): Promise<DigestView | undefined
   const brief = await storedBrief();
   const d = readDigestState(brief.digestState).digest;
   if (!d) return undefined;
-  const live = new Set(brief.stories.map((s) => s.id));
-  const bullets = d.bullets
-    .filter((b) => live.has(b.storyId))
-    .map((b) => ({ storyId: b.storyId, text: locale === "zh" ? b.zh : b.en }));
+  const live = new Map(brief.stories.map((s) => [s.id, s]));
+  const bullets = d.bullets.flatMap((b) => {
+    const story = live.get(b.storyId);
+    if (!story) return [];
+    return [{ storyId: b.storyId, text: locale === "zh" ? siteZhNames(b.zh, story) : b.en }];
+  });
   return bullets.length ? { at: d.at, model: d.model, bullets } : undefined;
 }
 

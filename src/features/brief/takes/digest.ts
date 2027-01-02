@@ -8,7 +8,8 @@
  * all are, QuotaError says when to come back and the job stops for this run.
  */
 import type { GenerateContentResponse, GoogleGenAI } from "@google/genai";
-import type { Lexicon } from "@/features/trending/match";
+import { type Lexicon, matchNba } from "@/features/trending/match";
+import { glossaryOf, withZhNames, type ZhNames } from "@/i18n/zh-names";
 import { mp3Slice } from "./mp3";
 import { episodePrompt, type EpisodeInfo, SYSTEM_PROMPT, TRANSCRIBE_PROMPT } from "./prompt";
 import { draftTakes, RESPONSE_SCHEMA, type StoredTake } from "./schema";
@@ -37,6 +38,11 @@ export interface DigestOptions {
   /** The model that transcribes a take's moment to check it; none to keep takes unchecked (without quotes). */
   checkModel?: string;
   lex: Lexicon;
+  /**
+   * The site's Chinese names: the glossary the model gets (every team, and the players the title names), and the
+   * names it still left in English in the Chinese summaries (zh-names.ts). None to leave the summaries as written.
+   */
+  names?: ZhNames;
   /** When a quota error doesn't say: in a minute (retryAt in quota.ts decides). */
   retryAt: (message: string) => string;
   log?: (line: string) => void;
@@ -73,6 +79,7 @@ export async function digestEpisode(
   options: DigestOptions,
 ): Promise<Digest> {
   const log = options.log ?? (() => {});
+  const glossary = options.names ? episodeGlossary(episode.title, options.lex, options.names) : [];
   const uploaded = await ai.files.upload({ file: audio.path, config: { mimeType: audio.mimeType } });
   try {
     const file = await whenActive(ai.files, uploaded, options);
@@ -87,7 +94,7 @@ export async function digestEpisode(
               role: "user",
               parts: [
                 { fileData: { fileUri: file.uri, mimeType: file.mimeType ?? audio.mimeType } },
-                { text: episodePrompt(episode) },
+                { text: episodePrompt(episode, glossary) },
               ],
             },
           ],
@@ -169,7 +176,7 @@ export async function digestEpisode(
         players: ids.players,
         teams: ids.teams,
         names: [...draft.players, ...draft.teams].slice(0, 10),
-        zh: draft.zh,
+        zh: options.names ? withZhNames(draft.zh, options.names, ids) : draft.zh,
         en: draft.en,
         ...(verdict.keepQuote && draft.quote && { quote: draft.quote }),
         at: draft.at,
@@ -182,6 +189,12 @@ export async function digestEpisode(
     // Uploads are kept 48 hours otherwise; nothing needs them after this.
     await ai.files.delete({ name: uploaded.name! }).catch(() => {});
   }
+}
+
+/** The glossary for an episode: the players its title names, then every team (a handful of tokens). */
+function episodeGlossary(title: string, lex: Lexicon, names: ZhNames) {
+  const named = matchNba(title, lex, true);
+  return glossaryOf(names, { players: named?.players, teams: [...(named?.teams ?? []), ...names.teams.keys()] });
 }
 
 /** The uploaded file once the API is done processing it. */

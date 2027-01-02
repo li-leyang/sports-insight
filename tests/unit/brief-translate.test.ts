@@ -158,6 +158,19 @@ describe("readTranslations", () => {
     expect(bad).toEqual(["a", "b", "c"]);
   });
 
+  it("puts in the site's names for those left in English before checking", () => {
+    const { ok, bad } = readTranslations(
+      { items: [{ key: "1", title: "Warriors Stephen Curry 将接受膝盖核磁共振检查", summary: "Curry 扭伤膝盖。" }] },
+      batch.slice(0, 1),
+      (zh, i) => {
+        expect(i).toBe(0);
+        return zh.replace("Warriors Stephen Curry ", "勇士斯蒂芬·库里").replace("Curry ", "库里");
+      },
+    );
+    expect(bad).toEqual([]);
+    expect(ok.get("a")).toEqual({ title: "勇士斯蒂芬·库里将接受膝盖核磁共振检查", summary: "库里扭伤膝盖。" });
+  });
+
   it("counts an answer that isn't the JSON asked for against every item", () => {
     expect(readTranslations(undefined, batch).bad).toEqual(["a", "b", "c"]);
     expect(readTranslations({ items: "no" }, batch).bad).toEqual(["a", "b", "c"]);
