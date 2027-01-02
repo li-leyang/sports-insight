@@ -1,6 +1,8 @@
 import "server-only";
 
-import { getLiveGameFetched } from "@/lib/espn/client";
+import { dayIn } from "@/features/calendar/model";
+import { liveMilestones, type LiveMilestones } from "@/features/milestones/api";
+import { getGame, getLiveGameFetched } from "@/lib/espn/client";
 import type { Fetched } from "@/lib/freshness";
 import type { LiveGame } from "@/lib/nba/types";
 import { isClose, latestCheckpoint, type GameClock, type SetCheckpoint } from "./checkpoints";
@@ -110,6 +112,37 @@ export async function scheduleQuestions(
   return { runId: started.id };
 }
 
+/**
+ * How long a check waits for the milestones: a moment, so the check of the game is never held up. The players'
+ * numbers are cached once read; the first time, for a game's two rosters, takes longer, and that work goes on
+ * after the answer, for the next check.
+ */
+const MILESTONES_WAIT_MS = 1_500;
+
+/** The milestones of the game so far, or undefined when they aren't ready within the wait. */
+async function milestonesNow(
+  gameId: string,
+  game: LiveGame,
+  keepAlive: ScheduleOptions["keepAlive"],
+): Promise<LiveMilestones | undefined> {
+  const work = getGame(gameId)
+    .then((scheduled) =>
+      scheduled ? liveMilestones(scheduled, game, dayIn(new Date().toISOString(), "America/New_York")) : undefined,
+    )
+    .catch((error: unknown) => {
+      console.error(`Milestones for ${gameId} failed`, error);
+      return undefined;
+    });
+  keepAlive(work);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), MILESTONES_WAIT_MS);
+  });
+  const result = await Promise.race([work, timeout]);
+  clearTimeout(timer);
+  return result;
+}
+
 /** The teams to prepare now, the interviewed one first (status.ts). */
 export function preparedTeams(game: LiveGame, session: SessionView): string[] {
   return teamsToPrepare(
@@ -136,6 +169,7 @@ export async function checkGame(
   if (!found) return { live: read.data && liveView(read as Fetched<LiveGame>), mode: "single", sets: [], runs: [] };
   let session = found;
   const game = read.data;
+  const milestones = game ? milestonesNow(gameId, game, keepAlive) : undefined;
   let mode = session.mode;
   let rateLimitedUntil: string | undefined;
   if (game) {
@@ -180,6 +214,7 @@ export async function checkGame(
     readRuns(supabase, session.id),
     readUsage(supabase),
   ]);
+  const reached = await milestones;
   return {
     live: game && liveView(read as Fetched<LiveGame>),
     mode,
@@ -188,5 +223,6 @@ export async function checkGame(
     sets,
     runs,
     ...(rateLimitedUntil && { rateLimitedUntil }),
+    ...(reached && { milestones: reached }),
   };
 }

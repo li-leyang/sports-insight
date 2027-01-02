@@ -1323,11 +1323,18 @@ function TileBody({
       </>
     );
   }
-  const scoreText =
-    "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px] @[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl";
+  // A three-digit score (either team's, for the two logos to match) keeps to 10px and closer to its logo in a
+  // phone's tile, where at 11px it would leave the logo too little of the width.
+  const long = (view.away.score ?? 0) >= 100 || (view.home.score ?? 0) >= 100;
+  const scoreText = cn(
+    long ? "text-[10px] tracking-tighter" : "text-[10px] tracking-tight @[2.5rem]/tile:text-[11px]",
+    "@[4.5rem]/tile:text-base @[4.5rem]/tile:tracking-normal @[6.5rem]/tile:text-xl @[7.5rem]/tile:text-2xl",
+  );
   // A tile too narrow for a logo and a score side by side (a small phone's) puts the score under the logo.
-  const row =
-    "flex min-h-0 flex-1 items-center gap-0.5 @[4.5rem]/tile:gap-1 @max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px";
+  const row = cn(
+    "flex min-h-0 flex-1 items-center @[4.5rem]/tile:gap-1 @max-[2.5rem]/tile:flex-col @max-[2.5rem]/tile:gap-px",
+    long ? "gap-px" : "gap-0.5",
+  );
   // A logo takes the row's height and the width the score leaves (stacked over it, the width and what's left).
   const logo = "h-full min-h-0 min-w-0 flex-1 @max-[2.5rem]/tile:h-auto @max-[2.5rem]/tile:w-full";
   return (

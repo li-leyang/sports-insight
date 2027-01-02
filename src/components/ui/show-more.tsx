@@ -53,7 +53,7 @@ export function ShowMore({
                   if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "center" });
                 });
             }}
-            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 select-none hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-white/[0.06] text-sm font-semibold text-white/70 select-none hover:bg-white/10 hover:text-white"
           >
             {open ? less : more}
             <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />

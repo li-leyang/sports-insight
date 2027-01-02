@@ -46,7 +46,19 @@ export function WeatherChipPlaceholder() {
 }
 
 /** Her next game, in a line: who, when (and in Beijing), how long to go, where, the weather and its pregame prep. */
-function NextGame({ game, weather, locale, t }: { game: Game; weather?: ReactNode; locale: Locale; t: Translate }) {
+function NextGame({
+  game,
+  weather,
+  milestones,
+  locale,
+  t,
+}: {
+  game: Game;
+  weather?: ReactNode;
+  milestones?: ReactNode;
+  locale: Locale;
+  t: Translate;
+}) {
   const { date, time } = formatGameTime(game.date, locale, gameTimeZone(game));
   const side = (s: Game["home"]) => (
     <Link href={localePath(locale, `/teams/${s.team.id}`)} className="hover:text-court-300">
@@ -120,6 +132,7 @@ function NextGame({ game, weather, locale, t }: { game: Game; weather?: ReactNod
           <ArrowRight className="size-3.5 shrink-0" />
         </Link>
       </div>
+      {milestones}
     </section>
   );
 }
@@ -132,6 +145,7 @@ function NextGame({ game, weather, locale, t }: { game: Game; weather?: ReactNod
 export function MyDayStrip({
   game,
   weather,
+  milestones,
   travel,
   trips,
   upcoming,
@@ -144,6 +158,8 @@ export function MyDayStrip({
   game?: Game;
   /** The next game's weather chip (`WeatherChip`, or its placeholder while the forecast is read). */
   weather?: ReactNode;
+  /** The next game's milestones in reach (streamed in, the same height loaded or not). */
+  milestones?: ReactNode;
   /** Travel days worked out from her games, for today. */
   travel: CalendarItem[];
   trips: Trip[];
@@ -169,7 +185,7 @@ export function MyDayStrip({
       </div>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {game ? (
-          <NextGame game={game} weather={weather} locale={locale} t={t} />
+          <NextGame game={game} weather={weather} milestones={milestones} locale={locale} t={t} />
         ) : (
           <p className="flex items-center self-stretch rounded-2xl bg-white/[0.04] p-3 text-sm text-white/55 max-sm:hidden">
             {t("today.noNextGameBody")}

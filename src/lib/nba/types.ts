@@ -167,6 +167,8 @@ export interface PlayerGame {
   opponent: { id: TeamId; abbreviation: string; name: string; logo?: string };
   result?: "W" | "L";
   score?: string;
+  /** ESPN's note on a special game, e.g. "NBA Cup Championship" (which doesn't count in the season's stats). */
+  note?: string;
   stats: StatLine;
 }
 

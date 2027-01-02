@@ -243,7 +243,16 @@ function toStatLine(names: string[], values: string[]): StatLine {
   return line;
 }
 
-/** This season's games, newest first. Regular season or playoffs win over preseason. */
+/**
+ * ESPN lists the All-Star games among a player's regular-season games ("NBA All-Star - Semifinals First team to
+ * 40 points wins - Untimed"); they are exhibitions, never in his stats, so they are left out.
+ */
+const ALL_STAR = /all-star/i;
+
+/**
+ * A season's games, newest first (this season's unless the log was read for another). Regular season or playoffs
+ * win over preseason. All-Star games are left out; the NBA Cup final stays, marked by its note.
+ */
 export function mapGameLog(raw: RawAthleteGameLog, only?: RegExp): PlayerGame[] {
   const withGames = raw.seasonTypes.filter((t) => t.categories.some((c) => c.events.length > 0));
   const seasonType = only
@@ -254,7 +263,7 @@ export function mapGameLog(raw: RawAthleteGameLog, only?: RegExp): PlayerGame[] 
     .flatMap((c) => c.events)
     .flatMap((row) => {
       const ev = raw.events[row.eventId];
-      if (!ev) return [];
+      if (!ev || (ev.eventNote && ALL_STAR.test(ev.eventNote))) return [];
       const result = ev.gameResult === "W" || ev.gameResult === "L" ? ev.gameResult : undefined;
       return [
         {
@@ -263,12 +272,13 @@ export function mapGameLog(raw: RawAthleteGameLog, only?: RegExp): PlayerGame[] 
           atVs: ev.atVs === "@" ? "@" : "vs",
           opponent: {
             id: ev.opponent.id,
-            abbreviation: ev.opponent.abbreviation,
+            abbreviation: ev.opponent.abbreviation ?? ev.opponent.displayName,
             name: ev.opponent.displayName,
             logo: ev.opponent.logo,
           },
           result,
           score: ev.score,
+          ...(ev.eventNote && { note: ev.eventNote }),
           stats: toStatLine(raw.names, row.stats),
         } satisfies PlayerGame,
       ];
@@ -310,6 +320,23 @@ export function seasonTotals(raw: RawAthleteStats, year: number): StatLine | und
   };
   const totals = line("totals");
   return totals && { ...totals, ...line("miscellaneous") };
+}
+
+/**
+ * Each season's regular-season totals with its games played, oldest first: the whole season's row (the
+ * combined one when he was traded). Seasons ESPN has no numbers for (before about 1980) aren't there.
+ */
+export function mapSeasonTotals(raw: RawAthleteStats): { seasonYear: number; stats: StatLine }[] {
+  const years = [...new Set(raw.categories.flatMap((c) => c.statistics.map((r) => r.season.year)))].sort(
+    (a, b) => a - b,
+  );
+  return years.flatMap((year) => {
+    const totals = seasonTotals(raw, year);
+    const averages = raw.categories.find((c) => c.name === "averages");
+    const row = averages && wholeSeason(averages.statistics, year);
+    const gamesPlayed = row && averages ? toStatLine(averages.names, row.stats).gamesPlayed : undefined;
+    return totals ? [{ seasonYear: year, stats: { ...totals, gamesPlayed } }] : [];
+  });
 }
 
 /** Career regular-season averages and totals (totals include double-doubles, technicals and the like). */

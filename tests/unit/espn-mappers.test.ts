@@ -10,6 +10,7 @@ import {
   mapSchedule,
   mapSeasonDates,
   mapSeasons,
+  mapSeasonTotals,
   mapSplits,
   mapStandings,
   mapTeamDetail,
@@ -219,5 +220,58 @@ describe("a game from its summary", () => {
   it("gives null, not an error, when the header lacks the time or the teams", () => {
     const bare = { header: { competitions: [{ competitors: [{ id: "1", homeAway: "home" }] }] } };
     expect(mapGameFromSummary("1", rawGameTeams.parse(bare))).toBeNull();
+  });
+});
+
+describe("game logs for milestones", () => {
+  const event = (id: string, note?: string, abbreviation?: string) => ({
+    id,
+    atVs: "vs",
+    gameDate: `2025-02-${id.slice(-2)}T01:00:00.000+00:00`,
+    ...(note && { eventNote: note }),
+    opponent: { id: "2", displayName: "Boston Celtics", ...(abbreviation && { abbreviation }) },
+  });
+  const raw = rawAthleteGameLog.parse({
+    names: ["points"],
+    events: {
+      "1": event("1", undefined, "BOS"),
+      "2": event("2", "NBA All-Star - Semifinals First team to 40 points wins - Untimed"),
+      "3": event("3", "NBA Cup Championship", "BOS"),
+    },
+    seasonTypes: [
+      { displayName: "2024-25 Play In Regular Season", categories: [{ events: [] }] },
+      {
+        displayName: "2024-25 Regular Season",
+        categories: [{ events: ["1", "2", "3"].map((eventId) => ({ eventId, stats: ["20"] })) }],
+      },
+    ],
+  });
+
+  it("leaves out All-Star games, keeps the Cup final with its note, and names an opponent without a code", () => {
+    const games = mapGameLog(raw, /^(?!.*play.?in).*regular season/i);
+    expect(games.map((g) => [g.gameId, g.note])).toEqual([
+      ["3", "NBA Cup Championship"],
+      ["1", undefined],
+    ]);
+  });
+
+  it("reads each season's totals with its games played", () => {
+    const seasons = mapSeasonTotals(
+      rawAthleteStats.parse({
+        categories: [
+          {
+            name: "averages",
+            names: ["gamesPlayed", "avgPoints"],
+            statistics: [{ season: { year: 2025, displayName: "2024-25" }, stats: ["67", "30.4"] }],
+          },
+          {
+            name: "totals",
+            names: ["points"],
+            statistics: [{ season: { year: 2025, displayName: "2024-25" }, stats: ["2,036"] }],
+          },
+        ],
+      }),
+    );
+    expect(seasons).toEqual([{ seasonYear: 2025, stats: { points: "2,036", gamesPlayed: "67" } }]);
   });
 });

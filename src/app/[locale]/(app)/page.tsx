@@ -28,6 +28,8 @@ import { AddEventButton } from "@/features/calendar/components/add-event-button"
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
+import { gameMilestones } from "@/features/milestones/api";
+import { TodayMilestones, TodayMilestonesSkeleton } from "@/features/milestones/components/today-milestones";
 import { SearchBox } from "@/features/players/components/search-box";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
@@ -273,6 +275,13 @@ function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>
           </Suspense>
         )
       }
+      milestones={
+        nextGame && (
+          <Suspense fallback={<TodayMilestonesSkeleton t={t} />}>
+            <NextGameMilestones game={nextGame} today={today} />
+          </Suspense>
+        )
+      }
       travel={data.travelToday}
       trips={data.trips}
       upcoming={data.upcoming}
@@ -288,6 +297,16 @@ function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>
       t={t}
     />
   );
+}
+
+/** The next game's milestones in reach, in two lines; all of them are on the Prep tab. */
+async function NextGameMilestones({ game, today }: { game: Game; today: string }) {
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const data = await gameMilestones(game, today).catch((error: unknown) => {
+    console.error(`Milestones for ${game.id} failed`, error);
+    return undefined;
+  });
+  return <TodayMilestones data={data} gameId={game.id} locale={locale} t={t} />;
 }
 
 /** The forecast for the game's day where it is played; nothing when there is none. */
