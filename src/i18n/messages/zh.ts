@@ -645,6 +645,7 @@ export const zh: Messages = {
       highsRegular: "常规赛",
       highsPlayoffs: "季后赛",
       times: "{n}次",
+      threes: "三分命中",
       highsNote: "来自ESPN逐场数据；并列时显示最近一场。",
       highsMissing: "部分赛季的逐场数据未能读取，个别最高纪录可能缺失。",
     },
@@ -726,7 +727,6 @@ export const zh: Messages = {
     threeShort: "三分",
     ftShort: "罚球",
     madeAttempted: "场均 {attempted} 投 {made} 中",
-    threesMade: "三分命中",
     threesMadeShort: "三分中",
   },
   calendar: {

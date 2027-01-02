@@ -663,6 +663,7 @@ export const en = {
       highsRegular: "Regular season",
       highsPlayoffs: "Playoffs",
       times: "{n} times",
+      threes: "Threes",
       highsNote: "From ESPN's game logs; a tie shows the latest game.",
       highsMissing: "Some seasons' game logs couldn't be read, so a high may be missing.",
     },
@@ -744,7 +745,6 @@ export const en = {
     threeShort: "3PT",
     ftShort: "FT",
     madeAttempted: "{made} of {attempted} per game",
-    threesMade: "3-pointers made",
     threesMadeShort: "3PM",
   },
   calendar: {

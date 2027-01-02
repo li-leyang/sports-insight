@@ -151,7 +151,7 @@ const HIGH_LABELS: Record<CareerHigh["stat"], Parameters<Translate>[0]> = {
   assists: "stats.assists",
   steals: "stats.steals",
   blocks: "stats.blocks",
-  threesMade: "stats.threesMade",
+  threesMade: "player.careerCard.threes",
 };
 
 /** His best game in each stat, regular season and playoffs, each with the game (linked) it came in. */
