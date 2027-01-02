@@ -6,7 +6,7 @@ const names = buildZhNames({
   players: [
     { id: "1966", en: "LeBron James", zh: "勒布朗·詹姆斯", current: true },
     { id: "3059318", en: "Joel Embiid", zh: "乔尔·恩比德", current: true },
-    { id: "3136195", en: "Karl-Anthony Towns", zh: "科尔-安东尼·唐斯", current: true },
+    { id: "3136195", en: "Karl-Anthony Towns", zh: "卡尔-安东尼·唐斯", current: true },
     { id: "3945274", en: "Luka Dončić", zh: "卢卡·东契奇", current: true },
     { id: "4277905", en: "Jaren Jackson Jr.", zh: "小贾伦·杰克逊", current: true },
     { id: "1", en: "Gary Payton", zh: "加里·佩顿", current: false, fame: 60 },
@@ -40,7 +40,7 @@ describe("withZhNames", () => {
       "Stephen A. Smith 担心76人的阵容深度，但预测只要乔尔·恩比德恢复七成状态，76人就能夺冠。",
     );
     expect(zh("Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约")).toBe(
-      "Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约",
+      "Brian Windhorst 认为尼克斯必须接受卡尔-安东尼·唐斯的续约",
     );
     expect(zh("New York Knicks 与 Philadelphia 76ers 达成交易")).toBe("纽约尼克斯与费城76人达成交易");
     expect(zh("Sixers 和 Trail Blazers 都有意")).toBe("76人和开拓者都有意");
@@ -90,7 +90,7 @@ describe("withZhNames", () => {
     const take = { players: ["3136195"], teams: ["18"] };
     expect(
       zh("Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约，因为 Towns 的身价只升不降。", take),
-    ).toBe("Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约，因为唐斯的身价只升不降。");
+    ).toBe("Brian Windhorst 认为尼克斯必须接受卡尔-安东尼·唐斯的续约，因为唐斯的身价只升不降。");
     // Without the item's players, a bare surname stays.
     expect(zh("因为 Towns 的身价只升不降")).toBe("因为 Towns 的身价只升不降");
     // Two Currys in the item: "Curry" alone could be either; first names still tell them apart.
@@ -152,7 +152,7 @@ describe("the site's names", () => {
     const text =
       "Stephen A. Smith 称 LeBron James 为“长青史上最佳”；Brian Windhorst 认为 Knicks 必须接受 Karl-Anthony Towns 的续约，Philadelphia 76ers 和 Sixers 也在看，Steve Kerr 表示支持。";
     expect(siteZhNames(text)).toBe(
-      "Stephen A. Smith 称勒布朗·詹姆斯为“长青史上最佳”；Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约，费城76人和76人也在看，史蒂夫·科尔表示支持。",
+      "Stephen A. Smith 称勒布朗·詹姆斯为“长青史上最佳”；Brian Windhorst 认为尼克斯必须接受卡尔-安东尼·唐斯的续约，费城76人和76人也在看，史蒂夫·科尔表示支持。",
     );
     expect(siteZhNames("Michael Jordan 和 Shai Gilgeous-Alexander")).toBe("迈克尔·乔丹和谢伊·吉尔杰斯-亚历山大");
   });

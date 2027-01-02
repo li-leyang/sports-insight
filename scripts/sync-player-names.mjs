@@ -6,6 +6,8 @@
  *   1. wiki     - the player's Chinese Wikipedia article title, as mainland (zh-cn) readers see it.
  *   2. wikidata - the player's Chinese label on Wikidata, converted the same way.
  *   3. ai       - data/players-zh-ai.json, curated AI translations in the Xinhua transliteration style.
+ * data/players-zh-overrides.json replaces a sourced name that is wrong or not the one mainland media use
+ * (Karl-Anthony Towns is 卡尔-安东尼·唐斯, not Wikipedia's 科尔-安东尼·唐斯); it beats every source.
  * Players are matched by ESPN id through Wikidata property P3685, so accents and name changes don't matter.
  *
  * "As mainland readers see it" means Wikipedia's own conversion rules (see scripts/lib/zh-names.mjs).
@@ -19,6 +21,7 @@ import { zhNamer } from "./lib/zh-names.mjs";
 
 const OUT = new URL("../data/players-zh.json", import.meta.url);
 const AI = new URL("../data/players-zh-ai.json", import.meta.url);
+const OVERRIDES = new URL("../data/players-zh-overrides.json", import.meta.url);
 const USER_AGENT = "sports-insight-name-sync/1.0";
 const rawPage = wikiReader({
   lang: "zh",
@@ -56,6 +59,7 @@ const ids = [...players.keys()].sort((a, b) => Number(a) - Number(b));
 console.log(`${ids.length} rostered players`);
 const found = await wikidata(ids);
 const ai = JSON.parse(await readFile(AI, "utf8").catch(() => "{}"));
+const overrides = JSON.parse(await readFile(OVERRIDES, "utf8").catch(() => "{}")).overrides ?? {};
 
 const out = {};
 const missing = [];
@@ -63,7 +67,9 @@ for (const id of ids) {
   const en = players.get(id);
   const wd = found.get(id);
   let entry;
-  if (wd?.title) {
+  if (overrides[id]) {
+    entry = { zh: overrides[id], source: "override" };
+  } else if (wd?.title) {
     entry = { zh: await zh.fromArticle(wd.title), source: "wiki" };
   } else if (wd?.label) {
     entry = { zh: await zh.fromLabel(wd.label), source: "wikidata" };
@@ -73,6 +79,14 @@ for (const id of ids) {
   if (entry?.zh) out[id] = { en, ...entry };
   else missing.push(`${id}\t${en}`);
   process.stdout.write(".");
+}
+
+// Players off every roster now (free agents, retired this season) keep the name they had: news and takes still
+// name them, and their Chinese name doesn't change. An override still wins.
+const previous = JSON.parse(await readFile(OUT, "utf8").catch(() => "{}")).players ?? {};
+for (const [id, entry] of Object.entries(previous)) {
+  if (out[id]) continue;
+  out[id] = overrides[id] ? { ...entry, zh: overrides[id], source: "override" } : entry;
 }
 
 const counts = Object.values(out).reduce((acc, p) => ({ ...acc, [p.source]: (acc[p.source] ?? 0) + 1 }), {});

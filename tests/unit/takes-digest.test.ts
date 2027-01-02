@@ -117,12 +117,12 @@ describe("digesting an episode", () => {
     const { ai, prompts } = fake();
     const digest = await digestEpisode(ai, EPISODE, AUDIO, { ...options(["gemini-helium"]), names: zhNames });
     // The title names Towns ("KAT") and the Knicks; every team is in the glossary.
-    expect(prompts[0]).toContain("Karl-Anthony Towns = 科尔-安东尼·唐斯");
+    expect(prompts[0]).toContain("Karl-Anthony Towns = 卡尔-安东尼·唐斯");
     expect(prompts[0]).toContain("New York Knicks = 纽约尼克斯 (alone: Knicks = 尼克斯)");
     expect(prompts[0]).toContain("Philadelphia 76ers = 费城76人 (alone: 76ers = 76人)");
     // The model still left them in English: the site's names go in; the commentator and the quote stay English.
     expect(digest.takes[0]).toMatchObject({
-      zh: "Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约。",
+      zh: "Brian Windhorst 认为尼克斯必须接受卡尔-安东尼·唐斯的续约。",
       en: "Brian Windhorst says the Knicks had to accept Karl-Anthony Towns' extension.",
       quote: "With all due respect, the Knicks had to accept this deal.",
     });

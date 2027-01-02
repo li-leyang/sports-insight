@@ -171,7 +171,7 @@ test.describe("today's brief", () => {
       "Stephen A. Smith 担心76人的阵容深度，但预测只要乔尔·恩比德恢复七成状态，76人就能夺冠。",
     );
     await expect(section.getByRole("region", { name: "Brian Windhorst" })).toContainText(
-      "Brian Windhorst 认为尼克斯必须接受科尔-安东尼·唐斯的续约，因为唐斯的身价只升不降。",
+      "Brian Windhorst 认为尼克斯必须接受卡尔-安东尼·唐斯的续约，因为唐斯的身价只升不降。",
     );
     await expect(section).not.toContainText("LeBron James");
     await expect(first.locator("blockquote[lang=en]")).toHaveText(

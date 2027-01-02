@@ -73,7 +73,7 @@ describe("Chinese player names", () => {
     const toSimplified = OpenCC.Converter({ from: "t", to: "cn" });
     expect(players.length).toBeGreaterThan(400);
     for (const p of players) {
-      expect(["wiki", "wikidata", "ai"]).toContain(p.source);
+      expect(["wiki", "wikidata", "ai", "override"]).toContain(p.source);
       expect(p.zh).toMatch(/^[一-鿿A-Z·\-]+$/);
       expect(toSimplified(p.zh), `${p.en} should be in Simplified Chinese`).toBe(p.zh);
     }

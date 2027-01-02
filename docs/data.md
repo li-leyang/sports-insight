@@ -26,21 +26,21 @@
 
 Scripts share helpers in `scripts/lib/`, cache Wikipedia pages in `.cache/`, and write `fetchedAt` (the oldest source read) into each file.
 
-| File                                                | Script              | Source and notes                                                                                           |
-| --------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `players-zh.json`                                   | `sync:names`        | Chinese Wikipedia (zh-cn), then Wikidata, then `players-zh-ai.json`; lists players still missing           |
-| `player-countries.json`                             | `sync:countries`    | Wikidata: the country played for, then citizenship; the app falls back to ESPN                             |
-| `player-honors.json`                                | `sync:honors`       | English Wikipedia infoboxes; the app adds ESPN's live awards                                               |
-| `team-coaches.json`                                 | `sync:coaches`      | Wikipedia roster templates; Chinese names with gaps and fixes in `coaches-zh-ai.json`                      |
-| `team-owners.json`                                  | `sync:owners`       | Wikipedia infoboxes; stops on an owner field it can't read (`scripts/lib/owners.mjs`), `owners-zh-ai.json` |
-| `social-accounts.json`                              | `sync:social`       | Wikidata Instagram, X and Weibo ids, and NBA.com team pages; ambiguous accounts are left out               |
-| `players-all-time.json`, `players-former-wiki.json` | `sync:all-time`     | Wikidata players with an ESPN id, ranked by Wikipedia languages, and infoboxes for notable players         |
-| `nba-records.json`                                  | `sync:records`      | Wikipedia leader lists; double-doubles and flagrant fouls added up from ESPN since 2000-01                 |
-| `team-records.json`                                 | `sync:team-records` | Wikipedia team records, chosen by hand in `team-records-chosen.json`                                       |
-| `team-history.json`                                 | `sync:history`      | Each team's "List of seasons" page; checks one champion and a full bracket per season                      |
-| `transactions/<year>.json`                          | `sync:transactions` | ESPN's notes for the four finished years in the feed; `--year 2025` redoes one year                        |
-| `salaries/<end year>.json`                          | `sync:salaries`     | [ESPN NBA salaries](https://www.espn.com/nba/salaries), five seasons                                       |
-| `contracts.json`                                    | `sync:contracts`    | [Basketball-Reference payrolls](https://www.basketball-reference.com/contracts/), cached 12 hours          |
+| File                                                | Script              | Source and notes                                                                                                                                               |
+| --------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `players-zh.json`                                   | `sync:names`        | `players-zh-overrides.json` first, then Chinese Wikipedia (zh-cn), Wikidata, `players-zh-ai.json`; keeps players off every roster; lists players still missing |
+| `player-countries.json`                             | `sync:countries`    | Wikidata: the country played for, then citizenship; the app falls back to ESPN                                                                                 |
+| `player-honors.json`                                | `sync:honors`       | English Wikipedia infoboxes; the app adds ESPN's live awards                                                                                                   |
+| `team-coaches.json`                                 | `sync:coaches`      | Wikipedia roster templates; Chinese names with gaps and fixes in `coaches-zh-ai.json`                                                                          |
+| `team-owners.json`                                  | `sync:owners`       | Wikipedia infoboxes; stops on an owner field it can't read (`scripts/lib/owners.mjs`), `owners-zh-ai.json`                                                     |
+| `social-accounts.json`                              | `sync:social`       | Wikidata Instagram, X and Weibo ids, and NBA.com team pages; ambiguous accounts are left out                                                                   |
+| `players-all-time.json`, `players-former-wiki.json` | `sync:all-time`     | Wikidata players with an ESPN id, ranked by Wikipedia languages, and infoboxes for notable players                                                             |
+| `nba-records.json`                                  | `sync:records`      | Wikipedia leader lists; double-doubles and flagrant fouls added up from ESPN since 2000-01                                                                     |
+| `team-records.json`                                 | `sync:team-records` | Wikipedia team records, chosen by hand in `team-records-chosen.json`                                                                                           |
+| `team-history.json`                                 | `sync:history`      | Each team's "List of seasons" page; checks one champion and a full bracket per season                                                                          |
+| `transactions/<year>.json`                          | `sync:transactions` | ESPN's notes for the four finished years in the feed; `--year 2025` redoes one year                                                                            |
+| `salaries/<end year>.json`                          | `sync:salaries`     | [ESPN NBA salaries](https://www.espn.com/nba/salaries), five seasons                                                                                           |
+| `contracts.json`                                    | `sync:contracts`    | [Basketball-Reference payrolls](https://www.basketball-reference.com/contracts/), cached 12 hours                                                              |
 
 - For the current season, players are placed on their current ESPN roster and `contracts.json` counts the cap the NBA's way (no two-way contracts, dead money stays with the waiving team).
 

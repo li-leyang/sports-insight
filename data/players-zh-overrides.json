@@ -1,0 +1,6 @@
+{
+  "$comment": "Curated: ESPN player id to the Simplified Chinese name mainland media use, where the sourced name (Chinese Wikipedia, Wikidata) differs. Read by `npm run sync:names`, which gives these priority over every source.",
+  "overrides": {
+    "3136195": "卡尔-安东尼·唐斯"
+  }
+}
