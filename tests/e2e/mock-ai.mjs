@@ -22,7 +22,9 @@
 // PUT /_test/live/<id> (the summary JSON as the body), else ESPN's own.
 // GET /espn/athletes/<id>/<stats|gamelog>[?season=<end year>] stands in for ESPN's player numbers
 // (ESPN_ATHLETES_BASE_URL): a made-up player a test scripted with PUT /_test/athlete/<id> (body:
-// { stats, gamelog: { current, "<end year>": ... } }), else ESPN's own for everyone else.
+// { stats, gamelog: { current, "<end year>": ... } }), else ESPN's own for everyone else. PUT /_test/athlete-delay/<id>
+// (body: { ms }) makes a real player's career numbers (/stats) that much slower to come, as ESPN's are on a bad day;
+// DELETE undoes it.
 // Weather (OPEN_METEO_FORECAST_URL, OPEN_METEO_GEOCODE_URL, NWS_ALERTS_URL): GET /open-meteo/forecast,
 // /open-meteo/geocode and /nws/alerts stand in for Open-Meteo and the National Weather Service. "E2E Snowfield",
 // a made-up town, has heavy snow the day after tomorrow, a big swing in temperature the day after, and a Winter
@@ -808,6 +810,8 @@ export function startMock(port) {
   const live = new Map();
   /** Made-up players the tests scripted, by ESPN-style id. */
   const athletes = new Map();
+  /** How long real players' career numbers take to come, by ESPN id, when a test made them slow. */
+  const slow = new Map();
   /** Passes a read on to ESPN, as it answered. */
   const passOn = (res, target) =>
     fetch(target, { headers: { accept: "application/json" } })
@@ -858,10 +862,30 @@ export function startMock(port) {
       });
       return;
     }
+    const delay = url.pathname.match(/^\/_test\/athlete-delay\/(\d+)$/);
+    if (delay && req.method === "PUT") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        slow.set(delay[1], Number(JSON.parse(raw).ms));
+        res.end("ok");
+      });
+      return;
+    }
+    if (delay && req.method === "DELETE") {
+      slow.delete(delay[1]);
+      res.end("ok");
+      return;
+    }
     const read = url.pathname.match(/^\/espn\/athletes\/(\d+)(\/\w+)?$/);
     if (req.method === "GET" && read) {
       const scripted = athletes.get(read[1]);
-      if (!scripted) return passOn(res, `${ESPN_ATHLETES}/${read[1]}${read[2] ?? ""}${url.search}`);
+      const target = `${ESPN_ATHLETES}/${read[1]}${read[2] ?? ""}${url.search}`;
+      if (!scripted && read[2] === "/stats" && slow.has(read[1])) {
+        setTimeout(() => passOn(res, target), slow.get(read[1]));
+        return;
+      }
+      if (!scripted) return passOn(res, target);
       const part = read[2]?.slice(1);
       const body =
         part === "stats"

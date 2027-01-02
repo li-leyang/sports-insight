@@ -79,6 +79,7 @@ export const zh: Messages = {
     tryAgain: "重试",
     somethingWrong: "出了点问题",
     somethingWrongBody: "暂时无法加载，请检查网络后重试。",
+    sectionFailed: "这一部分暂时无法加载。",
     notFound: "找不到这个页面",
     goHome: "回到今日速览",
     optional: "选填",
@@ -106,6 +107,7 @@ export const zh: Messages = {
     homeShort: "主",
     awayShort: "客",
     noGamesToday: "今天没有 NBA 比赛",
+    scoresUnread: "暂时读不到 ESPN 比分，正在重试。",
     hotelTonight: "今晚住宿",
   },
   fold: {
@@ -1565,6 +1567,8 @@ export const zh: Messages = {
     unread: "有 {n} 名球员的数据未能从 ESPN 读取，未列入。",
     todayMore: "全部 {n} 项",
     todayNone: "本场暂无在望的里程碑",
+    todayLate: "仍在从 ESPN 读取球员数据",
+    todayOpen: "去赛前准备",
     notCounted: {
       preseason: "季前赛不计入生涯数据，不追踪里程碑。",
       playIn: "附加赛不计入常规赛数据，本场不追踪里程碑。",

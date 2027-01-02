@@ -2,6 +2,7 @@ import { Trophy } from "lucide-react";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { FoldProvider } from "@/components/ui/fold";
+import { SectionBoundary } from "@/components/ui/section-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import {
@@ -28,8 +29,7 @@ import { AddEventButton } from "@/features/calendar/components/add-event-button"
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn } from "@/features/calendar/model";
 import { splitGames } from "@/features/games/time";
-import { gameMilestones } from "@/features/milestones/api";
-import { TodayMilestones, TodayMilestonesSkeleton } from "@/features/milestones/components/today-milestones";
+import { TodayMilestones } from "@/features/milestones/components/today-milestones";
 import { SearchBox } from "@/features/players/components/search-box";
 import { getProfile, temperatureUnitFor } from "@/features/profile/api";
 import { InstallCard } from "@/features/pwa/components/install-app";
@@ -101,7 +101,11 @@ async function FirstScreen({ userId }: { userId: string }) {
   // Every card of the brief reads the stored brief (once per request): the top stories here, the rest below.
   const [myDay, board, stories, digest, times, folded] = await Promise.all([
     myDayData(userId, tz, locale),
-    leagueTodayFetched(tz),
+    // Without it the scores card says so and asks again from the browser: the rest of Today still comes in.
+    leagueTodayFetched(tz).catch((error: unknown) => {
+      console.error("Today: reading ESPN's scoreboard failed", error);
+      return { data: [] as Game[], fetchedAt: undefined };
+    }),
     topStories(locale, 6),
     newsDigest(locale),
     updatedTimes(),
@@ -124,21 +128,32 @@ async function FirstScreen({ userId }: { userId: string }) {
             folded={folded.has("top-stories")}
           />
           {/* A folded card comes in as short as its skeleton, so nothing below it moves. */}
-          <Suspense fallback={<CardSkeleton folded={folded.has("commentators")} className="h-96" />}>
-            <Commentators />
-          </Suspense>
-          <Suspense fallback={<CardSkeleton folded={folded.has("injuries")} className="h-72" />}>
-            <Injuries />
-          </Suspense>
-          <Suspense fallback={<CardSkeleton folded={folded.has("moves")} className="h-96" />}>
-            <Moves />
-          </Suspense>
-          <Suspense fallback={<CardSkeleton folded={folded.has("last-night")} className="h-64" />}>
-            <LastNight />
-          </Suspense>
-          <Suspense fallback={<CardSkeleton folded={folded.has("listen")} className="h-64" />}>
-            <Listen />
-          </Suspense>
+          {/* Each card fails on its own (a slow ESPN, say), leaving the rest of Today in place. */}
+          <SectionBoundary>
+            <Suspense fallback={<CardSkeleton folded={folded.has("commentators")} className="h-96" />}>
+              <Commentators />
+            </Suspense>
+          </SectionBoundary>
+          <SectionBoundary>
+            <Suspense fallback={<CardSkeleton folded={folded.has("injuries")} className="h-72" />}>
+              <Injuries />
+            </Suspense>
+          </SectionBoundary>
+          <SectionBoundary>
+            <Suspense fallback={<CardSkeleton folded={folded.has("moves")} className="h-96" />}>
+              <Moves />
+            </Suspense>
+          </SectionBoundary>
+          <SectionBoundary>
+            <Suspense fallback={<CardSkeleton folded={folded.has("last-night")} className="h-64" />}>
+              <LastNight />
+            </Suspense>
+          </SectionBoundary>
+          <SectionBoundary>
+            <Suspense fallback={<CardSkeleton folded={folded.has("listen")} className="h-64" />}>
+              <Listen />
+            </Suspense>
+          </SectionBoundary>
         </div>
         {/* A rail beside the brief from laptops up; on phones its cards take their own places in the column. */}
         <aside className="contents lg:sticky lg:top-6 lg:order-last lg:col-span-4 lg:grid lg:max-h-[calc(100dvh-3rem)] lg:min-w-0 lg:[scrollbar-width:thin] lg:grid-cols-[minmax(0,1fr)] lg:gap-6 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)]">
@@ -147,18 +162,23 @@ async function FirstScreen({ userId }: { userId: string }) {
               <ScoreboardList
                 initial={rows}
                 fetchedAt={board.fetchedAt}
+                unread={!board.fetchedAt}
                 heading={{ title: t("today.aroundLeague"), icon: <Trophy className="size-4" /> }}
                 compact
               />
             </Card>
           </FoldProvider>
-          <Suspense fallback={<CardSkeleton folded={folded.has("x-trends")} className="order-4 h-48" />}>
-            <XTrends />
-          </Suspense>
-          <div className="order-5 empty:hidden">
-            <Suspense fallback={null}>
-              <Notifications />
+          <SectionBoundary className="order-4">
+            <Suspense fallback={<CardSkeleton folded={folded.has("x-trends")} className="order-4 h-48" />}>
+              <XTrends />
             </Suspense>
+          </SectionBoundary>
+          <div className="order-5 empty:hidden">
+            <SectionBoundary quiet>
+              <Suspense fallback={null}>
+                <Notifications />
+              </Suspense>
+            </SectionBoundary>
           </div>
           <div className="order-6">
             <SearchBox />
@@ -269,16 +289,17 @@ function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>
       game={nextGame}
       weather={
         nextGame && (
-          <Suspense fallback={<WeatherChipPlaceholder />}>
-            <GameWeather game={nextGame} unit={data.unit} />
-          </Suspense>
+          <SectionBoundary quiet>
+            <Suspense fallback={<WeatherChipPlaceholder />}>
+              <GameWeather game={nextGame} unit={data.unit} />
+            </Suspense>
+          </SectionBoundary>
         )
       }
       milestones={
         nextGame && (
-          <Suspense fallback={<TodayMilestonesSkeleton t={t} />}>
-            <NextGameMilestones game={nextGame} today={today} />
-          </Suspense>
+          // Read by the strip itself once Today is in the browser: Today's response never waits on ESPN for it.
+          <TodayMilestones gameId={nextGame.id} />
         )
       }
       travel={data.travelToday}
@@ -296,16 +317,6 @@ function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>
       t={t}
     />
   );
-}
-
-/** The next game's milestones in reach, in two lines; all of them are on the Prep tab. */
-async function NextGameMilestones({ game, today }: { game: Game; today: string }) {
-  const [locale, t] = await Promise.all([getLocale(), getT()]);
-  const data = await gameMilestones(game, today).catch((error: unknown) => {
-    console.error(`Milestones for ${game.id} failed`, error);
-    return undefined;
-  });
-  return <TodayMilestones data={data} gameId={game.id} locale={locale} t={t} />;
 }
 
 /** The forecast for the game's day where it is played; nothing when there is none. */

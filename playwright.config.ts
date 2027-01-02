@@ -33,8 +33,9 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         { name: `${name} password`, use, testMatch: /password\.spec\.ts/ },
         // The Prep tab has its own accounts too, so it runs beside the prep tests.
         { name: `${name} prep`, use, testMatch: /prep(-tab)?\.spec\.ts/ },
-        // Post-game interviews: their own account per device, and a scripted live game per device.
-        { name: `${name} postgame`, use, testMatch: /(postgame|milestones)\.spec\.ts/ },
+        // Post-game interviews: their own account per device, and a scripted live game per device; with them the
+        // other tests that script ESPN through the stand-in (milestones, a slow Today).
+        { name: `${name} postgame`, use, testMatch: /(postgame|milestones|today-slow)\.spec\.ts/ },
         // Its own account per device, like prep: its devices and settings are its own.
         { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
         // Her player notes: an account of their own per worker (own-account.ts), and a second one for the checks
