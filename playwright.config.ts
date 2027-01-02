@@ -37,6 +37,9 @@ const projects: Project[] = Object.entries(devicesUnderTest).flatMap(([name, use
         { name: `${name} postgame`, use, testMatch: /postgame\.spec\.ts/ },
         // Its own account per device, like prep: its devices and settings are its own.
         { name: `${name} push`, use, testMatch: /push\.spec\.ts/ },
+        // Her player notes: an account of their own per worker (own-account.ts), and a second one for the checks
+        // that nobody else can read them.
+        { name: `${name} notes`, use, testMatch: /player-notes\.spec\.ts/ },
       ]
     : []),
 ]);

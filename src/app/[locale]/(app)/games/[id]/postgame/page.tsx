@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { readerTipOff } from "@/features/games/components/game-hero";
 import type { TeamInfo } from "@/features/postgame/components/player-bits";
+import { GameNotes } from "@/features/player-notes/components/game-notes";
 import { PostgameWorkbench } from "@/features/postgame/components/postgame-workbench";
 import { StatusPill } from "@/features/postgame/components/status-pill";
 import { loadPostgame } from "@/features/postgame/page-data";
@@ -98,6 +99,9 @@ async function PostgameContent({ params }: Pick<PageProps<"/[locale]/games/[id]/
           configured={postgameModels("questions", process.env).length > 0}
         />
       )}
+      <Suspense fallback={null}>
+        <GameNotes teams={[game.away.team, game.home.team]} />
+      </Suspense>
     </div>
   );
 }

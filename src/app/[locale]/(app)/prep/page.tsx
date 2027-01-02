@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { readerTipOff } from "@/features/games/components/game-hero";
+import { GameNotes } from "@/features/player-notes/components/game-notes";
 import { ComingUp, FocusCard } from "@/features/prep/components/prep-tab-parts";
 import { PrepTabHeader } from "@/features/prep/components/prep-tab-header";
 import { PrepWorkbench } from "@/features/prep/components/prep-workbench";
@@ -132,6 +133,9 @@ async function FocusSection({ searchParams }: { searchParams: Search }) {
         fallback={<WorkbenchStandIn game={focus.game} timeZone={timeZone} locale={locale} t={t} />}
       >
         <FocusPrep game={focus.game} prep={prep} timeZone={timeZone} />
+      </Suspense>
+      <Suspense key={`notes-${focus.game.id}`} fallback={null}>
+        <GameNotes teams={[focus.game.away.team, focus.game.home.team]} />
       </Suspense>
     </div>
   );
