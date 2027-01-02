@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** The names Chinese readers know US and Chinese zones by ("美东时间", "北京时间"), where Intl's are a city's. */
 const ZH_NAMES: Record<string, string> = {
@@ -24,8 +25,9 @@ const ZH_NAMES: Record<string, string> = {
 };
 
 const part = (at: Date, timeZone: string, locale: string, timeZoneName: Intl.DateTimeFormatOptions["timeZoneName"]) =>
-  new Intl.DateTimeFormat(locale, { timeZone, timeZoneName }).formatToParts(at).find((p) => p.type === "timeZoneName")
-    ?.value ?? "";
+  dateTimeFormat(locale, { timeZone, timeZoneName })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName")?.value ?? "";
 
 /** The offset from UTC at a moment: "UTC+8", "UTC-7", "UTC+5:30", "UTC". */
 export function utcOffset(at: Date, timeZone: string): string {

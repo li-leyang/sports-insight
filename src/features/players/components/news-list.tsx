@@ -2,9 +2,10 @@ import { ExternalLink } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { intlLocale } from "@/i18n/config";
 import type { NewsItem } from "@/lib/nba/types";
+import { dateTimeFormat } from "@/lib/intl";
 
 export function NewsList({ news, locale }: { news: NewsItem[]; locale: Locale }) {
-  const fmt = new Intl.DateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" });
+  const fmt = dateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" });
   return (
     <ul className="grid gap-1">
       {news.slice(0, 5).map((n) => (

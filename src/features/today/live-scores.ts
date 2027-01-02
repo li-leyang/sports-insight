@@ -29,17 +29,18 @@ export function useScoreboard(
   initialAt: string | undefined,
   locale: Locale,
   watched: (row: ScoreRow) => boolean = () => true,
-): { rows: ScoreRow[]; fetchedAt?: string; live: boolean } {
-  const [{ rows, fetchedAt }, setBoard] = useState<{ rows: ScoreRow[]; fetchedAt?: string }>({
-    rows: initial,
-    fetchedAt: initialAt,
-  });
+  /** The server couldn't read the scoreboard: ask until a read comes back. */
+  unread = false,
+): { rows: ScoreRow[]; fetchedAt?: string; live: boolean; unread: boolean } {
+  const [{ rows, fetchedAt, missing }, setBoard] = useState<{ rows: ScoreRow[]; fetchedAt?: string; missing: boolean }>(
+    { rows: initial, fetchedAt: initialAt, missing: unread },
+  );
   // Set once a watched game still listed as to come reaches its tip-off time.
   const [due, setDue] = useState(false);
   const mine = rows.filter(watched);
   const live = mine.some((r) => r.state === "in");
   const waiting = mine.filter((r) => r.state === "pre");
-  const active = live || (due && waiting.length > 0);
+  const active = live || (due && waiting.length > 0) || missing;
   const nextStart = waiting.length ? Math.min(...waiting.map((r) => Date.parse(r.start))) : undefined;
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export function useScoreboard(
       const res = await fetch(`/api/scoreboard?locale=${locale}`, { cache: "no-store" }).catch(() => undefined);
       if (!res?.ok) return;
       const board = (await res.json()) as { rows: ScoreRow[]; fetchedAt?: string };
-      setBoard((was) => ({ rows: board.rows, fetchedAt: board.fetchedAt ?? was.fetchedAt }));
+      setBoard((was) => ({ rows: board.rows, fetchedAt: board.fetchedAt ?? was.fetchedAt, missing: false }));
     };
     check();
     const timer = setInterval(check, POLL_MS);
@@ -67,5 +68,5 @@ export function useScoreboard(
     };
   }, [active, locale]);
 
-  return { rows, fetchedAt, live };
+  return { rows, fetchedAt, live, unread: missing };
 }

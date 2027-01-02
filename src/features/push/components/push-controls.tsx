@@ -21,6 +21,7 @@ import {
 } from "../actions";
 import type { PushState } from "../api";
 import { applicationServerKey, deviceName, type PushSupport, pushSupport } from "../support";
+import { dateTimeFormat } from "@/lib/intl";
 
 type Status = { support: PushSupport; endpoint?: string } | undefined;
 
@@ -283,7 +284,7 @@ export function PushSettingsCard({ state }: { state: PushState }) {
     });
   };
   const on = Boolean(status?.endpoint);
-  const zone = new Intl.DateTimeFormat(intlLocale[locale], { timeZoneName: "long" })
+  const zone = dateTimeFormat(intlLocale[locale], { timeZoneName: "long" })
     .formatToParts(new Date())
     .find((p) => p.type === "timeZoneName")?.value;
 

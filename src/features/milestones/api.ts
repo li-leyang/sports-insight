@@ -13,6 +13,7 @@ import {
   getSeasonGameLogFetched,
 } from "@/lib/espn/client";
 import { type Fetched, oldest } from "@/lib/freshness";
+import { limiter } from "@/lib/limit";
 import type { Game, LiveGame, PlayerGame, PlayerSummary } from "@/lib/nba/types";
 import {
   type Alert,
@@ -76,22 +77,10 @@ const BOARD_STATS: Partial<Record<CareerKey, Stat>> = {
 };
 
 /**
- * At most this many earlier seasons' game logs are read from ESPN at once: a veteran has twenty, and a game's two
+ * Six at most of the earlier seasons' game logs are read from ESPN at once: a veteran has twenty, and a game's two
  * rosters about 200 the first time (each finished season is then in the shared cache for weeks).
  */
-const PAST_LOG_READS = 6;
-let reading = 0;
-const waiting: (() => void)[] = [];
-async function limited<T>(read: () => Promise<T>): Promise<T> {
-  if (reading >= PAST_LOG_READS) await new Promise<void>((resolve) => waiting.push(resolve));
-  reading++;
-  try {
-    return await read();
-  } finally {
-    reading--;
-    waiting.shift()?.();
-  }
-}
+const limited = limiter(6);
 
 /**
  * A player's baseline for a game (model.ts `buildBaseline`): ESPN's career and season totals, this season's game

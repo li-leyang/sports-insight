@@ -14,6 +14,7 @@ import { formatDay, seasonLabel } from "@/lib/format";
 import type { RecordSources, SingleGame } from "../api";
 import type { Board, CareerKey, Milestone, Pass } from "../model";
 import { type MilestoneRow, MilestoneList } from "./milestone-list";
+import { dateTimeFormat, numberFormat } from "@/lib/intl";
 
 /** A player as the page shows them: localized name and headshot, resolved on the server. */
 interface ShownPlayer {
@@ -74,9 +75,9 @@ export function Milestones({
   locale: Locale;
   t: Translate;
 }) {
-  const number = (n: number) => new Intl.NumberFormat(intlLocale[locale]).format(n);
+  const number = (n: number) => numberFormat(intlLocale[locale]).format(n);
   // Games are dated where the league dates them, US Eastern.
-  const day = new Intl.DateTimeFormat(intlLocale[locale], {
+  const day = dateTimeFormat(intlLocale[locale], {
     month: "short",
     day: "numeric",
     timeZone: "America/New_York",
@@ -177,7 +178,7 @@ export function CareerBoard({
   locale: Locale;
   t: Translate;
 }) {
-  const number = (n: number) => new Intl.NumberFormat(intlLocale[locale]).format(n);
+  const number = (n: number) => numberFormat(intlLocale[locale]).format(n);
   const showGames = board.leaders.some((l) => l.games);
   const title = t("records.boardTitle", { stat: t(`records.boards.${board.key}`) });
   const note =

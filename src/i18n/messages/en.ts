@@ -82,6 +82,7 @@ export const en = {
     tryAgain: "Try again",
     somethingWrong: "Something went wrong",
     somethingWrongBody: "We couldn't load this right now. Check your connection and try again.",
+    sectionFailed: "This part couldn't be loaded right now.",
     notFound: "We couldn't find that page",
     goHome: "Go to Today",
     optional: "optional",
@@ -109,6 +110,7 @@ export const en = {
     homeShort: "Home",
     awayShort: "Away",
     noGamesToday: "No NBA games today",
+    scoresUnread: "ESPN's scoreboard can't be read right now. Trying again.",
     hotelTonight: "Hotel tonight",
   },
   fold: {
@@ -1608,6 +1610,8 @@ export const en = {
     unread: "{n} players' numbers couldn't be read from ESPN and aren't included.",
     todayMore: "All {n}",
     todayNone: "Nothing within reach in this game",
+    todayLate: "Still reading the players' numbers from ESPN",
+    todayOpen: "On Prep",
     notCounted: {
       preseason: "A preseason game counts in no career numbers, so no milestones are tracked.",
       playIn: "Play-in games don't count in the regular season's numbers, so no milestones are tracked here.",

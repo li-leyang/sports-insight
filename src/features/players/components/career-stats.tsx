@@ -9,6 +9,7 @@ import { seasonLabel } from "@/lib/format";
 import type { CareerHigh, CareerHighs, CareerStats, StatLine, Team } from "@/lib/nba/types";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { type StatColumn, StatTable } from "./stat-table";
+import { dateTimeFormat, numberFormat } from "@/lib/intl";
 
 /**
  * His career for an active player: per game and totals for the regular season and the playoffs, then the regular
@@ -25,7 +26,7 @@ export function CareerStatsTables({
   locale: Locale;
   t: Translate;
 }) {
-  const number = new Intl.NumberFormat(intlLocale[locale]);
+  const number = numberFormat(intlLocale[locale]);
   const formatted = (line: StatLine): StatLine =>
     Object.fromEntries(
       Object.entries(line).map(([key, value]) => [
@@ -164,7 +165,7 @@ export function CareerHighTiles({
   locale: Locale;
   t: Translate;
 }) {
-  const day = new Intl.DateTimeFormat(intlLocale[locale], {
+  const day = dateTimeFormat(intlLocale[locale], {
     year: "numeric",
     month: "numeric",
     day: "numeric",

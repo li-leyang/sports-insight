@@ -14,6 +14,7 @@ import type { ChangeLine, DigestView, EpisodeView, InjuryLine, InjuryView, Stand
 import { storyAnchor } from "../model";
 import { BriefSection, foldOf, Tag } from "./section";
 import { InjuryText, StoryList } from "./story-list";
+import { dateTimeFormat } from "@/lib/intl";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const playerLink = "font-semibold text-white hover:text-court-300";
@@ -225,7 +226,7 @@ export function InjuriesCard({
   t: Translate;
   folded?: boolean;
 }) {
-  const when = new Intl.DateTimeFormat(intlLocale[locale], {
+  const when = dateTimeFormat(intlLocale[locale], {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -236,7 +237,7 @@ export function InjuriesCard({
   const mine = view.games.reduce((n, g) => n + g.teams.reduce((m, side) => m + side.rows.length, 0), 0);
   const since =
     view.historySince &&
-    new Intl.DateTimeFormat(intlLocale[locale], {
+    dateTimeFormat(intlLocale[locale], {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -411,7 +412,7 @@ export function ListenCard({
   more?: boolean;
   folded?: boolean;
 }) {
-  const day = new Intl.DateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" });
+  const day = dateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" });
   return (
     <BriefSection
       id={more ? "listen" : undefined}

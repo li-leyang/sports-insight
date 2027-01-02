@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { addEmail, disconnectGmail, ignoreImport, retryImport, syncGmailNow, type AddEmailState } from "../actions";
 import type { GmailLink } from "../api";
 import type { ImportLogEntry, ImportStatus } from "../types";
+import { dateTimeFormat } from "@/lib/intl";
 
 export type GmailOutcome = "connected" | "denied" | "scope" | "failed";
 
@@ -172,7 +173,7 @@ function GmailLinked({ link }: { link: GmailLink }) {
           (now !== undefined ? relativeTime(link.lastSyncedAt, now, locale) : undefined) ??
           (now !== undefined && now - Date.parse(link.lastSyncedAt) < 45_000
             ? t("common.justNow")
-            : new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: "medium", timeStyle: "short" }).format(
+            : dateTimeFormat(intlLocale[locale], { dateStyle: "medium", timeStyle: "short" }).format(
                 new Date(link.lastSyncedAt),
               )),
       })
@@ -238,7 +239,7 @@ const VIA: Record<ImportLogEntry["collector"], MessageKey> = {
 function LogEntry({ entry }: { entry: ImportLogEntry }) {
   const { t, locale } = useI18n();
   const [pending, start] = useTransition();
-  const when = new Intl.DateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" }).format(
+  const when = dateTimeFormat(intlLocale[locale], { month: "short", day: "numeric" }).format(
     new Date(entry.sentAt ?? entry.receivedAt),
   );
   const sender = entry.from?.replace(/\s*<[^>]*>$/, "").replace(/^"|"$/g, "");

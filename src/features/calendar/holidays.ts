@@ -6,6 +6,7 @@
  * so each month's first day is set from the astronomical new moon instead.
  * Unit tested in tests/unit/holidays.test.ts.
  */
+import { dateTimeFormat } from "@/lib/intl";
 
 export type HolidayRegion = "us" | "cn";
 
@@ -49,7 +50,7 @@ function usHolidays(y: number): Holiday[] {
   return list.map(([id, day, en, zh]) => ({ id: `us-${id}-${y}`, region: "us", day, en, zh }));
 }
 
-const lunar = new Intl.DateTimeFormat("en-u-ca-chinese", { month: "numeric", day: "numeric", timeZone: "UTC" });
+const lunar = dateTimeFormat("en-u-ca-chinese", { month: "numeric", day: "numeric", timeZone: "UTC" });
 
 /** Chinese calendar month and day of a Gregorian day, e.g. "1/1"; leap months read like "6bis/1". */
 function lunarDate(day: string): string {

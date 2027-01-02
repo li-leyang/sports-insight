@@ -20,16 +20,19 @@ export function ScoreboardList({
   fetchedAt: initialAt,
   heading,
   compact = false,
+  unread: unreadOnServer = false,
 }: {
   initial: ScoreRow[];
   /** When ESPN's scoreboard was read on the server. */
   fetchedAt?: string;
+  /** The server couldn't read it: the card says so and the browser asks until it can. */
+  unread?: boolean;
   /** The card's title, with the stamp of the latest read beside it. */
   heading?: { title: string; icon: ReactNode };
   compact?: boolean;
 }) {
   const { locale, t } = useI18n();
-  const { rows, fetchedAt, live } = useScoreboard(initial, initialAt, locale);
+  const { rows, fetchedAt, live, unread } = useScoreboard(initial, initialAt, locale, undefined, unreadOnServer);
   // Scores move every few seconds while games are on; a finished slate doesn't change.
   const cadence = live ? "live" : rows.some((r) => r.state === "pre") ? "minutes" : "hours";
   // Folded (Today), the stamp folds away with the body, so a folded card is one height.
@@ -54,9 +57,9 @@ export function ScoreboardList({
     return (
       <>
         {header}
-        <FoldSummary>{t("today.noGamesToday")}</FoldSummary>
+        <FoldSummary>{t(unread ? "today.scoresUnread" : "today.noGamesToday")}</FoldSummary>
         <FoldBody>
-          <p className="py-6 text-center text-white/45">{t("today.noGamesToday")}</p>
+          <p className="py-6 text-center text-white/45">{t(unread ? "today.scoresUnread" : "today.noGamesToday")}</p>
         </FoldBody>
       </>
     );

@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import type { PlayerSummary } from "@/lib/nba/types";
 import { rosterGroups } from "../roster";
+import { dateTimeFormat, numberFormat } from "@/lib/intl";
 
 /** A cell's value, or a dash when there is none. */
 const shownValue = (v: ReactNode) => (v === undefined || v === null || v === false || v === "" ? "-" : v);
@@ -51,8 +52,8 @@ export function RosterList({
 }) {
   const salary = (p: PlayerSummary) => salaries.get(p.id) ?? p.contract?.salary;
   const groups = rosterGroups(players, starters, (id) => stats.get(id)?.min, salary);
-  const one = new Intl.NumberFormat(intlLocale[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const born = new Intl.DateTimeFormat(intlLocale[locale], {
+  const one = numberFormat(intlLocale[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const born = dateTimeFormat(intlLocale[locale], {
     year: "numeric",
     month: "numeric",
     day: "numeric",

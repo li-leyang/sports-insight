@@ -14,6 +14,7 @@
 import { creditTier, PUSHED_INSIDERS } from "@/features/brief/insiders";
 import { MOVES, type NewsItem, type Story } from "@/features/brief/model";
 import { STAR_FAME } from "@/features/brief/rank";
+import { dateTimeFormat } from "@/lib/intl";
 
 type PushCategory = "morning" | "moves" | "injuries" | "scoops";
 
@@ -59,7 +60,7 @@ export function minutesOf(time: string): number {
 /** The date ("2026-12-29") and minutes after midnight at `at` in `timeZone`. */
 export function localClock(at: Date, timeZone: string): { date: string; minutes: number } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
+    dateTimeFormat("en-CA", {
       timeZone,
       year: "numeric",
       month: "2-digit",

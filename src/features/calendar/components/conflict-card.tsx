@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import type { Conflict, Party, Resolution } from "../conflicts";
 import { driveHours, travelLabel } from "./travel-label";
+import { listFormat } from "@/lib/intl";
 
 /** What a party in a clash is called: "Celtics @ Knicks", an event's title, "SFO → PHX", a trip's name. */
 export function partyLabel(party: Party, locale: Locale, t: Translate): string {
@@ -31,7 +32,7 @@ export function partyLabel(party: Party, locale: Locale, t: Translate): string {
 export function conflictReason(conflict: Conflict, locale: Locale, t: Translate): string {
   const label = (p: Party) => partyLabel(p, locale, t);
   const list = (parties: Party[]) =>
-    new Intl.ListFormat(locale === "zh" ? "zh-CN" : "en-US", { type: "conjunction" }).format(parties.map(label));
+    listFormat(locale === "zh" ? "zh-CN" : "en-US", { type: "conjunction" }).format(parties.map(label));
   const [a, b] = conflict.parties;
   switch (conflict.kind) {
     case "twoCities":

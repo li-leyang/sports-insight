@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { type Axis, type AxisScore, type Comparison, playerProfile, type Tier } from "../profile";
 import { playerRole } from "../roles";
 import { ProfileViews, type ProfileViewData } from "./profile-views";
+import { numberFormat } from "@/lib/intl";
 
 /** Gold for the stars, blue for starters, plain for the rest. */
 const TIER_STYLE: Record<Tier, string> = {
@@ -48,7 +49,7 @@ export async function ProfileCard({ player, locale, t }: { player: PlayerDetail;
   if (!own || !profile) return null;
 
   const s = own.stats;
-  const one = new Intl.NumberFormat(intlLocale[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const one = numberFormat(intlLocale[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const f = (v: number | undefined) => (v === undefined ? "-" : one.format(v));
   const pct = (v: number | undefined) => (v === undefined ? "-" : `${one.format(v)}%`);
   const per36 = (v: number) => f(s.min > 0 ? (36 * v) / s.min : 0);

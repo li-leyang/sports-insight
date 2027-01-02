@@ -3,6 +3,7 @@
  * prep (src/features/prep/writers/gemini.ts) and the takes job (scripts/digest-takes.mts); unit tested in
  * tests/unit/prep-writers.test.ts.
  */
+import { dateTimeFormat } from "@/lib/intl";
 
 /**
  * When a quota error says to come back: its retry delay, or for a daily quota midnight Pacific time (when the
@@ -18,7 +19,7 @@ export function retryAt(message: string, now: number): string {
 /** The next midnight in Los Angeles. */
 export function nextPacificMidnight(now: number): Date {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+    dateTimeFormat("en-US", {
       timeZone: "America/Los_Angeles",
       hour: "numeric",
       minute: "numeric",

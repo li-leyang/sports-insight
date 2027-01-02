@@ -14,10 +14,11 @@ import { holidayStyle, kindStyle } from "../kinds";
 import { driveBetween, shortDrive } from "../drive";
 import type { CalendarItem } from "../model";
 import { driveHours, travelLabel } from "./travel-label";
+import { dateTimeFormat } from "@/lib/intl";
 
 function formatClock(hhmm: string, locale: "en" | "zh"): string {
   const [h, m] = hhmm.split(":").map(Number);
-  return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+  return dateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
     hour: "numeric",
     minute: "2-digit",
     timeZone: "UTC",

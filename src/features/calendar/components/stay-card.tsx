@@ -12,6 +12,7 @@ import { formatDay } from "@/lib/format";
 import type { WeatherAlert } from "@/features/weather/alerts";
 import type { StayWeather } from "../api";
 import type { Stay } from "../stays";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** A trip to one city: its game days, the weather from two days before to the day after, and alerts. */
 export function StayCard({
@@ -167,7 +168,7 @@ export function StayCard({
 }
 
 function untilLabel(iso: string, timeZone: string, locale: "en" | "zh"): string {
-  const when = new Intl.DateTimeFormat(intlLocale[locale], {
+  const when = dateTimeFormat(intlLocale[locale], {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",

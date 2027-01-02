@@ -171,4 +171,56 @@ describe("bringing a season up to date", () => {
     expect(records).toHaveBeenCalledTimes(1);
     vi.unstubAllEnvs();
   });
+
+  it("never fetches and saves the same games again when the redo reads a status from before they were saved", async () => {
+    vi.resetModules();
+    const later: (() => Promise<unknown>)[] = [];
+    vi.doMock("next/server", () => ({ after: (task: () => Promise<unknown>) => later.push(task) }));
+    vi.doMock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, revalidateTag: () => {} }));
+    vi.stubEnv("BOX_SCORE_TOKEN", "test");
+    vi.doMock("@/lib/supabase/env", () => ({ getSupabaseEnv: () => ({ url: "http://db.test", key: "k" }) }));
+    // The status never sees the saves, as a cached one doesn't within the request that made them.
+    const query: Record<string, unknown> = {};
+    for (const step of ["select", "eq", "gt", "order", "in", "limit"]) query[step] = () => query;
+    query.then = (done: (page: unknown) => void) => done({ data: [], error: null });
+    const saves: string[][] = [];
+    vi.doMock("@supabase/supabase-js", () => ({
+      createClient: () => ({
+        from: () => query,
+        rpc: async (_: string, args: { games: { game_id: string }[] }) => {
+          saves.push(args.games.map((g) => g.game_id));
+          return { error: null };
+        },
+      }),
+    }));
+    const getBoxScore = vi.fn(async (id: string) => ({
+      gameId: id,
+      date: "2026-12-28T00:00Z",
+      season: 2027,
+      seasonType: 2,
+      teams: [],
+    }));
+    vi.doMock("@/lib/espn/client", () => ({
+      getTeams: async () => [{ id: "1" }],
+      getFinishedGames: async () => [
+        { id: "g1", date: "2026-12-28T00:00Z" },
+        { id: "g2", date: "2026-12-29T00:00Z" },
+      ],
+      getBoxScore,
+    }));
+    const { syncSeason } = await import("@/features/boxscores/store");
+    const stamps: string[] = [];
+    // What the records do: work the numbers out again, which brings the season up to date again.
+    const redo = { name: "records", run: async () => stamps.push((await syncSeason(2027, 2, true, redo)).stamp) };
+    const first = await syncSeason(2027, 2, true, redo);
+    expect(first.stamp).toBe("0:0");
+    expect(later).toHaveLength(1);
+    await later[0]();
+    expect(saves).toEqual([["g2", "g1"]]);
+    // The redo counted both games as saved, so it keys a cache entry of its own, and fetched nothing again.
+    expect(stamps).toEqual(["2:0"]);
+    expect(later).toHaveLength(1);
+    expect(getBoxScore).toHaveBeenCalledTimes(2);
+    vi.unstubAllEnvs();
+  });
 });

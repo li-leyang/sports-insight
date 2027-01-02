@@ -26,6 +26,7 @@ import {
 import type { Game, PlayerSummary, Standings, TeamRank } from "@/lib/nba/types";
 import { easternDay, type GameFacts, type PlayerFacts, type TeamFacts, type TeamStatFacts } from "./grounding";
 import { movesFacts } from "./moves-data";
+import { numberFormat } from "@/lib/intl";
 
 /** How long the site's own data may take before the run goes ahead without the slow parts. */
 const GROUNDING_TIMEOUT_MS = 20_000;
@@ -75,7 +76,7 @@ const zhName = (p: { espnId?: string; name: string }) => {
 /** "勒布朗·詹姆斯（LeBron James）生涯得分 42,184，再得 120 分超越 … 升至历史第 1". */
 function milestoneLine(m: Milestone, passed: boolean): string {
   const stat = CAREER_ZH[m.key] ?? m.key;
-  const total = m.player.total.toLocaleString("en-US");
+  const total = numberFormat("en-US").format(m.player.total);
   return passed
     ? `${zhName(m.player)} 本赛季生涯${stat}已超越 ${zhName(m.other)}，升至历史第 ${m.rank}（现 ${total}）`
     : `${zhName(m.player)} 生涯${stat} ${total}，再有 ${m.needed} 就超越 ${zhName(m.other)}，升至历史第 ${m.rank}`;

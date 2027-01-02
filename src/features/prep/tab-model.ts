@@ -3,6 +3,7 @@
  * prep stands, which game the tab centers on, and how the archive is grouped and searched.
  */
 import type { Game } from "@/lib/nba/types";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** Just what these rules read of a saved prep. */
 export interface PrepStamp {
@@ -66,9 +67,7 @@ export function pickFocus<G extends Pick<Game, "id" | "state" | "date">>(
 
 /** `YYYY-MM` of an instant in a time zone: the archive's month groups. */
 export function monthIn(iso: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(
-    new Date(iso),
-  );
+  const parts = dateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(new Date(iso));
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}`;
 }

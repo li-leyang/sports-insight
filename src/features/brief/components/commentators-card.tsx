@@ -9,6 +9,7 @@ import { modelName } from "@/lib/ai/model-name";
 import { cn } from "@/lib/cn";
 import type { CommentatorsView, RunStamp, TakeView } from "../api";
 import { BriefSection, foldOf } from "./section";
+import { dateTimeFormat } from "@/lib/intl";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -110,7 +111,7 @@ export function CommentatorsCard({
   const takes = view.groups.reduce((n, g) => n + g.takes.length, 0);
   const time =
     view.generatedAt &&
-    new Intl.DateTimeFormat(intlLocale[locale], {
+    dateTimeFormat(intlLocale[locale], {
       month: "short",
       day: "numeric",
       hour: "numeric",

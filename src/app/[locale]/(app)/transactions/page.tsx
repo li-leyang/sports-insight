@@ -18,6 +18,7 @@ import { teamName } from "@/i18n/names";
 import { getLocale, getT } from "@/i18n/server";
 import { getTeams } from "@/lib/espn/client";
 import { getTimeZone } from "@/lib/time-zone";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** A page of the feed: enough to scan a busy day (trade deadline) without a very long page. */
 const PAGE_SIZE = 25;
@@ -72,7 +73,7 @@ async function Feed({ searchParams }: Pick<PageProps<"/[locale]/transactions">, 
   const [items, read] = await Promise.all([transactionItems(shown.rows, locale), yearOf(values.year, today)]);
 
   const monthNames = Array.from({ length: 12 }, (_, i) =>
-    new Intl.DateTimeFormat(intlLocale[locale], { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, i, 1)),
+    dateTimeFormat(intlLocale[locale], { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, i, 1)),
   );
   const teamOptions = teams
     .map((x) => ({ id: x.id, label: teamName(x, locale) }))

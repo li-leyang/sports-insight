@@ -10,13 +10,14 @@ import type { Game } from "@/lib/nba/types";
 import { timeZoneName } from "@/lib/time-zone-name";
 import { TeamLogo } from "@/features/teams/components/team-logo";
 import { SiteBadge } from "./site-badge";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** Tip-off in the reader's time zone, named: "Tue, Dec 29 · 7:30 PM PST" / "12月29日周二 19:30 美西时间". */
 export function readerTipOff(iso: string, timeZone: string, locale: Locale): string {
   const at = new Date(iso);
   const tag = intlLocale[locale];
-  const date = new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone }).format(at);
-  const time = new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone }).format(at);
+  const date = dateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", timeZone }).format(at);
+  const time = dateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone }).format(at);
   return `${date} · ${time} ${timeZoneName(at, timeZone, locale)}`;
 }
 

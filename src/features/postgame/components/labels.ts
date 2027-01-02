@@ -1,6 +1,7 @@
 import { intlLocale, type Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
 import { timeZoneName } from "@/lib/time-zone-name";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** "OT", "2OT" / "加时", "第2个加时". */
 function overtimeName(ot: number, locale: Locale): string {
@@ -31,7 +32,7 @@ export function stampLabel(
 /** A time of day in her words, for "try again at 7:42 PM". Empty without one. */
 export function timeOf(iso: string | undefined, locale: Locale): string {
   if (!iso) return "";
-  return new Intl.DateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  return dateTimeFormat(intlLocale[locale], { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
 /** A player's name in her language: the site's Chinese name in Chinese, when it has one. */
@@ -77,10 +78,10 @@ export function resetLabel(iso: string, locale: Locale, now = Date.now(), timeZo
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const at = new Date(iso);
   const dayOf = (d: Date) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    dateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   const tomorrow = dayOf(at) !== dayOf(new Date(now));
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hourCycle: "h23" })
+    dateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hourCycle: "h23" })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );

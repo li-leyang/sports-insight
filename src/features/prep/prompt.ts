@@ -4,6 +4,7 @@
  * and the site's own data. Pure, unit tested in tests/unit/prep-prompt.test.ts.
  */
 import { ALL_LENGTHS, characterRange, lengthSeconds, type Interviewee, type PrepInput, type Tone } from "./inputs";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** The Markdown headings the page splits the prep by (see sections.ts). Keep the two in step. */
 export const HEADINGS = {
@@ -172,7 +173,7 @@ ESPN 官方交易记录常常滞后一两天，所以 <site_data> 的"近期交�
 /** Today and now, for the cutoff the brief must state. */
 function nowLine(now: Date): string {
   const fmt = (timeZone: string) =>
-    new Intl.DateTimeFormat("zh-CN", {
+    dateTimeFormat("zh-CN", {
       timeZone,
       year: "numeric",
       month: "long",

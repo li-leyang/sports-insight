@@ -8,6 +8,7 @@ import type { Game, SeasonDate } from "@/lib/nba/types";
 import type { Holiday } from "./holidays";
 import type { KeyDate } from "./key-dates";
 import type { TravelDay } from "./stays";
+import { dateTimeFormat } from "@/lib/intl";
 
 /** "game": one she covers; "teamGame": on the schedule of a team she follows on the calendar. */
 export type CalendarKind = "game" | "teamGame" | EventType | "season" | "holiday";
@@ -61,7 +62,7 @@ export interface CalendarItem {
 
 /** Calendar day of an instant in a time zone. */
 export function dayIn(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
+  return dateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
 }
 
 /** Every day (`YYYY-MM-DD`, in order) it is somewhere on Earth at an instant, from UTC-12 to UTC+14: two or three. */
@@ -75,7 +76,7 @@ export function daysAnywhere(now: Date): string[] {
 
 /** Minutes a time zone is ahead of UTC at an instant (-420 for Pacific daylight time). */
 function offsetMinutes(at: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -103,7 +104,7 @@ export function zonedInstant(day: string, time: string, timeZone: string): numbe
 }
 
 function timeIn(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+  return dateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
     new Date(iso),
   );
 }

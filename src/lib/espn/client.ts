@@ -16,6 +16,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { z } from "zod";
 import { type Fetched, fetchedNow, oldest } from "@/lib/freshness";
+import { type Limiter, limiter } from "@/lib/limit";
 import { findPlace } from "@/lib/open-meteo/client";
 import type {
   BoxScore,
@@ -49,7 +50,6 @@ import {
   mapGameFromSummary,
   mapHeadCoach,
   mapLiveGame,
-  seasonTotals,
   mapGameLog,
   mapSeasonTotals,
   mapPlayerDetail,
@@ -102,15 +102,38 @@ class NotFound extends Error {}
 /** Long enough for a year of transactions on a slow day; a stuck request fails instead of holding a page or a run. */
 const TIMEOUT = 20_000;
 
+/**
+ * At most this many requests to one ESPN host at once from a server instance. A game's milestones read about 250
+ * player numbers the first time and the records 50 more, all at once: unbounded, one page had 69 requests in
+ * flight to one host, each holding its response in memory, beside everything else the instance was serving.
+ * Each host has its own limit, so the players' numbers never hold up the scoreboard or a team's schedule.
+ */
+export const ESPN_REQUESTS_PER_HOST = 8;
+const hosts = new Map<string, Limiter>();
+function hostLimit(url: string): Limiter {
+  const host = new URL(url).host;
+  let limit = hosts.get(host);
+  if (!limit) hosts.set(host, (limit = limiter(ESPN_REQUESTS_PER_HOST)));
+  return limit;
+}
+
 async function getJson<S extends z.ZodType>(url: string, schema: S, init: RequestInit = {}): Promise<z.infer<S>> {
-  const res = await fetch(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT),
-    ...init,
+  // The timeout starts once the request is sent, not while it waits its turn.
+  const body: unknown = await hostLimit(url)(async () => {
+    const res = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT),
+      ...init,
+    });
+    if (!res.ok) {
+      // Let the connection go now, not when the unread response is garbage collected.
+      await res.body?.cancel().catch(() => {});
+      if (res.status === 404) throw new NotFound(url);
+      throw new Error(`ESPN request failed (${res.status}): ${url}`);
+    }
+    return res.json();
   });
-  if (res.status === 404) throw new NotFound(url);
-  if (!res.ok) throw new Error(`ESPN request failed (${res.status}): ${url}`);
-  const parsed = schema.safeParse(await res.json());
+  const parsed = schema.safeParse(body);
   if (!parsed.success) throw new Error(`ESPN response changed shape: ${url}\n${parsed.error.message}`);
   return parsed.data;
 }
@@ -499,18 +522,19 @@ export const getCareerHighsFetched = cachedCareerHighs;
 
 /**
  * A player's career regular-season totals from ESPN, and the given season's (by end year), for live record
- * boards: the difference is where the career stood when the season began.
+ * boards: the difference is where the career stood when the season began. Read through the milestones' read of
+ * the same numbers (`cachedCareerSeasons`), so a player on a board and in tonight's game is read from ESPN once.
  */
 async function cachedCareerTotals(
   playerId: string,
   seasonYear: number,
 ): Promise<Fetched<{ career?: StatLine; season?: StatLine } | undefined>> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(`espn:player:${playerId}`);
-  if (!/^\d+$/.test(playerId)) return fetchedNow(undefined);
-  const stats = await optional(getJson(`${ATHLETES}/${playerId}/stats`, rawAthleteStats));
-  return fetchedNow(stats && { career: mapCareer(stats).totals, season: seasonTotals(stats, seasonYear) });
+  const read = await cachedCareerSeasons(playerId);
+  const stats = read.data;
+  return {
+    data: stats && { career: stats.career, season: stats.seasons.find((s) => s.seasonYear === seasonYear)?.stats },
+    fetchedAt: read.fetchedAt,
+  };
 }
 
 export const getCareerTotalsFetched = cachedCareerTotals;

@@ -77,6 +77,7 @@ import { CalendarTripForm } from "./trip-form";
 import { TravelDayForm } from "./travel-day-form";
 import { travelLabel } from "./travel-label";
 import { useEdgeDrag } from "./use-edge-drag";
+import { dateTimeFormat } from "@/lib/intl";
 
 type AlertLevel = "severe" | "warning";
 
@@ -433,13 +434,13 @@ export function CalendarView({
   }, [openDay]);
 
   const [y, m] = month.split("-").map(Number);
-  const monthLabel = new Intl.DateTimeFormat(intlLocale[locale], {
+  const monthLabel = dateTimeFormat(intlLocale[locale], {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, 1)));
   const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(intlLocale[locale], { weekday: "short", timeZone: "UTC" }).format(
+    dateTimeFormat(intlLocale[locale], { weekday: "short", timeZone: "UTC" }).format(
       new Date(Date.UTC(2023, 0, 1 + i)),
     ),
   );

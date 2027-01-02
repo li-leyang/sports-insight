@@ -1,4 +1,5 @@
 import { intlLocale, type Locale } from "@/i18n/config";
+import { dateTimeFormat } from "@/lib/intl";
 
 /**
  * How fresh the numbers on a card are: when they were fetched from their source of truth, how often they are
@@ -80,6 +81,7 @@ export function agoText(at: string, now: number, locale: Locale, timeZone?: stri
  * the first paint (src/components/ui/freshness-stamp.tsx); tests/unit/freshness.test.ts runs it that way.
  */
 export function agoIn(at: string, now: number, tag: string, timeZone?: string): string | undefined {
+  /* eslint-disable no-restricted-syntax -- self-contained: its own formatters (src/lib/intl.ts is outside it) */
   const DAY_MS = 86_400_000;
   const time = Date.parse(at);
   const seconds = Math.round((now - time) / 1000);
@@ -109,11 +111,12 @@ export function agoIn(at: string, now: number, tag: string, timeZone?: string): 
     year: withYear ? "numeric" : undefined,
     timeZone,
   }).format(new Date(at));
+  /* eslint-enable no-restricted-syntax */
 }
 
 /** "Dec 20" / "12月20日", or with the year: "Dec 20, 2025" / "2025年12月20日". */
 export function dayText(at: string, locale: Locale, { timeZone, withYear = false }: DayOptions = {}): string {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     month: "short",
     day: "numeric",
     ...(withYear && { year: "numeric" }),
@@ -128,7 +131,7 @@ interface DayOptions {
 
 /** The exact time with its zone, for the tooltip: "Dec 29, 2026, 3:04 PM PST" / "2026年12月29日 GMT-8 15:04". */
 export function exactText(at: string, locale: Locale, timeZone?: string): string {
-  return new Intl.DateTimeFormat(intlLocale[locale], {
+  return dateTimeFormat(intlLocale[locale], {
     year: "numeric",
     month: "short",
     day: "numeric",

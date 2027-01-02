@@ -175,6 +175,17 @@ export async function seasonStints(season: number, seasonType: 2 | 3): Promise<S
   });
 }
 
+/**
+ * Games this server instance has saved (in the current shape), oldest first, so a season's status read before
+ * they were saved doesn't list them as missing again. The status is cached for minutes, and the redo after a
+ * fill (`syncSeason`) reads it again in the same request: without this, that read still listed the games it had
+ * just saved, so it fetched and saved them again, and again, for as long as the function lived (January 2027:
+ * about 35 saves a second; locally 31,856 requests over 45 minutes after one page). A season is about 1,300
+ * games, so this holds a few seasons' worth.
+ */
+const savedHere = new Set<string>();
+const SAVED_HERE_MAX = 5000;
+
 /** Saves box scores through add_box_scores, when this server has a box-score token; how many were saved. */
 async function save(games: BoxScore[]): Promise<number> {
   const db = database();
@@ -193,8 +204,16 @@ async function save(games: BoxScore[]): Promise<number> {
       })),
     });
     if (error) console.error("Saving box scores failed", error);
-    else saved += Math.min(SAVE_CHUNK, games.length - i);
+    else {
+      saved += Math.min(SAVE_CHUNK, games.length - i);
+      for (const g of games.slice(i, i + SAVE_CHUNK)) {
+        // Newest last, so the oldest goes first when there are too many.
+        savedHere.delete(g.gameId);
+        savedHere.add(g.gameId);
+      }
+    }
   }
+  while (savedHere.size > SAVED_HERE_MAX) savedHere.delete(savedHere.values().next().value!);
   return saved;
 }
 
@@ -311,20 +330,24 @@ export async function syncSeason(
 ): Promise<SeasonSync> {
   const status = await seasonStatus(season, seasonType, current);
   const key = `${season}:${seasonType}`;
-  if (redo && status.missing.length + status.stale.length > 0) {
+  // What the status lists that this instance has saved since: counted as saved, and never fetched again.
+  const missing = status.missing.filter((id) => !savedHere.has(id));
+  const stale = status.stale.filter((id) => !savedHere.has(id));
+  const saved = status.saved + status.missing.length - missing.length;
+  if (redo && missing.length + stale.length > 0) {
     const queue = redoWhenSaved.get(key) ?? new Map();
     redoWhenSaved.set(key, queue.set(redo.name, redo.run));
   }
-  const later = [...status.missing, ...status.stale].filter((id) => !filling.has(id)).slice(0, FILL_LATER);
+  const later = [...missing, ...stale].filter((id) => !filling.has(id)).slice(0, FILL_LATER);
   if (later.length) {
     for (const id of later) filling.add(id);
     after(async () => {
       try {
-        const saved = await fill(later, season, seasonType);
+        const added = await fill(later, season, seasonType);
         const queue = redoWhenSaved.get(key);
         redoWhenSaved.delete(key);
         // Only when the store changed: games ESPN or the database failed on would be tried again on every page.
-        if (saved > 0 && queue) {
+        if (added > 0 && queue) {
           const results = await Promise.allSettled([...queue.values()].map((run) => run()));
           for (const r of results) if (r.status === "rejected") console.error("Redoing after new box scores", r.reason);
         }
@@ -335,9 +358,10 @@ export async function syncSeason(
   }
   return {
     finished: status.finished,
-    saved: status.saved,
+    saved,
     checkedAt: status.checkedAt,
-    stamp: `${status.saved}:${status.stale.length}`,
+    // With the games saved here, so what is worked out again after a fill gets a cache entry of its own.
+    stamp: `${saved}:${stale.length}`,
   };
 }
 
