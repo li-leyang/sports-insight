@@ -26,9 +26,10 @@ describe("the site's Intl formatters", () => {
     expect(numberFormat("en-US", { maximumFractionDigits: 0 })).not.toBe(first);
   });
 
-  it("works out a season of days in a fraction of a second and a few megabytes", () => {
+  it("works out a season of days well within the time and memory a new formatter each took", () => {
     // The records' season of box scores asks for about 70,000 days; a new formatter for each took 3.8 seconds and
-    // 1.8 GB of native memory on a laptop (January 2027), which the garbage collector barely saw.
+    // 1.8 GB of native memory on a laptop (January 2027), which the garbage collector barely saw. Cached, it takes
+    // about 0.3 s on a laptop and a little more on a CI runner: the time budget leaves room for a slow runner.
     const before = process.memoryUsage().rss;
     const started = performance.now();
     let last = "";
@@ -37,6 +38,6 @@ describe("the site's Intl formatters", () => {
     const ms = performance.now() - started;
     expect(last).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect((process.memoryUsage().rss - before) / 2 ** 20).toBeLessThan(100);
-    expect(ms).toBeLessThan(400);
+    expect(ms).toBeLessThan(1500);
   });
 });
