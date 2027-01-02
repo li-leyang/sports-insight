@@ -198,6 +198,8 @@ export const rawAthleteStats = z.object({
     .array(
       z.object({
         name: z.string(),
+        /** "Regular Season Averages", "Postseason Totals". */
+        displayName: z.string().optional(),
         names: z.array(z.string()),
         statistics: z
           .array(
@@ -214,7 +216,9 @@ export const rawAthleteStats = z.object({
       }),
     )
     .default([]),
-  teams: z.record(z.string(), z.object({ id: z.string(), abbreviation: z.string() })).default({}),
+  teams: z
+    .record(z.string(), z.object({ id: z.string(), abbreviation: z.string(), displayName: z.string().optional() }))
+    .default({}),
 });
 export type RawAthleteStats = z.infer<typeof rawAthleteStats>;
 

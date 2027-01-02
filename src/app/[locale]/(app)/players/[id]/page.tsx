@@ -1,6 +1,8 @@
 import {
   BarChart3,
   CalendarRange,
+  Route,
+  Sigma,
   ExternalLink,
   History,
   Lightbulb,
@@ -12,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlayerReports } from "@/features/brief/components/player-reports";
@@ -20,7 +22,12 @@ import { TakesAbout } from "@/features/brief/components/takes-about";
 import { PlayerNotesCard } from "@/features/player-notes/components/player-notes-card";
 import { allTimePlayer, careerYears, formerPlayerWiki } from "@/features/players/all-time";
 import { BioList } from "@/features/players/components/bio-list";
+import { careerPath, currentStint, draftTeamId, seasonOf, type Stint } from "@/features/players/career-path";
+import { joinedText, teamNamer } from "@/features/players/career-text";
+import { CareerPath } from "@/features/players/components/career-path";
+import { CareerHighTiles, CareerStatsTables } from "@/features/players/components/career-stats";
 import { CareerTiles } from "@/features/players/components/career-tiles";
+import { playerMoves } from "@/features/transactions/api";
 import { ContractDetails } from "@/features/players/components/contract-card";
 import { playerSalaries } from "@/features/salaries/api";
 import { HonorsList } from "@/features/players/components/honors-list";
@@ -34,10 +41,19 @@ import { StatTiles } from "@/features/players/components/stat-tiles";
 import { playerHonors, wikipediaHonors } from "@/features/players/honors";
 import { playerName } from "@/i18n/player-names";
 import { getLocale, getT } from "@/i18n/server";
-import { getAllPlayers, getPlayer, getPlayerFetched, getTeamSchedule, getTeams } from "@/lib/espn/client";
+import {
+  getAllPlayers,
+  getCareerHighsFetched,
+  getPlayer,
+  getPlayerCareerFetched,
+  getPlayerFetched,
+  getTeamSchedule,
+  getTeams,
+} from "@/lib/espn/client";
 import { oldest } from "@/lib/freshness";
 import { FreshnessStamp } from "@/components/ui/freshness-stamp";
-import type { PlayerDetail, StatLine } from "@/lib/nba/types";
+import type { PlayerDetail, StatLine, Team } from "@/lib/nba/types";
+import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/translator";
 import { dayIn } from "@/features/calendar/model";
 import { isSeasonPart, playerWindowStats, type SeasonPart } from "@/features/stats/api";
@@ -75,10 +91,11 @@ async function PlayerContent({
     .then((all) => all.find((p) => p.id === id)?.teamId)
     .then(async (team) => (team ? { team, games: await getTeamSchedule(team) } : undefined))
     .catch(() => undefined);
+  const today = getTimeZone().then((tz) => dayIn(new Date().toISOString(), tz));
   const [read, teams, salaries, wikiHonors, locale, t] = await Promise.all([
     getPlayerFetched(id),
     getTeams(),
-    getTimeZone().then((tz) => playerSalaries(id, dayIn(new Date().toISOString(), tz))),
+    today.then((day) => playerSalaries(id, day)),
     wikipediaHonors(),
     getLocale(),
     getT(),
@@ -126,11 +143,25 @@ async function PlayerContent({
         ? { ...player, draft: undefined }
         : player;
 
-  const bio = (
+  // His teams and moves, read alongside the rest of the page: the bio's "Joined" line and the Teams card wait for it.
+  const path = today
+    .then((day) => pathOf(player, teams, day))
+    .catch((error: unknown) => {
+      console.error(error);
+      return undefined;
+    });
+  const bioCard = (joined?: string) => (
     <Card>
       <CardHeader title={t("player.bio")} icon={<UserRound className="size-4" />} />
-      <BioList player={shown} locale={locale} t={t} />
+      <BioList player={shown} joined={joined} locale={locale} t={t} />
     </Card>
+  );
+  const bio = player.active ? (
+    <Suspense fallback={bioCard()}>
+      <BioWithJoined path={path} teams={teams} locale={locale} t={t} render={bioCard} />
+    </Suspense>
+  ) : (
+    bioCard()
   );
 
   return (
@@ -227,6 +258,16 @@ async function PlayerContent({
           <CardHeader title={t("player.splits")} icon={<SplitSquareHorizontal className="size-4" />} />
           <SplitTables splits={player.splits} nextOpponent={nextOpponent} opponents={opponents} locale={locale} t={t} />
         </Card>
+      )}
+
+      <Suspense fallback={<Skeleton className="h-64" />}>
+        <PathCard path={path} teams={teams} locale={locale} t={t} />
+      </Suspense>
+
+      {!former && player.seasons.length > 0 && (
+        <Suspense fallback={<Skeleton className="h-[30rem]" />}>
+          <CareerCard player={player} teams={teams} today={today} locale={locale} t={t} />
+        </Suspense>
       )}
 
       {player.seasons.length > 0 && (
@@ -359,5 +400,112 @@ async function PlayerWindow({
       career={player.career}
       t={t}
     />
+  );
+}
+
+/** His career path from his moves in ESPN's notes, his season rows and his draft; `today` is `YYYY-MM-DD`. */
+async function pathOf(player: PlayerDetail, teams: Team[], today: string): Promise<Stint[]> {
+  const first = player.seasons[0]?.seasonYear;
+  const draft = player.draft?.kind === "pick" ? player.draft : undefined;
+  // From the year he was drafted or his first season began.
+  const since = Math.min(...[draft?.year, first && first - 1, player.debutYear].filter((y): y is number => Boolean(y)));
+  const { moves } = await playerMoves(
+    { id: player.id, name: player.name },
+    Number.isFinite(since) ? since : 2001,
+    today,
+  );
+  return careerPath({
+    seasons: player.seasons,
+    moves,
+    draft: draft && { year: draft.year, round: draft.round, pick: draft.pick, teamId: draftTeamId(draft.team, teams) },
+    currentTeamId: player.teamId,
+    active: player.active,
+  });
+}
+
+/** The bio, with when and how he joined his team once his career path is read. */
+async function BioWithJoined({
+  path,
+  teams,
+  locale,
+  t,
+  render,
+}: {
+  path: Promise<Stint[] | undefined>;
+  teams: Team[];
+  locale: Locale;
+  t: Translate;
+  render: (joined?: string) => ReactNode;
+}) {
+  const stint = currentStint((await path) ?? []);
+  return render(stint && joinedText(stint, teamNamer(teams, locale), locale, t));
+}
+
+/** Every team he was with, and how he got there and left. */
+async function PathCard({
+  path,
+  teams,
+  locale,
+  t,
+}: {
+  path: Promise<Stint[] | undefined>;
+  teams: Team[];
+  locale: Locale;
+  t: Translate;
+}) {
+  const stints = await path;
+  if (!stints?.length) return null;
+  return (
+    <Card>
+      <CardHeader title={t("player.path.title")} icon={<Route className="size-4" />} />
+      <CareerPath path={stints} teams={teams} locale={locale} t={t} />
+    </Card>
+  );
+}
+
+/** An active player's career: regular season and playoffs, team by team, and his career highs. */
+async function CareerCard({
+  player,
+  teams,
+  today,
+  locale,
+  t,
+}: {
+  player: PlayerDetail;
+  teams: Team[];
+  today: Promise<string>;
+  locale: Locale;
+  t: Translate;
+}) {
+  const seasons = [...new Set(player.seasons.map((s) => s.seasonYear))];
+  const current = seasonOf(await today);
+  const [career, highs] = await Promise.all([
+    getPlayerCareerFetched(player.id),
+    getCareerHighsFetched(player.id, seasons, current).catch((error: unknown) => {
+      console.error(error);
+      return undefined;
+    }),
+  ]);
+  if (!career.data) return null;
+  const hasHighs = highs && (highs.data.regular.length > 0 || highs.data.playoffs.length > 0);
+  return (
+    <Card>
+      <CardHeader
+        title={t("player.careerCard.title")}
+        icon={<Sigma className="size-4" />}
+        stamp={
+          <FreshnessStamp at={oldest(career.fetchedAt, highs?.fetchedAt)!} cadence="hours" source={t("sources.espn")} />
+        }
+      />
+      <div className="grid gap-6">
+        <CareerStatsTables career={career.data} teams={teams} locale={locale} t={t} />
+        {hasHighs && (
+          <section>
+            <h3 className="mb-1 text-sm font-semibold text-white/70">{t("player.careerCard.highs")}</h3>
+            <CareerHighTiles highs={highs.data} locale={locale} t={t} />
+          </section>
+        )}
+      </div>
+    </Card>
   );
 }

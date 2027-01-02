@@ -4,6 +4,7 @@
  */
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { allTimePlayer, allTimePlayers, headshotUrl } from "@/features/players/all-time";
 import type { Locale } from "@/i18n/config";
@@ -14,6 +15,7 @@ import { getAllPlayers, getTeams, getTransactionsFetched } from "@/lib/espn/clie
 import type { Cadence } from "@/lib/freshness";
 import type { Transaction } from "@/lib/nba/types";
 import { dealOf, type Entry, entries, forNote } from "./feed";
+import { mayName, movesOf, type PlayerMove } from "./moves";
 import { KINDS, type Kind, parseSentence, type Resolvers, sentences, teamsIn } from "./parse";
 import { type AssetView, assetView, type Block, noteBlocks, type Piece, renderNote } from "./render";
 import { playerResolver, teamResolver } from "./resolve";
@@ -262,4 +264,49 @@ export async function notePieces(notes: Transaction[], locale: Locale): Promise<
     ...(i && locale === "en" ? [{ text: " " }] : []),
     ...withPhotos(renderNote(n.note, locale, forNote(resolve, n), names).pieces, photo),
   ]);
+}
+
+/** ESPN's notes go back to 2001. */
+const FIRST_NOTES_YEAR = 2001;
+
+export interface PlayerMoves {
+  moves: PlayerMove[];
+  /** A year's notes couldn't be read, so moves of that year may be missing. */
+  failed: boolean;
+}
+
+/**
+ * A player's moves in ESPN's notes (src/features/transactions/moves.ts), oldest first, from the year `since` (his
+ * first season's start) to `today` (`YYYY-MM-DD`). Years before the last five are read from ESPN once and kept
+ * for weeks (src/lib/espn/client.ts), so this asks ESPN for at most the current year.
+ */
+export async function playerMoves(
+  player: { id: string; name: string },
+  since: number,
+  today: string,
+): Promise<PlayerMoves> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(`espn:player:${player.id}`, `espn:transactions:${today.slice(0, 4)}`);
+  const last = Number(today.slice(0, 4));
+  const first = Math.max(FIRST_NOTES_YEAR, since);
+  const years = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
+  let failed = false;
+  const read: (YearRead | undefined)[] = [];
+  // A few years at a time: on a cold cache each is one large request to ESPN.
+  for (let i = 0; i < years.length; i += 6)
+    read.push(
+      ...(await Promise.all(
+        years.slice(i, i + 6).map((year) =>
+          yearOf(year, today).catch((error: unknown) => {
+            console.error(error);
+            failed = true;
+            return undefined;
+          }),
+        ),
+      )),
+    );
+  const resolve = await resolvers();
+  const notes = read.flatMap((y) => y?.notes ?? []).filter((n) => mayName(n.note, player.name));
+  return { moves: movesOf(notes, player.id, resolve), failed };
 }

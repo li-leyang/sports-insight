@@ -47,6 +47,8 @@ Every game also shows its tip-off in Beijing time, and the Chinese site shows te
 - Search any player or team in English or Chinese, including nicknames and Hong Kong and Taiwan team names.
 - Search also finds about 5,800 former players; careers before about 1980 use Wikipedia's totals.
 - Player pages: country flag, season numbers (regular season, playoffs or all, whole season or the last 3 to 20 games, with advanced stats), last five games, injury note, salary, news, awards and honors.
+- Player pages also show when and how he joined his team (in the bio), every team he was with and how he arrived and left (draft, trade, draft-night trade, sign-and-trade, free agency, two-way and 10-day deals, waiver claims, re-signings), and for active players the career regular season and playoffs, team by team, with career highs and the game each came in.
+  The moves come from ESPN's transaction notes (2001 on, with gaps), checked against his season rows and his draft (`src/features/players/career-path.ts`); a move no source records is left blank rather than guessed.
 - Team pages: conference and division rank, last 10 games and streak, coaching staff, owners, payroll by season, transactions and playoff history.
 - **Rankings** has every team and player, with column sets, team pickers, number filters and the last week's movement; filters are in the page address.
 - **Records** has career leaders, single-game and team records, and whom active players have passed or are about to pass.

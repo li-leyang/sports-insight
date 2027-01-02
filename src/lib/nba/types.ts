@@ -142,8 +142,8 @@ export interface SeasonRow {
   season: string;
   /** Season end year, e.g. 2025. */
   seasonYear: number;
-  /** Absent on the combined row of a season split between teams. */
-  team?: { id: TeamId; abbreviation: string };
+  /** Absent on the combined row of a season split between teams. `name` is the team's name that season. */
+  team?: { id: TeamId; abbreviation: string; name?: string };
   stats: StatLine;
 }
 
@@ -177,6 +177,50 @@ export interface NewsItem {
   published: string;
   url?: string;
   image?: string;
+}
+
+/** A career line: per-game averages and totals, for the regular season or the playoffs. */
+interface CareerLine {
+  averages: StatLine;
+  totals: StatLine;
+}
+
+/** His regular seasons with one franchise (every stint together). */
+export interface TeamCareer {
+  teamId: TeamId;
+  /** The team's names over those seasons, oldest first, e.g. "Seattle SuperSonics", "Oklahoma City Thunder". */
+  names: string[];
+  /** Season end years, first and last. */
+  firstSeason: number;
+  lastSeason: number;
+  /** How many seasons he played for the team. */
+  seasons: number;
+  averages: StatLine;
+  totals: StatLine;
+}
+
+/** A player's career, regular season and playoffs, and his regular seasons team by team. */
+export interface CareerStats {
+  regular?: CareerLine;
+  playoffs?: CareerLine;
+  byTeam: TeamCareer[];
+}
+
+/** The stats career highs are kept for. */
+export type HighStat = "points" | "rebounds" | "assists" | "steals" | "blocks" | "threesMade";
+
+/** His best game in a stat: the most recent of those with the value, and how many games reached it. */
+export interface CareerHigh {
+  stat: HighStat;
+  value: number;
+  /** Games with this value. */
+  times: number;
+  game: PlayerGame & { seasonYear: number };
+}
+
+export interface CareerHighs {
+  regular: CareerHigh[];
+  playoffs: CareerHigh[];
 }
 
 export interface PlayerDetail extends PlayerSummary {
