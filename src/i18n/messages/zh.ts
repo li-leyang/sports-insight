@@ -698,6 +698,7 @@ export const zh: Messages = {
     weatherFrom: "{day}起可查看预报",
     weatherPast: "行程已结束",
     weatherUnavailable: "暂时无法获取天气",
+    changesUnavailable: "暂时无法加载你对出行日的调整，出行日按比赛安排显示。",
     noAlerts: "预计无恶劣天气",
     alertsLabel: "天气预警",
     official: "美国国家气象局",

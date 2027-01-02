@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RequireUser } from "@/features/auth/components/require-user";
 import { getCalendar, getStayWeather, getTravelWeather, type StayWeather } from "@/features/calendar/api";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
+import { ChangesUnavailable } from "@/features/calendar/components/changes-unavailable";
 import { AddEventRequestButton, CalendarRequests } from "@/features/calendar/components/calendar-requests";
 import { GamePicker } from "@/features/calendar/components/game-picker";
 import { dayIn, monthRange } from "@/features/calendar/model";
@@ -71,7 +72,7 @@ async function CalendarContent({
   const today = dayIn(new Date().toISOString(), tz);
   const month = typeof monthParam === "string" && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const [{ items, stays, stops, plan }, teams, scores, refs] = await Promise.all([
+  const [{ items, stays, stops, plan, changesFailed }, teams, scores, refs, t] = await Promise.all([
     getCalendar(from, to, {
       home: profile.home,
       holidays: ["us", "cn"],
@@ -87,6 +88,7 @@ async function CalendarContent({
           .catch((): ScoreRow[] => [])
       : Promise.resolve<ScoreRow[]>([]),
     getMyGameRefs(),
+    getT(),
   ]);
   const myTeams = Object.fromEntries(refs.map((r) => [r.gameId, r.teamId]));
   const [weather, travelWeather, weatherAlerts] = await Promise.all([
@@ -98,25 +100,28 @@ async function CalendarContent({
   ]);
   const openDay = typeof dayParam === "string" && dayParam.startsWith(month) ? dayParam : undefined;
   return (
-    <CalendarView
-      key={month}
-      items={items}
-      month={month}
-      today={today}
-      stays={stays}
-      weather={weather}
-      travelWeather={travelWeather}
-      weatherAlerts={weatherAlerts}
-      openDay={openDay}
-      trips={trips}
-      plan={plan}
-      homeCity={profile.home.name}
-      scores={scores}
-      myTeams={myTeams}
-      unit={temperatureUnitFor(profile, locale)}
-      holidays={profile.holidays}
-      teams={teams}
-      followed={profile.calendarTeams}
-    />
+    <>
+      {changesFailed && <ChangesUnavailable t={t} className="mb-4" />}
+      <CalendarView
+        key={month}
+        items={items}
+        month={month}
+        today={today}
+        stays={stays}
+        weather={weather}
+        travelWeather={travelWeather}
+        weatherAlerts={weatherAlerts}
+        openDay={openDay}
+        trips={trips}
+        plan={plan}
+        homeCity={profile.home.name}
+        scores={scores}
+        myTeams={myTeams}
+        unit={temperatureUnitFor(profile, locale)}
+        holidays={profile.holidays}
+        teams={teams}
+        followed={profile.calendarTeams}
+      />
+    </>
   );
 }

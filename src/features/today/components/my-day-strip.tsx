@@ -2,6 +2,7 @@ import { ArrowRight, BedDouble, CalendarDays, MapPin, Mic, PlaneTakeoff, Tv } fr
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CalendarItemRow } from "@/features/calendar/components/calendar-item-row";
+import { ChangesUnavailable } from "@/features/calendar/components/changes-unavailable";
 import type { CalendarItem } from "@/features/calendar/model";
 import { SiteBadge } from "@/features/games/components/site-badge";
 import { gameTimeZone } from "@/features/games/time";
@@ -136,6 +137,7 @@ export function MyDayStrip({
   upcoming,
   today,
   action,
+  changesFailed = false,
   locale,
   t,
 }: {
@@ -148,6 +150,8 @@ export function MyDayStrip({
   upcoming: CalendarItem[];
   today: string;
   action: ReactNode;
+  /** Her changes to the travel days couldn't be read: the travel shown is what her games call for. */
+  changesFailed?: boolean;
   locale: Locale;
   t: Translate;
 }) {
@@ -172,6 +176,7 @@ export function MyDayStrip({
           </p>
         )}
         <div className="grid gap-2">
+          {changesFailed && <ChangesUnavailable t={t} className="px-3 py-2 text-xs" />}
           {hasTravel && (
             <ul className="flex flex-wrap gap-1.5" aria-label={t("brief.travel")}>
               {travel.map((item) => (

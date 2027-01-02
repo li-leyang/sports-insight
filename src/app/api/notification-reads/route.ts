@@ -18,6 +18,11 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   if (!supabase) return Response.json({ error: "Not configured" }, { status: 503 });
   const { data, error } = await supabase.from("notification_reads").select("key").in("key", parsed.data.keys);
-  if (error) return Response.json({ error: "Could not read notifications" }, { status: 502 });
+  // Optional (src/lib/supabase/optional.ts): the bell shows the items unread (read-store.ts) and the page is
+  // unaffected, so it is logged here rather than failing anything else.
+  if (error) {
+    console.error("Reading notification_reads failed; the bell shows them unread", error);
+    return Response.json({ error: "Could not read notifications" }, { status: 502 });
+  }
   return Response.json({ read: data.map((r) => r.key) }, { headers: { "cache-control": "private, no-store" } });
 }

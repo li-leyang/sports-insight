@@ -16,7 +16,7 @@ import { buildCalendar, seasonEndYear, zonedInstant, type CalendarItem } from ".
 import type { HomeCity } from "@/features/profile/api";
 import { getMyGames } from "./my-games";
 import { gamePlace } from "./places";
-import { getEvents, getTravelDestinations, getTravelMoves, loadPlanData } from "./plan";
+import { getEvents, getPlanChanges, loadPlanData } from "./plan";
 import type { PlanData } from "./plan-data";
 import { addDays, buildStays, stopsOf, travelDays, type Stay, type Stop } from "./stays";
 
@@ -45,6 +45,11 @@ export interface Calendar {
   games: Game[];
   /** Her plans around the range, for the clash checks, when asked for. */
   plan?: PlanData;
+  /**
+   * Some of her changes (moved travel days, cities after a stay, kept clashes) couldn't be read, so the travel
+   * days and clashes are the ones her games call for: the page says so (src/lib/supabase/optional.ts).
+   */
+  changesFailed: boolean;
 }
 
 export interface CalendarOptions {
@@ -62,22 +67,24 @@ export interface CalendarOptions {
 
 /**
  * The games she covers, her travel days, her events, league key dates and holidays between two days, and the
- * games of the teams she follows on the calendar (which plan no travel).
+ * games of the teams she follows on the calendar (which plan no travel). For showing them: her changes to the
+ * travel days are optional reads (`changesFailed`), her games and events are not.
  */
 export async function getCalendar(from: string, to: string, options: CalendarOptions = {}): Promise<Calendar> {
-  const [games, events, league, teamGames, plan] = await Promise.all([
+  const [games, events, league, teamGames, { plan, moves, destinations, failed }] = await Promise.all([
     getMyGames(),
     getEvents(from, to),
     getLeagueDates(from, to),
     Promise.all((options.teams ?? []).map((id) => getTeamSchedule(id).catch(() => [] as Game[]))),
     options.withPlan && options.home
-      ? loadPlanData(from, to, { home: options.home, trips: options.trips ?? [] })
-      : Promise.resolve(undefined),
+      ? loadPlanData(from, to, { home: options.home, trips: options.trips ?? [] }).then(({ plan, changesFailed }) => ({
+          plan,
+          ...plan,
+          failed: changesFailed,
+        }))
+      : getPlanChanges().then((changes) => ({ plan: undefined, ...changes })),
   ]);
   const stays = buildStays(games, gamePlace, options.home, (options.trips ?? []).map(tripSpan));
-  const [moves, destinations] = plan
-    ? [plan.moves, plan.destinations]
-    : await Promise.all([getTravelMoves(), getTravelDestinations()]);
   const travel = travelDays(stays, moves, destinations);
   const items = buildCalendar({
     games: stays.flatMap((s) => s.games),
@@ -95,6 +102,7 @@ export async function getCalendar(from: string, to: string, options: CalendarOpt
     stops: stopsOf(travel).filter((s) => s.from <= to && s.to >= from),
     games,
     plan,
+    changesFailed: failed,
   };
 }
 

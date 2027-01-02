@@ -25,7 +25,13 @@ export async function getPushState(): Promise<PushState> {
       .maybeSingle(),
     supabase.from("push_subscriptions").select("endpoint, device").order("created_at"),
   ]);
-  // On an error the controls show the defaults and no devices.
+  // On an error the controls show the defaults and no devices (src/lib/supabase/optional.ts), and the log says why.
+  for (const [table, { error }] of [
+    ["push_settings", settings],
+    ["push_subscriptions", devices],
+  ] as const) {
+    if (error) console.error(`Optional read of ${table} failed; the notification controls show the defaults`, error);
+  }
   const s = settings.data;
   return {
     publicKey,

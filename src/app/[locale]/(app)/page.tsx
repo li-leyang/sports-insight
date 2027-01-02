@@ -234,7 +234,7 @@ async function myDayData(userId: string, tz: string, locale: Locale) {
   const today = dayIn(now.toISOString(), tz);
   const inTwoWeeks = dayIn(new Date(now.getTime() + 14 * 86_400_000).toISOString(), tz);
   const reading = getProfile(userId);
-  const [profile, teams, trips, { items: upcoming, games }] = await Promise.all([
+  const [profile, teams, trips, { items: upcoming, games, changesFailed }] = await Promise.all([
     reading,
     getTeams(),
     getTrips(),
@@ -253,6 +253,7 @@ async function myDayData(userId: string, tz: string, locale: Locale) {
     travelToday,
     upcoming: upcoming.filter((i) => i.key !== `game-${nextGame?.id}` && !travelToday.includes(i)).slice(0, 3),
     unit: temperatureUnitFor(profile, locale),
+    changesFailed,
   };
 }
 
@@ -276,6 +277,7 @@ function MyDay({ data, locale, t }: { data: Awaited<ReturnType<typeof myDayData>
       trips={data.trips}
       upcoming={data.upcoming}
       today={today}
+      changesFailed={data.changesFailed}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <AddEventButton defaultDay={today} />

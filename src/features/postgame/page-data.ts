@@ -5,6 +5,7 @@ import { getAllowedUser } from "@/lib/auth";
 import { getLiveGameFetched, getRosterFetched } from "@/lib/espn/client";
 import type { Fetched } from "@/lib/freshness";
 import type { LiveGame, PlayerSummary } from "@/lib/nba/types";
+import { isMissingSchema } from "@/lib/supabase/optional";
 import { createClient } from "@/lib/supabase/server";
 import { readStyle, type InterviewStyle } from "./inputs";
 import { liveView } from "./poll";
@@ -152,7 +153,7 @@ export async function loadStyle(): Promise<InterviewStyle | "not_ready" | undefi
   const [user, supabase] = await Promise.all([getAllowedUser(), createClient()]);
   if (!user || !supabase) return undefined;
   const { data, error } = await supabase.from("interview_styles").select("description, examples").maybeSingle();
-  if (error && ["PGRST205", "42P01"].includes(error.code)) return "not_ready";
+  if (error && isMissingSchema(error.code)) return "not_ready";
   if (error) throw new Error(`Reading the interview style failed: ${error.message}`);
   return readStyle(data);
 }

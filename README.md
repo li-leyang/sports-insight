@@ -159,6 +159,7 @@ Run `npm run sync:salaries` from a home connection, then `node scripts/publish-d
 
 Migrations in `supabase/migrations/` are applied by hand: paste each new file into the Supabase **SQL Editor** and run it, in order.
 CI applies all of them to a throwaway local Supabase on every pull request.
+The Release workflow doesn't deploy a change until production has run its migrations, and its failed run says which files to run; see [Migrations](docs/operations.md#migrations).
 
 ### Adding allowed emails
 

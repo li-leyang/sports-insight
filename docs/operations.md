@@ -6,7 +6,7 @@ This page has the one-time setup and the longer procedures.
 ## Supabase
 
 1. Create a project at [supabase.com](https://supabase.com/dashboard), in AWS `us-west-2` to sit next to the Vercel functions in `pdx1`.
-2. In **SQL Editor**, run each file in `supabase/migrations/` in order; later, run each new file once.
+2. In **SQL Editor**, run each file in `supabase/migrations/` in order; later, run each new file once (see [Migrations](#migrations)).
 3. Add allowed emails to `public.allowed_emails` (see the README); the database refuses accounts for any other email.
 4. In **Authentication → URL Configuration**, set **Site URL** to the site address, and add `http://localhost:3000/**` and the deployed address with `/**` to **Redirect URLs**.
 5. In **Authentication → Emails**, paste each template from `supabase/templates/` (`confirm-signup.html`, `reset-password.html`, `magic-link.html`) with the subject from `supabase/config.toml`.
@@ -65,12 +65,37 @@ The token:
    Only production should have it: a local or preview copy would dispatch too.
 5. Renew it before it expires; until then, the tick reports `GitHub answered 401`.
 
+## Migrations
+
+Migrations in `supabase/migrations/` are run by hand in the Supabase **SQL Editor**, so production can be behind the code.
+Code that reads a table production doesn't have yet takes the page down (`Could not find the table ... in the schema cache`), so the Release workflow won't deploy it:
+
+- From `0032_schema_version.sql` on, every migration ends by recording its own number in `public.applied_migrations`.
+- `public.schema_version()` returns the highest number recorded with none missing before it (31 before `0032`, the first to record itself); anyone may call it with the publishable key, and it returns nothing but that number.
+- The code needs the highest migration number in `supabase/migrations/`, read from the file names (`scripts/lib/schema-version.mjs`), so there is no second number to keep in step.
+- Before deploying, the [Release workflow](../.github/workflows/release.yml) calls `schema_version()` on production (`scripts/check-schema-version.mjs`, with the `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` repository secrets).
+  When production is behind, the release is tagged but not deployed, and the run fails, so GitHub emails about it; its error names the files to run, in order.
+  A production without `schema_version()` counts as 31, so the first time the error says to run `0032_schema_version.sql`.
+- After running them, open the latest failed Release run and choose **Re-run failed jobs**; it deploys the commit it was started for (an older run is skipped once a later release contains it).
+- A pull request that adds or changes a migration gets a warning (the CI workflow's `migrations` job) naming the files; it never fails.
+  Run them before merging, or right after, so the release isn't held up.
+
+Writing one:
+
+1. Copy [`supabase/migration-template.sql`](../supabase/migration-template.sql) to `supabase/migrations/NNNN_what_it_adds.sql`, with the next number after the highest (the gaps, `0023` and `0028`, stay unused).
+2. Make it safe to run twice, and on a database that already has rows: `create table if not exists`, `create or replace function`, `drop policy if exists` before `create policy`, `on conflict do nothing`.
+3. Give every new table row level security and explicit grants, as the others do; personal tables use the `allowed owner can do everything` policy.
+4. End it with the template's last line, with its own number: `insert into public.applied_migrations (version) values (NNNN) on conflict (version) do nothing;`.
+   `tests/unit/schema-version.test.ts` fails when a migration from `0032` on doesn't end that way with its own number.
+5. Code that reads a new table for a part of a page should still render the rest without it: see `optionalRead` in `src/lib/supabase/optional.ts`.
+
 ## Versions, releases and deploys
 
 - The app shows its version (for example `v0.1.3`) beside the logo, and `/api/version` returns `version`, `commit` and `builtAt`, never cached.
 - Major and minor are the `"version"` in `package.json`, bumped by hand in a pull request; the patch counts releases.
 - On every push to main, the [Release workflow](../.github/workflows/release.yml) (`scripts/release.mjs`) tags the next free patch, publishes a GitHub Release listing the merged pull requests, deploys with `npm run deploy`, and checks that [the live version](https://sports-insight-delta.vercel.app/api/version) matches within three minutes.
 - It never commits to main; reruns are safe, and a commit a later release already contains is skipped.
+- It deploys only when production's database has every migration in the commit ([Migrations](#migrations)).
 - Builds take the version from git (`scripts/lib/version.mjs`): a tagged commit shows its release, anything else the next one with `-dev`, and `v0.1.x-dev` without tags.
 - The Vercel CLI uploads without `.git`, so `npm run deploy` passes `APP_VERSION` and `APP_COMMIT_SHA` itself.
 - By hand, `npm run deploy` deploys only a clean, tagged commit; `npm run deploy -- --preview` deploys anything as a preview.
@@ -100,6 +125,7 @@ The token:
 - The prep and password tests use their own accounts, so they never sign out the other tests.
 - The prep tests never call Gemini or Claude: Playwright starts stand-in APIs (`tests/e2e/mock-ai.mjs`) and points the app at them with `GEMINI_BASE_URL` and `ANTHROPIC_BASE_URL`.
 - The local Supabase is set up by `supabase/config.toml` and `supabase/seed.sql`.
+- `tests/e2e/missing-table.spec.ts` renames `travel_destinations` away on the local Supabase (`supabase db query`, local only) to check that Today and the calendar still render when a migration hasn't been run; its project runs after all the others, and it renames the table back.
 
 ## Icons and the service worker
 
